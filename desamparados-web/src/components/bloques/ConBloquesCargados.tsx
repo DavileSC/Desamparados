@@ -26,7 +26,9 @@ export default function ConBloquesCargados({ bloques, esqueleto, children }: { b
 }
 
 function Esperar({ bloques, children }: { bloques: Bloque[]; children: ReactNode }) {
-  const pendiente = cargarBloques(bloques)
-  if (pendiente) use(pendiente)
+  // Solo es `null` si no lleva bloques perezosos, y eso no cambia entre el
+  // render que suspende y el que reintenta.
+  const carga = cargarBloques(bloques)
+  if (carga) use(carga)
   return children
 }

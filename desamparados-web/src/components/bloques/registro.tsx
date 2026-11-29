@@ -51,18 +51,20 @@ interface BloquePerezoso {
 function perezoso(importar: () => Promise<{ default: unknown }>): BloquePerezoso {
   let cargado: ComponenteDeBloque | null = null
   let promesa: Promise<void> | null = null
-  const cargar = () => (promesa ??= importar().then(
+  const cargar = () => (promesa ??= marcarAlCumplirse(importar().then(
     (modulo) => { cargado = modulo.default as ComponenteDeBloque },
     // Si falla (un despliegue nuevo borró el trozo, la red), se olvida para
     // que el siguiente intento vuelva a pedirlo en vez de fallar para siempre.
     (error: unknown) => { promesa = null; throw error },
-  ))
+  )))
   // El registro es de constantes y este componente es parte de una: si cambia
   // este fichero, el fast refresh recarga la página, que es lo que conviene.
   // eslint-disable-next-line react/only-export-components
   function Perezoso(props: { bloque: never }) {
-    // `use` admite llamarse con condición: solo suspende si aún no ha llegado.
-    if (!cargado) use(cargar())
+    // Siempre, aunque ya haya llegado: si suspende al montarse y al reintentar
+    // no llama a `use`, React 19.3 avisa en la consola («called use() to
+    // suspend in a previous render…»). Ya cumplida no suspende.
+    use(cargar())
     const Componente = cargado as ComponenteDeBloque
     // eslint-disable-next-line react/static-components -- es el componente del módulo descargado, siempre el mismo
     return <Componente {...props} />
@@ -81,24 +83,41 @@ const PEREZOSOS: Record<string, BloquePerezoso> = {
   donativo: perezoso(() => import('./BloqueDonativo')),
 }
 
-const enCurso = new Map<string, Promise<void>>()
+/**
+ * Deja la promesa como la deja `use` cuando la sigue él: con `status`. Así, una
+ * que ya llegó no suspende la primera vez que se la da `use` otro componente
+ * (sin `status`, React suspende un instante para mirarla, y la página volvería
+ * al esqueleto).
+ */
+function marcarAlCumplirse(promesa: Promise<void>): Promise<void> {
+  promesa.then(() => { Object.assign(promesa, { status: 'fulfilled', value: undefined }) }, () => undefined)
+  return promesa
+}
+
+const CUMPLIDA = Object.assign(Promise.resolve(), { status: 'fulfilled', value: undefined })
+
+const cargas = new Map<string, Promise<void>>()
 
 /**
- * La descarga de los bloques perezosos que llevan estos bloques, o `null` si ya
- * están todos. La misma promesa para los mismos tipos: `use` la necesita
- * estable entre renders.
+ * La descarga de los bloques perezosos que llevan estos bloques, o `null` si no
+ * llevan ninguno. La misma promesa para los mismos tipos, también después de
+ * llegar: si suspende al montarse, `use` tiene que recibirla otra vez al
+ * reintentar, y no `null`.
  */
 export function cargarBloques(bloques: Bloque[]): Promise<void> | null {
-  const faltan = [...new Set(bloques.map((bloque) => bloque.tipo))]
-    .filter((tipo) => PEREZOSOS[tipo] && !PEREZOSOS[tipo].listo())
+  const tipos = [...new Set(bloques.map((bloque) => bloque.tipo))]
+    .filter((tipo) => PEREZOSOS[tipo])
     .sort()
-  if (faltan.length === 0) return null
-  const clave = faltan.join()
-  let promesa = enCurso.get(clave)
+  if (tipos.length === 0) return null
+  const clave = tipos.join()
+  let promesa = cargas.get(clave)
   if (!promesa) {
-    promesa = Promise.all(faltan.map((tipo) => PEREZOSOS[tipo].cargar())).then(() => undefined)
-    enCurso.set(clave, promesa)
-    promesa.catch(() => undefined).finally(() => enCurso.delete(clave))
+    promesa = tipos.every((tipo) => PEREZOSOS[tipo].listo())
+      ? CUMPLIDA
+      : marcarAlCumplirse(Promise.all(tipos.map((tipo) => PEREZOSOS[tipo].cargar())).then(() => undefined))
+    cargas.set(clave, promesa)
+    // La que falla se olvida, para que la próxima visita vuelva a pedirla.
+    promesa.catch(() => cargas.delete(clave))
   }
   return promesa
 }

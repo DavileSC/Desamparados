@@ -183,18 +183,20 @@ describe('bloques de páginas con diseño o datos propios', () => {
     }
   })
 
-  it('el contacto pinta la tarjeta con sus líneas, y sin líneas solo el formulario', () => {
+  // Con `findBy`: el bloque perezoso llama a `use` aunque ya esté cargado, y
+  // `act` deja de pintar en el momento en cuanto un componente llama a `use`.
+  it('el contacto pinta la tarjeta con sus líneas, y sin líneas solo el formulario', async () => {
     const lineas = [{ etiqueta: 'Email', valor: 'secretaria@desamparados.es' }]
     const { unmount } = renderWithProviders(
       <BloquesDePagina bloques={[{ tipo: 'contacto', titulo: '', tituloDatos: 'Dónde estamos', lineas }]} />,
     )
-    expect(screen.getByRole('heading', { name: 'Dónde estamos' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Dónde estamos' })).toBeInTheDocument()
     expect(screen.getByText('secretaria@desamparados.es')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /enviar mensaje/i })).toBeInTheDocument()
     unmount()
 
     renderWithProviders(<BloquesDePagina bloques={[{ tipo: 'contacto', titulo: '', tituloDatos: 'Dónde estamos', lineas: [] }]} />)
+    expect(await screen.findByRole('button', { name: /enviar mensaje/i })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Dónde estamos' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /enviar mensaje/i })).toBeInTheDocument()
   })
 })
