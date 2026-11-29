@@ -47,6 +47,7 @@ const HazteHermanoPage = lazy(() => import('../features/altas/public/HazteHerman
 const ContactoPage = lazy(() => import('../features/contacto/ContactoPage'))
 const NoEncontradaPage = lazy(() => import('../features/noEncontrado/NoEncontradaPage'))
 const PaginaEnVivo = lazy(() => import('../features/cms/constructor/PaginaEnVivo'))
+const VentanaDeVistaPrevia = lazy(() => import('../features/cms/constructor/VentanaDeVistaPrevia'))
 const PortadaAdminPage = lazy(() => import('../features/cms/PortadaAdminPage'))
 const PaginasAdminPage = lazy(() => import('../features/cms/PaginasAdminPage'))
 const PaginaAdminPage = lazy(() => import('../features/cms/PaginaAdminPage'))
@@ -282,6 +283,11 @@ const router = createBrowserRouter([
         // de <MarcoCms /> (sin menú del CMS) y fuera de <MarcoPublico /> (sin la
         // barra ni el pie ni el aviso de cookies de la web).
         path: '/cms/vista-previa/:slug', element: <ExigeRol roles={rolesPorRutaCms['paginas/:slug']}>{pagina(PaginaEnVivo, 'nucleo')}</ExigeRol>,
+      },
+      {
+        // La ventana de vista previa que abre el constructor: la vista de arriba
+        // a tamaño real, aparte, para que el editor ocupe toda la pantalla.
+        path: '/cms/vista-previa/:slug/ventana', element: <ExigeRol roles={rolesPorRutaCms['paginas/:slug']}>{pagina(VentanaDeVistaPrevia, 'nucleo')}</ExigeRol>,
       },
       {
         // El asistente de primer arranque: pantalla propia, sin el menú del CMS

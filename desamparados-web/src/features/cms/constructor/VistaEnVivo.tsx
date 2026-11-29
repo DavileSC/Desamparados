@@ -24,13 +24,18 @@ function aparatoInicial(): Aparato {
  * Recibe el documento en cada cambio y lo reenvía a la vista; al pulsar un
  * bloque allí, avisa con `onSeleccionar`.
  */
-export default function VistaEnVivo({ slug, documento, seleccionado, onSeleccionar, alto }: {
+export default function VistaEnVivo({ slug, documento, seleccionado, onSeleccionar, alto, enVentana }: {
   slug: string
   documento: PaginaDeBloques
   seleccionado: number | null
   onSeleccionar: (indice: number) => void
   /** Alto del marco, en CSS. */
   alto: string
+  /**
+   * En la ventana de vista previa: sin marco, y en «Escritorio» la página al
+   * ancho de la ventana y sin encoger, que para eso se abre aparte.
+   */
+  enVentana?: { titulo: string }
 }) {
   // Empieza en el aparato desde el que se edita: en el móvil, el escritorio
   // encogido a 390px dejaba la página diminuta e ilegible.
@@ -66,16 +71,34 @@ export default function VistaEnVivo({ slug, documento, seleccionado, onSeleccion
     return () => observador.disconnect()
   }, [])
 
-  const ancho = ANCHOS[aparato]
+  const ancho = enVentana && aparato === 'escritorio' && medida.ancho > 0 ? medida.ancho : ANCHOS[aparato]
   const escala = medida.ancho > 0 ? Math.min(1, medida.ancho / ancho) : 1
 
   return (
-    <Stack spacing={1} sx={{ height: '100%' }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="subtitle2" component="h2">Vista en vivo</Typography>
-          <Typography variant="caption" color="text.secondary">Pulsa un bloque para editarlo. No se publica hasta que guardes.</Typography>
-        </Box>
+    <Stack spacing={enVentana ? 0 : 1} sx={{ height: '100%' }}>
+      <Stack direction="row" spacing={1.5} sx={{
+        alignItems: 'center',
+        ...(enVentana && {
+          // La franja de la ventana: oscura y baja, para no competir con la página.
+          height: 44, flexShrink: 0, px: 2, backgroundColor: '#070608', color: '#e8e0e4',
+          borderBottom: '1px solid rgba(204,196,201,0.18)',
+          '& .MuiToggleButton-root': { color: '#cbc5c8', borderColor: 'rgba(204,196,201,0.25)', py: 0.5 },
+          '& .MuiToggleButton-root.Mui-selected': { color: '#fff', backgroundColor: 'rgba(255,255,255,0.14)' },
+        }),
+      }}>
+        {enVentana ? (
+          <Stack direction="row" spacing={1.5} sx={{ flex: 1, minWidth: 0, alignItems: 'baseline' }}>
+            <Typography component="h1" sx={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{`Vista previa · ${enVentana.titulo}`}</Typography>
+            <Typography noWrap sx={{ fontSize: 13, color: '#a9a3a6', display: { xs: 'none', md: 'block' } }}>
+              Con lo que aún no has guardado; cambia sola mientras escribes. Pulsa un bloque para abrirlo en el editor.
+            </Typography>
+          </Stack>
+        ) : (
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="subtitle2" component="h2">Vista en vivo</Typography>
+            <Typography variant="caption" color="text.secondary">Pulsa un bloque para editarlo. No se publica hasta que guardes.</Typography>
+          </Box>
+        )}
         <ToggleButtonGroup exclusive size="small" value={aparato} onChange={(_, v: Aparato | null) => { if (v) setAparato(v) }} aria-label="Ver como en">
           <ToggleButton value="movil" aria-label="Móvil"><Tooltip title="Móvil"><PhoneIphoneIcon fontSize="small" /></Tooltip></ToggleButton>
           <ToggleButton value="tableta" aria-label="Tableta"><Tooltip title="Tableta"><TabletMacIcon fontSize="small" /></Tooltip></ToggleButton>
@@ -83,8 +106,10 @@ export default function VistaEnVivo({ slug, documento, seleccionado, onSeleccion
         </ToggleButtonGroup>
       </Stack>
       <Box ref={marco} sx={{
-        position: 'relative', height: alto, overflow: 'hidden', borderRadius: 2, border: 1, borderColor: 'divider',
-        backgroundColor: 'action.hover', display: 'flex', justifyContent: 'center',
+        position: 'relative', height: alto, overflow: 'hidden', display: 'flex', justifyContent: 'center',
+        ...(enVentana
+          ? { backgroundColor: '#1d1b1e' }
+          : { borderRadius: 2, border: 1, borderColor: 'divider', backgroundColor: 'action.hover' }),
       }}>
         <Box sx={{ width: ancho * escala, height: '100%', flexShrink: 0, position: 'relative' }}>
           <Box

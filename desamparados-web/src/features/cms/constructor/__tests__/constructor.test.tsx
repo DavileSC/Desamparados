@@ -267,12 +267,12 @@ describe('el constructor: historial', () => {
 
 describe('el constructor: vista en vivo', () => {
   it('manda el documento a la vista cuando está lista, y abre el bloque que se pulsa allí', async () => {
-    // Sin ancho de escritorio (jsdom no tiene media queries), la vista va en
-    // su ventana, que se abre con su botón.
+    // Sin ancho de escritorio (jsdom no tiene media queries), la vista se abre
+    // a pantalla completa encima del editor, como en el móvil.
     const user = userEvent.setup()
     montar()
     await screen.findByDisplayValue('Nuestros fines')
-    await user.click(screen.getByRole('button', { name: 'Vista en vivo' }))
+    await user.click(screen.getByRole('button', { name: 'Vista previa' }))
     const marco = await screen.findByTitle('Vista en vivo de la página') as HTMLIFrameElement
     expect(marco.getAttribute('src')).toBe('/cms/vista-previa/nuestros-fines')
 
@@ -289,5 +289,36 @@ describe('el constructor: vista en vivo', () => {
     fireEvent(window, new MessageEvent('message', { data: { tipo: 'desamparados:pulsado', indice: 1 }, origin: window.location.origin, source: ventana }))
     await user.click(screen.getByRole('button', { name: 'Cerrar la vista en vivo' }))
     expect(await screen.findByRole('button', { name: /^Tarjetas/, expanded: true })).toBeInTheDocument()
+  })
+
+  it('en el ordenador, «Vista previa» abre la página en otra ventana y se hablan igual', async () => {
+    // Un ancho de escritorio: toda consulta de «al menos tanto» se cumple.
+    vi.stubGlobal('matchMedia', (consulta: string) => ({
+      matches: consulta.includes('min-width'), media: consulta, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    }))
+    // La «ventana» es la de un iframe: un MessageEvent solo admite ventanas de verdad como origen.
+    const marco = document.body.appendChild(document.createElement('iframe'))
+    const ventana = marco.contentWindow!
+    const enviar = vi.spyOn(ventana, 'postMessage')
+    const abrir = vi.fn(() => ventana)
+    vi.stubGlobal('open', abrir)
+    const user = userEvent.setup()
+    montar()
+    await screen.findByDisplayValue('Nuestros fines')
+
+    await user.click(screen.getByRole('button', { name: 'Vista previa' }))
+    expect(abrir).toHaveBeenCalledWith('/cms/vista-previa/nuestros-fines/ventana', 'vista-previa-nuestros-fines')
+    expect(screen.queryByTitle('Vista en vivo de la página')).not.toBeInTheDocument()
+
+    fireEvent(window, new MessageEvent('message', { data: { tipo: 'desamparados:lista' }, origin: window.location.origin, source: ventana }))
+    await waitFor(() => expect(enviar).toHaveBeenCalled())
+    const mensaje = enviar.mock.calls.at(-1)![0] as { tipo: string; documento: { cabecera: { titulo: string } } }
+    expect(mensaje.tipo).toBe('desamparados:borrador')
+    expect(mensaje.documento.cabecera.titulo).toBe('Nuestros fines')
+
+    fireEvent(window, new MessageEvent('message', { data: { tipo: 'desamparados:pulsado', indice: 1 }, origin: window.location.origin, source: ventana }))
+    expect(await screen.findByRole('button', { name: /^Tarjetas/, expanded: true })).toBeInTheDocument()
+    marco.remove()
   })
 })

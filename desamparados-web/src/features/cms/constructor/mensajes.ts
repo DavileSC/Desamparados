@@ -12,6 +12,11 @@ import type { PaginaDeBloques } from '../../../lib/api/contenido'
  * - Al pulsar un bloque en la vista, esta lo dice (`pulsado`) y el
  *   constructor lo abre.
  *
+ * Lo mismo vale entre el constructor y la ventana de vista previa
+ * (`/cms/vista-previa/:slug/ventana`), que se abre aparte para que el editor
+ * tenga toda la pantalla: la ventana hace de intermediaria con su propio
+ * iframe y le pasa al constructor los bloques que se pulsan.
+ *
  * Solo se aceptan mensajes del mismo origen y de la otra ventana concreta:
  * cualquier página puede hacer `postMessage`.
  */
@@ -26,3 +31,6 @@ export const esMensaje = (dato: unknown): dato is Mensaje =>
 
 /** La dirección de la vista en vivo de una página. */
 export const rutaDeLaVistaEnVivo = (slug: string) => `/cms/vista-previa/${slug}`
+
+/** La dirección de la ventana de vista previa, la que se abre aparte desde el constructor. */
+export const rutaDeLaVentanaDeVistaPrevia = (slug: string) => `/cms/vista-previa/${slug}/ventana`

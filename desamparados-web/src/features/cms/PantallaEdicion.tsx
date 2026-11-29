@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { Box, Button, Paper, Stack, Typography } from '@mui/material'
-import { useBlocker, useNavigate } from 'react-router-dom'
+import { Box, Button, Divider, Paper, Stack, Typography } from '@mui/material'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import { Link as RouterLink, useBlocker, useNavigate } from 'react-router-dom'
 import DialogoConfirmacion from '../../components/DialogoConfirmacion'
 import { useAvisoAlCerrarLaPestana } from '../../hooks/useAvisoAlCerrarLaPestana'
 
@@ -28,6 +29,14 @@ interface Props {
   anchoCompleto?: boolean
   /** Controles de más en la barra de guardar (el deshacer del constructor). */
   extra?: ReactNode
+  /**
+   * Una sola barra fina pegada arriba, en vez del título grande, el panel y la
+   * barra de guardar de abajo: para el constructor de páginas, que necesita
+   * todo el alto y el ancho para los bloques. Lleva la vuelta al listado (con
+   * este rótulo), el título, si hay cambios, `extra`, Descartar y Guardar.
+   * Necesita `onDescartar`.
+   */
+  barraFina?: { volverRotulo: string }
   children: ReactNode
 }
 
@@ -39,7 +48,7 @@ interface Props {
  * navegador o pulsando otra sección del menú lateral. Necesita un data router
  * (`createBrowserRouter`), que es lo que monta la aplicación.
  */
-export default function PantallaEdicion({ titulo, nombre, sucio, guardando = false, volverA, onGuardar, onDescartar, anchoCompleto = false, extra, children }: Props) {
+export default function PantallaEdicion({ titulo, nombre, sucio, guardando = false, volverA, onGuardar, onDescartar, anchoCompleto = false, extra, barraFina, children }: Props) {
   const navegar = useNavigate()
   const [confirmandoGuardado, setConfirmandoGuardado] = useState(false)
   const [confirmandoDescarte, setConfirmandoDescarte] = useState(false)
@@ -52,8 +61,68 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
   // El bloqueo de arriba no ve cerrar la pestaña ni recargar: esto sí.
   useAvisoAlCerrarLaPestana(sucio && !guardando)
 
+  const estado = guardando ? 'Guardando…' : sucio ? 'Hay cambios sin guardar' : 'Sin cambios pendientes'
+
   return (
     <>
+      {barraFina && onDescartar ? (
+        <>
+          <Box
+            role="region"
+            aria-label="Guardar o descartar los cambios"
+            sx={{
+              position: 'sticky',
+              // En el móvil, debajo de la barra del menú del CMS, que también va pegada.
+              top: { xs: 56, sm: 64, md: 0 },
+              zIndex: (tema) => tema.zIndex.appBar,
+              // A sangre: el marco del CMS deja un margen alrededor del contenido.
+              mx: { xs: -2.5, md: -4 },
+              mt: { xs: -2.5, md: -4 },
+              mb: 3,
+              px: { xs: 1.5, md: 2.5 },
+              py: 0.75,
+              minHeight: 52,
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 0.5,
+              rowGap: 0.5,
+              backgroundColor: 'background.paper',
+              borderBottom: 1,
+              borderColor: 'divider',
+              '& .MuiButton-root': { whiteSpace: 'nowrap' },
+            }}
+          >
+            <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flex: '1 1 auto', minWidth: 0 }}>
+              <Button component={RouterLink} to={volverA} size="small" startIcon={<ChevronLeftIcon />}
+                sx={{ color: 'text.secondary', fontWeight: 400, minWidth: 0, px: 0.75, '& .MuiButton-startIcon': { mr: 0.25 } }}>
+                {barraFina.volverRotulo}
+              </Button>
+              <Typography variant="h6" component="h1" noWrap sx={{ fontWeight: 600, fontSize: 18, minWidth: 0 }}>{titulo}</Typography>
+              {/* Lo dice un lector de pantalla al cambiar; a la vista basta el punto y dos palabras. */}
+              <Box aria-live="polite" sx={{
+                display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0, height: 26, px: 1.25, borderRadius: 13,
+                fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap',
+                color: sucio || guardando ? 'primary.main' : 'text.secondary',
+                backgroundColor: sucio || guardando ? 'action.selected' : 'transparent',
+              }}>
+                {(sucio || guardando) && <Box aria-hidden sx={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: 'currentColor' }} />}
+                <Box component="span" aria-hidden sx={{ display: { xs: 'none', sm: 'inline' } }}>{guardando ? 'Guardando…' : sucio ? 'Sin guardar' : 'Guardado'}</Box>
+                <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{estado}</Box>
+              </Box>
+            </Stack>
+            <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end', ml: 'auto' }}>
+              {extra}
+              <Divider orientation="vertical" flexItem sx={{ mx: 0.75, my: 1 }} />
+              <Button aria-label="Descartar cambios" disabled={!sucio || guardando} onClick={() => setConfirmandoDescarte(true)} sx={{ color: 'text.secondary' }}>Descartar</Button>
+              <Button variant="contained" disabled={!sucio || guardando} onClick={() => setConfirmandoGuardado(true)}>Guardar</Button>
+            </Stack>
+          </Box>
+          {children}
+        </>
+      ) : (
+      <>
       {/* Título, subtítulo y panel van juntos en una columna centrada: en un
           monitor ancho quedan márgenes iguales a los dos lados en vez de todo
           el aire a la derecha, y en un portátil la columna ocupa casi todo.
@@ -98,7 +167,7 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
           >
             {extra}
             <Typography variant="body2" aria-live="polite" sx={{ flex: '1 1 auto', fontWeight: sucio ? 600 : 400, color: sucio ? 'text.primary' : 'text.secondary' }}>
-              {guardando ? 'Guardando…' : sucio ? 'Hay cambios sin guardar' : 'Sin cambios pendientes'}
+              {estado}
             </Typography>
             <Stack
               direction="row"
@@ -111,6 +180,8 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
           </Paper>
         )}
       </Box>
+      </>
+      )}
 
       <DialogoConfirmacion
         abierto={confirmandoGuardado}

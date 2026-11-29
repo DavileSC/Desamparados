@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, CircularProgress, Dialog, IconButton, Paper, Slider, Snackbar, Stack, Tooltip, Typography, useMediaQuery,
+  Alert, Box, Button, CircularProgress, Dialog, Divider, IconButton, Paper, Slider, Snackbar, Stack, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
@@ -21,6 +21,7 @@ import ListaDeBloques, { type AccionDeBloque } from './constructor/ListaDeBloque
 import GaleriaDeBloques, { type Hueco } from './constructor/GaleriaDeBloques'
 import { fotosDeLaPagina } from './constructor/ejemplos'
 import VistaEnVivo from './constructor/VistaEnVivo'
+import { esMensaje, rutaDeLaVentanaDeVistaPrevia, type Mensaje } from './constructor/mensajes'
 import { DialogoCopiarBloque, DialogoGuardarSeccion, HistorialDeVersiones } from './constructor/Dialogos'
 import { useDeshacer } from './constructor/useDeshacer'
 import { conClave, sinClave, type Fila } from './bloques/filas'
@@ -97,9 +98,11 @@ const huecoDe = (filas: Fila[], posicion: number): Hueco => ({ antes: nombreDe(f
 /**
  * El constructor de una página de la web pública.
  *
- * A la izquierda, la cabecera y los bloques, que se abren de uno en uno con su
- * contenido y su presentación; a la derecha, la página en vivo al ancho de un
- * móvil, una tableta o un escritorio, donde pulsar un bloque lo abre aquí.
+ * La cabecera y los bloques, a todo el ancho, que se abren de uno en uno con
+ * su contenido y su presentación. La página en vivo va en una ventana aparte
+ * («Vista previa»), a su tamaño de verdad y al ancho de un móvil, una tableta o
+ * un escritorio; pulsar un bloque allí lo abre aquí. En el móvil, donde una
+ * ventana aparte es otra pestaña, la vista se abre a pantalla completa encima.
  *
  * Todo cambio se puede deshacer (Ctrl+Z) y rehacer (Ctrl+Mayús+Z), también
  * quitar un bloque o cargar una versión del historial: por eso ninguna de esas
@@ -112,11 +115,12 @@ export default function PaginaAdminPage() {
   const ruta = ficha?.ruta ?? '/'
   const queryClient = useQueryClient()
   const tema = useTheme()
-  const conVistaAlLado = useMediaQuery(tema.breakpoints.up('lg'))
+  const enVentanaAparte = useMediaQuery(tema.breakpoints.up('md'))
   const { estado, fijar, deshacer, rehacer, reiniciar, puedeDeshacer, puedeRehacer } = useDeshacer<Estado>({ cabecera: null, filas: [] })
   const { cabecera, filas } = estado
   // Las fotos de esta página, para que la vista previa de «Añadir bloque» enseñe las suyas.
   const fotosDeEjemplo = useMemo(() => fotosDeLaPagina({ cabecera, bloques: filas.map((f) => f.bloque) }), [cabecera, filas])
+  const documento = useMemo<PaginaDeBloques | null>(() => (cabecera ? { cabecera, bloques: sinClave(filas) } : null), [cabecera, filas])
   const [inicial, setInicial] = useState<PaginaDeBloques | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -129,6 +133,7 @@ export default function PaginaAdminPage() {
   const [historial, setHistorial] = useState(false)
   const [vistaEnPantalla, setVistaEnPantalla] = useState(false)
   const [quitado, setQuitado] = useState(false)
+  const ventana = useRef<Window | null>(null)
   // Desde qué versión se edita: al guardar, la API no pisa lo que otro haya
   // guardado mientras tanto (otro editor, o el cambio de recorrido desde la
   // calle). `undefined` si no se pudo saber: entonces se guarda como antes.
@@ -207,6 +212,42 @@ export default function PaginaAdminPage() {
     requestAnimationFrame(() => document.querySelector(`[data-fila-bloque="${indice}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
   }, [filas])
 
+  const indiceAbierto = filas.findIndex((f) => f.clave === abierta)
+  const seleccionado = indiceAbierto === -1 ? null : indiceAbierto
+
+  /** Manda a la ventana de vista previa lo que se está escribiendo, si está abierta. */
+  const enviarALaVentana = useCallback(() => {
+    const destino = ventana.current
+    if (!destino || destino.closed || !documento) return
+    const mensaje: Mensaje = { tipo: 'desamparados:borrador', documento, seleccionado }
+    destino.postMessage(mensaje, window.location.origin)
+  }, [documento, seleccionado])
+
+  useEffect(() => { enviarALaVentana() }, [enviarALaVentana])
+
+  // Lo que dice la ventana: que está lista (también tras recargarla) o que se ha pulsado un bloque.
+  useEffect(() => {
+    const oir = (evento: MessageEvent) => {
+      if (evento.origin !== window.location.origin || !ventana.current || evento.source !== ventana.current || !esMensaje(evento.data)) return
+      if (evento.data.tipo === 'desamparados:lista') enviarALaVentana()
+      if (evento.data.tipo === 'desamparados:pulsado') alPulsarEnLaVista(evento.data.indice)
+    }
+    window.addEventListener('message', oir)
+    return () => window.removeEventListener('message', oir)
+  }, [enviarALaVentana, alPulsarEnLaVista])
+
+  // Al salir del constructor, la ventana se queda sin quien le hable: se cierra con él.
+  useEffect(() => () => { ventana.current?.close() }, [slug])
+
+  const abrirVistaPrevia = () => {
+    if (!enVentanaAparte) { setVistaEnPantalla(true); return }
+    // Con nombre por página: pulsar otra vez trae la misma ventana en vez de abrir otra.
+    const nueva = window.open(rutaDeLaVentanaDeVistaPrevia(slug), `vista-previa-${slug}`)
+    if (!nueva) { setAviso('El navegador no ha dejado abrir la ventana de vista previa. Permite las ventanas emergentes de esta web.'); return }
+    ventana.current = nueva
+    nueva.focus()
+  }
+
   /** `encima`: guardar aunque otro haya guardado mientras tanto (lo elige quien edita tras el aviso). */
   const guardar = async (encima = false) => {
     if (!cabecera) return
@@ -272,33 +313,11 @@ export default function PaginaAdminPage() {
   }
 
   if (error && !cabecera) return <Alert severity="error">{error}</Alert>
-  if (!cabecera) return <CircularProgress aria-label="Cargando la página" />
-
-  const documento: PaginaDeBloques = { cabecera, bloques: sinClave(filas) }
-  const indiceAbierto = filas.findIndex((f) => f.clave === abierta)
-  const seleccionado = indiceAbierto === -1 ? null : indiceAbierto
-  const vista = (alto: string) => (
-    <VistaEnVivo slug={slug} documento={documento} seleccionado={seleccionado} onSeleccionar={alPulsarEnLaVista} alto={alto} />
-  )
+  if (!cabecera || !documento) return <CircularProgress aria-label="Cargando la página" />
 
   return (
     <>
       <Helmet><title>{`${cabecera.titulo} | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
-      {error && (
-        <Alert
-          severity="error"
-          sx={{ mb: 3 }}
-          onClose={conflicto ? undefined : () => setError(null)}
-          action={conflicto ? (
-            <Stack direction="row" spacing={1}>
-              <Button color="inherit" size="small" onClick={recargar}>Recargar</Button>
-              <Button color="inherit" size="small" onClick={() => void guardar(true)}>Guardar encima</Button>
-            </Stack>
-          ) : undefined}
-        >
-          {error}
-        </Alert>
-      )}
       <PantallaEdicion
         titulo={cabecera.titulo || 'Página'}
         nombre={ficha ? `Página «${ficha.nombre}»` : 'Página de la web pública'}
@@ -307,92 +326,99 @@ export default function PaginaAdminPage() {
         volverA="/cms/paginas"
         onGuardar={() => guardar()}
         onDescartar={descartar}
-        anchoCompleto
+        barraFina={{ volverRotulo: 'Páginas' }}
         extra={(
-          <Stack direction="row" spacing={0.5}>
+          <>
             <Tooltip title="Deshacer (Ctrl+Z)"><span>
               <IconButton aria-label="Deshacer" disabled={!puedeDeshacer} onClick={deshacer}><UndoIcon /></IconButton>
             </span></Tooltip>
             <Tooltip title="Rehacer (Ctrl+Mayús+Z)"><span>
               <IconButton aria-label="Rehacer" disabled={!puedeRehacer} onClick={rehacer}><RedoIcon /></IconButton>
             </span></Tooltip>
-          </Stack>
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.75, my: 1 }} />
+            <Button startIcon={<HistoryIcon />} onClick={() => setHistorial(true)}>Historial</Button>
+            {/* Lo publicado, no lo que se está escribiendo: por eso en otra pestaña y dicho así. */}
+            <Tooltip title="Abrir la publicada">
+              <IconButton component="a" href={ruta} target="_blank" rel="noopener noreferrer" aria-label="Abrir la publicada"><OpenInNewIcon /></IconButton>
+            </Tooltip>
+            <Button variant="outlined" startIcon={<VisibilityOutlinedIcon />} onClick={abrirVistaPrevia}>Vista previa</Button>
+          </>
         )}
       >
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mb: 3 }}>
-          {!conVistaAlLado && (
-            <Button variant="outlined" startIcon={<VisibilityOutlinedIcon />} onClick={() => setVistaEnPantalla(true)}>Vista en vivo</Button>
-          )}
-          <Button startIcon={<HistoryIcon />} onClick={() => setHistorial(true)}>Historial</Button>
-          {/* Lo publicado, no lo que se está escribiendo: por eso en otra pestaña y dicho así. */}
-          <Button component="a" href={ruta} target="_blank" rel="noopener noreferrer" startIcon={<OpenInNewIcon />}>Abrir la publicada</Button>
-        </Stack>
-
-        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: conVistaAlLado ? 'minmax(420px, 5fr) minmax(0, 7fr)' : '1fr', alignItems: 'start' }}>
-          <Stack spacing={2} sx={{ minWidth: 0 }}>
-            {/* La cabecera va aparte y sin botón de quitar: está siempre. */}
-            <Paper variant="outlined" sx={{ p: { xs: 1, sm: 2 } }}>
-              <SeccionPlegable titulo="Cabecera de la página" abiertaPorDefecto>
-                <CampoTexto etiqueta="Título" valor={cabecera.titulo}
-                  onCambio={(titulo) => cambiarCabecera({ titulo }, 'titulo')}
-                  ayuda="Encabezado grande de la página, arriba del todo." maxLength={topes.titulo} />
-                <CampoTexto etiqueta="Subtítulo" valor={cabecera.subtitulo}
-                  onCambio={(subtitulo) => cambiarCabecera({ subtitulo }, 'subtitulo')}
-                  ayuda="Frase bajo el título." maxLength={topes.descripcion} />
-                <CampoImagen valor={cabecera.foto} onCambio={(foto) => cambiarCabecera({ foto }, 'foto')}
-                  etiqueta="Foto de cabecera"
-                  ayuda="JPG, PNG o WebP de hasta 5 MB, apaisada y de al menos 1600 px de ancho. Ocupa todo el ancho arriba de la página, con el título encima de su parte de abajo. Sin foto, la banda queda en granate oscuro." apaisada />
-                {cabecera.foto !== '' && (
-                  <Box sx={{ px: 1 }}>
-                    <Typography id="encuadre-cabecera" variant="body2" gutterBottom>Encuadre</Typography>
-                    {/* Sangrado: los rótulos de los extremos van centrados en ellos y se salían de la tarjeta. */}
-                    <Box sx={{ px: 3 }}>
-                      <Slider
-                        aria-labelledby="encuadre-cabecera"
-                        value={cabecera.encuadre ?? ENCUADRE_POR_DEFECTO}
-                        onChange={(_, valor) => cambiarCabecera({ encuadre: valor as number }, 'encuadre')}
-                        min={0} max={100} step={5}
-                        marks={[{ value: 0, label: 'Arriba' }, { value: 50, label: 'Centro' }, { value: 100, label: 'Abajo' }]}
-                        getAriaValueText={(v) => `${v} %`}
-                      />
-                    </Box>
-                    {/* En bloque: suelta, la ayuda tomaba el interlineado del texto grande de alrededor. */}
-                    <Typography variant="caption" component="p" color="text.secondary">
-                      La banda recorta la foto: apaisada en el ordenador y vertical en el móvil. Elige qué parte se queda a la vista; en la vista en vivo se ve al momento.
-                    </Typography>
+        {error && (
+          <Alert
+            severity="error"
+            sx={{ mb: 3 }}
+            onClose={conflicto ? undefined : () => setError(null)}
+            action={conflicto ? (
+              <Stack direction="row" spacing={1}>
+                <Button color="inherit" size="small" onClick={recargar}>Recargar</Button>
+                <Button color="inherit" size="small" onClick={() => void guardar(true)}>Guardar encima</Button>
+              </Stack>
+            ) : undefined}
+          >
+            {error}
+          </Alert>
+        )}
+        <Stack spacing={2} sx={{ minWidth: 0 }}>
+          {/* La cabecera va aparte y sin botón de quitar: está siempre. */}
+          <Paper variant="outlined" sx={{ p: { xs: 1, sm: 2 } }}>
+            <SeccionPlegable titulo="Cabecera de la página" abiertaPorDefecto>
+              <CampoTexto etiqueta="Título" valor={cabecera.titulo}
+                onCambio={(titulo) => cambiarCabecera({ titulo }, 'titulo')}
+                ayuda="Encabezado grande de la página, arriba del todo." maxLength={topes.titulo} />
+              <CampoTexto etiqueta="Subtítulo" valor={cabecera.subtitulo}
+                onCambio={(subtitulo) => cambiarCabecera({ subtitulo }, 'subtitulo')}
+                ayuda="Frase bajo el título." maxLength={topes.descripcion} />
+              <CampoImagen valor={cabecera.foto} onCambio={(foto) => cambiarCabecera({ foto }, 'foto')}
+                etiqueta="Foto de cabecera"
+                ayuda="JPG, PNG o WebP de hasta 5 MB, apaisada y de al menos 1600 px de ancho. Ocupa todo el ancho arriba de la página, con el título encima de su parte de abajo. Sin foto, la banda queda en granate oscuro." apaisada />
+              {cabecera.foto !== '' && (
+                <Box sx={{ px: 1 }}>
+                  <Typography id="encuadre-cabecera" variant="body2" gutterBottom>Encuadre</Typography>
+                  {/* Sangrado: los rótulos de los extremos van centrados en ellos y se salían de la tarjeta. */}
+                  <Box sx={{ px: 3 }}>
+                    <Slider
+                      aria-labelledby="encuadre-cabecera"
+                      value={cabecera.encuadre ?? ENCUADRE_POR_DEFECTO}
+                      onChange={(_, valor) => cambiarCabecera({ encuadre: valor as number }, 'encuadre')}
+                      min={0} max={100} step={5}
+                      marks={[{ value: 0, label: 'Arriba' }, { value: 50, label: 'Centro' }, { value: 100, label: 'Abajo' }]}
+                      getAriaValueText={(v) => `${v} %`}
+                    />
                   </Box>
-                )}
-                <CampoTexto etiqueta="Descripción de la foto" valor={cabecera.fotoAlt}
-                  onCambio={(fotoAlt) => cambiarCabecera({ fotoAlt }, 'fotoAlt')}
-                  ayuda="Qué se ve en la foto, para quien no la ve: la leen los lectores de pantalla. Sin ella, la foto se trata como adorno." maxLength={topes.descripcion} />
-                {slug === 'historia' && (
-                  <Typography variant="body2" color="text.secondary">
-                    En Historia, los bloques de cronología van en una franja oscura y el primero forma el
-                    índice de momentos, a la derecha del título; un bloque de llamada es el cierre: su texto
-                    es la línea pequeña, su título la frase grande y su botón el enlace con flecha.
+                  {/* En bloque: suelta, la ayuda tomaba el interlineado del texto grande de alrededor. */}
+                  <Typography variant="caption" component="p" color="text.secondary">
+                    La banda recorta la foto: apaisada en el ordenador y vertical en el móvil. Elige qué parte se queda a la vista; en la vista en vivo se ve al momento.
                   </Typography>
-                )}
-              </SeccionPlegable>
-            </Paper>
+                </Box>
+              )}
+              <CampoTexto etiqueta="Descripción de la foto" valor={cabecera.fotoAlt}
+                onCambio={(fotoAlt) => cambiarCabecera({ fotoAlt }, 'fotoAlt')}
+                ayuda="Qué se ve en la foto, para quien no la ve: la leen los lectores de pantalla. Sin ella, la foto se trata como adorno." maxLength={topes.descripcion} />
+              {slug === 'historia' && (
+                <Typography variant="body2" color="text.secondary">
+                  En Historia, los bloques de cronología van en una franja oscura y el primero forma el
+                  índice de momentos, a la derecha del título; un bloque de llamada es el cierre: su texto
+                  es la línea pequeña, su título la frase grande y su botón el enlace con flecha.
+                </Typography>
+              )}
+            </SeccionPlegable>
+          </Paper>
 
-            <Typography variant="h6" component="h2">Bloques ({filas.length})</Typography>
-            <ListaDeBloques
-              filas={filas}
-              abierta={abierta}
-              onAbrir={setAbierta}
-              onCambiarBloque={cambiarBloque}
-              onReordenar={(nuevas) => fijar((e) => ({ ...e, filas: nuevas }))}
-              onInsertar={setInsertarEn}
-              onAccion={alAccion}
-              clavesInvalidas={clavesInvalidas}
-              ruta={ruta}
-            />
-          </Stack>
-
-          {conVistaAlLado && (
-            <Box sx={{ position: 'sticky', top: 16, minWidth: 0 }}>{vista('calc(100vh - 150px)')}</Box>
-          )}
-        </Box>
+          <Typography variant="h6" component="h2">Bloques ({filas.length})</Typography>
+          <ListaDeBloques
+            filas={filas}
+            abierta={abierta}
+            onAbrir={setAbierta}
+            onCambiarBloque={cambiarBloque}
+            onReordenar={(nuevas) => fijar((e) => ({ ...e, filas: nuevas }))}
+            onInsertar={setInsertarEn}
+            onAccion={alAccion}
+            clavesInvalidas={clavesInvalidas}
+            ruta={ruta}
+          />
+        </Stack>
       </PantallaEdicion>
 
       <GaleriaDeBloques
@@ -416,12 +442,12 @@ export default function PaginaAdminPage() {
           setAviso(`Cargada la versión del ${new Date(version.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Revísala y guarda para publicarla, o deshaz.`)
         }}
       />
-      <Dialog open={vistaEnPantalla && !conVistaAlLado} onClose={() => setVistaEnPantalla(false)} fullScreen aria-label="Vista en vivo">
+      <Dialog open={vistaEnPantalla && !enVentanaAparte} onClose={() => setVistaEnPantalla(false)} fullScreen aria-label="Vista en vivo">
         <Box sx={{ p: 2 }}>
           <Stack direction="row" sx={{ justifyContent: 'flex-end', mb: 1 }}>
             <IconButton aria-label="Cerrar la vista en vivo" onClick={() => setVistaEnPantalla(false)}><CloseIcon /></IconButton>
           </Stack>
-          {vista('calc(100vh - 150px)')}
+          <VistaEnVivo slug={slug} documento={documento} seleccionado={seleccionado} onSeleccionar={alPulsarEnLaVista} alto="calc(100vh - 150px)" />
         </Box>
       </Dialog>
 
