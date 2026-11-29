@@ -20,20 +20,20 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
 
 ## 0. El editor (lo que pediste)
 
-- [ ] **D** Vista previa bajo demanda. Ahora la vista en vivo ocupa 7/12 de la
+- [x] **D** Vista previa bajo demanda. Ahora la vista en vivo ocupa 7/12 de la
   pantalla siempre y deja el editor en una columna de ~480 px; la página de
   escritorio se encoge a un tercio y no se lee (visto). Propuesta: el editor a
   todo el ancho y un botón «Vista previa» que abra la página en una pestaña o
   ventana aparte (la ruta `/cms/vista-previa/:slug` ya existe y recibe el
   borrador por `postMessage`). El «pulsar un bloque para abrirlo» puede seguir
   funcionando con esa ventana abierta.
-- [ ] **D** La barra de guardar es demasiado grande: `Paper` con elevación 8,
+- [x] **D** La barra de guardar es demasiado grande: `Paper` con elevación 8,
   borde, 1,5 de relleno, separada 20 px del borde y con el texto «Sin cambios
   pendientes» ocupando todo el ancho (visto). Tapa la última línea del
   formulario al bajar. Propuesta: una tira fina pegada abajo, con el estado en
   pequeño y Guardar / Descartar a la derecha; o meter Guardar arriba, junto a
   Historial.
-- [ ] **D** Arriba se pierden ~200 px: el título grande de la página (h1),
+- [x] **D** Arriba se pierden ~200 px: el título grande de la página (h1),
   «Página «Parroquia»», el `Paper` con relleno de 4 y la fila de Historial /
   Abrir la publicada (visto). Con el editor a todo el ancho, todo eso cabe en
   una sola fila.
@@ -43,6 +43,8 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
   no lo tienen (cronología, líneas de datos, itinerario, carrusel). Con el
   editor a todo el ancho se arregla casi solo; si no, hay que medir la columna
   (consulta de contenedor), no la ventana.
+  *(30-11: el editor ya va a todo el ancho, en ea409a5f; falta mirar en el
+  navegador si esos cuatro formularios se ven bien así.)*
 - [ ] **D** Un bloque recién añadido y vacío no se ve en la vista en vivo: queda
   una raya amarilla (vídeo, descargas, relación) o un hueco negro del alto de
   la pantalla (foto fija, carrusel) (visto). En el CMS debería pintar un
