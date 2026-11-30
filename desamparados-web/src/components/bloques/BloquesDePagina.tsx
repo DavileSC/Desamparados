@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useContext, useEffect, useId, useState } from 'react'
+import { Fragment, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Box, Collapse, Typography } from '@mui/material'
 import { bajoElVelo, desktopMq } from '../barra/estilos'
 import TituloDeSeccion from '../TituloDeSeccion'
@@ -9,7 +9,8 @@ import { DentroDePliegueContext, PliegueContext } from './pliegue'
 import MarcoEditable from './MarcoEditable'
 import { useModoEdicion } from './modoEdicion'
 import { moduloDeBloque } from './modulos'
-import { anchoMaximo, libreDe, siDe, valorDe, visibilidadDe } from './presentacion'
+import { libreDe, siDe, valorDe, visibilidadDe } from './presentacion'
+import { sangriaDelContenido } from './sangria'
 import { GOLD } from '../../features/inicio/estilos'
 import { useModulos } from '../../hooks/useModulos'
 import { nombreDeModulo, type Modulo } from '../../domain/modulos'
@@ -160,6 +161,7 @@ function BloqueDePagina({ bloque, indice = 0, primero = true, pegado = false }: 
   const ancla = libreDe(bloque, 'ancla')
   const espacio = ESPACIO[valorDe(bloque, 'espacio') as keyof typeof ESPACIO] ?? ESPACIO.normal
   const centrado = valorDe(bloque, 'alineacionTitulo') === 'centro'
+  const conTitulo = bloque.titulo !== '' && !pintaSuTitulo(bloque)
 
   return (
     <Box id={ancla || undefined} sx={{ mt: primero || pegado ? 0 : espacio, scrollMarginTop: 96, [desktopMq]: { scrollMarginTop: bajoElVelo(16) } }}>
@@ -172,12 +174,12 @@ function BloqueDePagina({ bloque, indice = 0, primero = true, pegado = false }: 
           </Box>
         )}
         <BandaDeFondo fondo={fondo} foto={libreDe(bloque, 'fondoFoto')}>
-          {bloque.titulo && !pintaSuTitulo(bloque) && (dentroDePliegue
+          <AlineadoConElContenido activo={conTitulo && (dentroDePliegue || !centrado)} bloque={bloque} titulo={(sangria) => conTitulo && (dentroDePliegue
             // Dentro de una parte plegada el título de la sección es el del
             // pliegue: el de cada bloque baja a subtítulo, en versalitas, a la
-            // izquierda de la columna del bloque (la estrecha, si lo es).
-            ? <Typography component="h3" sx={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'text.secondary', mb: 2, maxWidth: anchoMaximo(bloque, 'none'), mx: 'auto' }}>{bloque.titulo}</Typography>
-            : <TituloDeSeccion title={bloque.titulo} centered={centrado} />)}
+            // izquierda de la columna del bloque.
+            ? <Typography component="h3" sx={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'text.secondary', mb: 2, mx: `${sangria}px` }}>{bloque.titulo}</Typography>
+            : <Box sx={{ mx: `${sangria}px` }}><TituloDeSeccion title={bloque.titulo} centered={centrado} /></Box>)}>
           {/*
             El aviso da por hecho que un componente resuelto durante el render se
             acaba de crear ahí, y entonces perdería su estado en cada vuelta. Aquí
@@ -194,10 +196,47 @@ function BloqueDePagina({ bloque, indice = 0, primero = true, pegado = false }: 
             {/* eslint-disable-next-line react/static-components */}
             <Componente bloque={bloque as never} />
           </Suspense>
+          </AlineadoConElContenido>
         </BandaDeFondo>
       </MarcoEditable>
     </Box>
   )
+}
+
+/**
+ * El título de un bloque, con la misma sangría que su contenido.
+ *
+ * Cada bloque centra su contenido con un ancho propio que depende de su tipo,
+ * su estilo y su opción de ancho (850 px unas preguntas, 1100 unas tarjetas…):
+ * un título a la izquierda se pegaba al borde de la página mientras el
+ * contenido empezaba más adentro. En vez de repetir aquí esos anchos, se mide
+ * dónde empieza de verdad el contenido y el título deja ese margen a los dos
+ * lados, así que su filete abarca lo mismo que el bloque.
+ *
+ * Centrado no hace falta medir: el título ya cae sobre el centro del bloque.
+ */
+function AlineadoConElContenido({ activo, bloque, titulo, children }: {
+  activo: boolean
+  bloque: Bloque
+  titulo: (sangria: number) => ReactNode
+  children: ReactNode
+}) {
+  const caja = useRef<HTMLDivElement>(null)
+  const [sangria, setSangria] = useState(0)
+  // El observador mide nada más empezar, antes de pintar, y después al cambiar
+  // el ancho de la ventana o llegar un bloque perezoso. Se rehace con cada
+  // cambio del bloque: en el constructor, otro estilo u otro ancho mueven la
+  // columna sin cambiar el tamaño de la caja.
+  useLayoutEffect(() => {
+    const el = caja.current
+    if (!activo || !el) return
+    const observador = new ResizeObserver(() => setSangria(sangriaDelContenido(el)))
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [activo, bloque])
+
+  if (!activo) return <>{titulo(0)}{children}</>
+  return <>{titulo(sangria)}<Box ref={caja}>{children}</Box></>
 }
 
 /** Lo que se ve en el constructor en el lugar de un bloque de un módulo apagado: por qué no sale en la web. */

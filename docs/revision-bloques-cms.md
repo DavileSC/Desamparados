@@ -52,11 +52,16 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
 - [ ] **D** El marco amarillo del bloque elegido no abarca los bloques que
   salen a sangre (detalle a detalle, foto con texto fundida): la foto se sale
   del recuadro (visto).
-- [ ] **D** Con «Título: izquierda», el título se pega al borde de la página
+- [x] **D** Con «Título: izquierda», el título se pega al borde de la página
   mientras el contenido del bloque va centrado y más estrecho: título y
   contenido no se alinean (visto en Preguntas y Tarjetas de Evangelización y en
   el Calendario de Vida). `BloquesDePagina` no le pone al título el mismo
   `anchoMaximo` que al bloque (sí lo hace dentro de un pliegue).
+  *(30-11: hecho. `AlineadoConElContenido` en `BloquesDePagina` mide dónde
+  empieza la columna del bloque (`sangria.ts`) y deja ese margen al título a
+  los dos lados, así su filete abarca lo mismo que el contenido; también el
+  subtítulo dentro de un pliegue, que solo acertaba con «Estrecho». Centrado
+  no cambia. Falta verlo en el navegador.)*
 - [x] **P** Fondo «Papel» en bloques con colores fijos oscuros: el tema pasa a
   claro dentro de la banda y el texto se vuelve oscuro sobre recuadros que
   siguen oscuros. El aviso solo existe para cronología y anillos

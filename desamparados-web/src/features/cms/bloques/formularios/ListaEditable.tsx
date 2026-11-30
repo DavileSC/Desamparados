@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, IconButton, Stack, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
+import { useAlDia } from '../../../../hooks/useAlDia'
 import { intercambiar, siguienteClave } from './comunes'
 
 /**
@@ -52,14 +53,11 @@ export default function ListaEditable<T>({ elementos, onCambio, nuevo, nombre, m
   // Los cambios de una fila se buscan por su clave en la lista de ESE momento:
   // una foto termina de subir segundos después, y para entonces la fila puede
   // haberse movido o quitado, y otras haber cambiado.
-  const alDia = useRef({ elementos, claves, onCambio })
-  useEffect(() => { alDia.current = { elementos, claves, onCambio } })
-  const cambiar = (clave: number | undefined, cambios: Partial<T>) => {
-    const actual = alDia.current
-    const indice = clave === undefined ? -1 : actual.claves.indexOf(clave)
+  const cambiar = useAlDia((clave: number | undefined, cambios: Partial<T>) => {
+    const indice = clave === undefined ? -1 : claves.indexOf(clave)
     if (indice < 0) return
-    actual.onCambio(actual.elementos.map((e, i) => (i === indice ? { ...e, ...cambios } : e)))
-  }
+    onCambio(elementos.map((e, i) => (i === indice ? { ...e, ...cambios } : e)))
+  })
   const mover = (indice: number, destino: number) => {
     setClaves((actuales) => intercambiar(actuales, indice, destino))
     onCambio(intercambiar(elementos, indice, destino))
