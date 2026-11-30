@@ -57,14 +57,19 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
   contenido no se alinean (visto en Preguntas y Tarjetas de Evangelización y en
   el Calendario de Vida). `BloquesDePagina` no le pone al título el mismo
   `anchoMaximo` que al bloque (sí lo hace dentro de un pliegue).
-- [ ] **P** Fondo «Papel» en bloques con colores fijos oscuros: el tema pasa a
+- [x] **P** Fondo «Papel» en bloques con colores fijos oscuros: el tema pasa a
   claro dentro de la banda y el texto se vuelve oscuro sobre recuadros que
   siguen oscuros. El aviso solo existe para cronología y anillos
   (`SOLO_FONDO_OSCURO`). Afecta también a conversación (visto: las respuestas
   desaparecen), tarjetas «redondeadas» y «contorno», puertas, donativo,
   carrusel, calendario de pared y foto fija. O se añaden al aviso, o se les
   quita el fondo Papel de la lista.
-- [ ] **P** Fotos que se suben mientras se escribe: `CampoImagen` llama a
+  *(30-11: el usuario eligió quitarlo. `admitePapel` en
+  `components/bloques/presentacion.ts`: esos bloques, y las tarjetas
+  «redondeadas» y «contorno», no ofrecen Papel, y uno que ya lo tuviera
+  guardado se pinta con el fondo de siempre sin tocar lo guardado. Fuera el
+  aviso de cronología y anillos.)*
+- [x] **P** Fotos que se suben mientras se escribe: `CampoImagen` llama a
   `onCambio` cuando termina la subida con la función de cuando se pulsó
   (`CampoImagen.tsx:81`). En los bloques que guardan una lista (tarjetas,
   cronología, foto fija, carrusel, detalles, calendario, descargas…) esa
@@ -72,14 +77,21 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
   otra fila durante la subida se pierde. La galería ya lo resolvió con un ref
   (`alDia`); lo limpio es que `CampoImagen` (y `CampoPdf`) usen siempre el
   `onCambio` más reciente.
-- [ ] **P** Claves de fila después de deshacer: `ListaEditable` las rehace si la
+- [x] **P** Claves de fila después de deshacer: `ListaEditable` las rehace si la
   lista cambia de largo, pero galería, cronología, foto fija y carrusel llevan
   su propia copia del mismo código sin ese arreglo. Tras un Ctrl+Z que añade o
   quita una fila, las claves no casan y una subida en curso puede caer en otra
   fila.
-- [ ] **C** Galería, cronología, foto fija y carrusel repiten a mano lo que hace
+- [x] **C** Galería, cronología, foto fija y carrusel repiten a mano lo que hace
   `ListaEditable` (subir, bajar, quitar, claves, tope): ~60 líneas cada uno.
   Pasarlos a `ListaEditable` arregla de paso el punto anterior.
+  *(30-11: hecho. `CampoImagen`, `CampoPdf` y `CampoVideo` entregan al
+  `onCambio` más reciente (`hooks/useAlDia.ts`); `ListaEditable` busca la
+  fila por su clave en la lista del momento, así que una foto cae en su fila
+  aunque se haya movido y no resucita una quitada; lo añadido al final desde
+  fuera conserva las claves de las demás. Galería, cronología, foto fija y
+  carrusel usan ya `ListaEditable`. Pruebas en
+  `bloques/__tests__/ListaEditable.test.tsx`.)*
 - [ ] **D** La galería «Añadir un bloque»: las descripciones se cortan con «…»
   en la lista, y con un nombre largo («Foto fija y texto que pasa») el botón
   «Añadir» baja a otra línea y el panel necesita barra (visto).

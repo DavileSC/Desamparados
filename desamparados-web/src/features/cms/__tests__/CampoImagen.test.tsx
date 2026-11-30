@@ -20,6 +20,25 @@ describe('CampoImagen', () => {
     await vi.waitFor(() => expect(onCambio).toHaveBeenCalledWith('/storage/public/abc.jpg'))
   })
 
+  it('al terminar la subida entrega la ruta al onCambio más reciente, no al de cuando se eligió', async () => {
+    // Mientras sube se sigue escribiendo: el onCambio de entonces rehacía el
+    // bloque con los datos de antes y se perdía lo escrito.
+    let contestar = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolver) => {
+      contestar = () => resolver(respuesta({ data: { url: 'http://localhost:3001/storage/public/abc.jpg', filename: 'abc.jpg' } }, 201))
+    })))
+    const antiguo = vi.fn()
+    const reciente = vi.fn()
+    const { rerender } = renderWithProviders(<CampoImagen valor="" onCambio={antiguo} />)
+
+    await userEvent.upload(screen.getByLabelText(/subir foto/i), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }))
+    rerender(<CampoImagen valor="" onCambio={reciente} />)
+    contestar()
+
+    await vi.waitFor(() => expect(reciente).toHaveBeenCalledWith('/storage/public/abc.jpg'))
+    expect(antiguo).not.toHaveBeenCalled()
+  })
+
   it('enseña la foto actual y permite quitarla', async () => {
     const onCambio = vi.fn()
     renderWithProviders(<CampoImagen valor="/storage/public/actual.jpg" onCambio={onCambio} />)

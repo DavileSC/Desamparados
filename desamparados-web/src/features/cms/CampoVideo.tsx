@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/ma
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { subirImagenPublica, subirVideoPublico, type UsoDeVideo } from '../../lib/api/subida'
+import { useAlDia } from '../../hooks/useAlDia'
 import { leerVideo, problemaDelVideo, reglasDe, sacarFotograma } from './video/comprobarVideo'
 
 // El input queda oculto a la vista pero no a la accesibilidad: lo activa su etiqueta, que es el botón.
@@ -43,6 +44,7 @@ export default function CampoVideo({ valor, onCambio, uso, etiqueta = 'Vídeo', 
   const [estado, setEstado] = useState<'quieto' | 'comprobando' | 'subiendo'>('quieto')
   const [error, setError] = useState<string | null>(null)
   const idEtiqueta = useId()
+  const entregar = useAlDia(onCambio)
   const ocupado = estado !== 'quieto'
 
   const elegir = async (evento: ChangeEvent<HTMLInputElement>) => {
@@ -63,7 +65,7 @@ export default function CampoVideo({ valor, onCambio, uso, etiqueta = 'Vídeo', 
       // Si la foto no sale, el vídeo sube igual y la portada se pone a mano.
       const foto = conPortada ? await sacarFotograma(archivo) : null
       const portada = foto ? await subirImagenPublica(foto).catch(() => '') : ''
-      onCambio(ruta, portada || undefined)
+      entregar(ruta, portada || undefined)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'No se ha podido subir el vídeo.')
     } finally {

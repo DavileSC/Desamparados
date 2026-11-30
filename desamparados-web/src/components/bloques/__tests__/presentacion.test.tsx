@@ -49,6 +49,12 @@ describe('los ayudantes de la presentación', () => {
     expect(valorDe({ ...TEXTO, presentacion: { fondo: 'papel' } }, 'fondo')).toBe('papel')
   })
 
+  it('un bloque de colores oscuros fijos no se pinta sobre papel aunque lo tenga guardado', () => {
+    expect(valorDe({ tipo: 'conversacion', presentacion: { fondo: 'papel' } }, 'fondo')).toBe('ninguno')
+    expect(valorDe({ tipo: 'tarjetas', presentacion: { fondo: 'papel', estilo: 'contorno' } }, 'fondo')).toBe('ninguno')
+    expect(valorDe({ tipo: 'tarjetas', presentacion: { fondo: 'papel', estilo: 'cristal' } }, 'fondo')).toBe('papel')
+  })
+
   it('la visibilidad: oculto, antes de su día, pasado su día o visible (los dos días cuentan)', () => {
     expect(visibilidadDe({ presentacion: { oculto: true } }, '2026-10-10')).toBe('oculto')
     expect(visibilidadDe({ presentacion: { desde: '2026-10-11' } }, '2026-10-10')).toBe('antes')

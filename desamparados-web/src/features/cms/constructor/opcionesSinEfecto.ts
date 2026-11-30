@@ -39,6 +39,3 @@ export function opcionesSinEfecto(bloque: Bloque): Set<string> {
   if (bloque.tipo === 'foto' && valorDe(bloque, 'tamano') === 'completa') fuera.add('marco')
   return fuera
 }
-
-/** Los que están pensados para fondo oscuro: su texto claro no se lee sobre papel. */
-export const SOLO_FONDO_OSCURO = new Set(['cronologia', 'anillos'])

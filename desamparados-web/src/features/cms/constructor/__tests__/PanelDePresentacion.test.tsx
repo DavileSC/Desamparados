@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../../../test/test-utils'
 import PanelDePresentacion from '../PanelDePresentacion'
 import type { Bloque } from '../../../../lib/api/contenido'
@@ -57,8 +57,20 @@ describe('las opciones que no harían nada', () => {
     expect([...tamanos.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Pequeña', 'Mediana', 'Grande', 'De lado a lado'])
   })
 
-  it('avisa de que la cronología no se lee sobre papel', () => {
+  // Sus colores oscuros son fijos: sobre papel el texto se oscurecía y no se leía.
+  it('un bloque de colores oscuros fijos no ofrece el fondo Papel, y si lo tenía guardado no lo marca', () => {
     pintar({ tipo: 'cronologia', titulo: '', hitos: [], presentacion: { fondo: 'papel' } } as unknown as Bloque)
-    expect(screen.getByText(/pensado para fondo oscuro/i)).toBeInTheDocument()
+    const fondos = screen.getByRole('group', { name: 'Fondo' })
+    expect(within(fondos).queryByRole('button', { name: 'Papel' })).not.toBeInTheDocument()
+    expect(within(fondos).getByRole('button', { name: 'Ninguno' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('las tarjetas solo pierden el Papel en los estilos de recuadro oscuro', () => {
+    const tarjetas = (estilo: string) => ({ tipo: 'tarjetas', titulo: '', tarjetas: [], presentacion: { estilo } }) as unknown as Bloque
+    const { unmount } = pintar(tarjetas('redondeadas'))
+    expect(within(screen.getByRole('group', { name: 'Fondo' })).queryByRole('button', { name: 'Papel' })).not.toBeInTheDocument()
+    unmount()
+    pintar(tarjetas('cristal'))
+    expect(within(screen.getByRole('group', { name: 'Fondo' })).getByRole('button', { name: 'Papel' })).toBeInTheDocument()
   })
 })

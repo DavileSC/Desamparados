@@ -45,6 +45,21 @@ export function opcionesFijas(bloque: ConPresentacion): Record<string, string> {
   return {}
 }
 
+/**
+ * Los bloques con colores oscuros fijos (recuadros, tintas, textos en blanco):
+ * sobre la franja de papel el tema pasa a claro, su texto se oscurece y deja de
+ * leerse sobre unos recuadros que siguen oscuros.
+ */
+const SIN_PAPEL = new Set(['anillos', 'calendarioDePared', 'carrusel', 'conversacion', 'cronologia', 'donativo', 'fotoFija', 'puertas'])
+
+/**
+ * Si el bloque admite el fondo «Papel». Los que no, ni lo ofrecen en el CMS ni
+ * lo pintan: uno que ya lo tuviera guardado sale con el fondo de siempre, sin
+ * tocar lo guardado.
+ */
+export const admitePapel = (bloque: ConPresentacion): boolean =>
+  !SIN_PAPEL.has(bloque.tipo) && !(bloque.tipo === 'tarjetas' && ['redondeadas', 'contorno'].includes(valorDe(bloque, 'estilo')))
+
 /** El valor de una opción de lista, o el de siempre si el bloque no lo dice. */
 export function valorDe(bloque: ConPresentacion, clave: string): string {
   const fija = opcionesFijas(bloque)[clave]
@@ -52,6 +67,7 @@ export function valorDe(bloque: ConPresentacion, clave: string): string {
   const opcion = opcionDe(bloque.tipo, clave)
   const porDefecto = opcion && 'valores' in opcion ? opcion.valores[0] : ''
   const valor = bloque.presentacion?.[clave]
+  if (clave === 'fondo' && valor === 'papel' && !admitePapel(bloque)) return porDefecto
   return typeof valor === 'string' && opcion && 'valores' in opcion && opcion.valores.includes(valor) ? valor : porDefecto
 }
 

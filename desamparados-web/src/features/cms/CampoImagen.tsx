@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/ma
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { subirImagenPublica } from '../../lib/api/subida'
+import { useAlDia } from '../../hooks/useAlDia'
 
 // Los mismos límites que la subida del servidor (upload.middleware.ts): se avisa antes de enviar.
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp']
@@ -58,6 +59,7 @@ export default function CampoImagen({
   const [subiendo, setSubiendo] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const idEtiqueta = useId()
+  const entregar = useAlDia(onCambio)
   const miniatura = apilada
     ? vertical ? { width: 168, maxWidth: '100%', aspectRatio: '3 / 4', alignSelf: 'center' } : { width: '100%', aspectRatio: '4 / 3' }
     : apaisada ? { width: 224, aspectRatio: '16 / 9' } : { width: 160, aspectRatio: '4 / 3' }
@@ -78,7 +80,7 @@ export default function CampoImagen({
     }
     setSubiendo(true)
     try {
-      onCambio(await subirImagenPublica(archivo))
+      entregar(await subirImagenPublica(archivo))
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'No se ha podido subir la foto.')
     } finally {

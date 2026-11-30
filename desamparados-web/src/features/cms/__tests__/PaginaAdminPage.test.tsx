@@ -378,11 +378,11 @@ describe('PaginaAdminPage: los bloques de la segunda fase', () => {
     await user.click(screen.getByRole('button', { name: /añadir vídeo/i }))
 
     // La foto es el medio 1 y el vídeo el 2; al subir el vídeo, se cambian.
-    await user.click(screen.getByRole('button', { name: /subir el medio 2/i }))
+    await user.click(screen.getByRole('button', { name: /subir: medio 2/i }))
     expect(screen.getByRole('textbox', { name: /dirección del vídeo 1/i })).toBeInTheDocument()
 
     // Y se quita el vídeo, que ahora es el primero: queda solo la foto.
-    await user.click(screen.getByRole('button', { name: /quitar el medio 1/i }))
+    await user.click(screen.getByRole('button', { name: /quitar: medio 1/i }))
     expect(screen.queryByRole('textbox', { name: /dirección del vídeo/i })).not.toBeInTheDocument()
     expect(llamadas.some((l) => l.metodo === 'PUT')).toBe(false)
   })

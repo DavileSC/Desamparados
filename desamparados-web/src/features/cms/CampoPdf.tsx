@@ -4,6 +4,7 @@ import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined'
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { subirPdfPublico } from '../../lib/api/subida'
+import { useAlDia } from '../../hooks/useAlDia'
 import { PDF_DE_RELLENO } from './portadaPublicacion'
 
 // El mismo tope que la subida del servidor para los PDF (upload.middleware.ts):
@@ -50,6 +51,7 @@ export default function CampoPdf({
   // el del archivo que ha elegido el editor, mientras siga siendo el mismo.
   const [subido, setSubido] = useState<{ ruta: string; nombre: string } | null>(null)
   const idEtiqueta = useId()
+  const entregar = useAlDia(onCambio)
 
   const elegir = async (evento: ChangeEvent<HTMLInputElement>) => {
     const archivo = evento.target.files?.[0]
@@ -69,7 +71,7 @@ export default function CampoPdf({
     try {
       const ruta = await subirPdfPublico(archivo)
       setSubido({ ruta, nombre: archivo.name })
-      onCambio(ruta)
+      entregar(ruta)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'No se ha podido subir el PDF.')
     } finally {

@@ -1,9 +1,9 @@
 import { Box, FormControlLabel, InputAdornment, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import topes from '../../../../../shared/topes-contenido.json'
 import CampoImagen from '../CampoImagen'
-import { OPCIONES_COMUNES, libreDe, opcionesFijas, opcionesPropias, siDe, valorDe, type Opcion } from '../../../components/bloques/presentacion'
+import { OPCIONES_COMUNES, admitePapel, libreDe, opcionesFijas, opcionesPropias, siDe, valorDe, type Opcion } from '../../../components/bloques/presentacion'
 import { AYUDA_OPCION, ETIQUETA_OPCION, etiquetaDeValor, ordenDeValores } from './etiquetas'
-import { SOLO_FONDO_OSCURO, opcionesSinEfecto } from './opcionesSinEfecto'
+import { opcionesSinEfecto } from './opcionesSinEfecto'
 import { aAncla } from './utilidades'
 import type { Bloque, Presentacion } from '../../../lib/api/contenido'
 
@@ -42,6 +42,8 @@ export default function PanelDePresentacion({ bloque, ruta, onCambio }: {
       )
     }
     const actual = valorDe(bloque, clave)
+    // Un valor que el bloque no admite no se ofrece: ver `admitePapel`.
+    const valores = clave === 'fondo' && !admitePapel(bloque) ? opcion.valores.filter((v) => v !== 'papel') : opcion.valores
     return (
       <Box key={clave}>
         <Typography id={`opcion-${clave}`} variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>{ETIQUETA_OPCION[clave] ?? clave}</Typography>
@@ -50,7 +52,7 @@ export default function PanelDePresentacion({ bloque, ruta, onCambio }: {
           onChange={(_, valor: string | null) => { if (valor !== null) fijar(clave, valor, opcion.valores[0]) }}
           sx={{ flexWrap: 'wrap', gap: 0.5, '& .MuiToggleButton-root': { border: 1, borderColor: 'divider', borderRadius: '6px !important', px: 1.25, py: 0.5, textTransform: 'none' } }}
         >
-          {ordenDeValores(opcion.valores).map((valor) => <ToggleButton key={valor} value={valor}>{etiquetaDeValor(valor)}</ToggleButton>)}
+          {ordenDeValores(valores).map((valor) => <ToggleButton key={valor} value={valor}>{etiquetaDeValor(valor)}</ToggleButton>)}
         </ToggleButtonGroup>
         {AYUDA_OPCION[clave] && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{AYUDA_OPCION[clave]}</Typography>}
       </Box>
@@ -85,11 +87,6 @@ export default function PanelDePresentacion({ bloque, ruta, onCambio }: {
 
       <Seccion titulo="Franja y aire">
         {comunes.map(([clave, opcion]) => control(clave, opcion))}
-        {valorDe(bloque, 'fondo') === 'papel' && SOLO_FONDO_OSCURO.has(bloque.tipo) && (
-          <Typography variant="body2" color="warning.main">
-            Este bloque está pensado para fondo oscuro: sobre papel su texto claro apenas se lee. Mejor «Oscuro» o «Ninguno».
-          </Typography>
-        )}
         {valorDe(bloque, 'fondo') === 'foto' && (
           <CampoImagen valor={libreDe(bloque, 'fondoFoto')} onCambio={(ruta) => libre('fondoFoto', ruta)} etiqueta="Foto del fondo" apaisada
             ayuda="JPG, PNG o WebP grande y apaisado, de hasta 5 MB. Se ve muy velada, detrás del bloque." />
