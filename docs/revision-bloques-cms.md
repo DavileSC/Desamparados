@@ -37,14 +37,15 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
   «Página «Parroquia»», el `Paper` con relleno de 4 y la fila de Historial /
   Abrir la publicada (visto). Con el editor a todo el ancho, todo eso cabe en
   una sola fila.
-- [ ] **D** La causa de muchos fallos de abajo: los formularios usan los
+- [x] **D** La causa de muchos fallos de abajo: los formularios usan los
   puntos de corte de la **ventana** (`md`, `sm`) para poner campos en fila, pero
   viven en una columna estrecha. En la ventana ancha creen que tienen sitio y
   no lo tienen (cronología, líneas de datos, itinerario, carrusel). Con el
   editor a todo el ancho se arregla casi solo; si no, hay que medir la columna
   (consulta de contenedor), no la ventana.
-  *(30-11: el editor ya va a todo el ancho, en ea409a5f; falta mirar en el
-  navegador si esos cuatro formularios se ven bien así.)*
+  *(30-11: el editor ya va a todo el ancho, en ea409a5f. Visto en el
+  navegador el 30-11 a 1568 px: cronología, datos, itinerario y carrusel se
+  ven bien; no hace falta medir la columna.)*
 - [ ] **D** Un bloque recién añadido y vacío no se ve en la vista en vivo: queda
   una raya amarilla (vídeo, descargas, relación) o un hueco negro del alto de
   la pantalla (foto fija, carrusel) (visto). En el CMS debería pintar un
@@ -61,7 +62,8 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
   empieza la columna del bloque (`sangria.ts`) y deja ese margen al título a
   los dos lados, así su filete abarca lo mismo que el contenido; también el
   subtítulo dentro de un pliegue, que solo acertaba con «Estrecho». Centrado
-  no cambia. Falta verlo en el navegador.)*
+  no cambia. Visto el 30-11 en los cinco que lo usan en la base local
+  (Evangelización ×2, Vida, Grupo Joven, Sagrada Titular), también a 390 px.)*
 - [x] **P** Fondo «Papel» en bloques con colores fijos oscuros: el tema pasa a
   claro dentro de la banda y el texto se vuelve oscuro sobre recuadros que
   siguen oscuros. El aviso solo existe para cronología y anillos
@@ -73,7 +75,7 @@ desordenado) · **L** legibilidad (no se lee o no se entiende) · **D** diseño.
   `components/bloques/presentacion.ts`: esos bloques, y las tarjetas
   «redondeadas» y «contorno», no ofrecen Papel, y uno que ya lo tuviera
   guardado se pinta con el fondo de siempre sin tocar lo guardado. Fuera el
-  aviso de cronología y anillos.)*
+  aviso de cronología y anillos. Visto en el navegador el 30-11.)*
 - [x] **P** Fotos que se suben mientras se escribe: `CampoImagen` llama a
   `onCambio` cuando termina la subida con la función de cuando se pulsó
   (`CampoImagen.tsx:81`). En los bloques que guardan una lista (tarjetas,
