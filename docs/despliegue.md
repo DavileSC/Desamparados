@@ -403,25 +403,43 @@ cuenta de Instagram del Grupo con su foto y un pie que se revisa antes. X va
 aparte, en el apartado siguiente.
 
 No hay variables de entorno: el token se pega en el CMS y va cifrado en la
-base (tabla `CuentaInstagram`) con `TOTP_ENC_KEY`. Dura 60 días y la API lo
-renueva sola cada semana; si no puede, el panel lo dice.
+base (tabla `CuentaInstagram`) con `TOTP_ENC_KEY`.
+
+Desde finales de 2026 Meta ya no da el token `IG…` del «inicio de sesión de
+Instagram» (duraba 60 días y la API lo renovaba cada semana; si alguien pega
+uno, sigue funcionando así). Ahora da un token `EA…` de **usuario del
+sistema**, que **no caduca**, y con él la API publica por `graph.facebook.com`.
+Ese token no dice de qué cuenta es, así que en el CMS se pega también el
+número de la cuenta de Instagram. Lo que se aprendió montándolo (01-12-2026):
 
 1. La cuenta de Instagram, **profesional** (empresa o creador), desde la app
-   de Instagram. Una personal no puede publicar por la API y el CMS no la
-   acepta.
-2. En [Meta for Developers](https://developers.facebook.com/apps/), con
-   cualquier cuenta de Facebook de la Junta: «Crear app», caso de uso
-   «Gestionar mensajes y contenido en Instagram». La app se queda en modo
-   desarrollo: para publicar en la cuenta propia no hace falta que Meta la
-   revise.
-3. En la app: Instagram → «Configuración de la API con inicio de sesión de
-   Instagram» → «Generar tokens de acceso» → «Añadir cuenta», entrar con la
-   cuenta del Grupo y aceptar. Si pide que la cuenta sea evaluadora:
-   «Roles de la app» → añadirla como evaluador de Instagram y aceptar la
-   invitación en la app de Instagram (Configuración → Sitios web y apps).
-4. «Generar token» junto a la cuenta, copiarlo entero y pegarlo en el CMS:
-   Noticias → una noticia publicada → «Redes» → «Conectar Instagram».
-5. Probarlo con una noticia publicada que tenga foto.
+   de Instagram. Una personal no puede publicar por la API.
+2. En [Meta for Developers](https://developers.facebook.com/apps/), con una
+   cuenta de Facebook de la Junta. Si pide verificar el móvil y no deja
+   escribirlo, hay que añadirlo antes en el Centro de cuentas
+   (`accountscenter.facebook.com/personal_info/contact_points`), o verificar
+   con una tarjeta (no cobra). «Crear app», caso de uso «Gestionar mensajes y
+   contenido en Instagram». Se queda en modo desarrollo: para publicar en la
+   cuenta propia no hace falta que Meta la revise.
+3. Casos de uso → Instagram → Personalizar → **«API setup with Unified
+   login»** (no «Configuración de la API con inicio de sesión con Facebook»,
+   que pide página de Facebook). Pide un **porfolio empresarial**: crearlo
+   ahí mismo, es gratis.
+4. Bloque 1, «Crear nueva configuración»: activo, la cuenta de Instagram del
+   Grupo (la cuenta publicitaria, no); URL de redirección, la de la web (el
+   CMS no la usa, pero Meta la exige). Bloque 2: generar el token. Sale
+   `EA…`; en developers.facebook.com/tools/debug/accesstoken debe decir
+   «System User» y «Caduca: Nunca». El rol «Evaluador de Instagram» ya no hace
+   falta (y da «Invalid id»).
+5. El número de la cuenta: business.facebook.com/settings → Cuentas →
+   Cuentas de Instagram → el identificador (empieza por `1784`). Meta no deja
+   averiguarlo con el token (`me/accounts` sale vacío sin página y el porfolio
+   pide otro permiso). Se comprueba en el Explorador de la API Graph con
+   `NUMERO?fields=id,username,followers_count`.
+6. En el CMS: Noticias → una noticia → «Redes» → «Conectar Instagram»: el
+   token y, debajo, el número. Al conectar, la API comprueba que con ese token
+   se llega a esa cuenta.
+7. Probarlo con una noticia publicada que tenga foto.
 
 Instagram se descarga la foto de `https://DOMINIO/storage/public/instagram/`
 (un JPEG con nombre al azar que se borra al terminar), así que tiene que

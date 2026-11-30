@@ -87,6 +87,21 @@ describe('PanelRedes', () => {
     expect(await screen.findByText(/en @grupo_desamparados/i)).toBeInTheDocument()
     const [, init] = simulado.mock.calls.find(([, i]) => i?.method === 'PUT')!
     expect(JSON.parse(String(init.body))).toEqual({ token: 'IGAAtoken123' })
+    expect(screen.queryByLabelText(/número de la cuenta/i)).not.toBeInTheDocument()
+  })
+
+  it('con el token de usuario del sistema (EA…) pide también el número de la cuenta', async () => {
+    const simulado = montar({ cuenta: sinCuenta })
+    await userEvent.click(await screen.findByRole('button', { name: /conectar instagram/i }))
+    const ventana = await screen.findByRole('dialog')
+    await userEvent.type(within(ventana).getByLabelText(/token de instagram/i), 'EAABtoken123')
+    const conectar = within(ventana).getByRole('button', { name: /^conectar$/i })
+    expect(conectar).toBeDisabled()
+    await userEvent.type(within(ventana).getByLabelText(/número de la cuenta/i), ' 1784 1401269920548 ')
+    await userEvent.click(conectar)
+    expect(await screen.findByText(/en @grupo_desamparados/i)).toBeInTheDocument()
+    const [, init] = simulado.mock.calls.find(([, i]) => i?.method === 'PUT')!
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'EAABtoken123', cuentaId: '17841401269920548' })
   })
 
   it('un borrador o con cambios sin guardar no se manda', async () => {

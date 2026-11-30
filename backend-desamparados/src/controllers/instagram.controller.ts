@@ -8,7 +8,7 @@ export class InstagramController {
   });
 
   static conectar = manejar('Error conectando Instagram', async (req, res) => {
-    const estado = await InstagramService.conectar(req.body.token, req.user?.id);
+    const estado = await InstagramService.conectar(req.body.token, req.body.cuentaId, req.user?.id);
     // El usuario de la cuenta sí: es público y dice a dónde se publica. El token, nunca.
     AuditoriaService.log(ACCIONES_AUDITORIA.INSTAGRAM_CONECTAR, AuditoriaService.metaFromReq(req), 'instagram', undefined, { usuario: estado.usuario });
     res.json(estado);

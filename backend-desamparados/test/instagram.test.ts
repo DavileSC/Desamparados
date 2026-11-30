@@ -18,7 +18,7 @@ import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { publicStorageDir } from '../src/middleware/upload.middleware.js';
 import {
   LARGO_MAXIMO_PIE, PROPORCION_MAXIMA, PROPORCION_MINIMA, RENOVAR_CADA,
-  pieDeInstagram, problemaDelPie, recorteParaInstagram, tocaRenovar,
+  esTokenDeFacebook, pieDeInstagram, problemaDelPie, recorteParaInstagram, tocaRenovar,
 } from '../src/domain/instagram.js';
 import { ErrorDeInstagram, fijarClienteDePrueba, type ClienteInstagram } from '../src/services/redes/instagram-api.js';
 import { InstagramService, carpetaParaInstagram } from '../src/services/redes/instagram.service.js';
@@ -75,8 +75,18 @@ describe('tocaRenovar', () => {
   });
 });
 
+describe('esTokenDeFacebook', () => {
+  test('el IG… va por Instagram y el EA… del usuario del sistema, por Facebook', () => {
+    assert.equal(esTokenDeFacebook('IGAAxyz'), false);
+    assert.equal(esTokenDeFacebook('EAAxyz'), true);
+  });
+});
+
 describe('Instagram contra la base de datos', () => {
   const TOKEN = `IGAA${'x'.repeat(120)}`;
+  /** El de usuario del sistema: no dice de qué cuenta es, se pega el número. */
+  const TOKEN_EA = `EAAB${'z'.repeat(120)}`;
+  const CUENTA_EA = '17841401269920548';
   let server: Server;
   let baseUrl: string;
   let dbDisponible = false;
@@ -88,7 +98,11 @@ describe('Instagram contra la base de datos', () => {
   let publicadas: { cuentaId: string; imagen: string; pie: string; jpeg: Buffer }[] = [];
 
   const falso = (cambios: Partial<ClienteInstagram> = {}): ClienteInstagram => ({
-    quienSoy: async (token) => {
+    quienSoy: async (token, cuentaId) => {
+      if (token === TOKEN_EA) {
+        if (cuentaId !== CUENTA_EA) throw new ErrorDeInstagram('Unsupported get request.', 100);
+        return { cuentaId: CUENTA_EA, usuario: 'grupo_de_prueba', tipo: 'BUSINESS' };
+      }
       if (token !== TOKEN) throw new ErrorDeInstagram('Invalid OAuth access token', 190);
       return { cuentaId: '17841400000000000', usuario: 'grupo_de_prueba', tipo: 'BUSINESS' };
     },
@@ -201,7 +215,7 @@ describe('Instagram contra la base de datos', () => {
 
   test('publica la noticia en JPEG, apunta el enlace y borra la copia', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    await InstagramService.conectar(TOKEN, usuarios.REDES);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.REDES);
     const id = await noticia({ imagenUrl: await fotoSubida(1080, 1920) });
     const res = await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: { pie: 'Besamanos #Málaga' } });
     assert.equal(res.status, 200, res.texto);
@@ -221,7 +235,7 @@ describe('Instagram contra la base de datos', () => {
 
   test('una ya publicada no se manda otra vez salvo que se pida', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    await InstagramService.conectar(TOKEN, usuarios.REDES);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.REDES);
     const id = await noticia({ imagenUrl: await fotoSubida(1200, 800) });
     assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Uno' } })).status, 200);
     const otra = await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Dos' } });
@@ -238,7 +252,7 @@ describe('Instagram contra la base de datos', () => {
     assert.equal(sinCuenta.status, 409);
     assert.match(sinCuenta.cuerpo.error, /ninguna cuenta/);
 
-    await InstagramService.conectar(TOKEN, usuarios.ADMIN);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.ADMIN);
     const borrador = await noticia({ visible: false, imagenUrl: await fotoSubida(800, 600) });
     assert.match((await pedir(`/api/instagram/noticias/${borrador}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } })).cuerpo.error, /Publícala antes/);
     const sinFoto = await noticia();
@@ -251,7 +265,7 @@ describe('Instagram contra la base de datos', () => {
 
   test('si el token ha caducado, lo dice y no apunta nada', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    await InstagramService.conectar(TOKEN, usuarios.ADMIN);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.ADMIN);
     fijarClienteDePrueba(falso({ publicarFoto: async () => { throw new ErrorDeInstagram('Error validating access token', 190); } }));
     const id = await noticia({ imagenUrl: await fotoSubida(800, 600) });
     const res = await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } });
@@ -263,7 +277,7 @@ describe('Instagram contra la base de datos', () => {
 
   test('renueva el token a la semana y apunta el fallo si no puede', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    await InstagramService.conectar(TOKEN, usuarios.ADMIN);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.ADMIN);
     const conectada = await db.cuentaInstagram.findUniqueOrThrow({ where: { id: 1 } });
 
     await InstagramService.renovarSiToca(new Date(conectada.renovadoEl.getTime() + 60_000));
@@ -274,16 +288,50 @@ describe('Instagram contra la base de datos', () => {
     const renovada = await db.cuentaInstagram.findUniqueOrThrow({ where: { id: 1 } });
     assert.notEqual(renovada.token, conectada.token);
     assert.equal(renovada.renovadoEl.getTime(), enUnaSemana.getTime());
-    assert.equal(renovada.caducaEl.getTime(), enUnaSemana.getTime() + 5_184_000_000);
+    assert.equal(renovada.caducaEl!.getTime(), enUnaSemana.getTime() + 5_184_000_000);
 
     fijarClienteDePrueba(falso({ renovar: async () => { throw new ErrorDeInstagram('Session has expired', 190); } }));
     await InstagramService.renovarSiToca(new Date(enUnaSemana.getTime() + RENOVAR_CADA));
     assert.match((await InstagramService.estado()).errorAlRenovar!, /volver a conectar/);
   });
 
+  test('el token de usuario del sistema va con el número de la cuenta, no caduca y no se renueva', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const sinNumero = await pedir('/api/instagram', { rol: 'REDES', metodo: 'PUT', cuerpo: { token: TOKEN_EA } });
+    assert.equal(sinNumero.status, 400);
+    assert.match(sinNumero.cuerpo.error, /número de la cuenta/);
+    const otraCuenta = await pedir('/api/instagram', { rol: 'REDES', metodo: 'PUT', cuerpo: { token: TOKEN_EA, cuentaId: '17841400000000001' } });
+    assert.equal(otraCuenta.status, 400);
+    assert.match(otraCuenta.cuerpo.error, /no se llega a esa cuenta/);
+    assert.equal((await pedir('/api/instagram', { rol: 'REDES', metodo: 'PUT', cuerpo: { token: TOKEN_EA, cuentaId: '1784 abc' } })).status, 400);
+    assert.equal(await db.cuentaInstagram.count(), 0);
+
+    const res = await pedir('/api/instagram', { rol: 'REDES', metodo: 'PUT', cuerpo: { token: TOKEN_EA, cuentaId: ` ${CUENTA_EA} ` } });
+    assert.equal(res.status, 200);
+    assert.equal(res.cuerpo.usuario, 'grupo_de_prueba');
+    assert.equal(res.cuerpo.caducaEl, null);
+    const fila = await db.cuentaInstagram.findUniqueOrThrow({ where: { id: 1 } });
+    assert.equal(fila.cuentaId, CUENTA_EA);
+    assert.ok(!fila.token.includes(TOKEN_EA));
+
+    // A la semana no se toca: un token que no caduca no tiene renovación.
+    let renovaciones = 0;
+    fijarClienteDePrueba(falso({ renovar: async () => { renovaciones++; return { token: 'IGotro', caducaEn: 1 }; } }));
+    await InstagramService.renovarSiToca(new Date(fila.renovadoEl.getTime() + 4 * RENOVAR_CADA));
+    assert.equal(renovaciones, 0);
+    assert.equal((await db.cuentaInstagram.findUniqueOrThrow({ where: { id: 1 } })).token, fila.token);
+
+    // Y publica en esa cuenta con ese token.
+    const id = await noticia({ imagenUrl: await fotoSubida(1200, 800) });
+    let conToken = '';
+    fijarClienteDePrueba(falso({ publicarFoto: async (token, cuentaId) => { conToken = token; assert.equal(cuentaId, CUENTA_EA); return { id: '18000000000000002', enlace: null }; } }));
+    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: { pie: 'Besamanos' } })).status, 200);
+    assert.equal(conToken, TOKEN_EA);
+  });
+
   test('desconectar quita la cuenta', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    await InstagramService.conectar(TOKEN, usuarios.ADMIN);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.ADMIN);
     const res = await pedir('/api/instagram', { rol: 'ADMIN', metodo: 'DELETE' });
     assert.equal(res.status, 200);
     assert.equal(res.cuerpo.conectada, false);

@@ -48,6 +48,14 @@ export function recorteParaInstagram(ancho: number, alto: number): Recorte {
   return { left: 0, top: 0, width: ancho, height: alto };
 }
 
+/**
+ * Si el token es de la puerta de Facebook (`EA…`, usuario del sistema) y no
+ * de la de Instagram (`IG…`). Los de Facebook no caducan ni se renuevan.
+ */
+export function esTokenDeFacebook(token: string): boolean {
+  return !token.startsWith('IG');
+}
+
 /** Si toca renovar el token: hace una semana o más de la última vez. */
 export function tocaRenovar(renovadoEl: Date, ahora: Date = new Date()): boolean {
   return ahora.getTime() - renovadoEl.getTime() >= RENOVAR_CADA;

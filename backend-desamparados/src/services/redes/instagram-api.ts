@@ -1,10 +1,20 @@
 /**
- * Las llamadas a la API de Instagram (la «API de Instagram con inicio de
- * sesión de Instagram», que no necesita página de Facebook).
+ * Las llamadas a la API de Instagram, por cualquiera de sus dos puertas:
+ *
+ * - `graph.instagram.com`, con el token `IG…` del «inicio de sesión de
+ *   Instagram». Dura 60 días y se renueva. Es lo que daba Meta hasta 2026.
+ * - `graph.facebook.com`, con el token `EA…` de un usuario del sistema, que es
+ *   lo único que da ya Meta («API setup with Unified login», con porfolio
+ *   empresarial). No caduca, y no deja averiguar la cuenta: `me/accounts` sale
+ *   vacío sin página de Facebook y el porfolio pide otro permiso. Por eso su
+ *   número se pega en el CMS junto al token.
+ *
+ * Publicar es igual en las dos (contenedor, esperar y publicar). La puerta la
+ * dice el propio token, así que no hay que guardar de qué tipo es.
  *
  * Sin versión en la URL a propósito: una fija caduca a los dos años y dejaría
- * de publicar sin que nadie tocara nada. Estos cinco puntos no han cambiado
- * de forma entre versiones.
+ * de publicar sin que nadie tocara nada. Estos puntos no han cambiado de forma
+ * entre versiones.
  *
  * El token viaja en el cuerpo o en la consulta, nunca en un registro: los
  * errores que se escriben llevan el mensaje de Instagram, no la URL.
@@ -13,7 +23,11 @@
  * que ponga la prueba con `fijarClienteDePrueba`, y sin él, falla.
  */
 
-const BASE = 'https://graph.instagram.com';
+import { esTokenDeFacebook } from '../../domain/instagram.js';
+
+const BASE_INSTAGRAM = 'https://graph.instagram.com';
+const BASE_FACEBOOK = 'https://graph.facebook.com';
+const baseDe = (token: string) => (esTokenDeFacebook(token) ? BASE_FACEBOOK : BASE_INSTAGRAM);
 /** Lo que se espera a que Instagram descargue la foto antes de darla por fallida. */
 const ESPERAS_AL_PREPARAR = 10;
 const PAUSA_AL_PREPARAR = 2000;
@@ -29,19 +43,24 @@ export class ErrorDeInstagram extends Error {
 }
 
 export interface ClienteInstagram {
-  /** Para quién es el token: comprueba que vale y que es una cuenta profesional. */
-  quienSoy(token: string): Promise<{ cuentaId: string; usuario: string; tipo: string }>;
-  /** Un token nuevo de 60 días a partir del actual. */
+  /**
+   * Para quién es el token: comprueba que vale y que es una cuenta profesional.
+   * Con un token de Facebook hace falta `cuentaId`, y lo que se comprueba es
+   * que con ese token se llega a esa cuenta.
+   */
+  quienSoy(token: string, cuentaId?: string): Promise<{ cuentaId: string; usuario: string; tipo: string }>;
+  /** Un token nuevo de 60 días a partir del actual (solo los `IG…`). */
   renovar(token: string): Promise<{ token: string; caducaEn: number }>;
   /** Publica una foto con su pie. `imagen` es una URL pública. */
   publicarFoto(token: string, cuentaId: string, imagen: string, pie: string): Promise<{ id: string; enlace: string | null }>;
 }
 
-async function llamar(metodo: 'GET' | 'POST', ruta: string, parametros: Record<string, string>): Promise<any> {
+async function llamar(metodo: 'GET' | 'POST', ruta: string, parametros: Record<string, string> & { access_token: string }): Promise<any> {
+  const base = baseDe(parametros.access_token);
   const datos = new URLSearchParams(parametros);
   const respuesta = metodo === 'GET'
-    ? await fetch(`${BASE}${ruta}?${datos}`, { signal: AbortSignal.timeout(30_000) })
-    : await fetch(`${BASE}${ruta}`, { method: 'POST', body: datos, signal: AbortSignal.timeout(30_000) });
+    ? await fetch(`${base}${ruta}?${datos}`, { signal: AbortSignal.timeout(30_000) })
+    : await fetch(`${base}${ruta}`, { method: 'POST', body: datos, signal: AbortSignal.timeout(30_000) });
   const cuerpo: any = await respuesta.json().catch(() => null);
   if (!respuesta.ok || cuerpo?.error) {
     const error = cuerpo?.error;
@@ -54,7 +73,13 @@ async function llamar(metodo: 'GET' | 'POST', ruta: string, parametros: Record<s
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const clienteDeVerdad: ClienteInstagram = {
-  async quienSoy(token) {
+  async quienSoy(token, cuentaId) {
+    if (esTokenDeFacebook(token)) {
+      if (!cuentaId) throw new ErrorDeInstagram('Falta el número de la cuenta de Instagram.');
+      // Por esta puerta solo llegan cuentas profesionales: una personal no tiene número aquí.
+      const cuenta = await llamar('GET', `/${cuentaId}`, { fields: 'id,username', access_token: token });
+      return { cuentaId: String(cuenta.id), usuario: String(cuenta.username), tipo: 'BUSINESS' };
+    }
     const yo = await llamar('GET', '/me', { fields: 'user_id,username,account_type', access_token: token });
     return { cuentaId: String(yo.user_id), usuario: String(yo.username), tipo: String(yo.account_type ?? '') };
   },

@@ -1,8 +1,10 @@
 /**
  * Publicar las noticias en la cuenta de Instagram del Grupo.
  *
- * La cuenta se conecta pegando en el CMS un token de larga duración que se
- * saca del panel de desarrolladores de Meta (los pasos, en docs/despliegue.md).
+ * La cuenta se conecta pegando en el CMS un token que se saca del panel de
+ * desarrolladores de Meta (los pasos, en docs/despliegue.md): el `IG…` de
+ * antes, que dura 60 días y se renueva aquí, o el `EA…` de un usuario del
+ * sistema, que no caduca y va con el número de la cuenta.
  * No hay ida y vuelta por Instagram para iniciar sesión: haría falta que Meta
  * revisara la app, y para publicar en la cuenta propia no lo pide.
  */
@@ -16,7 +18,7 @@ import { cifrarSecretoTotp, leerSecretoTotp } from '../../utils/cifrado-totp.js'
 import { enFilaDeFotos } from '../../utils/fila-de-fotos.js';
 import { nombreDeSubida } from '../../utils/ficheros-publicos.js';
 import { publicStorageDir } from '../../middleware/upload.middleware.js';
-import { ANCHO_INSTAGRAM, DURACION_TOKEN, problemaDelPie, recorteParaInstagram, tocaRenovar } from '../../domain/instagram.js';
+import { ANCHO_INSTAGRAM, DURACION_TOKEN, esTokenDeFacebook, problemaDelPie, recorteParaInstagram, tocaRenovar } from '../../domain/instagram.js';
 import { ErrorDeInstagram, instagram } from './instagram-api.js';
 
 /**
@@ -31,6 +33,7 @@ export const carpetaParaInstagram = () => path.join(publicStorageDir, 'instagram
 export interface EstadoInstagram {
   conectada: boolean
   usuario: string | null
+  /** null: no caduca (token de usuario del sistema) o no hay cuenta. */
   caducaEl: string | null
   conectadoEl: string | null
   errorAlRenovar: string | null
@@ -67,7 +70,7 @@ export class InstagramService {
     return {
       conectada: cuenta !== null,
       usuario: cuenta?.usuario ?? null,
-      caducaEl: cuenta?.caducaEl.toISOString() ?? null,
+      caducaEl: cuenta?.caducaEl?.toISOString() ?? null,
       conectadoEl: cuenta?.conectadoEl.toISOString() ?? null,
       errorAlRenovar: cuenta?.errorAlRenovar ?? null,
     };
@@ -77,13 +80,24 @@ export class InstagramService {
    * Guarda el token después de preguntar a Instagram de quién es. Un token
    * que no vale, o de una cuenta personal (que no puede publicar por la API),
    * no se guarda: se dice aquí y no al primer intento de publicar.
+   *
+   * `cuentaId` solo con un token de Facebook (`EA…`): por esa puerta Meta no
+   * dice de qué cuenta es, y hay que pegar su número.
    */
-  static async conectar(token: string, quienId: number | undefined): Promise<EstadoInstagram> {
+  static async conectar(token: string, cuentaId: string | undefined, quienId: number | undefined): Promise<EstadoInstagram> {
+    const deFacebook = esTokenDeFacebook(token);
+    if (deFacebook && !cuentaId) {
+      throw new HttpError('Con un token que empieza por EA hace falta también el número de la cuenta de Instagram.', 400);
+    }
     let cuenta;
     try {
-      cuenta = await instagram().quienSoy(token);
+      cuenta = await instagram().quienSoy(token, deFacebook ? cuentaId : undefined);
     } catch (e) {
-      if (e instanceof ErrorDeInstagram) throw new HttpError('Instagram no reconoce ese token. Cópialo otra vez entero desde el panel de Meta.', 400);
+      if (e instanceof ErrorDeInstagram) {
+        throw new HttpError(deFacebook
+          ? 'Con ese token no se llega a esa cuenta de Instagram. Revisa el token y el número de la cuenta.'
+          : 'Instagram no reconoce ese token. Cópialo otra vez entero desde el panel de Meta.', 400);
+      }
       throw errorParaElCms(e);
     }
     if (cuenta.tipo === 'PERSONAL') {
@@ -91,11 +105,12 @@ export class InstagramService {
     }
     const conectadoPor = quienId === undefined ? null : (await db.user.findUnique({ where: { id: quienId }, select: { email: true } }))?.email ?? null;
     const ahora = new Date();
-    // Un token recién sacado del panel dura 60 días; Instagram no dice cuántos
+    // Un `IG…` recién sacado del panel dura 60 días; Instagram no dice cuántos
     // le quedan sin renovarlo, y no deja renovarlo hasta pasadas 24 horas.
+    // El de usuario del sistema no caduca.
     const datos = {
       cuentaId: cuenta.cuentaId, usuario: cuenta.usuario.slice(0, 60), token: cifrarSecretoTotp(token),
-      caducaEl: new Date(ahora.getTime() + DURACION_TOKEN), renovadoEl: ahora, conectadoEl: ahora, conectadoPor, errorAlRenovar: null,
+      caducaEl: deFacebook ? null : new Date(ahora.getTime() + DURACION_TOKEN), renovadoEl: ahora, conectadoEl: ahora, conectadoPor, errorAlRenovar: null,
     };
     await db.cuentaInstagram.upsert({ where: { id: 1 }, create: { id: 1, ...datos }, update: datos });
     return InstagramService.estado();
@@ -114,7 +129,7 @@ export class InstagramService {
   static async renovarSiToca(ahora: Date = new Date()): Promise<void> {
     try {
       const cuenta = await tokenGuardado();
-      if (!cuenta || !tocaRenovar(cuenta.renovadoEl, ahora)) return;
+      if (!cuenta || esTokenDeFacebook(cuenta.token) || !tocaRenovar(cuenta.renovadoEl, ahora)) return;
       try {
         const nuevo = await instagram().renovar(cuenta.token);
         await db.cuentaInstagram.update({

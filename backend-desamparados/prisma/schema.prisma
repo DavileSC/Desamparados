@@ -1075,8 +1075,11 @@ model CuentaInstagram {
   cuentaId     String    @db.VarChar(40)
   /// El nombre de usuario, sin @, para que el CMS diga dónde se publica.
   usuario      String    @db.VarChar(60)
+  /// `IG…` (inicio de sesión de Instagram) o `EA…` (usuario del sistema, por
+  /// graph.facebook.com): instagram-api.ts elige la puerta por el prefijo.
   token        String    @db.Text
-  caducaEl     DateTime
+  /// null: el token de usuario del sistema no caduca.
+  caducaEl     DateTime?
   /// La última vez que se renovó (o se conectó): Instagram no deja renovar
   /// un token con menos de 24 horas.
   renovadoEl   DateTime

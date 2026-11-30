@@ -190,9 +190,16 @@ export default function PanelRedes({ noticia, sucio }: Props) {
 /**
  * Pegar el token de la cuenta. Los pasos para sacarlo están en
  * docs/despliegue.md; aquí, los justos para no perderse.
+ *
+ * El número de la cuenta solo se pide con un token que no sea `IG…`: el de
+ * usuario del sistema, que es el que da Meta ahora, no dice de qué cuenta es.
  */
 function VentanaConectarInstagram({ cuenta, onHecho, onCerrar }: { cuenta: EstadoInstagram; onHecho: (estado: EstadoInstagram) => void; onCerrar: () => void }) {
   const [token, setToken] = useState('')
+  const [cuentaId, setCuentaId] = useState('')
+  const limpio = token.trim()
+  const pideNumero = limpio !== '' && !limpio.startsWith('IG')
+  const numero = cuentaId.replace(/\s/g, '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -212,12 +219,12 @@ function VentanaConectarInstagram({ cuenta, onHecho, onCerrar }: { cuenta: Estad
     <VentanaFormulario
       abierto
       titulo={cuenta.conectada ? 'Cuenta de Instagram' : 'Conectar Instagram'}
-      sucio={token !== ''}
+      sucio={token !== '' || cuentaId !== ''}
       guardando={guardando}
-      puedeGuardar={token.trim() !== ''}
+      puedeGuardar={limpio !== '' && (!pideNumero || /^\d{5,30}$/.test(numero))}
       textoGuardar="Conectar"
       error={error}
-      onGuardar={() => hacer(() => conectarInstagram(token.trim()), 'No se ha podido conectar la cuenta.')}
+      onGuardar={() => hacer(() => conectarInstagram(limpio, pideNumero ? numero : undefined), 'No se ha podido conectar la cuenta.')}
       onCerrar={onCerrar}
     >
       {cuenta.conectada && (
@@ -230,8 +237,8 @@ function VentanaConectarInstagram({ cuenta, onHecho, onCerrar }: { cuenta: Estad
       )}
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         En <EnlaceMui href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</EnlaceMui>, abre vuestra
-        app → Instagram → «Configuración de la API con inicio de sesión de Instagram» y pulsa «Generar token» junto a la cuenta.
-        Copia el token entero y pégalo aquí. El servidor lo renueva solo cada semana.
+        app → Casos de uso → Instagram → «API setup with Unified login» y genera el token de la cuenta. Copia el token entero
+        y pégalo aquí. Ese token (empieza por EA) no caduca.
       </Typography>
       <TextField
         label="Token de Instagram"
@@ -244,6 +251,18 @@ function VentanaConectarInstagram({ cuenta, onHecho, onCerrar }: { cuenta: Estad
         fullWidth
         slotProps={{ htmlInput: { sx: { fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all' } } }}
       />
+      {pideNumero && (
+        <TextField
+          label="Número de la cuenta de Instagram"
+          value={cuentaId}
+          onChange={(e) => setCuentaId(e.target.value)}
+          helperText="En business.facebook.com/settings → Cuentas → Cuentas de Instagram: el identificador, que empieza por 1784."
+          autoComplete="off"
+          spellCheck={false}
+          fullWidth
+          slotProps={{ htmlInput: { inputMode: 'numeric', sx: { fontFamily: 'monospace', fontSize: 13 } } }}
+        />
+      )}
     </VentanaFormulario>
   )
 }
