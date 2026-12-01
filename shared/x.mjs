@@ -2,6 +2,8 @@
 // Compartido porque la web lleva la cuenta mientras se escribe y la API la
 // vuelve a hacer antes de mandar, con el mismo mensaje. Sin dependencias.
 
+import { avisoDeHuecos, huecosEn } from './redes.mjs'
+
 export const LARGO_MAXIMO_X = 280
 /** Lo que cuenta cualquier enlace en X, sea largo o corto: lo acorta a t.co. */
 export const LARGO_DE_UN_ENLACE = 23
@@ -50,6 +52,9 @@ function largoSinEnlaces(trozo) {
 /** Lo que X rechazaría del texto, dicho para quien lo escribe; null si vale. */
 export function problemaDelTextoX(texto) {
   if (texto.trim() === '') return 'El texto no puede ir vacío.'
+  // Lo que dejó una plantilla sin rellenar saldría tal cual, con sus corchetes.
+  const huecos = avisoDeHuecos(huecosEn(texto))
+  if (huecos) return huecos
   const largo = largoEnX(texto)
   if (largo > LARGO_MAXIMO_X) return `El texto mide ${largo} y X admite ${LARGO_MAXIMO_X} (cada enlace cuenta ${LARGO_DE_UN_ENLACE}).`
   return null

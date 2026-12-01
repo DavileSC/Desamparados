@@ -1,10 +1,11 @@
-import { useRef } from 'react'
-import { Box, Button, Checkbox, FormControlLabel, TextField, Typography } from '@mui/material'
+import { useRef, type ReactNode } from 'react'
+import { Box, Button, Checkbox, Divider, FormControlLabel, Typography } from '@mui/material'
 import type { BorradoresDeRedes } from '../../../lib/api/noticias'
 import { HASHTAGS_RECOMENDADOS_X } from '../../../../../shared/redes.mjs'
 import { LARGO_DE_UN_ENLACE, LARGO_MAXIMO_X, largoEnX, problemaDelTextoX } from '../../../../../shared/x.mjs'
 import FichasDeHashtags from './FichasDeHashtags'
 import SelectorDeEmojis from './SelectorDeEmojis'
+import TextoConHuecos from './TextoConHuecos'
 import { deInstagramAX, imagenParaRedes, postDeLaFicha, textoDeInstagram, textoDeLaPestanaX, type FichaParaRedes } from './borradores'
 import { meterEnElCursor } from './cursor'
 import { useTemaCms } from '../../../app/useTemaCms'
@@ -15,6 +16,8 @@ interface Props {
   cambiar: <K extends keyof BorradoresDeRedes>(clave: K, valor: BorradoresDeRedes[K]) => void
   hashtagsOfrecidos: readonly string[]
   emojisFrecuentes: readonly string[]
+  /** El desplegable de plantillas, el primero de la barra. */
+  plantilla: ReactNode
 }
 
 /**
@@ -22,7 +25,7 @@ interface Props {
  * enlace a la noticia, que X cuenta como 23 sea cual sea su largo. El anillo
  * se pone rojo al pasar de 280.
  */
-export default function PestanaX({ ficha, slug, cambiar, hashtagsOfrecidos, emojisFrecuentes }: Props) {
+export default function PestanaX({ ficha, slug, cambiar, hashtagsOfrecidos, emojisFrecuentes, plantilla }: Props) {
   const { superficies } = useTemaCms()
   const campo = useRef<HTMLTextAreaElement>(null)
   const texto = textoDeLaPestanaX(ficha)
@@ -37,25 +40,15 @@ export default function PestanaX({ ficha, slug, cambiar, hashtagsOfrecidos, emoj
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }}>
         <Box role="toolbar" aria-label="Herramientas del post de X" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.75, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
+          {plantilla}
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
           <SelectorDeEmojis frecuentes={emojisFrecuentes} etiqueta="Poner un emoji en el post de X" onElegir={(e) => meterEnElCursor(campo.current, texto, e, (nuevo) => cambiar('xTexto', nuevo))} />
           <Button size="small" color="inherit" onClick={() => cambiar('xTexto', deInstagramAX(textoDeInstagram(ficha)))}>Copiar de Instagram</Button>
           {ficha.xTexto !== null && (
             <Button size="small" color="inherit" onClick={() => cambiar('xTexto', null)} sx={{ ml: 'auto', color: 'text.secondary' }}>Volver al título</Button>
           )}
         </Box>
-        <TextField
-          inputRef={campo}
-          value={texto}
-          onChange={(e) => cambiar('xTexto', e.target.value)}
-          multiline
-          minRows={4}
-          fullWidth
-          variant="standard"
-          slotProps={{
-            htmlInput: { 'aria-label': 'Texto del post de X', spellCheck: true, lang: 'es' },
-            input: { disableUnderline: true, sx: { px: 2, py: 1.5, fontSize: 14.5, lineHeight: 1.6 } },
-          }}
-        />
+        <TextoConHuecos campoRef={campo} valor={texto} onCambio={(v) => cambiar('xTexto', v)} filas={4} etiqueta="Texto del post de X" />
         <Box sx={{ px: 2, pb: 1.5 }}>
           <Typography component="span" variant="body2" sx={{ display: 'inline-flex', gap: 1, px: 1.25, py: 0.5, borderRadius: 1.5, backgroundColor: 'action.hover', color: 'text.secondary' }}>
             <span aria-hidden="true">🔗</span> Enlace a la noticia · cuenta {LARGO_DE_UN_ENLACE}

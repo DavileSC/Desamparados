@@ -27,6 +27,7 @@ import { ErrorDeApi } from '../../lib/api/cliente'
 import { CLAVE_INSTAGRAM, estadoInstagram, publicarNoticiaEnInstagram, type EstadoInstagram } from '../../lib/api/instagram'
 import { CLAVE_X, enlaceParaPublicarEnX, estadoX, publicarNoticiaEnX, type EstadoX } from '../../lib/api/x'
 import { CLAVE_LISTAS_DE_REDES, guardarHashtagParaOtrasVeces, listasDeRedes } from '../../lib/api/redes'
+import { CLAVE_PLANTILLAS_NOTICIA, plantillasNoticia, type PlantillaNoticia } from '../../lib/api/plantillasNoticia'
 import { site } from '../../config/site'
 import { useAhora } from '../../hooks/useAhora'
 import {
@@ -38,6 +39,8 @@ import PestanaInstagram from './redes/PestanaInstagram'
 import PestanaX from './redes/PestanaX'
 import { VistaInstagram, VistaX } from './redes/VistasPrevias'
 import { VentanaConectarInstagram, VentanaConectarX } from './redes/Conexiones'
+import MenuDePlantillas from './redes/MenuDePlantillas'
+import { avisoDeHuecosDeLaWeb, cambiosDeLaPlantilla, hayAlgoEscrito, type PestanaDePlantilla } from './redes/plantillas'
 
 /** El tope del extracto: el de su columna en la base, que la API también comprueba. */
 const EXTRACTO_MAXIMO = topes.extractoNoticia
@@ -87,8 +90,11 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
   const [enviando, setEnviando] = useState<Red | null>(null)
   const [conectando, setConectando] = useState<Red | null>(null)
   const { data: listas } = useQuery({ queryKey: CLAVE_LISTAS_DE_REDES, queryFn: listasDeRedes })
+  const { data: plantillas } = useQuery({ queryKey: CLAVE_PLANTILLAS_NOTICIA, queryFn: plantillasNoticia })
+  // La plantilla elegida en una pestaña que ya tenía algo escrito: se pregunta antes de pisarlo.
+  const [plantillaPorConfirmar, setPlantillaPorConfirmar] = useState<{ plantilla: PlantillaNoticia; pestana: PestanaDePlantilla } | null>(null)
 
-  const { cargado: guardada, form, inicial, sucio, guardando, error, bloqueo, borrador, volverAlListado, campo, guardar: guardarFicha } =
+  const { cargado: guardada, form, inicial, sucio, guardando, error, bloqueo, borrador, volverAlListado, campo, setForm, guardar: guardarFicha } =
     useFichaCms<NoticiaDeLaApi, Formulario>({
       listado: '/cms/noticias',
       origen: nueva ? null : Number(id),
@@ -130,7 +136,15 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
   // Al publicar un borrador se manda a las marcadas que aún no tienen nada
   // allí: una que se despublicó y se vuelve a publicar no se repite sola.
   const redesAlPublicar = REDES.filter((r) => marcada(r) && !mandada(r))
-  const problemasAlPublicar = redesAlPublicar.map((r) => problemaDe(r) && `${NOMBRE_DE_LA_RED[r]}: ${problemaDe(r)}`).filter(Boolean)
+  // Lo que dejó una plantilla sin rellenar no sale en la web: la API tampoco
+  // lo deja publicar. En una publicada, solo si se ha tocado el texto, como allí.
+  const huecosWeb = avisoDeHuecosDeLaWeb(form)
+  const cambiaElTexto = form.titulo !== inicial.titulo || form.extracto !== inicial.extracto || form.contenido !== inicial.contenido
+  const frenanLosHuecos = Boolean(huecosWeb) && (!publicada || cambiaElTexto)
+  const problemasAlPublicar = [
+    huecosWeb && `Noticia: ${huecosWeb}`,
+    ...redesAlPublicar.map((r) => problemaDe(r) && `${NOMBRE_DE_LA_RED[r]}: ${problemaDe(r)}`),
+  ].filter(Boolean)
 
   const datosPara = (visible: boolean): DatosDeNoticia => ({
     ...form,
@@ -234,6 +248,18 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
       // Si no se guarda para otras veces, se queda puesto en esta noticia igual.
       .catch(() => {})
   }
+  const usarPlantilla = (plantilla: PlantillaNoticia, pestana: PestanaDePlantilla) => {
+    setPlantillaPorConfirmar(null)
+    const conectadas = { ig: cuentaIg?.conectada ?? false, x: cuentaX?.conectada ?? false }
+    setForm((actual) => (actual ? { ...actual, ...cambiosDeLaPlantilla(plantilla, pestana, conectadas) } : actual))
+  }
+  const elegirPlantilla = (pestana: PestanaDePlantilla) => (plantilla: PlantillaNoticia) => {
+    if (hayAlgoEscrito(form, pestana)) setPlantillaPorConfirmar({ plantilla, pestana })
+    else usarPlantilla(plantilla, pestana)
+  }
+  const menuDePlantillas = (pestana: PestanaDePlantilla) => (
+    <MenuDePlantillas plantillas={plantillas} onElegir={elegirPlantilla(pestana)} donde={pestana === 'web' ? 'la noticia' : NOMBRE_DE_LA_RED[pestana]} />
+  )
   const confirmacion = dialogoDe(confirmando, { redes: redesAlPublicar, sucio, cuentaIg, cuentaX, otraVez: (r: Red) => Boolean(mandada(r)) })
 
   const estadoDeLaRed = (red: Red) => {
@@ -274,7 +300,7 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
             {publicada ? (
               <>
                 <Button variant="outlined" color="inherit" disabled={ocupada} onClick={() => pedir('despublicar')} sx={{ borderColor: 'divider' }}>Pasar a borrador</Button>
-                <Button variant="contained" disabled={ocupada || !sucio || !conTitulo || !conTexto || quitandoLaFoto} onClick={() => pedir('guardar')}>Guardar cambios</Button>
+                <Button variant="contained" disabled={ocupada || !sucio || !conTitulo || !conTexto || quitandoLaFoto || frenanLosHuecos} onClick={() => pedir('guardar')}>Guardar cambios</Button>
               </>
             ) : (
               <>
@@ -285,9 +311,9 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
               </>
             )}
           </Stack>
-          {(avisoFoto || (!publicada && problemasAlPublicar.length > 0)) && (
+          {(avisoFoto || (!publicada && problemasAlPublicar.length > 0) || (publicada && frenanLosHuecos)) && (
             <Box sx={{ flexBasis: '100%', textAlign: { sm: 'right' } }}>
-              {[avisoFoto, ...(publicada ? [] : problemasAlPublicar)].filter(Boolean).map((aviso) => (
+              {[avisoFoto, ...(publicada ? [frenanLosHuecos && `Noticia: ${huecosWeb}`] : problemasAlPublicar)].filter((a): a is string => Boolean(a)).map((aviso) => (
                 <Typography key={aviso} variant="body2" sx={{ color: 'text.secondary' }}>{aviso}</Typography>
               ))}
             </Box>
@@ -308,6 +334,10 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
             <Box role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`} sx={{ p: { xs: 2.5, md: 3.5 } }}>
               {pestana === 'web' && (
                 <Stack spacing={3}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mt: -1.5, ml: -1 }}>
+                    {menuDePlantillas('web')}
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>Trae el título, el extracto y el texto, con huecos por rellenar.</Typography>
+                  </Box>
                   <TextField
                     label="Título"
                     value={form.titulo}
@@ -327,7 +357,8 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
                     slotProps={{ htmlInput: { maxLength: EXTRACTO_MAXIMO } }}
                     helperText={<ContadorExtracto largo={form.extracto?.length ?? 0} />}
                   />
-                  <EditorTexto valor={form.contenido} onCambio={(html) => campo('contenido', html)} etiqueta="Contenido de la noticia" />
+                  <EditorTexto valor={form.contenido} onCambio={(html) => campo('contenido', html)} etiqueta="Contenido de la noticia" conHuecos />
+                  {huecosWeb && <AvisoDeHuecos texto={huecosWeb} />}
                 </Stack>
               )}
               {pestana !== 'web' && !marcada(pestana) && (
@@ -343,13 +374,14 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
                     hashtagsOfrecidos={listas?.hashtags ?? []}
                     emojisFrecuentes={listas?.emojis ?? []}
                     onGuardarHashtag={guardarHashtag}
+                    plantilla={menuDePlantillas('ig')}
                   />
                 </>
               )}
               {pestana === 'x' && form.xActiva && (
                 <>
                   {estadoDeLaRed('x')}
-                  <PestanaX ficha={form} slug={slug} cambiar={cambiarBorrador} hashtagsOfrecidos={listas?.hashtags ?? []} emojisFrecuentes={listas?.emojis ?? []} />
+                  <PestanaX ficha={form} slug={slug} cambiar={cambiarBorrador} hashtagsOfrecidos={listas?.hashtags ?? []} emojisFrecuentes={listas?.emojis ?? []} plantilla={menuDePlantillas('x')} />
                 </>
               )}
             </Box>
@@ -468,6 +500,14 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
         }}
         onCancelar={() => setConfirmando(null)}
       />
+      <DialogoConfirmacion
+        abierto={plantillaPorConfirmar !== null}
+        titulo={`¿Usar la plantilla «${plantillaPorConfirmar?.plantilla.nombre ?? ''}»?`}
+        mensaje={plantillaPorConfirmar ? LO_QUE_SE_SUSTITUYE[plantillaPorConfirmar.pestana] : ''}
+        textoConfirmar="Usar la plantilla"
+        onConfirmar={() => { if (plantillaPorConfirmar) usarPlantilla(plantillaPorConfirmar.plantilla, plantillaPorConfirmar.pestana) }}
+        onCancelar={() => setPlantillaPorConfirmar(null)}
+      />
       {conectando === 'ig' && cuentaIg && (
         <VentanaConectarInstagram
           cuenta={cuentaIg}
@@ -485,6 +525,22 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
       <AvisoCambiosSinGuardar bloqueo={bloqueo} deQue="esta noticia" borrador={borrador} />
       <Box sx={{ height: 24 }} />
     </>
+  )
+}
+
+const LO_QUE_SE_SUSTITUYE: Record<PestanaDePlantilla, string> = {
+  web: 'El título, el extracto y el texto de la noticia se cambian por los de la plantilla, y se marcan las redes que lleva. Lo de Instagram y X no se toca.',
+  ig: 'El texto y los hashtags de Instagram se cambian por los de la plantilla. Lo demás no se toca.',
+  x: 'El texto y los hashtags de X se cambian por los de la plantilla. Lo demás no se toca.',
+}
+
+/** Debajo del editor, mientras quede algún hueco. */
+function AvisoDeHuecos({ texto }: { texto: string }) {
+  const { superficies } = useTemaCms()
+  return (
+    <Typography variant="body2" role="status" sx={{ mt: -1.5, color: superficies.avisoTexto, fontWeight: 600 }}>
+      {texto} Sin rellenar, no se puede publicar.
+    </Typography>
   )
 }
 

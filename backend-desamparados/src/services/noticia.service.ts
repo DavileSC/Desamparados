@@ -10,6 +10,7 @@ import type { EstadoNoticia } from '../schemas/noticia.schema.js';
 import { condicionBusqueda } from '../domain/busqueda-texto.js';
 import { fechaMasReciente, marcaDestacada } from '../domain/destacada-portada.js';
 import { slugDeNoticia } from '../domain/slug-noticia.js';
+import { huecosDeLaWeb } from '../domain/redes.js';
 
 /**
  * Las noticias de la portada: tres, las que caben en su rejilla de tres
@@ -101,6 +102,15 @@ export const SIN_FOTO_NO_SE_PUBLICA = 'Pon una foto antes de publicar la noticia
 
 function exigirFotoAlPublicar(publicando: boolean, imagen: string | null | undefined) {
   if (publicando && !imagen) throw new HttpError(SIN_FOTO_NO_SE_PUBLICA, 400, { campo: 'imagenUrl' });
+}
+
+/**
+ * Lo que dejó una plantilla sin rellenar saldría en la web con sus corchetes.
+ * La ficha ya no deja pulsar; esto es para lo que llegue por otro lado.
+ */
+function exigirSinHuecos(publicando: boolean, noticia: { titulo: string; extracto: string | null; contenido: string }) {
+  const huecos = publicando ? huecosDeLaWeb(noticia) : null;
+  if (huecos) throw new HttpError(`${huecos} Así no se puede publicar en la web.`, 400, { campo: 'contenido' });
 }
 
 export class NoticiaService {
@@ -254,14 +264,17 @@ export class NoticiaService {
 
     const visible = data.visible ?? true;
     exigirFotoAlPublicar(visible, imagenAGuardar(data.imagenUrl));
+    const extracto = data.extracto !== undefined ? extractoPlano(data.extracto) : undefined;
+    const contenido = sanearContenidoCms(data.contenido);
+    exigirSinHuecos(visible, { titulo: data.titulo, extracto: extracto ?? null, contenido });
 
     try {
       return await db.noticia.create({
         data: {
           titulo: data.titulo,
           slug: finalSlug,
-          extracto: data.extracto !== undefined ? extractoPlano(data.extracto) : undefined,
-          contenido: sanearContenidoCms(data.contenido),
+          extracto,
+          contenido,
           imagenUrl: imagenAGuardar(data.imagenUrl),
           encuadreX: data.encuadreX,
           encuadreY: data.encuadreY,
@@ -292,6 +305,14 @@ export class NoticiaService {
     const pierdeLaFoto = data.imagenUrl !== undefined && !imagenFinal && Boolean(anterior.imagenUrl);
     exigirFotoAlPublicar(quedaPublicada && (sePublica || pierdeLaFoto), imagenFinal);
 
+    // Los huecos, solo si se publica ahora o cambia el texto: una antigua que
+    // lleve unos corchetes de verdad se sigue pudiendo corregir en lo demás.
+    const extracto = data.extracto !== undefined ? extractoPlano(data.extracto) : undefined;
+    const contenido = data.contenido !== undefined ? sanearContenidoCms(data.contenido) : undefined;
+    const final = { titulo: data.titulo ?? anterior.titulo, extracto: extracto ?? anterior.extracto, contenido: contenido ?? anterior.contenido };
+    const cambiaElTexto = final.titulo !== anterior.titulo || final.extracto !== anterior.extracto || final.contenido !== anterior.contenido;
+    exigirSinHuecos(quedaPublicada && (sePublica || cambiaElTexto), final);
+
     // Las reglas de la destacada (una sola, publicada, y se suelta al pasar a
     // borrador) son las mismas en Publicaciones: domain/destacada-portada.
     const marca = marcaDestacada(data, anterior);
@@ -307,8 +328,8 @@ export class NoticiaService {
         where: { id },
         data: {
             titulo: data.titulo,
-            extracto: data.extracto !== undefined ? extractoPlano(data.extracto) : undefined,
-            contenido: data.contenido !== undefined ? sanearContenidoCms(data.contenido) : undefined,
+            extracto,
+            contenido,
             // Validada contra la guardada: si no cambia, no se toca (ver rutaAlEditar).
             imagenUrl: rutaAlEditar(data.imagenUrl, anterior.imagenUrl, {
               esValida: esImagenPropia,

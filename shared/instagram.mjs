@@ -2,6 +2,8 @@
 // rechazaría. Compartido porque la web lo enseña mientras se escribe y la API
 // lo vuelve a mirar antes de mandar, con el mismo mensaje. Sin dependencias.
 
+import { avisoDeHuecos, huecosEn } from './redes.mjs'
+
 export const LARGO_MAXIMO_PIE = 2200
 export const ETIQUETAS_MAXIMAS = 30
 export const MENCIONES_MAXIMAS = 20
@@ -21,6 +23,9 @@ export function pieDeInstagram({ titulo, extracto }) {
 /** Lo que Instagram rechazaría del pie, dicho para quien lo escribe; null si vale. */
 export function problemaDelPie(pie) {
   if (pie.trim() === '') return 'El pie no puede ir vacío.'
+  // Lo que dejó una plantilla sin rellenar saldría tal cual, con sus corchetes.
+  const huecos = avisoDeHuecos(huecosEn(pie))
+  if (huecos) return huecos
   if (pie.length > LARGO_MAXIMO_PIE) return `El pie pasa de ${LARGO_MAXIMO_PIE} caracteres, el máximo de Instagram.`
   const etiquetas = pie.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0
   if (etiquetas > ETIQUETAS_MAXIMAS) return `El pie lleva ${etiquetas} etiquetas (#) y Instagram admite ${ETIQUETAS_MAXIMAS}.`

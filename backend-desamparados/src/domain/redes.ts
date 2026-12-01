@@ -8,12 +8,23 @@
  * ficha usa para la vista previa.
  */
 import type { Prisma } from '@prisma/client';
-import { HASHTAG_VALIDO } from '../../../shared/redes.mjs';
+import { HASHTAG_VALIDO, avisoDeHuecos, huecosEn } from '../../../shared/redes.mjs';
 import { PROPORCION_DEL_RECORTE, RECORTE_POR_DEFECTO, pieConHashtags, pieDeInstagram, type RecorteInstagram } from '../../../shared/instagram.mjs';
 import { textoDeX } from '../../../shared/x.mjs';
 import { identidad } from './datos-entidad.js';
 
-export { HASHTAG_VALIDO, HASHTAGS_MAXIMOS, limpiarHashtag } from '../../../shared/redes.mjs';
+export { HASHTAG_VALIDO, HASHTAGS_MAXIMOS, limpiarHashtag, huecosEn, avisoDeHuecos } from '../../../shared/redes.mjs';
+
+/**
+ * Los huecos de plantilla («[lugar]») que quedan en lo que se ve de la noticia
+ * en la web, dichos para quien la escribe; null si no queda ninguno. Del HTML
+ * solo cuenta el texto: cada etiqueta parte la línea, para que un hueco no se
+ * forme con trozos de dos párrafos.
+ */
+export function huecosDeLaWeb({ titulo, extracto, contenido }: { titulo: string; extracto: string | null; contenido: string }): string | null {
+  const texto = [titulo, extracto ?? '', contenido.replace(/<[^>]*>/g, '\n')].join('\n');
+  return avisoDeHuecos(huecosEn(texto));
+}
 
 /**
  * Los hashtags guardados en una columna JSON. Lo que no sea una lista de

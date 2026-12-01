@@ -13,3 +13,7 @@ export const listasDeRedes = () => llamarApi<ListasDeRedes>('/redes/listas')
 /** «Guardarlo para otras veces»: lo añade a los que se ofrecen; devuelve las listas como quedan. */
 export const guardarHashtagParaOtrasVeces = (hashtag: string) =>
   llamarApi<ListasDeRedes>('/redes/hashtags', { method: 'POST', json: { hashtag } })
+
+/** Las dos listas enteras, como quedan en Web → Plantillas de noticias. */
+export const guardarListasDeRedes = (listas: ListasDeRedes) =>
+  llamarApi<ListasDeRedes>('/redes/listas', { method: 'PUT', json: listas })

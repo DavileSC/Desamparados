@@ -38,6 +38,7 @@ function montar({ caducada = false } = {}) {
     if (u.includes('/auth/me')) return Promise.resolve(json({ cms: sesionViva ? admin : null, hermano: null }))
     if (u.includes('/auth/login')) { sesionViva = true; return Promise.resolve(json({ status: 'OK', user: admin })) }
     if (init?.method === 'PUT') return Promise.resolve(sesionViva ? json({ ...noticia, ...JSON.parse(String(init.body)) }) : json({ error: 'Token expirado' }, 401))
+    if (u.endsWith('/plantillas-noticia')) return Promise.resolve(json([]))
     return Promise.resolve(json(noticia))
   })
   vi.stubGlobal('fetch', simulado)

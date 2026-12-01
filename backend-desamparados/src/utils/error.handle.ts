@@ -50,6 +50,7 @@ const CAMPOS_UNICOS: Record<string, string> = {
   numeroHermano: 'ese número de hermano',
   slug: 'esa dirección (slug)',
   numero: 'ese número',
+  nombre: 'ese nombre',
 };
 
 /**

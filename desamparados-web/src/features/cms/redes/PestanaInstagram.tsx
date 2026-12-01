@@ -1,10 +1,11 @@
-import { useRef, useState, type ChangeEvent } from 'react'
-import { Box, Button, CircularProgress, Link as EnlaceMui, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { Box, Button, CircularProgress, Divider, Link as EnlaceMui, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import type { BorradoresDeRedes } from '../../../lib/api/noticias'
 import { subirImagenPublica } from '../../../lib/api/subida'
 import { ETIQUETAS_MAXIMAS, LARGO_MAXIMO_PIE, PROPORCION_DEL_RECORTE, problemaDelPie, type RecorteInstagram } from '../../../../../shared/instagram.mjs'
 import FichasDeHashtags from './FichasDeHashtags'
 import SelectorDeEmojis from './SelectorDeEmojis'
+import TextoConHuecos from './TextoConHuecos'
 import { hashtagsEnTexto, imagenParaRedes, pieDeLaFicha, textoDeInstagram, type FichaParaRedes } from './borradores'
 import { meterEnElCursor } from './cursor'
 import { useTemaCms } from '../../../app/useTemaCms'
@@ -23,6 +24,8 @@ interface Props {
   hashtagsOfrecidos: readonly string[]
   emojisFrecuentes: readonly string[]
   onGuardarHashtag: (hashtag: string) => void
+  /** El desplegable de plantillas, el primero de la barra. */
+  plantilla: ReactNode
 }
 
 /**
@@ -30,7 +33,7 @@ interface Props {
  * texto, con la etiqueta en la primera línea, y los hashtags en fichas, que al
  * mandarlo van debajo, uno por línea.
  */
-export default function PestanaInstagram({ ficha, cambiar, encuadre, hashtagsOfrecidos, emojisFrecuentes, onGuardarHashtag }: Props) {
+export default function PestanaInstagram({ ficha, cambiar, encuadre, hashtagsOfrecidos, emojisFrecuentes, onGuardarHashtag, plantilla }: Props) {
   const { superficies } = useTemaCms()
   const campo = useRef<HTMLTextAreaElement>(null)
   const texto = textoDeInstagram(ficha)
@@ -74,6 +77,8 @@ export default function PestanaInstagram({ ficha, cambiar, encuadre, hashtagsOfr
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }}>
           <Box role="toolbar" aria-label="Herramientas del texto de Instagram" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.75, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
+            {plantilla}
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
             <SelectorDeEmojis frecuentes={emojisFrecuentes} etiqueta="Poner un emoji en el texto de Instagram" onElegir={(e) => meterEnElCursor(campo.current, texto, e, (nuevo) => cambiar('igTexto', nuevo))} />
             {ficha.igTexto !== null && (
               <Button size="small" color="inherit" onClick={() => cambiar('igTexto', null)} sx={{ ml: 'auto', color: 'text.secondary' }}>
@@ -81,19 +86,7 @@ export default function PestanaInstagram({ ficha, cambiar, encuadre, hashtagsOfr
               </Button>
             )}
           </Box>
-          <TextField
-            inputRef={campo}
-            value={texto}
-            onChange={(e) => cambiar('igTexto', e.target.value)}
-            multiline
-            minRows={10}
-            fullWidth
-            variant="standard"
-            slotProps={{
-              htmlInput: { 'aria-label': 'Texto de la publicación de Instagram', spellCheck: true, lang: 'es' },
-              input: { disableUnderline: true, sx: { px: 2, py: 1.5, fontSize: 14.5, lineHeight: 1.6 } },
-            }}
-          />
+          <TextoConHuecos campoRef={campo} valor={texto} onCambio={(v) => cambiar('igTexto', v)} filas={10} etiqueta="Texto de la publicación de Instagram" />
           <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', px: 1.5, py: 1, borderTop: 1, borderColor: 'divider' }}>
             <Typography variant="caption" sx={{ color: problema ? superficies.avisoTexto : 'text.secondary', fontWeight: problema ? 600 : undefined }}>
               {problema ?? 'En Instagram los enlaces no se pulsan: por eso remite al perfil.'}

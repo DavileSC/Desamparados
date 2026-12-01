@@ -908,6 +908,37 @@ model Noticia {
   @@index([fecha])
 }
 
+/// Un punto de partida para escribir una noticia (Agenda, Comunicado
+/// oficial…): en cada pestaña de la ficha se elige una y trae su texto, con
+/// huecos entre corchetes («[lugar]») que no dejan publicar hasta rellenarlos.
+/// Los textos de Instagram y X van sin la etiqueta: la ficha la pone delante
+/// (en la primera línea en Instagram, delante de « | » en X), y así cambiarla
+/// aquí la cambia en los dos.
+model PlantillaNoticia {
+  id          Int      @id @default(autoincrement())
+  nombre      String   @unique @db.VarChar(60)
+  /// «📆 AGENDA»; vacía, el texto va sin ella.
+  etiqueta    String   @default("") @db.VarChar(60)
+  /// Para qué sirve, dicho en el desplegable.
+  uso         String   @default("") @db.VarChar(200)
+  orden       Int      @default(0)
+  /// Las redes que se marcan al elegirla en la pestaña de la web.
+  igActiva    Boolean  @default(true)
+  xActiva     Boolean  @default(true)
+  webTitulo   String   @default("") @db.VarChar(191)
+  webExtracto String   @default("") @db.VarChar(300)
+  /// HTML, saneado como el de la noticia.
+  webContenido String  @db.Text
+  igTexto     String   @db.Text
+  igHashtags  Json?
+  xTexto      String   @db.Text
+  xHashtags   Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orden])
+}
+
 enum TipoPublicacion {
   boletin
   dossier

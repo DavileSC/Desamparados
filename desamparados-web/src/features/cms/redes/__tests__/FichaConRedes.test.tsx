@@ -8,6 +8,7 @@ import { TemaCmsProvider } from '../../../../app/temaCms'
 import NoticiaEditPage from '../../NoticiaEditPage'
 import type { NoticiaDeLaApi } from '../../../../lib/api/noticias'
 import type { EstadoX } from '../../../../lib/api/x'
+import type { PlantillaNoticia } from '../../../../lib/api/plantillasNoticia'
 
 const FOTO = '/storage/public/0123456789abcdef0123456789abcdef.webp'
 
@@ -25,6 +26,12 @@ const publicadaYMandada: NoticiaDeLaApi = {
 const conectada = { conectada: true, usuario: 'grupo_ig', caducaEl: null, conectadoEl: '2026-11-03T00:00:00.000Z', errorAlRenovar: null }
 const conectadaX = { conectada: true, usuario: 'grupo_x', conectadoEl: '2026-11-08T00:00:00.000Z', errorDeClaves: null }
 const sinCuentaX: EstadoX = { conectada: false, usuario: null, conectadoEl: null, errorDeClaves: null }
+
+const PLANTILLAS: PlantillaNoticia[] = [{
+  id: 1, nombre: 'Agenda', etiqueta: '📆 AGENDA', uso: 'Cultos y actos', orden: 1, igActiva: true, xActiva: false,
+  webTitulo: '[Acto] el [día]', webExtracto: '[Cuándo].', webContenido: '<p>En [lugar].</p>',
+  igTexto: '[Qué], [cuándo].', igHashtags: ['#Málaga'], xTexto: '[Qué].', xHashtags: [],
+}]
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -54,6 +61,7 @@ function montar(ruta: string, { cuentaX = conectadaX as EstadoX, falloInstagram 
     if (u.endsWith('/instagram')) return responder(json(conectada))
     if (u.endsWith('/x')) return responder(json(cuentaX))
     if (u.endsWith('/redes/listas')) return responder(json(listas))
+    if (u.endsWith('/plantillas-noticia')) return responder(json(PLANTILLAS))
     if (u.endsWith('/redes/hashtags')) { listas.hashtags.push(String(cuerpo?.hashtag)); return responder(json(listas)) }
     const enRed = u.match(/\/(instagram|x)\/noticias\/(\d+)$/)
     if (enRed) {
@@ -232,4 +240,57 @@ describe('la ficha con Web, Instagram y X', () => {
     await user.click(await screen.findByRole('button', { name: 'vela' }, { timeout: 15_000 }))
     expect(texto).toHaveValue('Besamanos🕯️ de la Virgen')
   }, 60_000)
+})
+
+describe('las plantillas en la ficha', () => {
+  it('en una nueva, la de la web trae su texto y sus redes, y los huecos no dejan publicar', async () => {
+    const user = userEvent.setup()
+    montar('/cms/noticias/nueva')
+    await user.click(await screen.findByRole('button', { name: 'Plantilla para la noticia' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Agenda/ }))
+
+    expect(screen.getByRole('textbox', { name: 'Título' })).toHaveValue('[Acto] el [día]')
+    // Esta plantilla va a Instagram y no a X.
+    expect(screen.getByRole('checkbox', { name: 'Publicar en Instagram' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Publicar en X' })).not.toBeChecked()
+    expect(screen.getByRole('status')).toHaveTextContent('Quedan 4 huecos por rellenar: [Acto], [día], [Cuándo] y [lugar].')
+    expect(screen.getByRole('button', { name: 'Publicar en la web e Instagram' })).toBeDisabled()
+  })
+
+  it('la de Instagram pone la etiqueta en la primera línea y sus hashtags', async () => {
+    const user = userEvent.setup()
+    montar('/cms/noticias/9/editar')
+    await user.click(await pestana('Instagram'))
+    await user.click(screen.getByRole('button', { name: 'Plantilla para Instagram' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Agenda/ }))
+
+    // Sin nada escrito (el texto era el propuesto), no pregunta.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Texto de la publicación de Instagram' })).toHaveValue('📆 AGENDA\n\n[Qué], [cuándo].')
+    expect(screen.getByRole('button', { name: '#Málaga' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/^Instagram: Quedan 2 huecos/)).toBeInTheDocument()
+  })
+
+  it('con algo escrito pregunta antes de cambiarlo, y cancelar lo deja como estaba', async () => {
+    const user = userEvent.setup()
+    montar('/cms/noticias/9/editar')
+    await user.click(await pestana('X'))
+    const texto = screen.getByRole('textbox', { name: 'Texto del post de X' })
+    await user.clear(texto)
+    await user.type(texto, 'Mi texto')
+    await user.click(screen.getByRole('button', { name: 'Plantilla para X' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Agenda/ }))
+
+    const dialogo = await screen.findByRole('dialog')
+    expect(dialogo).toHaveTextContent('El texto y los hashtags de X se cambian')
+    await user.click(within(dialogo).getByRole('button', { name: 'Volver' }))
+    expect(texto).toHaveValue('Mi texto')
+    // Mientras se cierra, el resto de la página sigue tapada para el lector de pantalla.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Plantilla para X' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Agenda/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Usar la plantilla' }))
+    expect(texto).toHaveValue('📆 AGENDA | [Qué].')
+  })
 })

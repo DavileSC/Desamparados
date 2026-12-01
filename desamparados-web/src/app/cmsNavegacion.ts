@@ -31,6 +31,7 @@ import MailOutlinedIcon from '@mui/icons-material/MailOutlined'
 import DraftsOutlinedIcon from '@mui/icons-material/DraftsOutlined'
 import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined'
 import ContactMailOutlinedIcon from '@mui/icons-material/ContactMailOutlined'
+import PostAddOutlinedIcon from '@mui/icons-material/PostAddOutlined'
 import CATALOGO from '../../../shared/paginas-publicas.json'
 import type { PanelResponse } from '../lib/api/panel'
 import { cumple, type ClaveModulo, type Modulo, type Requisito } from '../domain/modulos'
@@ -103,6 +104,8 @@ export const itemsMenu: ItemMenu[] = [
   { label: 'Páginas', href: '/cms/paginas', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: WebOutlinedIcon, modulo: 'nucleo' },
   { label: 'Portada', href: '/cms/portada', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: ImageOutlinedIcon, modulo: 'nucleo' },
   { label: 'Noticias', href: '/cms/noticias', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: ArticleOutlinedIcon, contador: { de: 'noticiasBorradores', tono: 'aviso' }, modulo: 'noticias' },
+  // Lo que trae cada plantilla en la ficha de la noticia: los mismos que escriben noticias.
+  { label: 'Plantillas de noticias', href: '/cms/plantillas-noticia', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: PostAddOutlinedIcon, modulo: 'noticias' },
   { label: 'Publicaciones', href: '/cms/publicaciones', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: MenuBookOutlinedIcon, modulo: 'publicaciones' },
   { label: 'Boletín y avisos', href: '/cms/comunicados', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR', 'REDES'], grupo: 'Web', icono: EmailOutlinedIcon, modulo: 'comunicados' },
   // Las plantillas de los correos que manda la web: Secretaría, el Hermano Mayor y Administración.

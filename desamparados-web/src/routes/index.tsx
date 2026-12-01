@@ -61,6 +61,7 @@ const SalidaEditPage = lazy(() => import('../features/cms/salidas/SalidaEditPage
 const MesaProcesionPage = lazy(() => import('../features/cms/mesa/MesaProcesionPage'))
 const CortejoDirectoPage = lazy(() => import('../features/cms/CortejoDirectoPage'))
 const PuertaTemploPage = lazy(() => import('../features/cms/puerta/PuertaTemploPage'))
+const PlantillasNoticiaPage = lazy(() => import('../features/cms/plantillasNoticia/PlantillasNoticiaPage'))
 const EmailsPage = lazy(() => import('../features/cms/emails/EmailsPage'))
 const EmailEditPage = lazy(() => import('../features/cms/emails/EmailEditPage'))
 const HermanoEditPage = lazy(() => import('../features/cms/HermanoEditPage'))
@@ -313,6 +314,7 @@ const router = createBrowserRouter([
           { path: 'comunicados/:id', element: <ExigeRol roles={rolesPorRutaCms.comunicados}>{pagina(ComunicadoEditPage, 'comunicados')}</ExigeRol> },
           { path: 'cabildos', element: <ExigeRol roles={rolesPorRutaCms.cabildos}>{pagina(CabildosAdminPage, 'cabildos')}</ExigeRol> },
           { path: 'cabildos/:id', element: <ExigeRol roles={rolesPorRutaCms.cabildos}>{pagina(CabildoPage, 'cabildos')}</ExigeRol> },
+          { path: 'plantillas-noticia', element: <ExigeRol roles={rolesPorRutaCms['plantillas-noticia']}>{pagina(PlantillasNoticiaPage, 'noticias')}</ExigeRol> },
           { path: 'noticias/nueva', element: <ExigeRol roles={rolesPorRutaCms.noticias}>{pagina(NoticiaEditPage, 'noticias')}</ExigeRol> },
           { path: 'noticias/:id/editar', element: <ExigeRol roles={rolesPorRutaCms.noticias}>{pagina(NoticiaEditPage, 'noticias')}</ExigeRol> },
           { path: 'publicaciones', element: <ExigeRol roles={rolesPorRutaCms.publicaciones}>{pagina(PublicacionesAdminPage, 'publicaciones')}</ExigeRol> },

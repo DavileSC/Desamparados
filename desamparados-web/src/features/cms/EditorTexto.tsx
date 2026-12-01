@@ -19,6 +19,7 @@ import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternate
 import UndoIcon from '@mui/icons-material/Undo'
 import RedoIcon from '@mui/icons-material/Redo'
 import { subirImagenPublica } from '../../lib/api/subida'
+import { MarcarHuecos, estiloDeHueco } from './huecos'
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES = 5 * 1024 * 1024
@@ -34,6 +35,8 @@ interface Props {
   onCambio: (html: string) => void
   etiqueta?: string
   ayuda?: string
+  /** Pinta en dorado los huecos de plantilla («[lugar]»): en las noticias, que nacen de una. */
+  conHuecos?: boolean
 }
 
 /**
@@ -58,6 +61,7 @@ export default function EditorTexto({
   onCambio,
   etiqueta = 'Contenido',
   ayuda = 'Escribe con normalidad. Usa los botones para dar formato: no hace falta saber HTML.',
+  conHuecos = false,
 }: Props) {
   const idAyuda = useId()
   const [dialogoEnlace, setDialogoEnlace] = useState(false)
@@ -77,6 +81,7 @@ export default function EditorTexto({
       // Sin `class`: el saneado del servidor no la deja pasar y la imagen
       // llegaría sin ella de todas formas.
       Image.configure({ HTMLAttributes: {} }),
+      ...(conHuecos ? [MarcarHuecos] : []),
     ],
     content: valor,
     editorProps: {
@@ -205,6 +210,7 @@ export default function EditorTexto({
           '& p:first-of-type': { mt: 0 },
           '& img': { maxWidth: '100%', height: 'auto' },
           '& blockquote': { borderLeft: 3, borderColor: 'divider', pl: 2, ml: 0, fontStyle: 'italic' },
+          '& .hueco-de-plantilla': estiloDeHueco,
         }}>
           <EditorContent editor={editor} />
         </Box>

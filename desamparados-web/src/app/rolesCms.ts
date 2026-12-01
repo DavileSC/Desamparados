@@ -18,6 +18,8 @@ export const rolesPorRutaCms = {
   // Las fotos de la cabecera son contenido: los mismos roles que las noticias.
   portada: ['ADMIN', 'REDES', 'HERMANO_MAYOR'],
   noticias: ['ADMIN', 'REDES', 'HERMANO_MAYOR'],
+  // La guarda de /api/plantillas-noticia: los que escriben noticias.
+  'plantillas-noticia': ['ADMIN', 'REDES', 'HERMANO_MAYOR'],
   publicaciones: ['ADMIN', 'REDES', 'HERMANO_MAYOR'],
   // Los apadrinamientos: la guarda de /api/apadrinamientos/admin.
   apadrinamientos: ['ADMIN', 'ALBACERIA', 'TESORERIA', 'HERMANO_MAYOR'],
