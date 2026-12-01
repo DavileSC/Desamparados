@@ -19,6 +19,7 @@ import { enFilaDeFotos } from '../../utils/fila-de-fotos.js';
 import { nombreDeSubida } from '../../utils/ficheros-publicos.js';
 import { publicStorageDir } from '../../middleware/upload.middleware.js';
 import { ANCHO_INSTAGRAM, DURACION_TOKEN, esTokenDeFacebook, problemaDelPie, recorteParaInstagram, tocaRenovar } from '../../domain/instagram.js';
+import { pieDeLaNoticia, proporcionDelRecorte } from '../../domain/redes.js';
 import { ErrorDeInstagram, instagram } from './instagram-api.js';
 
 /**
@@ -154,24 +155,39 @@ export class InstagramService {
   }
 
   /**
-   * Publica una noticia en Instagram con el pie que se ha revisado en el CMS.
+   * Publica una noticia en Instagram con lo preparado en su pestaña: el pie,
+   * los hashtags, el recorte y el cartel, tal como están guardados.
    * Solo una publicada (en Instagram el enlace del perfil lleva a la web, y a
-   * un borrador no se llega) y con foto (Instagram no admite solo texto).
-   * Una ya mandada solo se vuelve a mandar si se pide expresamente.
+   * un borrador no se llega), marcada para Instagram y con foto o cartel
+   * (Instagram no admite solo texto). Una ya mandada solo se vuelve a mandar
+   * si se pide expresamente.
    */
-  static async publicarNoticia(id: number, pie: string, { otraVez = false }: { otraVez?: boolean } = {}) {
+  static async publicarNoticia(id: number, { otraVez = false }: { otraVez?: boolean } = {}) {
+    const noticia = await db.noticia.findUnique({
+      where: { id },
+      select: {
+        visible: true, titulo: true, extracto: true, imagenUrl: true, encuadreX: true, encuadreY: true, instagramId: true,
+        igActiva: true, igTexto: true, igHashtags: true, igRecorte: true, igImagenUrl: true,
+      },
+    });
+    if (!noticia) throw new NotFoundError('Noticia no encontrada');
+    if (!noticia.visible) throw new HttpError('Publícala antes en la web: desde Instagram se llega a la noticia por el enlace del perfil.', 409);
+    if (!noticia.igActiva) throw new HttpError('Esta noticia no está marcada para Instagram.', 409);
+    if (noticia.instagramId && !otraVez) throw new HttpError('Esta noticia ya está en Instagram.', 409, { yaPublicada: true });
+
+    const pie = pieDeLaNoticia(noticia);
     const problema = problemaDelPie(pie);
     if (problema) throw new HttpError(problema, 400);
 
-    const noticia = await db.noticia.findUnique({ where: { id }, select: { visible: true, imagenUrl: true, instagramId: true } });
-    if (!noticia) throw new NotFoundError('Noticia no encontrada');
-    if (!noticia.visible) throw new HttpError('Publícala antes en la web: desde Instagram se llega a la noticia por el enlace del perfil.', 409);
-    if (noticia.instagramId && !otraVez) throw new HttpError('Esta noticia ya está en Instagram.', 409, { yaPublicada: true });
-    const foto = nombreDeSubida(noticia.imagenUrl);
+    // El cartel, si lo hay, va en lugar de la foto; se recorta por el centro,
+    // porque el encuadre que se eligió es el de la foto.
+    const conCartel = Boolean(noticia.igImagenUrl);
+    const ruta = conCartel ? noticia.igImagenUrl : noticia.imagenUrl;
+    const foto = nombreDeSubida(ruta);
     if (!foto) {
-      throw new HttpError(noticia.imagenUrl
-        ? 'Instagram necesita una foto subida desde el CMS, y esta es de las que trae la web. Sube la foto de la noticia.'
-        : 'Instagram no publica sin foto: ponle una a la noticia.', 409);
+      throw new HttpError(ruta
+        ? 'Instagram necesita una imagen subida desde el CMS, y esta es de las que trae la web. Sube la foto de la noticia o un cartel.'
+        : 'Instagram no publica sin imagen: ponle una foto a la noticia o sube un cartel.', 409);
     }
 
     const cuenta = await tokenGuardado();
@@ -181,13 +197,14 @@ export class InstagramService {
     enCamino.add(id);
     let jpeg: string | null = null;
     try {
-      jpeg = await prepararJpeg(foto);
+      jpeg = await prepararJpeg(foto, proporcionDelRecorte(noticia.igRecorte),
+        conCartel ? undefined : { x: noticia.encuadreX ?? 50, y: noticia.encuadreY ?? 50 });
       const url = `${process.env.API_URL || 'http://localhost:3001'}/storage/public/instagram/${path.basename(jpeg)}`;
       let publicada;
       try {
         publicada = await instagram().publicarFoto(cuenta.token, cuenta.cuentaId, url, pie);
       } catch (e) {
-        // Que el CMS lo diga también fuera de esta ventana, como un fallo al renovar.
+        // Que el CMS lo diga también fuera de esta pestaña, como un fallo al renovar.
         if (e instanceof ErrorDeInstagram && e.tokenCaducado) {
           await db.cuentaInstagram.update({ where: { id: 1 }, data: { errorAlRenovar: 'El token ha caducado o se ha retirado: hay que volver a conectar la cuenta.' } }).catch(() => {});
         }
@@ -207,22 +224,23 @@ export class InstagramService {
 }
 
 /**
- * La foto de la noticia en JPEG (Instagram no acepta WebP), recortada a lo que
- * admite y con un nombre al azar, que no se pueda adivinar mientras espera.
+ * La foto (o el cartel) en JPEG, porque Instagram no acepta WebP, recortada a
+ * la proporción elegida y con un nombre al azar, que no se pueda adivinar
+ * mientras espera.
  */
-async function prepararJpeg(foto: string): Promise<string> {
+async function prepararJpeg(foto: string, proporcion: number, foco?: { x: number; y: number }): Promise<string> {
   let original: Buffer;
   try {
     original = await fs.readFile(path.join(publicStorageDir, foto));
   } catch {
-    throw new HttpError('La foto de la noticia ya no está en el servidor: vuelve a subirla.', 409);
+    throw new HttpError('La imagen ya no está en el servidor: vuelve a subirla.', 409);
   }
   const jpeg = await enFilaDeFotos(async () => {
     // `rotate()` primero: las medidas que cuentan son las de la foto ya derecha.
     const derecha = sharp(original, { animated: false }).rotate();
     const { data, info } = await derecha.toBuffer({ resolveWithObject: true });
     return sharp(data)
-      .extract(recorteParaInstagram(info.width, info.height))
+      .extract(recorteParaInstagram(info.width, info.height, proporcion, foco))
       .resize({ width: ANCHO_INSTAGRAM, withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: 90, mozjpeg: true })

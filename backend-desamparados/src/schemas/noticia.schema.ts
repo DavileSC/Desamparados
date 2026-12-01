@@ -3,6 +3,7 @@ import topes from '../../../shared/topes-contenido.json' with { type: 'json' };
 import { textoRequerido } from '../config/common';
 import { rutaImagenPublica } from './portada.schema';
 import { aRutaPropia, esImagenPropia } from '../utils/rutas-propias';
+import { HASHTAG_VALIDO, HASHTAGS_MAXIMOS } from '../../../shared/redes.mjs';
 
 // El contenido del CMS viene de un editor WYSIWYG: aceptamos HTML.
 // La defensa contra XSS NO es este schema, sino el saneado de HTML del servicio
@@ -35,6 +36,26 @@ const extracto = type(`string <= ${EXTRACTO_MAXIMO}`)
 const coordenadaDeEncuadre = type("0 <= number.integer <= 100 | null")
     .describe("un punto de encuadre entre 0 y 100");
 
+// Lo preparado para Instagram y X en la ficha. Aquí solo se corta lo que no
+// puede ser de ningún modo: un texto a medias, con huecos o largo de más, se
+// guarda igual, porque es un borrador. Lo que cada red rechazaría se mira al
+// mandarlo (problemaDelPie, problemaDelTextoX), con su mensaje.
+const textoDeRed = type('string <= 5000 | null');
+const hashtags = type(type('string').matching(HASHTAG_VALIDO).describe('un hashtag con # y sin espacios ni signos'))
+    .array().atMostLength(HASHTAGS_MAXIMOS);
+const recorte = type("'vertical' | 'cuadrada' | 'apaisada' | null").describe('el recorte de la foto en Instagram');
+
+const borradoresDeRedes = {
+    "igActiva?": "boolean",
+    "igTexto?": textoDeRed,
+    "igHashtags?": hashtags,
+    "igRecorte?": recorte,
+    "xActiva?": "boolean",
+    "xTexto?": textoDeRed,
+    "xHashtags?": hashtags,
+    "xConImagen?": "boolean",
+} as const;
+
 // Esquema para crear (titulo y contenido obligatorios)
 export const crearNoticiaSchema = type({
     body: {
@@ -46,7 +67,10 @@ export const crearNoticiaSchema = type({
         "encuadreY?": coordenadaDeEncuadre,
         "visible?": "boolean",
         "fecha?": type("string").matching(/^\d{4}-\d{2}-\d{2}/), // Fecha ISO
-        "slug?": type("string").matching(/^[a-z0-9-]+$/) // Solo letras minúsculas, números y guiones
+        "slug?": type("string").matching(/^[a-z0-9-]+$/), // Solo letras minúsculas, números y guiones
+        ...borradoresDeRedes,
+        // El cartel para las redes, con la misma regla que la foto.
+        "igImagenUrl?": imagenOpcional,
     }
 });
 
@@ -64,7 +88,10 @@ export const actualizarNoticiaSchema = type({
         // existe y está publicado, no se crea destacado.
         "fijada?": "boolean",
         "fecha?": type("string").matching(/^\d{4}-\d{2}-\d{2}/),
-        "slug?": type("string").matching(/^[a-z0-9-]+$/)
+        "slug?": type("string").matching(/^[a-z0-9-]+$/),
+        ...borradoresDeRedes,
+        // Como la foto: se valida en el servicio contra el guardado.
+        "igImagenUrl?": imagenAlEditar,
     }
 });
 

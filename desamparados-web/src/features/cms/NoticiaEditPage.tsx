@@ -1,58 +1,95 @@
-import { useState, type ReactNode } from 'react'
-import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Alert, Box, Button, Checkbox, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import { Helmet } from 'react-helmet-async'
-import { Link, useParams } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import DialogoConfirmacion from '../../components/DialogoConfirmacion'
 import TarjetaNoticia from '../../components/TarjetaNoticia'
 import { hoy } from '../../lib/fechas'
 import { direccionAutomatica } from '../../lib/slug'
 import { ANCHO_EDICION } from './PantallaEdicion'
 import AvisoCambiosSinGuardar from './ficha/AvisoCambiosSinGuardar'
-import { useFichaCms } from './ficha/useFichaCms'
+import { IrA, useFichaCms } from './ficha/useFichaCms'
 import CampoImagen from './CampoImagen'
 import EncuadreDeFoto from './EncuadreDeFoto'
 import topes from '../../../../shared/topes-contenido.json'
-import PanelRedes from './redes/PanelRedes'
+import { PROPORCION_DEL_RECORTE } from '../../../../shared/instagram.mjs'
 import EditorTexto from './EditorTexto'
 import { EtiquetaEstado, Progreso } from './redaccion/FilaRedaccion'
 import { haceCuanto, piezasDeNoticia, tieneTexto } from './redaccion/completitud'
 import { useTemaCms } from '../../app/useTemaCms'
 import { CLAVE_PANEL_HOY } from '../../app/usePanelDeHoy'
-import { crearNoticia, noticiaDelCms, actualizarNoticia, invalidarNoticiasPublicas, type NoticiaDeLaApi, type DatosDeNoticia } from '../../lib/api/noticias'
+import { crearNoticia, noticiaDelCms, actualizarNoticia, invalidarNoticiasPublicas, type BorradoresDeRedes, type NoticiaDeLaApi, type DatosDeNoticia } from '../../lib/api/noticias'
+import { ErrorDeApi } from '../../lib/api/cliente'
+import { CLAVE_INSTAGRAM, estadoInstagram, publicarNoticiaEnInstagram, type EstadoInstagram } from '../../lib/api/instagram'
+import { CLAVE_X, enlaceParaPublicarEnX, estadoX, publicarNoticiaEnX, type EstadoX } from '../../lib/api/x'
+import { CLAVE_LISTAS_DE_REDES, guardarHashtagParaOtrasVeces, listasDeRedes } from '../../lib/api/redes'
 import { site } from '../../config/site'
 import { useAhora } from '../../hooks/useAhora'
+import {
+  NOMBRE_DE_LA_RED, REDES, borradoresDe, borradoresNuevos, imagenParaRedes, pieDeLaFicha, postDeLaFicha,
+  problemaEnInstagram, problemaEnX, textoDePublicar, type Red,
+} from './redes/borradores'
+import EstadoDeLaRed from './redes/EstadoDeLaRed'
+import PestanaInstagram from './redes/PestanaInstagram'
+import PestanaX from './redes/PestanaX'
+import { VistaInstagram, VistaX } from './redes/VistasPrevias'
+import { VentanaConectarInstagram, VentanaConectarX } from './redes/Conexiones'
 
 /** El tope del extracto: el de su columna en la base, que la API también comprueba. */
 const EXTRACTO_MAXIMO = topes.extractoNoticia
 
 type Accion = 'borrador' | 'publicar' | 'guardar' | 'despublicar'
+type Pestana = 'web' | Red
+type Formulario = DatosDeNoticia & BorradoresDeRedes
 
+/** Lo que la ficha se dice a sí misma al volver a abrirse tras mandar a las redes. */
+interface Vuelta {
+  volver?: string
+  aviso?: string
+  /** Por qué no llegó a cada red, para decirlo en su pestaña. */
+  fallos?: Partial<Record<Red, string>>
+}
 
+const mensajeDeError = (e: unknown, siNo: string) => (e instanceof Error ? e.message : siNo)
 
 /**
- * La ficha de una noticia, nueva o ya escrita.
+ * La ficha de una noticia, nueva o ya escrita, con tres pestañas: la noticia
+ * de la web, lo que va a Instagram y lo que va a X. Cada red lleva su casilla
+ * y solo se manda lo marcado; lo preparado en una pestaña desmarcada se guarda.
  *
- * A la izquierda se escribe (título, extracto y texto); a la derecha se decide
- * (estado, fecha, foto y dirección) y se ve la tarjeta tal como saldrá en la
- * portada. Antes crear era una ventana y editar otra pantalla con los campos en
- * fila; ahora las dos cosas son esta ficha.
+ * La pantalla se vuelve a montar entera en cada navegación (`key`): tras
+ * publicar, si una red falla, se vuelve a esta misma ficha con lo que pasó, y
+ * tiene que leerse otra vez del servidor, ya publicada.
  *
- * Publicar o no ya no es un interruptor al final del formulario: son los
- * botones de arriba. Un borrador se guarda como borrador o se publica; una
- * publicada guarda sus cambios o vuelve a borrador. Lo que se ve en la web al
- * momento (publicar, cambiar una publicada, retirarla) pide confirmación.
+ * Una nueva espera a saber qué cuentas hay conectadas: con ellas se marcan
+ * las redes de partida.
  */
 export default function NoticiaEditPage() {
   const { id } = useParams()
+  const { key } = useLocation()
+  const cuentaIg = useQuery({ queryKey: CLAVE_INSTAGRAM, queryFn: estadoInstagram, retry: false })
+  const cuentaX = useQuery({ queryKey: CLAVE_X, queryFn: estadoX, retry: false })
+  if (id === undefined && (cuentaIg.isPending || cuentaX.isPending)) return <CircularProgress aria-label="Cargando la noticia" />
+  return <FichaDeNoticia key={key} cuentaIg={cuentaIg.data} cuentaX={cuentaX.data} />
+}
+
+function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | undefined; cuentaX: EstadoX | undefined }) {
+  const { id } = useParams()
   const nueva = id === undefined
+  const vuelta = (useLocation().state ?? {}) as Vuelta
   const queryClient = useQueryClient()
-  const [confirmando, setConfirmando] = useState<Accion | null>(null)
+  const [confirmando, setConfirmando] = useState<Accion | Red | null>(null)
+  const [pestana, setPestana] = useState<Pestana>(() => REDES.find((r) => vuelta.fallos?.[r]) ?? 'web')
+  const [enviando, setEnviando] = useState<Red | null>(null)
+  const [conectando, setConectando] = useState<Red | null>(null)
+  const { data: listas } = useQuery({ queryKey: CLAVE_LISTAS_DE_REDES, queryFn: listasDeRedes })
+
   const { cargado: guardada, form, inicial, sucio, guardando, error, bloqueo, borrador, volverAlListado, campo, guardar: guardarFicha } =
-    useFichaCms<NoticiaDeLaApi, DatosDeNoticia>({
+    useFichaCms<NoticiaDeLaApi, Formulario>({
       listado: '/cms/noticias',
       origen: nueva ? null : Number(id),
       cargar: noticiaDelCms,
@@ -60,8 +97,9 @@ export default function NoticiaEditPage() {
         titulo: item.titulo, contenido: item.contenido, extracto: item.extracto ?? '',
         imagenUrl: item.imagenUrl ?? '', encuadreX: item.encuadreX, encuadreY: item.encuadreY,
         visible: item.visible, fecha: item.fecha.slice(0, 10), slug: item.slug,
+        ...borradoresDe(item),
       }),
-      vacio: vacia(),
+      vacio: vacia({ ig: cuentaIg?.conectada ?? false, x: cuentaX?.conectada ?? false }),
       errorAlCargar: 'No se ha podido cargar la noticia.',
     })
 
@@ -82,33 +120,80 @@ export default function NoticiaEditPage() {
     ? 'Para publicarla, sube una foto.'
     : quitandoLaFoto ? 'Una noticia publicada necesita su foto: sube otra o pásala a borrador.' : null
 
+  const slug = guardada?.slug ?? (form.slug || direccionAutomatica(form.titulo, form.fecha ?? hoy()))
+  const marcada = (red: Red) => (red === 'ig' ? form.igActiva : form.xActiva)
+  const mandada = (red: Red) => {
+    const el = red === 'ig' ? guardada?.instagramEl : guardada?.xEl
+    return el ? { el, enlace: (red === 'ig' ? guardada?.instagramEnlace : guardada?.xEnlace) ?? null } : null
+  }
+  const problemaDe = (red: Red) => (red === 'ig' ? problemaEnInstagram(form, cuentaIg) : problemaEnX(form, slug, cuentaX))
+  // Al publicar un borrador se manda a las marcadas que aún no tienen nada
+  // allí: una que se despublicó y se vuelve a publicar no se repite sola.
+  const redesAlPublicar = REDES.filter((r) => marcada(r) && !mandada(r))
+  const problemasAlPublicar = redesAlPublicar.map((r) => problemaDe(r) && `${NOMBRE_DE_LA_RED[r]}: ${problemaDe(r)}`).filter(Boolean)
+
+  const datosPara = (visible: boolean): DatosDeNoticia => ({
+    ...form,
+    visible,
+    // El esquema pide contenido no vacío; un borrador puede no tener texto aún.
+    contenido: form.contenido || '<p></p>',
+    // En una nueva, la fecha solo se manda si se ha tocado: si no, el servidor
+    // pone el momento de guardar, con su hora, y el orden del día se respeta.
+    fecha: nueva && form.fecha === inicial.fecha ? undefined : form.fecha,
+    slug: form.slug?.trim() || undefined,
+  })
+
+  const trasGuardar = () => {
+    // El contador de borradores del menú sale del panel del Inicio.
+    void queryClient.invalidateQueries({ queryKey: CLAVE_PANEL_HOY })
+    // Y la portada y el archivo públicos, o en esta misma pestaña la web
+    // seguiría enseñando lo de antes hasta que caducara su caché.
+    invalidarNoticiasPublicas(queryClient)
+  }
+
+  /**
+   * Manda la noticia ya guardada a las redes, una tras otra. Un fallo no para
+   * la siguiente: cada red dice lo suyo en su pestaña.
+   */
+  const mandar = async (noticiaId: number, redes: Red[]) => {
+    const fallos: Partial<Record<Red, string>> = {}
+    for (const red of redes) {
+      setEnviando(red)
+      try {
+        if (red === 'ig') await publicarNoticiaEnInstagram(noticiaId, Boolean(mandada('ig')))
+        else await publicarNoticiaEnX(noticiaId, Boolean(mandada('x')))
+      } catch (e) {
+        fallos[red] = mensajeDeError(e, `No se ha podido hablar con ${NOMBRE_DE_LA_RED[red]}.`)
+        // El token caducado o las claves malas: el servidor lo ha apuntado en la cuenta.
+        if (e instanceof ErrorDeApi && e.status === 409) void queryClient.invalidateQueries({ queryKey: red === 'ig' ? CLAVE_INSTAGRAM : CLAVE_X })
+      }
+    }
+    setEnviando(null)
+    return fallos
+  }
+
+  const vueltaAEstaFicha = (noticiaId: number, fallos: Partial<Record<Red, string>>, aviso?: string) =>
+    new IrA(`/cms/noticias/${noticiaId}/editar`, { volver: vuelta.volver, fallos, aviso } satisfies Vuelta)
+
   const guardar = async (accion: Accion) => {
     setConfirmando(null)
-    const datos: DatosDeNoticia = {
-      ...form,
-      visible: accion === 'publicar' || accion === 'guardar',
-      // El esquema pide contenido no vacío; un borrador puede no tener texto aún.
-      contenido: form.contenido || '<p></p>',
-      // En una nueva, la fecha solo se manda si se ha tocado: si no, el servidor
-      // pone el momento de guardar, con su hora, y el orden del día se respeta.
-      fecha: nueva && form.fecha === inicial.fecha ? undefined : form.fecha,
-      slug: form.slug?.trim() || undefined,
-    }
+    const redes = accion === 'publicar' ? redesAlPublicar : []
+    const nombres = redes.map((r) => NOMBRE_DE_LA_RED[r]).join(' y ')
     await guardarFicha(
       async () => {
-        if (nueva) await crearNoticia(datos)
-        else await actualizarNoticia(Number(id), datos)
-        // El contador de borradores del menú sale del panel del Inicio.
-        void queryClient.invalidateQueries({ queryKey: CLAVE_PANEL_HOY })
-        // Y la portada y el archivo públicos, o en esta misma pestaña la web
-        // seguiría enseñando lo de antes hasta que caducara su caché.
-        invalidarNoticiasPublicas(queryClient)
+        const datos = datosPara(accion === 'publicar' || accion === 'guardar')
+        const resultado = nueva ? await crearNoticia(datos) : await actualizarNoticia(Number(id), datos)
+        trasGuardar()
+        const fallos = await mandar(resultado.id, redes)
+        // Publicada en la web pase lo que pase en las redes: si alguna falla,
+        // se vuelve a la ficha, que dice qué ha pasado y deja reintentarlo.
+        if (Object.keys(fallos).length > 0) return vueltaAEstaFicha(resultado.id, fallos)
       },
       {
         siFalla: 'No se ha podido guardar la noticia.',
         aviso: {
           borrador: 'Borrador guardado. No se ve en la web hasta que se publique.',
-          publicar: 'Noticia publicada: ya se ve en la web.',
+          publicar: redes.length ? `Noticia publicada en la web y mandada a ${nombres}.` : 'Noticia publicada: ya se ve en la web.',
           guardar: 'Cambios guardados: ya se ven en la web.',
           despublicar: 'Noticia pasada a borrador: ya no se ve en la web.',
         }[accion],
@@ -116,13 +201,63 @@ export default function NoticiaEditPage() {
     )
   }
 
-  // Guardar un borrador no se ve fuera: va directo. Lo demás cambia la web y se confirma.
+  /** Desde la pestaña de una noticia ya publicada: guarda lo que haya y la manda a esa red. */
+  const mandarDesdeLaPestana = async (red: Red) => {
+    setConfirmando(null)
+    const noticiaId = Number(id)
+    await guardarFicha(
+      async () => {
+        if (sucio) {
+          await actualizarNoticia(noticiaId, datosPara(true))
+          trasGuardar()
+        }
+        const fallos = await mandar(noticiaId, [red])
+        return vueltaAEstaFicha(noticiaId, fallos, fallos[red] ? undefined : `Mandada a ${NOMBRE_DE_LA_RED[red]}.`)
+      },
+      { siFalla: 'No se ha podido guardar la noticia.', aviso: '' },
+    )
+  }
+
+  // Guardar un borrador no se ve fuera: va directo. Lo demás cambia la web o las redes y se confirma.
   const pedir = (accion: Accion) => (accion === 'borrador' ? void guardar(accion) : setConfirmando(accion))
 
   const titulo = nueva ? 'Nueva noticia' : (guardada?.titulo ?? form.titulo)
   const estadoTexto = nueva
     ? 'Sin guardar todavía'
     : `${inicial.visible ? 'Publicada' : 'Borrador'}${guardada?.updatedAt ? ` · guardada ${haceCuanto(guardada.updatedAt)}` : ''}`
+  const ocupada = guardando || enviando !== null
+  const encuadre = { x: form.encuadreX ?? 50, y: form.encuadreY ?? 50 }
+  const cambiarBorrador = <K extends keyof BorradoresDeRedes>(clave: K, valor: BorradoresDeRedes[K]) => campo(clave, valor as Formulario[K])
+  const guardarHashtag = (hashtag: string) => {
+    guardarHashtagParaOtrasVeces(hashtag)
+      .then((nuevas) => queryClient.setQueryData(CLAVE_LISTAS_DE_REDES, nuevas))
+      // Si no se guarda para otras veces, se queda puesto en esta noticia igual.
+      .catch(() => {})
+  }
+  const confirmacion = dialogoDe(confirmando, { redes: redesAlPublicar, sucio, cuentaIg, cuentaX, otraVez: (r: Red) => Boolean(mandada(r)) })
+
+  const estadoDeLaRed = (red: Red) => {
+    const cuenta = red === 'ig' ? cuentaIg : cuentaX
+    return (
+      <EstadoDeLaRed
+        red={red}
+        cuenta={cuenta}
+        avisoDeLaCuenta={red === 'ig' ? (cuentaIg?.errorAlRenovar ?? null) : (cuentaX?.errorDeClaves ?? null)}
+        onConectar={() => setConectando(red)}
+        mandada={mandada(red)}
+        publicada={publicada}
+        problema={problemaDe(red)}
+        enviando={enviando === red}
+        fallo={vuelta.fallos?.[red] ?? null}
+        onMandar={() => setConfirmando(red)}
+        sinCuenta={red === 'x' && publicada ? (
+          <Button size="small" color="inherit" href={enlaceParaPublicarEnX(postDeLaFicha(form, slug))} target="_blank" rel="noopener" startIcon={<OpenInNewIcon />}>
+            Abrir X con el post escrito
+          </Button>
+        ) : undefined}
+      />
+    )
+  }
 
   return (
     <>
@@ -138,142 +273,381 @@ export default function NoticiaEditPage() {
           <Stack direction="row" spacing={1.25} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {publicada ? (
               <>
-                <Button variant="outlined" color="inherit" disabled={guardando} onClick={() => pedir('despublicar')} sx={{ borderColor: 'divider' }}>Pasar a borrador</Button>
-                <Button variant="contained" disabled={guardando || !sucio || !conTitulo || !conTexto || quitandoLaFoto} onClick={() => pedir('guardar')}>Guardar cambios</Button>
+                <Button variant="outlined" color="inherit" disabled={ocupada} onClick={() => pedir('despublicar')} sx={{ borderColor: 'divider' }}>Pasar a borrador</Button>
+                <Button variant="contained" disabled={ocupada || !sucio || !conTitulo || !conTexto || quitandoLaFoto} onClick={() => pedir('guardar')}>Guardar cambios</Button>
               </>
             ) : (
               <>
-                <Button variant="outlined" color="inherit" disabled={guardando || !conTitulo || (!nueva && !sucio)} onClick={() => pedir('borrador')} sx={{ borderColor: 'divider' }}>Guardar borrador</Button>
-                <Button variant="contained" disabled={guardando || !conTitulo || !conTexto || !conFoto} onClick={() => pedir('publicar')}>Publicar</Button>
+                <Button variant="outlined" color="inherit" disabled={ocupada || !conTitulo || (!nueva && !sucio)} onClick={() => pedir('borrador')} sx={{ borderColor: 'divider' }}>Guardar borrador</Button>
+                <Button variant="contained" disabled={ocupada || !conTitulo || !conTexto || !conFoto || problemasAlPublicar.length > 0} onClick={() => pedir('publicar')}>
+                  {enviando ? `Mandando a ${NOMBRE_DE_LA_RED[enviando]}…` : textoDePublicar(redesAlPublicar)}
+                </Button>
               </>
             )}
           </Stack>
-          {avisoFoto && (
-            <Typography variant="body2" sx={{ flexBasis: '100%', textAlign: { sm: 'right' }, color: 'text.secondary' }}>{avisoFoto}</Typography>
+          {(avisoFoto || (!publicada && problemasAlPublicar.length > 0)) && (
+            <Box sx={{ flexBasis: '100%', textAlign: { sm: 'right' } }}>
+              {[avisoFoto, ...(publicada ? [] : problemasAlPublicar)].filter(Boolean).map((aviso) => (
+                <Typography key={aviso} variant="body2" sx={{ color: 'text.secondary' }}>{aviso}</Typography>
+              ))}
+            </Box>
           )}
         </Box>
 
         {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+        {vuelta.aviso && <Alert severity="success" sx={{ mb: 3 }}>{vuelta.aviso}</Alert>}
 
-        <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 320px' }, alignItems: 'start' }}>
-          <Paper sx={{ p: { xs: 2.5, md: 4 } }}>
-            <Stack spacing={3}>
-              <TextField
-                label="Título"
-                value={form.titulo}
-                onChange={(e) => campo('titulo', e.target.value)}
-                fullWidth
-                multiline
-                variant="standard"
-                slotProps={{ input: { sx: { fontSize: { xs: 22, md: 26 }, fontWeight: 600, lineHeight: 1.25 } } }}
-              />
-              <TextField
-                label="Extracto"
-                value={form.extracto}
-                onChange={(e) => campo('extracto', e.target.value)}
-                fullWidth
-                multiline
-                minRows={2}
-                slotProps={{ htmlInput: { maxLength: EXTRACTO_MAXIMO } }}
-                helperText={<ContadorExtracto largo={form.extracto?.length ?? 0} />}
-              />
-              <EditorTexto valor={form.contenido} onCambio={(html) => campo('contenido', html)} etiqueta="Contenido de la noticia" />
-            </Stack>
+        <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 340px' }, alignItems: 'start' }}>
+          <Paper>
+            <BarraDePestanas
+              pestana={pestana}
+              onElegir={setPestana}
+              marcadas={{ ig: form.igActiva, x: form.xActiva }}
+              onMarcar={(red, valor) => cambiarBorrador(red === 'ig' ? 'igActiva' : 'xActiva', valor)}
+            />
+            <Box role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`} sx={{ p: { xs: 2.5, md: 3.5 } }}>
+              {pestana === 'web' && (
+                <Stack spacing={3}>
+                  <TextField
+                    label="Título"
+                    value={form.titulo}
+                    onChange={(e) => campo('titulo', e.target.value)}
+                    fullWidth
+                    multiline
+                    variant="standard"
+                    slotProps={{ input: { sx: { fontSize: { xs: 22, md: 26 }, fontWeight: 600, lineHeight: 1.25 } } }}
+                  />
+                  <TextField
+                    label="Extracto"
+                    value={form.extracto}
+                    onChange={(e) => campo('extracto', e.target.value)}
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    slotProps={{ htmlInput: { maxLength: EXTRACTO_MAXIMO } }}
+                    helperText={<ContadorExtracto largo={form.extracto?.length ?? 0} />}
+                  />
+                  <EditorTexto valor={form.contenido} onCambio={(html) => campo('contenido', html)} etiqueta="Contenido de la noticia" />
+                </Stack>
+              )}
+              {pestana !== 'web' && !marcada(pestana) && (
+                <RedApagada red={pestana} onEncender={() => cambiarBorrador(pestana === 'ig' ? 'igActiva' : 'xActiva', true)} />
+              )}
+              {pestana === 'ig' && form.igActiva && (
+                <>
+                  {estadoDeLaRed('ig')}
+                  <PestanaInstagram
+                    ficha={form}
+                    cambiar={cambiarBorrador}
+                    encuadre={encuadre}
+                    hashtagsOfrecidos={listas?.hashtags ?? []}
+                    emojisFrecuentes={listas?.emojis ?? []}
+                    onGuardarHashtag={guardarHashtag}
+                  />
+                </>
+              )}
+              {pestana === 'x' && form.xActiva && (
+                <>
+                  {estadoDeLaRed('x')}
+                  <PestanaX ficha={form} slug={slug} cambiar={cambiarBorrador} hashtagsOfrecidos={listas?.hashtags ?? []} emojisFrecuentes={listas?.emojis ?? []} />
+                </>
+              )}
+            </Box>
           </Paper>
 
           <Stack spacing={2.5}>
-            <Panel titulo="Publicación">
-              <Stack spacing={1.5}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                  <EtiquetaEstado visible={inicial.visible && !nueva} />
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    {publicada ? 'Se ve en la web.' : 'Nadie la ve hasta que se publique.'}
-                  </Typography>
-                </Box>
-                <Progreso piezas={piezasDeNoticia(form)} />
-                <TextField
-                  label="Fecha"
-                  type="date"
-                  size="small"
-                  value={form.fecha ?? ''}
-                  onChange={(e) => campo('fecha', e.target.value)}
-                  helperText="Ordena las noticias: la más reciente sale la primera en la portada."
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  fullWidth
-                />
-                {publicada && guardada && (
-                  <Button size="small" href={`/noticias/${guardada.slug}`} target="_blank" rel="noopener" startIcon={<OpenInNewIcon />} sx={{ alignSelf: 'flex-start' }}>
-                    Ver en la web
-                  </Button>
-                )}
-              </Stack>
+            <Panel titulo="Dónde se publica">
+              <DondeSePublica
+                publicada={publicada}
+                filas={REDES.map((r) => ({
+                  red: r,
+                  cuenta: (r === 'ig' ? cuentaIg : cuentaX)?.usuario ?? null,
+                  marcada: marcada(r),
+                  mandada: mandada(r)?.el ?? null,
+                  enviando: enviando === r,
+                  fallo: Boolean(vuelta.fallos?.[r]),
+                }))}
+              />
             </Panel>
 
-            {!nueva && guardada && (
-              <Panel titulo="Redes">
-                <PanelRedes noticia={guardada} sucio={sucio} />
-              </Panel>
+            {pestana === 'web' && (
+              <>
+                <Panel titulo="Publicación">
+                  <Stack spacing={1.5}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                      <EtiquetaEstado visible={inicial.visible && !nueva} />
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        {publicada ? 'Se ve en la web.' : 'Nadie la ve hasta que se publique.'}
+                      </Typography>
+                    </Box>
+                    <Progreso piezas={piezasDeNoticia(form)} />
+                    <TextField
+                      label="Fecha"
+                      type="date"
+                      size="small"
+                      value={form.fecha ?? ''}
+                      onChange={(e) => campo('fecha', e.target.value)}
+                      helperText="Ordena las noticias: la más reciente sale la primera en la portada."
+                      slotProps={{ inputLabel: { shrink: true } }}
+                      fullWidth
+                    />
+                    {publicada && guardada && (
+                      <Button size="small" href={`/noticias/${guardada.slug}`} target="_blank" rel="noopener" startIcon={<OpenInNewIcon />} sx={{ alignSelf: 'flex-start' }}>
+                        Ver en la web
+                      </Button>
+                    )}
+                  </Stack>
+                </Panel>
+
+                <Panel titulo="Foto">
+                  <CampoImagen
+                    apilada
+                    etiqueta="Foto de la noticia"
+                    valor={form.imagenUrl ?? ''}
+                    onCambio={(ruta) => campo('imagenUrl', ruta)}
+                    ayuda="JPG, PNG o WebP de hasta 5 MB. Obligatoria para publicar. Mejor apaisada: la web la recorta de varias formas."
+                  />
+                  {form.imagenUrl && (
+                    <Box sx={{ mt: 2 }}>
+                      <EncuadreDeFoto
+                        foto={form.imagenUrl}
+                        valor={encuadre}
+                        onCambio={({ x, y }) => { campo('encuadreX', x); campo('encuadreY', y) }}
+                      />
+                    </Box>
+                  )}
+                </Panel>
+
+                <Panel titulo="Dirección en la web">
+                  <Direccion nueva={nueva} slug={form.slug ?? ''} automatica={direccionAutomatica(form.titulo, form.fecha ?? hoy())} onCambio={(s) => campo('slug', s)} />
+                </Panel>
+
+                <Panel titulo="Así sale en la portada">
+                  {/* La tarjeta de verdad, la misma que en la web, pero sin poder pulsarla. */}
+                  <div inert style={{ pointerEvents: 'none' }} data-testid="vista-previa-tarjeta">
+                    <TarjetaNoticia noticia={{
+                      id: String(id ?? 'nueva'), slug: form.slug || 'vista-previa', categoria: 'Noticias',
+                      titulo: form.titulo.trim() || 'Título de la noticia', extracto: form.extracto ?? '', contenido: form.contenido,
+                      imagen: form.imagenUrl || undefined, fecha: form.fecha ? `${form.fecha}T12:00:00` : ahora.toISOString(),
+                      encuadre,
+                    }} />
+                  </div>
+                </Panel>
+              </>
             )}
 
-            <Panel titulo="Foto">
-              <CampoImagen
-                apilada
-                etiqueta="Foto de la noticia"
-                valor={form.imagenUrl ?? ''}
-                onCambio={(ruta) => campo('imagenUrl', ruta)}
-                ayuda="JPG, PNG o WebP de hasta 5 MB. Obligatoria para publicar. Mejor apaisada: la web la recorta de varias formas."
-              />
-              {form.imagenUrl && (
-                <Box sx={{ mt: 2 }}>
-                  <EncuadreDeFoto
-                    foto={form.imagenUrl}
-                    valor={{ x: form.encuadreX ?? 50, y: form.encuadreY ?? 50 }}
-                    onCambio={({ x, y }) => { campo('encuadreX', x); campo('encuadreY', y) }}
+            {pestana !== 'web' && (
+              <Panel titulo={`Así sale en ${NOMBRE_DE_LA_RED[pestana]}`}>
+                {!marcada(pestana) ? (
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>No se publica aquí.</Typography>
+                ) : pestana === 'ig' ? (
+                  <VistaInstagram
+                    usuario={cuentaIg?.usuario ?? null}
+                    imagen={imagenParaRedes(form)}
+                    proporcion={PROPORCION_DEL_RECORTE[form.igRecorte]}
+                    encuadre={form.igImagenUrl ? { x: 50, y: 50 } : encuadre}
+                    pie={pieDeLaFicha(form)}
                   />
-                </Box>
-              )}
-            </Panel>
-
-            <Panel titulo="Dirección en la web">
-              <Direccion nueva={nueva} slug={form.slug ?? ''} automatica={direccionAutomatica(form.titulo, form.fecha ?? hoy())} onCambio={(slug) => campo('slug', slug)} />
-            </Panel>
-
-            <Panel titulo="Así sale en la portada">
-              {/* La tarjeta de verdad, la misma que en la web, pero sin poder pulsarla. */}
-              <div inert style={{ pointerEvents: 'none' }} data-testid="vista-previa-tarjeta">
-                <TarjetaNoticia noticia={{
-                  id: String(id ?? 'nueva'), slug: form.slug || 'vista-previa', categoria: 'Noticias',
-                  titulo: form.titulo.trim() || 'Título de la noticia', extracto: form.extracto ?? '', contenido: form.contenido,
-                  imagen: form.imagenUrl || undefined, fecha: form.fecha ? `${form.fecha}T12:00:00` : ahora.toISOString(),
-                  encuadre: { x: form.encuadreX ?? 50, y: form.encuadreY ?? 50 },
-                }} />
-              </div>
-            </Panel>
+                ) : (
+                  <VistaX usuario={cuentaX?.usuario ?? null} texto={postDeLaFicha(form, slug)} imagen={form.xConImagen ? imagenParaRedes(form) || null : null} />
+                )}
+              </Panel>
+            )}
           </Stack>
         </Box>
       </Box>
 
       <DialogoConfirmacion
         abierto={confirmando !== null}
-        titulo={{ publicar: '¿Publicar la noticia?', guardar: '¿Guardar los cambios?', despublicar: '¿Pasar la noticia a borrador?', borrador: '' }[confirmando ?? 'borrador']}
-        mensaje={{
-          publicar: 'Se verá en la web al momento.',
-          guardar: 'La noticia está publicada: los cambios se verán en la web al momento.',
-          despublicar: 'Dejará de verse en la web y en la portada. Podrás volver a publicarla cuando quieras.',
-          borrador: '',
-        }[confirmando ?? 'borrador']}
-        textoConfirmar={{ publicar: 'Publicar', guardar: 'Guardar cambios', despublicar: 'Pasar a borrador', borrador: '' }[confirmando ?? 'borrador']}
-        onConfirmar={() => { if (confirmando) void guardar(confirmando) }}
+        titulo={confirmacion.titulo}
+        mensaje={confirmacion.mensaje}
+        textoConfirmar={confirmacion.confirmar}
+        onConfirmar={() => {
+          if (confirmando === 'ig' || confirmando === 'x') void mandarDesdeLaPestana(confirmando)
+          else if (confirmando) void guardar(confirmando)
+        }}
         onCancelar={() => setConfirmando(null)}
       />
+      {conectando === 'ig' && cuentaIg && (
+        <VentanaConectarInstagram
+          cuenta={cuentaIg}
+          onHecho={(estado) => { queryClient.setQueryData(CLAVE_INSTAGRAM, estado); setConectando(null) }}
+          onCerrar={() => setConectando(null)}
+        />
+      )}
+      {conectando === 'x' && cuentaX && (
+        <VentanaConectarX
+          cuenta={cuentaX}
+          onHecho={(estado) => { queryClient.setQueryData(CLAVE_X, estado); setConectando(null) }}
+          onCerrar={() => setConectando(null)}
+        />
+      )}
       <AvisoCambiosSinGuardar bloqueo={bloqueo} deQue="esta noticia" borrador={borrador} />
       <Box sx={{ height: 24 }} />
     </>
   )
 }
 
-function vacia(): DatosDeNoticia {
-  return { titulo: '', contenido: '', extracto: '', imagenUrl: '', encuadreX: null, encuadreY: null, visible: false, fecha: hoy(), slug: '' }
+function vacia(conectadas: Record<Red, boolean>): Formulario {
+  return {
+    titulo: '', contenido: '', extracto: '', imagenUrl: '', encuadreX: null, encuadreY: null, visible: false, fecha: hoy(), slug: '',
+    ...borradoresNuevos(conectadas),
+  }
+}
+
+/** Qué pregunta la ventana de confirmar, según lo que se vaya a hacer. */
+function dialogoDe(que: Accion | Red | null, { redes, sucio, cuentaIg, cuentaX, otraVez }: {
+  redes: Red[]; sucio: boolean; cuentaIg: EstadoInstagram | undefined; cuentaX: EstadoX | undefined; otraVez: (r: Red) => boolean
+}) {
+  if (que === 'ig' || que === 'x') {
+    const nombre = NOMBRE_DE_LA_RED[que]
+    const usuario = (que === 'ig' ? cuentaIg : cuentaX)?.usuario
+    return {
+      titulo: otraVez(que) ? `¿Mandarla otra vez a ${nombre}?` : `¿Publicar en ${nombre}?`,
+      mensaje: [
+        `Saldrá en @${usuario} al momento.`,
+        otraVez(que) ? 'La de antes se queda: saldrá una publicación nueva.' : '',
+        sucio ? 'Antes se guardan los cambios de la noticia, que ya se ven en la web.' : '',
+      ].filter(Boolean).join(' '),
+      confirmar: `Publicar en ${nombre}`,
+    }
+  }
+  const nombres = redes.map((r) => NOMBRE_DE_LA_RED[r]).join(' y ')
+  return {
+    titulo: { publicar: '¿Publicar la noticia?', guardar: '¿Guardar los cambios?', despublicar: '¿Pasar la noticia a borrador?', borrador: '' }[que ?? 'borrador'],
+    mensaje: {
+      publicar: redes.length ? `Se verá en la web al momento y se mandará a ${nombres}.` : 'Se verá en la web al momento.',
+      guardar: 'La noticia está publicada: los cambios se verán en la web al momento.',
+      despublicar: 'Dejará de verse en la web y en la portada. Lo que ya está en las redes se queda: eso se borra allí.',
+      borrador: '',
+    }[que ?? 'borrador'],
+    confirmar: { publicar: textoDePublicar(redes), guardar: 'Guardar cambios', despublicar: 'Pasar a borrador', borrador: '' }[que ?? 'borrador'],
+  }
+}
+
+const PESTANAS: { clave: Pestana; nombre: string }[] = [
+  { clave: 'web', nombre: 'Noticia (web)' },
+  { clave: 'ig', nombre: 'Instagram' },
+  { clave: 'x', nombre: 'X' },
+]
+
+/**
+ * Las tres pestañas, cada una con su casilla al lado (no dentro: un control
+ * dentro de otro no se puede pulsar con el teclado). La de la web va siempre
+ * marcada. Una red desmarcada sale tachada.
+ */
+function BarraDePestanas({ pestana, onElegir, marcadas, onMarcar }: {
+  pestana: Pestana
+  onElegir: (p: Pestana) => void
+  marcadas: Record<Red, boolean>
+  onMarcar: (red: Red, valor: boolean) => void
+}) {
+  const botones = useRef<Record<string, HTMLButtonElement | null>>({})
+  const moverCon = (e: KeyboardEvent, actual: number) => {
+    const paso = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!paso) return
+    e.preventDefault()
+    const siguiente = PESTANAS[(actual + paso + PESTANAS.length) % PESTANAS.length].clave
+    onElegir(siguiente)
+    botones.current[siguiente]?.focus()
+  }
+
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 0.5, px: 1.5, pt: 1, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
+      <Box role="tablist" aria-label="Dónde se publica la noticia" sx={{ display: 'contents' }}>
+        {PESTANAS.map(({ clave, nombre }, i) => {
+          const activa = pestana === clave
+          const marcada = clave === 'web' || marcadas[clave]
+          return (
+            <Box key={clave} sx={{ display: 'flex', alignItems: 'center', gap: 0.25, pl: 0.5, pr: 1, mb: '-1px', borderBottom: 2, borderColor: activa ? 'secondary.main' : 'transparent' }}>
+              <Checkbox
+                size="small"
+                checked={marcada}
+                disabled={clave === 'web'}
+                onChange={(e) => { if (clave !== 'web') onMarcar(clave, e.target.checked) }}
+                slotProps={{ input: { 'aria-label': clave === 'web' ? 'La web va siempre' : `Publicar en ${nombre}` } }}
+              />
+              <Box
+                component="button"
+                type="button"
+                role="tab"
+                id={`pestana-${clave}`}
+                aria-selected={activa}
+                aria-controls={`panel-${clave}`}
+                tabIndex={activa ? 0 : -1}
+                ref={(el: HTMLButtonElement | null) => { botones.current[clave] = el }}
+                onClick={() => onElegir(clave)}
+                onKeyDown={(e: KeyboardEvent) => moverCon(e, i)}
+                sx={{
+                  font: 'inherit', fontSize: 15, fontWeight: 600, py: 1.5, px: 0.25, background: 'none', border: 0, cursor: 'pointer',
+                  color: activa ? 'text.primary' : 'text.secondary', textDecoration: marcada ? 'none' : 'line-through',
+                }}
+              >
+                {nombre}
+              </Box>
+            </Box>
+          )
+        })}
+      </Box>
+      <Typography variant="caption" sx={{ ml: 'auto', alignSelf: 'center', color: 'text.secondary', pb: 0.5 }}>Solo se manda lo marcado</Typography>
+    </Box>
+  )
+}
+
+function RedApagada({ red, onEncender }: { red: Red; onEncender: () => void }) {
+  const nombre = NOMBRE_DE_LA_RED[red]
+  return (
+    <Box sx={{ minHeight: 300, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.5, textAlign: 'center' }}>
+      <Typography sx={{ fontSize: 18, fontWeight: 600 }}>No se publica en {nombre}</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 420 }}>
+        Esta noticia solo sale donde esté marcado. Lo que hayas preparado aquí se guarda por si lo marcas luego.
+      </Typography>
+      <Button variant="outlined" onClick={onEncender}>Publicar también en {nombre}</Button>
+    </Box>
+  )
+}
+
+interface FilaDeDestino {
+  red: Red
+  cuenta: string | null
+  marcada: boolean
+  mandada: string | null
+  enviando: boolean
+  fallo: boolean
+}
+
+const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+
+/** La lista de arriba a la derecha: adónde va y, mientras se publica, por dónde va. */
+function DondeSePublica({ publicada, filas }: { publicada: boolean; filas: FilaDeDestino[] }) {
+  const { superficies } = useTemaCms()
+  const estado = (f: FilaDeDestino): { texto: string; fuerte: boolean } => {
+    if (f.enviando) return { texto: 'Mandando…', fuerte: true }
+    if (f.fallo) return { texto: 'No ha llegado', fuerte: true }
+    if (f.mandada) return { texto: `Mandada el ${fechaCorta(f.mandada)}`, fuerte: false }
+    if (!f.marcada) return { texto: 'No', fuerte: false }
+    return { texto: publicada ? 'Sin mandar' : 'Sí', fuerte: true }
+  }
+  return (
+    <Stack spacing={1} sx={{ fontSize: 14 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+        <span>Web</span><Box component="span" sx={{ color: 'secondary.main', fontWeight: 600 }}>{publicada ? 'Publicada' : 'Sí'}</Box>
+      </Box>
+      {filas.map((f) => {
+        const { texto, fuerte } = estado(f)
+        return (
+          <Box key={f.red} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+            <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {NOMBRE_DE_LA_RED[f.red]}{f.cuenta ? ` · @${f.cuenta}` : ''}
+            </Box>
+            <Box component="span" sx={{ whiteSpace: 'nowrap', fontWeight: fuerte ? 600 : undefined, color: f.fallo ? superficies.avisoTexto : fuerte ? 'secondary.main' : 'text.secondary' }}>
+              {texto}
+            </Box>
+          </Box>
+        )
+      })}
+    </Stack>
+  )
 }
 
 function Panel({ titulo, children }: { titulo: string; children: ReactNode }) {

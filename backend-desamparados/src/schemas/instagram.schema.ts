@@ -15,12 +15,10 @@ export const conectarInstagramSchema = type({
   },
 });
 
-// El tope del pie lo pone problemaDelPie (domain/instagram.ts), con su mensaje;
-// aquí solo se corta lo que no puede ser de ningún modo.
+// El pie no viene: se compone con lo guardado en la ficha (domain/redes.ts).
 export const publicarNoticiaInstagramSchema = type({
   params: { id: idParam },
   body: {
-    pie: 'string <= 5000',
     'otraVez?': 'boolean',
   },
 });

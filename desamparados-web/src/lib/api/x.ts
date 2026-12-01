@@ -31,16 +31,19 @@ export const conectarX = (claves: ClavesX) => llamarApi<EstadoX>('/x', { method:
 
 export const desconectarX = () => llamarApi<EstadoX>('/x', { method: 'DELETE' })
 
-/** `otraVez`: mandarla aunque ya esté en X (el servidor lo para si no). */
-export const publicarNoticiaEnX = (id: number, texto: string, conFoto: boolean, otraVez = false) =>
-  llamarApi<PublicacionEnX>(`/x/noticias/${id}`, { method: 'POST', json: { texto, conFoto, otraVez } })
+/**
+ * Manda lo guardado en la pestaña de X de la noticia: el servidor compone el
+ * post con lo que tiene, no con lo que haya en pantalla.
+ * `otraVez`: mandarla aunque ya esté en X (el servidor lo para si no).
+ */
+export const publicarNoticiaEnX = (id: number, otraVez = false) =>
+  llamarApi<PublicacionEnX>(`/x/noticias/${id}`, { method: 'POST', json: { otraVez } })
 
 /**
- * La ventana de X con el post escrito: título y enlace. Para cuando no hay
- * cuenta conectada; quien está en el CMS solo tiene que pulsar «Publicar».
- * La foto la pone X con la vista previa del enlace.
+ * La ventana de X con el post ya escrito, enlace incluido. Para cuando no hay
+ * cuenta conectada: quien está en el CMS solo tiene que pulsar «Publicar».
+ * La imagen la pone X con la tarjeta del enlace.
  */
-export function enlaceParaPublicarEnX({ titulo, direccion }: { titulo: string; direccion: string }) {
-  const parametros = new URLSearchParams({ text: titulo.trim(), url: direccion })
-  return `https://x.com/intent/post?${parametros}`
+export function enlaceParaPublicarEnX(texto: string) {
+  return `https://x.com/intent/post?${new URLSearchParams({ text: texto })}`
 }

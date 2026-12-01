@@ -69,8 +69,8 @@ describe('la sesión del CMS caduca a media edición', () => {
     await cambiarTitulo(user, ' y del año')
     caducar()
 
-    await user.click(screen.getByRole('button', { name: 'Publicar' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publicar' }))
+    await user.click(screen.getByRole('button', { name: 'Publicar en la web' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publicar en la web' }))
 
     // La ventana para volver a entrar, con la pantalla de edición detrás.
     const ventana = await screen.findByRole('dialog', { name: 'Tu sesión ha caducado' })
@@ -84,8 +84,8 @@ describe('la sesión del CMS caduca a media edición', () => {
     expect(useAuthStore.getState().cmsCaducada).toBe(false)
 
     // Ya dentro, se vuelve a pulsar y se guarda lo que había.
-    await user.click(screen.getByRole('button', { name: 'Publicar' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publicar' }))
+    await user.click(screen.getByRole('button', { name: 'Publicar en la web' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publicar en la web' }))
     expect(await screen.findByRole('heading', { name: 'Archivo editorial' })).toBeInTheDocument()
     const put = simulado.mock.calls.findLast(([, init]) => init?.method === 'PUT') as [string, RequestInit]
     expect(JSON.parse(String(put[1].body)).titulo).toBe('Apertura del curso y del año')

@@ -22,10 +22,14 @@ test('una noticia publicada en el CMS sale en la web', async ({ page }) => {
   await page.getByLabel('Subir foto').setInputFiles({ name: 'noticia.png', mimeType: 'image/png', buffer: foto })
   // Con la foto ya subida sale su encuadre.
   await expect(page.getByRole('slider', { name: 'Horizontal' })).toBeVisible()
-  await page.getByRole('button', { name: 'Publicar' }).click()
+  // Solo la web: con una cuenta de Instagram o X conectada en esta base, la
+  // nueva saldría marcada para ella y la prueba publicaría de verdad.
+  await page.getByRole('checkbox', { name: 'Publicar en Instagram' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Publicar en X' }).uncheck()
+  await page.getByRole('button', { name: 'Publicar en la web', exact: true }).click()
   // Publicar se confirma: desde ese momento la ve cualquiera.
   const confirmar = page.getByRole('dialog', { name: '¿Publicar la noticia?' })
-  await confirmar.getByRole('button', { name: 'Publicar' }).click()
+  await confirmar.getByRole('button', { name: 'Publicar en la web', exact: true }).click()
   await expect(confirmar).toBeHidden()
   await expect(page.getByText('Sin guardar todavía')).toBeHidden()
 

@@ -883,6 +883,22 @@ model Noticia {
   xId             String?   @db.VarChar(40)
   xEnlace         String?   @db.VarChar(300)
   xEl             DateTime?
+  /// Lo preparado para cada red desde la ficha, que se guarda aunque la red
+  /// no esté marcada: desmarcarla no tira el trabajo. Solo se manda lo marcado
+  /// (`igActiva`, `xActiva`). Un texto null es «el propuesto»: sigue al título
+  /// y al extracto hasta que alguien lo toca. Los hashtags, una lista de
+  /// cadenas con su #; van al final al mandar (shared/instagram.mjs y x.mjs).
+  igActiva        Boolean   @default(false)
+  igTexto         String?   @db.Text
+  igHashtags      Json?
+  /// vertical (4:5), cuadrada (1:1) o apaisada (1,91:1); null, vertical.
+  igRecorte       String?   @db.VarChar(10)
+  /// Un cartel propio para las redes en vez de la foto de la noticia.
+  igImagenUrl     String?
+  xActiva         Boolean   @default(false)
+  xTexto          String?   @db.Text
+  xHashtags       Json?
+  xConImagen      Boolean   @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

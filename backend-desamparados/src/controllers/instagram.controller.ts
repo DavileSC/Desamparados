@@ -22,7 +22,7 @@ export class InstagramController {
 
   static publicarNoticia = manejar('Error publicando la noticia en Instagram', async (req, res) => {
     const id = Number(req.params.id);
-    const publicada = await InstagramService.publicarNoticia(id, req.body.pie, { otraVez: req.body.otraVez === true });
+    const publicada = await InstagramService.publicarNoticia(id, { otraVez: req.body.otraVez === true });
     AuditoriaService.log(ACCIONES_AUDITORIA.NOTICIA_INSTAGRAM, AuditoriaService.metaFromReq(req), 'noticia', id);
     res.json(publicada);
   });

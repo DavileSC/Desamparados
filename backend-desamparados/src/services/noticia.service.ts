@@ -1,6 +1,6 @@
 import db from '../config/db';
 import { Prisma } from '@prisma/client';
-import { CrearNoticiaDto, ActualizarNoticiaDto, FiltroNoticiasDto, FiltroNoticiasCmsDto } from '../dtos/noticia.dto';
+import { CrearNoticiaDto, ActualizarNoticiaDto, FiltroNoticiasDto, FiltroNoticiasCmsDto, BorradoresDeRedesDto } from '../dtos/noticia.dto';
 import { HttpError, NotFoundError } from '../utils/error.handle';
 import { sanearPaginacion, respuestaPaginada } from '../domain/paginacion.js';
 import { sanearContenidoCms, extractoPlano } from '../utils/sanear-html.js';
@@ -40,6 +40,32 @@ const ORDEN_PORTADA = [
  * migración de datos: `extractoPlano` es idempotente, así que a los nuevos no
  * les cambia nada, y cada noticia vieja queda limpia en cuanto se vuelve a guardar.
  */
+/**
+ * Lo que la web pública no recibe: los borradores de Instagram y X de cada
+ * noticia son trabajo del CMS, a medias muchas veces, y no se sirven a nadie.
+ */
+const SOLO_DEL_CMS = {
+  igActiva: true, igTexto: true, igHashtags: true, igRecorte: true, igImagenUrl: true,
+  xActiva: true, xTexto: true, xHashtags: true, xConImagen: true,
+} as const;
+
+/** Los listados públicos, además, sin el cuerpo: solo lo pide la ficha. */
+const FUERA_DE_LOS_LISTADOS = { ...SOLO_DEL_CMS, contenido: true } as const;
+
+/** Los borradores de las redes tal como llegan, listos para Prisma; lo que no viene no se toca. */
+function borradoresDeRedes(data: BorradoresDeRedesDto) {
+  return {
+    igActiva: data.igActiva,
+    igTexto: data.igTexto,
+    igHashtags: data.igHashtags,
+    igRecorte: data.igRecorte,
+    xActiva: data.xActiva,
+    xTexto: data.xTexto,
+    xHashtags: data.xHashtags,
+    xConImagen: data.xConImagen,
+  };
+}
+
 function conExtractoPlano<T extends { extracto: string | null }>(noticia: T): T {
   return noticia.extracto ? { ...noticia, extracto: extractoPlano(noticia.extracto) } : noticia;
 }
@@ -89,7 +115,7 @@ export class NoticiaService {
   static async deLaPortada() {
     const noticias = await db.noticia.findMany({
       where: { visible: true },
-      omit: { contenido: true },
+      omit: FUERA_DE_LOS_LISTADOS,
       orderBy: ORDEN_PORTADA,
       take: NOTICIAS_EN_PORTADA
     });
@@ -98,7 +124,7 @@ export class NoticiaService {
 
   // Leer noticia individual por URL amigable
   static async porDireccion(slug: string) {
-    const noticia = await db.noticia.findUnique({ where: { slug } });
+    const noticia = await db.noticia.findUnique({ where: { slug }, omit: SOLO_DEL_CMS });
     if (!noticia || !noticia.visible) {
        // Nota: Podrías querer devolverla si es admin, pero eso se gestiona en el controller
        return null;
@@ -134,7 +160,7 @@ export class NoticiaService {
     const [noticias, total] = await db.$transaction([
       db.noticia.findMany({
         where: whereCondition,
-        omit: { contenido: true }, // Como en la portada: el cuerpo solo lo pide la ficha.
+        omit: FUERA_DE_LOS_LISTADOS, // Como en la portada: el cuerpo solo lo pide la ficha.
         orderBy: [
           { fecha: 'desc' },
           { id: 'asc' } // Desempate: dos noticias publicadas el mismo día comparten `fecha`
@@ -240,7 +266,9 @@ export class NoticiaService {
           encuadreX: data.encuadreX,
           encuadreY: data.encuadreY,
           visible,
-          fecha: fechaNoticia
+          fecha: fechaNoticia,
+          ...borradoresDeRedes(data),
+          igImagenUrl: imagenAGuardar(data.igImagenUrl),
         }
       });
     } catch (e: any) {
@@ -291,7 +319,12 @@ export class NoticiaService {
             visible: data.visible,
             fijada: marca.fijada,
             fecha: data.fecha ? new Date(data.fecha) : undefined,
-            slug: data.slug // Cuidado: cambiar slug rompe SEO antiguo
+            slug: data.slug, // Cuidado: cambiar slug rompe SEO antiguo
+            ...borradoresDeRedes(data),
+            igImagenUrl: rutaAlEditar(data.igImagenUrl, anterior.igImagenUrl, {
+              esValida: esImagenPropia,
+              mensaje: 'El cartel para las redes no es una imagen del propio sitio: vuelve a subirlo.',
+            }),
         }
       });
       // En una transacción para que no quede un hueco en el que la portada no
@@ -304,10 +337,10 @@ export class NoticiaService {
       throw e;
     }
 
-    // La foto sustituida o quitada, y las incrustadas que ya no están en el
-    // cuerpo, se borran del disco si ningún otro registro las usa.
-    await borrarSubidasHuerfanas(subidasEnTexto(anterior.imagenUrl, anterior.contenido), {
-      conservar: subidasEnTexto(actualizada.imagenUrl, actualizada.contenido),
+    // La foto o el cartel sustituidos o quitados, y las incrustadas que ya no
+    // están en el cuerpo, se borran del disco si ningún otro registro las usa.
+    await borrarSubidasHuerfanas(subidasEnTexto(anterior.imagenUrl, anterior.igImagenUrl, anterior.contenido), {
+      conservar: subidasEnTexto(actualizada.imagenUrl, actualizada.igImagenUrl, actualizada.contenido),
     });
     return actualizada;
   }
@@ -317,7 +350,7 @@ export class NoticiaService {
     const noticia = await db.noticia.findUnique({ where: { id } });
     if (!noticia) throw new NotFoundError('Noticia no encontrada');
     const borrada = await db.noticia.delete({ where: { id } });
-    await borrarSubidasHuerfanas(subidasEnTexto(noticia.imagenUrl, noticia.contenido));
+    await borrarSubidasHuerfanas(subidasEnTexto(noticia.imagenUrl, noticia.igImagenUrl, noticia.contenido));
     return borrada;
   }
 

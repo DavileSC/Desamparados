@@ -27,6 +27,10 @@ export const conectarInstagram = (token: string, cuentaId?: string) =>
 
 export const desconectarInstagram = () => llamarApi<EstadoInstagram>('/instagram', { method: 'DELETE' })
 
-/** `otraVez`: mandarla aunque ya esté en Instagram (el servidor lo para si no). */
-export const publicarNoticiaEnInstagram = (id: number, pie: string, otraVez = false) =>
-  llamarApi<PublicacionEnInstagram>(`/instagram/noticias/${id}`, { method: 'POST', json: { pie, otraVez } })
+/**
+ * Manda lo guardado en la pestaña de Instagram de la noticia: el servidor
+ * compone el pie con lo que tiene, no con lo que haya en pantalla.
+ * `otraVez`: mandarla aunque ya esté en Instagram (el servidor lo para si no).
+ */
+export const publicarNoticiaEnInstagram = (id: number, otraVez = false) =>
+  llamarApi<PublicacionEnInstagram>(`/instagram/noticias/${id}`, { method: 'POST', json: { otraVez } })

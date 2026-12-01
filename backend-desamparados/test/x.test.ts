@@ -10,13 +10,14 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import sharp from 'sharp';
-import { Role, type CuentaX } from '@prisma/client';
+import { type Prisma, Role, type CuentaX } from '@prisma/client';
 import app from '../src/app.js';
 import db from '../src/config/db.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { publicStorageDir } from '../src/middleware/upload.middleware.js';
-import { LADO_FOTO_X, LARGO_MAXIMO_X, largoEnX, problemaDelTextoX, textoParaX } from '../src/domain/x.js';
+import { LADO_FOTO_X, LARGO_MAXIMO_X, largoEnX, problemaDelTextoX, textoDeX } from '../src/domain/x.js';
+import { direccionDeLaNoticia, postDeLaNoticia } from '../src/domain/redes.js';
 import { ErrorDeX, firmaOAuth, fijarClienteDePrueba, type ClavesX, type ClienteX } from '../src/services/redes/x-api.js';
 import { XService } from '../src/services/redes/x.service.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
@@ -39,8 +40,15 @@ describe('firmaOAuth', () => {
 });
 
 describe('el texto de X', () => {
-  test('propone título y dirección', () => {
-    assert.equal(textoParaX({ titulo: ' Besamanos ', direccion: 'https://ejemplo.es/noticias/b' }), 'Besamanos\n\nhttps://ejemplo.es/noticias/b');
+  test('texto, hashtags en una línea y la dirección al final', () => {
+    assert.equal(textoDeX({ texto: ' Besamanos ', hashtags: [], direccion: 'https://ejemplo.es/noticias/b' }), 'Besamanos\n\nhttps://ejemplo.es/noticias/b');
+    assert.equal(textoDeX({ texto: 'Besamanos', hashtags: ['#Uno', '#Dos'], direccion: 'https://e.es/b' }), 'Besamanos\n\n#Uno #Dos\n\nhttps://e.es/b');
+  });
+
+  test('sin tocar, el post es el título con el enlace a la web pública', () => {
+    const post = postDeLaNoticia({ titulo: 'Besamanos', slug: 'besamanos-2026', xTexto: null, xHashtags: null });
+    assert.equal(post, `Besamanos\n\n${direccionDeLaNoticia('besamanos-2026')}`);
+    assert.match(direccionDeLaNoticia('b'), /^https:\/\/[^/]+\/noticias\/b$/);
   });
 
   test('cuenta los enlaces como 23 y los emojis como 2', () => {
@@ -114,11 +122,13 @@ describe('X contra la base de datos', () => {
     return `/storage/public/${nombre}`;
   }
 
-  async function noticia(datos: { visible?: boolean; imagenUrl?: string | null } = {}) {
+  // Por defecto, marcada para X, con texto propio y sin imagen.
+  async function noticia(datos: Partial<Pick<Prisma.NoticiaCreateInput, 'visible' | 'imagenUrl' | 'xActiva' | 'xTexto' | 'xHashtags' | 'xConImagen' | 'igImagenUrl'>> = {}) {
     const n = await db.noticia.create({
       data: {
         slug: `prueba-x-${crypto.randomBytes(6).toString('hex')}`, titulo: 'Besamanos de prueba',
-        extracto: 'El sábado.', contenido: '<p>Texto</p>', visible: datos.visible ?? true, imagenUrl: datos.imagenUrl ?? null,
+        extracto: 'El sábado.', contenido: '<p>Texto</p>', visible: true, imagenUrl: null,
+        xActiva: true, xTexto: 'Besamanos', xConImagen: false, ...datos,
       },
     });
     noticias.push(n.id);
@@ -126,7 +136,7 @@ describe('X contra la base de datos', () => {
   }
 
   const publicar = (id: number, cuerpo: object, rol: keyof typeof usuarios = 'ADMIN') =>
-    pedir(`/api/x/noticias/${id}`, { rol, metodo: 'POST', cuerpo: { texto: 'Besamanos https://ejemplo.es/b', conFoto: false, ...cuerpo } });
+    pedir(`/api/x/noticias/${id}`, { rol, metodo: 'POST', cuerpo });
 
   before(async () => {
     const timeout = new Promise<false>((r) => setTimeout(() => r(false), 3000).unref());
@@ -196,11 +206,12 @@ describe('X contra la base de datos', () => {
   test('publica con la foto en JPEG y apunta el enlace del post', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     await XService.conectar(CLAVES, usuarios.REDES);
-    const id = await noticia({ imagenUrl: await fotoSubida(3000, 2000) });
-    const res = await publicar(id, { conFoto: true }, 'REDES');
+    const id = await noticia({ imagenUrl: await fotoSubida(3000, 2000), xConImagen: true, xHashtags: ['#Málaga'] });
+    const res = await publicar(id, {}, 'REDES');
     assert.equal(res.status, 200, res.texto);
     assert.equal(res.cuerpo.xEnlace, 'https://x.com/grupo_de_prueba/status/190000000000000001');
-    assert.deepEqual(posts, [{ texto: 'Besamanos https://ejemplo.es/b', fotoId: 'foto-1' }]);
+    const { slug } = await db.noticia.findUniqueOrThrow({ where: { id } });
+    assert.deepEqual(posts, [{ texto: `Besamanos\n\n#Málaga\n\n${direccionDeLaNoticia(slug)}`, fotoId: 'foto-1' }]);
     const meta = await sharp(fotosSubidas[0]).metadata();
     assert.equal(meta.format, 'jpeg');
     assert.equal(meta.width, LADO_FOTO_X);
@@ -214,12 +225,22 @@ describe('X contra la base de datos', () => {
     if (!dbDisponible) return t.skip(SIN_DB);
     await XService.conectar(CLAVES, usuarios.ADMIN);
     const sinFoto = await noticia();
-    assert.equal((await publicar(sinFoto, { conFoto: false })).status, 200);
+    assert.equal((await publicar(sinFoto, {})).status, 200);
     assert.deepEqual(posts.map((p) => p.fotoId), [null]);
     assert.equal(fotosSubidas.length, 0);
-    assert.match((await publicar(await noticia(), { conFoto: true })).cuerpo.error, /no tiene foto/);
-    assert.match((await publicar(await noticia({ imagenUrl: '/images/hero-1920.webp' }), { conFoto: true })).cuerpo.error, /de las que trae la web/);
+    assert.match((await publicar(await noticia({ xConImagen: true }), {})).cuerpo.error, /no tiene imagen/);
+    assert.match((await publicar(await noticia({ imagenUrl: '/images/hero-1920.webp', xConImagen: true }), {})).cuerpo.error, /de las que trae la web/);
     assert.equal(posts.length, 1);
+  });
+
+  test('con cartel, la imagen que va es el cartel', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    await XService.conectar(CLAVES, usuarios.ADMIN);
+    const id = await noticia({ imagenUrl: await fotoSubida(3000, 2000), igImagenUrl: await fotoSubida(600, 900), xConImagen: true });
+    assert.equal((await publicar(id, {})).status, 200);
+    const meta = await sharp(fotosSubidas[0]).metadata();
+    assert.equal(meta.width, 600);
+    assert.equal(meta.height, 900);
   });
 
   test('una ya publicada no se manda otra vez salvo que se pida', async (t) => {
@@ -227,14 +248,14 @@ describe('X contra la base de datos', () => {
     await XService.conectar(CLAVES, usuarios.REDES);
     const id = await noticia();
     assert.equal((await publicar(id, {})).status, 200);
-    const otra = await publicar(id, { texto: 'Otra vez' });
+    const otra = await publicar(id, {});
     assert.equal(otra.status, 409);
     assert.equal(otra.cuerpo.yaPublicada, true);
-    assert.equal((await publicar(id, { texto: 'Otra vez', otraVez: true })).status, 200);
+    assert.equal((await publicar(id, { otraVez: true })).status, 200);
     assert.equal(posts.length, 2);
   });
 
-  test('ni borradores, ni sin cuenta, ni un texto que X rechazaría', async (t) => {
+  test('ni borradores, ni sin marcar, ni sin cuenta, ni un texto que X rechazaría', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const id = await noticia();
     const sinCuenta = await publicar(id, {});
@@ -243,8 +264,8 @@ describe('X contra la base de datos', () => {
 
     await XService.conectar(CLAVES, usuarios.ADMIN);
     assert.match((await publicar(await noticia({ visible: false }), {})).cuerpo.error, /Publícala antes/);
-    assert.equal((await publicar(id, { texto: '  ' })).status, 400);
-    assert.match((await publicar(id, { texto: 'x'.repeat(281) })).cuerpo.error, /280/);
+    assert.match((await publicar(await noticia({ xActiva: false }), {})).cuerpo.error, /no está marcada/);
+    assert.match((await publicar(await noticia({ xTexto: 'x'.repeat(281) }), {})).cuerpo.error, /280/);
     assert.equal(posts.length, 0);
   });
 

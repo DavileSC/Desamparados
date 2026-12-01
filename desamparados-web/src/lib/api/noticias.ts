@@ -2,6 +2,25 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { Noticia } from '../../types'
 import { llamarApi } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
+import type { RecorteInstagram } from '../../../../shared/instagram.mjs'
+
+/**
+ * Lo preparado para Instagram y X en la ficha, que se guarda con la noticia
+ * aunque la red no esté marcada. Un texto null es «el propuesto»: sigue al
+ * título y al extracto hasta que alguien lo toca. Solo lo trae el CMS.
+ */
+export interface BorradoresDeRedes {
+  igActiva: boolean
+  igTexto: string | null
+  igHashtags: string[]
+  igRecorte: RecorteInstagram
+  /** El cartel que va a las redes en lugar de la foto; '' es la foto. */
+  igImagenUrl: string
+  xActiva: boolean
+  xTexto: string | null
+  xHashtags: string[]
+  xConImagen: boolean
+}
 
 export interface NoticiaDeLaApi {
   id: number
@@ -27,6 +46,15 @@ export interface NoticiaDeLaApi {
   xId?: string | null
   xEnlace?: string | null
   xEl?: string | null
+  igActiva?: boolean
+  igTexto?: string | null
+  igHashtags?: string[] | null
+  igRecorte?: RecorteInstagram | null
+  igImagenUrl?: string | null
+  xActiva?: boolean
+  xTexto?: string | null
+  xHashtags?: string[] | null
+  xConImagen?: boolean
 }
 
 /** Los listados públicos (portada y archivo) vienen sin `contenido`: solo lo trae la ficha. */
@@ -103,7 +131,7 @@ export function noticiasDelCms(pagina: { pagina: number; porPagina: number }, fi
   )
 }
 
-export interface DatosDeNoticia {
+export interface DatosDeNoticia extends Partial<BorradoresDeRedes> {
   titulo: string
   contenido: string
   extracto?: string

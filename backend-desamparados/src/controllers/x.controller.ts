@@ -23,7 +23,7 @@ export class XController {
 
   static publicarNoticia = manejar('Error publicando la noticia en X', async (req, res) => {
     const id = Number(req.params.id);
-    const publicada = await XService.publicarNoticia(id, req.body.texto, { conFoto: req.body.conFoto, otraVez: req.body.otraVez === true });
+    const publicada = await XService.publicarNoticia(id, { otraVez: req.body.otraVez === true });
     AuditoriaService.log(ACCIONES_AUDITORIA.NOTICIA_X, AuditoriaService.metaFromReq(req), 'noticia', id);
     res.json(publicada);
   });

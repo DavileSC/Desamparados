@@ -19,6 +19,7 @@ import { nombreDeSubida } from '../../utils/ficheros-publicos.js';
 import { publicStorageDir } from '../../middleware/upload.middleware.js';
 import { LADO_FOTO_X, enlaceDelPost, problemaDelTextoX } from '../../domain/x.js';
 import { ErrorDeX, x, type ClavesX } from './x-api.js';
+import { postDeLaNoticia } from '../../domain/redes.js';
 
 /** Lo que el CMS sabe de la cuenta: nunca las claves. */
 export interface EstadoX {
@@ -97,23 +98,32 @@ export class XService {
   }
 
   /**
-   * Publica una noticia en X con el texto revisado en el CMS y, si se pide,
-   * con su foto. Solo una publicada: el post enlaza a ella. Una ya mandada
-   * solo se vuelve a mandar si se pide expresamente.
+   * Publica una noticia en X con lo preparado en su pestaña: el texto, los
+   * hashtags y, si se marcó, la imagen (el cartel o la foto), tal como están
+   * guardados. Solo una publicada y marcada para X: el post enlaza a ella.
+   * Una ya mandada solo se vuelve a mandar si se pide expresamente.
    */
-  static async publicarNoticia(id: number, texto: string, { conFoto, otraVez = false }: { conFoto: boolean; otraVez?: boolean }) {
+  static async publicarNoticia(id: number, { otraVez = false }: { otraVez?: boolean } = {}) {
+    const noticia = await db.noticia.findUnique({
+      where: { id },
+      select: { visible: true, titulo: true, slug: true, imagenUrl: true, xId: true, xActiva: true, xTexto: true, xHashtags: true, xConImagen: true, igImagenUrl: true },
+    });
+    if (!noticia) throw new NotFoundError('Noticia no encontrada');
+    if (!noticia.visible) throw new HttpError('Publícala antes en la web: el post enlaza a la noticia.', 409);
+    if (!noticia.xActiva) throw new HttpError('Esta noticia no está marcada para X.', 409);
+    if (noticia.xId && !otraVez) throw new HttpError('Esta noticia ya está en X.', 409, { yaPublicada: true });
+
+    const texto = postDeLaNoticia(noticia);
     const problema = problemaDelTextoX(texto);
     if (problema) throw new HttpError(problema, 400);
 
-    const noticia = await db.noticia.findUnique({ where: { id }, select: { visible: true, imagenUrl: true, xId: true } });
-    if (!noticia) throw new NotFoundError('Noticia no encontrada');
-    if (!noticia.visible) throw new HttpError('Publícala antes en la web: el post enlaza a la noticia.', 409);
-    if (noticia.xId && !otraVez) throw new HttpError('Esta noticia ya está en X.', 409, { yaPublicada: true });
-    const foto = conFoto ? nombreDeSubida(noticia.imagenUrl) : null;
-    if (conFoto && !foto) {
-      throw new HttpError(noticia.imagenUrl
-        ? 'Esta foto es de las que trae la web y no se puede mandar: sube la foto de la noticia, o publícala sin foto.'
-        : 'La noticia no tiene foto: publícala sin ella.', 409);
+    // La misma imagen que en Instagram: el cartel, si lo hay, o la foto.
+    const ruta = noticia.igImagenUrl || noticia.imagenUrl;
+    const foto = noticia.xConImagen ? nombreDeSubida(ruta) : null;
+    if (noticia.xConImagen && !foto) {
+      throw new HttpError(ruta
+        ? 'Esta imagen es de las que trae la web y no se puede mandar: sube la foto de la noticia o un cartel, o quita «Con la imagen».'
+        : 'La noticia no tiene imagen: quita «Con la imagen».', 409);
     }
 
     const cuenta = await clavesGuardadas();
@@ -128,7 +138,7 @@ export class XService {
         const fotoId = jpeg ? await x().subirFoto(cuenta.claves, jpeg) : null;
         publicado = await x().publicar(cuenta.claves, texto, fotoId);
       } catch (e) {
-        // Que el CMS lo diga también fuera de esta ventana: hasta que se vuelvan a pegar, no se publicará nada.
+        // Que el CMS lo diga también fuera de esta pestaña: hasta que se vuelvan a pegar, no se publicará nada.
         if (e instanceof ErrorDeX && (e.clavesMalas || e.soloLectura)) {
           await db.cuentaX.update({ where: { id: 1 }, data: { errorDeClaves: e.clavesMalas ? CLAVES_MALAS : SOLO_LECTURA } }).catch(() => {});
         }
@@ -157,7 +167,7 @@ async function prepararJpeg(foto: string): Promise<Buffer> {
   try {
     original = await fs.readFile(path.join(publicStorageDir, foto));
   } catch {
-    throw new HttpError('La foto de la noticia ya no está en el servidor: vuelve a subirla, o publícala sin foto.', 409);
+    throw new HttpError('La imagen ya no está en el servidor: vuelve a subirla, o quita «Con la imagen».', 409);
   }
   return enFilaDeFotos(() => sharp(original, { animated: false })
     .rotate()

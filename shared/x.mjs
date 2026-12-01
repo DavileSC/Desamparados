@@ -6,14 +6,6 @@ export const LARGO_MAXIMO_X = 280
 /** Lo que cuenta cualquier enlace en X, sea largo o corto: lo acorta a t.co. */
 export const LARGO_DE_UN_ENLACE = 23
 
-/**
- * El título y la dirección. El extracto no: en 280 caracteres no suele caber
- * con el título, y la tarjeta del enlace ya lo enseña cuando el post va sin foto.
- */
-export function textoParaX({ titulo, direccion }) {
-  return `${titulo.trim()}\n\n${direccion}`
-}
-
 // Los enlaces que X reconoce y acorta. Los dominios sueltos sin «www.»
 // («ejemplo.es») también los acorta X, pero aquí no se cuentan: el texto que
 // propone el CMS lleva la dirección entera y X, al final, es quien decide.
@@ -61,4 +53,12 @@ export function problemaDelTextoX(texto) {
   const largo = largoEnX(texto)
   if (largo > LARGO_MAXIMO_X) return `El texto mide ${largo} y X admite ${LARGO_MAXIMO_X} (cada enlace cuenta ${LARGO_DE_UN_ENLACE}).`
   return null
+}
+
+/**
+ * El post que se manda: el texto, los hashtags en una línea y la dirección de
+ * la noticia al final, donde X pone la tarjeta del enlace.
+ */
+export function textoDeX({ texto, hashtags, direccion }) {
+  return [texto.trim(), hashtags.join(' '), direccion].filter(Boolean).join('\n\n')
 }

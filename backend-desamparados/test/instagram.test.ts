@@ -10,40 +10,74 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import sharp from 'sharp';
-import { Role, type CuentaInstagram } from '@prisma/client';
+import { Role, type CuentaInstagram, type Prisma } from '@prisma/client';
 import app from '../src/app.js';
 import db from '../src/config/db.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { publicStorageDir } from '../src/middleware/upload.middleware.js';
 import {
-  LARGO_MAXIMO_PIE, PROPORCION_MAXIMA, PROPORCION_MINIMA, RENOVAR_CADA,
+  LARGO_MAXIMO_PIE, PROPORCION_DEL_RECORTE, RENOVAR_CADA,
   esTokenDeFacebook, pieDeInstagram, problemaDelPie, recorteParaInstagram, tocaRenovar,
 } from '../src/domain/instagram.js';
+import { hashtagsGuardados, limpiarHashtag, pieDeLaNoticia, proporcionDelRecorte } from '../src/domain/redes.js';
 import { ErrorDeInstagram, fijarClienteDePrueba, type ClienteInstagram } from '../src/services/redes/instagram-api.js';
 import { InstagramService, carpetaParaInstagram } from '../src/services/redes/instagram.service.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 
 describe('recorteParaInstagram', () => {
-  test('una foto que cabe se deja entera', () => {
-    assert.deepEqual(recorteParaInstagram(1920, 1280), { left: 0, top: 0, width: 1920, height: 1280 });
-    assert.deepEqual(recorteParaInstagram(1080, 1350), { left: 0, top: 0, width: 1080, height: 1350 });
+  test('una foto que ya tiene la proporción se deja entera', () => {
+    assert.deepEqual(recorteParaInstagram(1080, 1350, PROPORCION_DEL_RECORTE.vertical), { left: 0, top: 0, width: 1080, height: 1350 });
+    assert.deepEqual(recorteParaInstagram(800, 800, PROPORCION_DEL_RECORTE.cuadrada), { left: 0, top: 0, width: 800, height: 800 });
   });
 
   test('una vertical del móvil (9:16) se queda en 4:5, centrada', () => {
-    const r = recorteParaInstagram(1080, 1920);
-    assert.equal(r.width, 1080);
-    assert.equal(r.height, 1350);
-    assert.equal(r.top, 285);
-    assert.ok(r.width / r.height >= PROPORCION_MINIMA);
+    const r = recorteParaInstagram(1080, 1920, PROPORCION_DEL_RECORTE.vertical);
+    assert.deepEqual(r, { left: 0, top: 285, width: 1080, height: 1350 });
   });
 
-  test('una panorámica se queda en 1,91:1, centrada', () => {
-    const r = recorteParaInstagram(1920, 600);
-    assert.equal(r.height, 600);
-    assert.ok(r.width / r.height <= PROPORCION_MAXIMA);
-    assert.equal(r.left, Math.floor((1920 - r.width) / 2));
+  test('una apaisada en vertical pierde los lados, y el encuadre elige cuáles', () => {
+    assert.deepEqual(recorteParaInstagram(1920, 1280, PROPORCION_DEL_RECORTE.vertical), { left: 448, top: 0, width: 1024, height: 1280 });
+    assert.equal(recorteParaInstagram(1920, 1280, PROPORCION_DEL_RECORTE.vertical, { x: 0, y: 50 }).left, 0);
+    assert.equal(recorteParaInstagram(1920, 1280, PROPORCION_DEL_RECORTE.vertical, { x: 100, y: 50 }).left, 896);
+  });
+
+  test('en 1,91:1 una foto de 3:2 pierde arriba y abajo, según el encuadre', () => {
+    const r = recorteParaInstagram(1920, 1280, PROPORCION_DEL_RECORTE.apaisada, { x: 50, y: 0 });
+    assert.equal(r.width, 1920);
+    assert.equal(r.height, 1005);
+    assert.equal(r.top, 0);
+  });
+
+  test('un encuadre fuera de 0 a 100 no saca el trozo de la foto', () => {
+    const r = recorteParaInstagram(1920, 1280, PROPORCION_DEL_RECORTE.cuadrada, { x: 250, y: -10 });
+    assert.equal(r.left + r.width, 1920);
+  });
+});
+
+describe('lo que se manda de una noticia', () => {
+  const base = { titulo: 'Besamanos', extracto: 'El sábado.', slug: 'besamanos-2026' };
+
+  test('sin tocar, el pie propuesto; con hashtags, debajo y uno por línea', () => {
+    assert.equal(pieDeLaNoticia({ ...base, igTexto: null, igHashtags: null }), pieDeInstagram(base));
+    assert.equal(pieDeLaNoticia({ ...base, igTexto: '📆 AGENDA\n\nBesamanos ', igHashtags: ['#Uno', '#Dos'] }), '📆 AGENDA\n\nBesamanos\n\n#Uno\n#Dos');
+  });
+
+  test('los hashtags que no valen se descartan en vez de mandarse', () => {
+    assert.deepEqual(hashtagsGuardados(['#Bien', 'mal', '#con espacio', 3, '#Málaga']), ['#Bien', '#Málaga']);
+    assert.deepEqual(hashtagsGuardados({ no: 'lista' }), []);
+  });
+
+  test('limpiarHashtag quita espacios, signos y almohadillas de más', () => {
+    assert.equal(limpiarHashtag('  ##Semana Santa! '), '#SemanaSanta');
+    assert.equal(limpiarHashtag('#'), '');
+  });
+
+  test('el recorte que no se conoce cae en el vertical', () => {
+    assert.equal(proporcionDelRecorte(null), 4 / 5);
+    assert.equal(proporcionDelRecorte('rara'), 4 / 5);
+    assert.equal(proporcionDelRecorte('apaisada'), 1.91);
   });
 });
 
@@ -136,11 +170,11 @@ describe('Instagram contra la base de datos', () => {
     return `/storage/public/${nombre}`;
   }
 
-  async function noticia(datos: { visible?: boolean; imagenUrl?: string | null } = {}) {
+  async function noticia(datos: Partial<Pick<Prisma.NoticiaCreateInput, 'visible' | 'imagenUrl' | 'igActiva' | 'igTexto' | 'igHashtags' | 'igRecorte' | 'igImagenUrl' | 'encuadreX'>> = {}) {
     const n = await db.noticia.create({
       data: {
         slug: `prueba-instagram-${crypto.randomBytes(6).toString('hex')}`, titulo: 'Besamanos de prueba',
-        extracto: 'El sábado.', contenido: '<p>Texto</p>', visible: datos.visible ?? true, imagenUrl: datos.imagenUrl ?? null,
+        extracto: 'El sábado.', contenido: '<p>Texto</p>', visible: true, imagenUrl: null, igActiva: true, ...datos,
       },
     });
     noticias.push(n.id);
@@ -213,16 +247,16 @@ describe('Instagram contra la base de datos', () => {
     assert.equal((await pedir('/api/instagram', { rol: 'ADMIN', metodo: 'PUT', cuerpo: { token: 'https://algo con espacios' } })).status, 400);
   });
 
-  test('publica la noticia en JPEG, apunta el enlace y borra la copia', async (t) => {
+  test('publica lo guardado en la noticia en JPEG, apunta el enlace y borra la copia', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     await InstagramService.conectar(TOKEN, undefined, usuarios.REDES);
-    const id = await noticia({ imagenUrl: await fotoSubida(1080, 1920) });
-    const res = await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: { pie: 'Besamanos #Málaga' } });
+    const id = await noticia({ imagenUrl: await fotoSubida(1080, 1920), igTexto: 'Besamanos', igHashtags: ['#Málaga'] });
+    const res = await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: {} });
     assert.equal(res.status, 200, res.texto);
     assert.equal(res.cuerpo.instagramEnlace, 'https://www.instagram.com/p/prueba/');
     assert.equal(publicadas.length, 1);
     assert.equal(publicadas[0].cuentaId, '17841400000000000');
-    assert.equal(publicadas[0].pie, 'Besamanos #Málaga');
+    assert.equal(publicadas[0].pie, 'Besamanos\n\n#Málaga');
     assert.match(publicadas[0].imagen, /\/storage\/public\/instagram\/[a-f0-9]{32}\.jpg$/);
     const meta = await sharp(publicadas[0].jpeg).metadata();
     assert.equal(meta.format, 'jpeg');
@@ -233,33 +267,48 @@ describe('Instagram contra la base de datos', () => {
     assert.ok(guardada.instagramEl);
   });
 
+  test('con cartel, manda el cartel con el recorte elegido; sin tocar el pie, el propuesto', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    await InstagramService.conectar(TOKEN, undefined, usuarios.REDES);
+    const id = await noticia({ imagenUrl: await fotoSubida(1200, 800), igImagenUrl: await fotoSubida(600, 900), igRecorte: 'cuadrada' });
+    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: {} })).status, 200);
+    const meta = await sharp(publicadas[0].jpeg).metadata();
+    // El cartel (600 de ancho) y no la foto (1200): cuadrado, de su ancho.
+    assert.equal(meta.width, 600);
+    assert.equal(meta.height, 600);
+    assert.equal(publicadas[0].pie, pieDeInstagram({ titulo: 'Besamanos de prueba', extracto: 'El sábado.' }));
+  });
+
   test('una ya publicada no se manda otra vez salvo que se pida', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     await InstagramService.conectar(TOKEN, undefined, usuarios.REDES);
     const id = await noticia({ imagenUrl: await fotoSubida(1200, 800) });
-    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Uno' } })).status, 200);
-    const otra = await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Dos' } });
+    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} })).status, 200);
+    const otra = await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} });
     assert.equal(otra.status, 409);
     assert.equal(otra.cuerpo.yaPublicada, true);
-    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Dos', otraVez: true } })).status, 200);
+    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { otraVez: true } })).status, 200);
     assert.equal(publicadas.length, 2);
   });
 
-  test('ni borradores, ni sin foto, ni sin cuenta, ni con un pie que Instagram rechazaría', async (t) => {
+  test('ni borradores, ni sin marcar, ni sin foto, ni sin cuenta, ni con un pie que Instagram rechazaría', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const conFoto = await noticia({ imagenUrl: await fotoSubida(800, 600) });
-    const sinCuenta = await pedir(`/api/instagram/noticias/${conFoto}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } });
+    const sinCuenta = await pedir(`/api/instagram/noticias/${conFoto}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} });
     assert.equal(sinCuenta.status, 409);
     assert.match(sinCuenta.cuerpo.error, /ninguna cuenta/);
 
     await InstagramService.conectar(TOKEN, undefined, usuarios.ADMIN);
     const borrador = await noticia({ visible: false, imagenUrl: await fotoSubida(800, 600) });
-    assert.match((await pedir(`/api/instagram/noticias/${borrador}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } })).cuerpo.error, /Publícala antes/);
+    assert.match((await pedir(`/api/instagram/noticias/${borrador}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} })).cuerpo.error, /Publícala antes/);
     const sinFoto = await noticia();
-    assert.match((await pedir(`/api/instagram/noticias/${sinFoto}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } })).cuerpo.error, /sin foto/);
+    assert.match((await pedir(`/api/instagram/noticias/${sinFoto}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} })).cuerpo.error, /sin imagen/);
+    const sinMarcar = await noticia({ imagenUrl: await fotoSubida(800, 600), igActiva: false });
+    assert.match((await pedir(`/api/instagram/noticias/${sinMarcar}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} })).cuerpo.error, /no está marcada/);
+    const pieVacio = await noticia({ imagenUrl: await fotoSubida(800, 600), igTexto: '  ' });
     const deLaWeb = await noticia({ imagenUrl: '/images/hero-1920.webp' });
-    assert.match((await pedir(`/api/instagram/noticias/${deLaWeb}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } })).cuerpo.error, /subida desde el CMS/);
-    assert.equal((await pedir(`/api/instagram/noticias/${conFoto}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: '  ' } })).status, 400);
+    assert.match((await pedir(`/api/instagram/noticias/${deLaWeb}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} })).cuerpo.error, /subida desde el CMS/);
+    assert.equal((await pedir(`/api/instagram/noticias/${pieVacio}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} })).status, 400);
     assert.equal(publicadas.length, 0);
   });
 
@@ -268,7 +317,7 @@ describe('Instagram contra la base de datos', () => {
     await InstagramService.conectar(TOKEN, undefined, usuarios.ADMIN);
     fijarClienteDePrueba(falso({ publicarFoto: async () => { throw new ErrorDeInstagram('Error validating access token', 190); } }));
     const id = await noticia({ imagenUrl: await fotoSubida(800, 600) });
-    const res = await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: { pie: 'Pie' } });
+    const res = await pedir(`/api/instagram/noticias/${id}`, { rol: 'ADMIN', metodo: 'POST', cuerpo: {} });
     assert.equal(res.status, 409);
     assert.match(res.cuerpo.error, /vuelve a conectar/);
     assert.equal((await db.noticia.findUniqueOrThrow({ where: { id } })).instagramId, null);
@@ -325,7 +374,7 @@ describe('Instagram contra la base de datos', () => {
     const id = await noticia({ imagenUrl: await fotoSubida(1200, 800) });
     let conToken = '';
     fijarClienteDePrueba(falso({ publicarFoto: async (token, cuentaId) => { conToken = token; assert.equal(cuentaId, CUENTA_EA); return { id: '18000000000000002', enlace: null }; } }));
-    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: { pie: 'Besamanos' } })).status, 200);
+    assert.equal((await pedir(`/api/instagram/noticias/${id}`, { rol: 'REDES', metodo: 'POST', cuerpo: {} })).status, 200);
     assert.equal(conToken, TOKEN_EA);
   });
 

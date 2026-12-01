@@ -398,9 +398,13 @@ Paso a paso, en `docs/servidor.md`, «Correo del dominio».
 
 ### Instagram (publicar las noticias)
 
-Desde la ficha de una noticia publicada, panel «Redes», se publica en la
-cuenta de Instagram del Grupo con su foto y un pie que se revisa antes. X va
-aparte, en el apartado siguiente.
+La ficha de cada noticia tiene tres pestañas, «Noticia (web)», «Instagram» y
+«X», cada una con su casilla: solo se manda lo marcado. Lo preparado en cada
+red (texto, hashtags, recorte, cartel) se guarda con la noticia, y al
+publicarla se manda primero a la web y después a cada red marcada. Lo que sale
+en la red es lo guardado: la API compone el pie y el post con lo que tiene
+(`domain/redes.ts`). Si una red falla, la web queda publicada y su pestaña
+dice qué ha pasado y deja reintentarlo. X va aparte, en el apartado siguiente.
 
 No hay variables de entorno: el token se pega en el CMS y va cifrado en la
 base (tabla `CuentaInstagram`) con `TOTP_ENC_KEY`.
@@ -436,10 +440,11 @@ número de la cuenta de Instagram. Lo que se aprendió montándolo (01-12-2026):
    averiguarlo con el token (`me/accounts` sale vacío sin página y el porfolio
    pide otro permiso). Se comprueba en el Explorador de la API Graph con
    `NUMERO?fields=id,username,followers_count`.
-6. En el CMS: Noticias → una noticia → «Redes» → «Conectar Instagram»: el
+6. En el CMS: Noticias → una noticia → pestaña «Instagram» → «Conectar Instagram»: el
    token y, debajo, el número. Al conectar, la API comprueba que con ese token
    se llega a esa cuenta.
-7. Probarlo con una noticia publicada que tenga foto.
+7. Probarlo con una noticia publicada que tenga foto: en su pestaña,
+   «Publicar en Instagram».
 
 Instagram se descarga la foto de `https://DOMINIO/storage/public/instagram/`
 (un JPEG con nombre al azar que se borra al terminar), así que tiene que
@@ -453,11 +458,11 @@ la anterior. Si se quita antes, basta con volver a conectar la cuenta.
 
 ### X (publicar las noticias)
 
-En el mismo panel «Redes», la noticia se publica en la cuenta de X del Grupo
-por la API de X, que es de pago: el título y el enlace (se pueden cambiar
-antes de mandar, hasta 280 caracteres, y cada enlace cuenta 23) y, si se
-quiere, la foto. Sin cuenta conectada, el botón abre X con el post escrito y
-se publica allí a mano.
+En la pestaña «X» de la ficha, la noticia se publica en la cuenta de X del
+Grupo por la API de X, que es de pago: el texto (sin tocar, el título), los
+hashtags y el enlace de la noticia (hasta 280 caracteres, y cada enlace cuenta
+23) y, si se quiere, la imagen. Sin cuenta conectada, en una noticia publicada
+queda «Abrir X con el post escrito», para publicarlo allí a mano.
 
 No hay variables de entorno: las cuatro claves de la app se pegan en el CMS y
 van cifradas en la base (tabla `CuentaX`) con `TOTP_ENC_KEY`. No caducan.
@@ -471,7 +476,7 @@ van cifradas en la base (tabla `CuentaX`) con `TOTP_ENC_KEY`. No caducan.
    generar el **Access Token** y su **Secret**. Uno sacado antes de dar el
    permiso de escritura se queda en solo lectura y X no deja publicar (403):
    el CMS lo dice, y basta con regenerarlo y volver a conectar.
-4. Pegar las cuatro en el CMS: Noticias → una noticia publicada → «Redes» →
+4. Pegar las cuatro en el CMS: Noticias → una noticia → pestaña «X» →
    «Conectar X».
 5. Probarlo con una noticia publicada.
 

@@ -3,7 +3,7 @@
  *
  * El texto vive en shared/: la web lleva la cuenta mientras se escribe.
  */
-export { LARGO_MAXIMO_X, LARGO_DE_UN_ENLACE, largoEnX, problemaDelTextoX, textoParaX } from '../../../shared/x.mjs';
+export { LARGO_MAXIMO_X, LARGO_DE_UN_ENLACE, largoEnX, problemaDelTextoX, textoDeX } from '../../../shared/x.mjs';
 
 /**
  * El lado largo de la foto que se manda. X la guarda a 4096 como mucho, pero

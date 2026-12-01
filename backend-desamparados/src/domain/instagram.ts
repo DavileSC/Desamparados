@@ -7,11 +7,10 @@
  * el CMS lo enseñe antes de mandar.
  */
 
-import { PROPORCION_MAXIMA, PROPORCION_MINIMA } from '../../../shared/instagram.mjs';
-
 // El pie y las proporciones viven en shared/: la web los usa al escribirlo.
 export {
-  LARGO_MAXIMO_PIE, ETIQUETAS_MAXIMAS, MENCIONES_MAXIMAS, PROPORCION_MINIMA, PROPORCION_MAXIMA, pieDeInstagram, problemaDelPie,
+  LARGO_MAXIMO_PIE, ETIQUETAS_MAXIMAS, MENCIONES_MAXIMAS, PROPORCION_MINIMA, PROPORCION_MAXIMA, PROPORCION_DEL_RECORTE,
+  RECORTE_POR_DEFECTO, pieDeInstagram, pieConHashtags, problemaDelPie,
 } from '../../../shared/instagram.mjs';
 
 /** Lo que Instagram guarda de ancho; más es mandar bytes que tira. */
@@ -30,22 +29,26 @@ export const DURACION_TOKEN = 60 * UN_DIA;
 export interface Recorte { left: number; top: number; width: number; height: number }
 
 /**
- * El trozo centrado de la foto que cabe en lo que admite Instagram. Una foto
- * que ya cabe se deja entera. Recortar y no rellenar con un color: con bandas
- * se ve como una captura mal hecha, y las fotos de las noticias son casi
- * siempre apaisadas normales (3:2, 4:3, 16:9), que caben sin tocar.
+ * El trozo de la foto con la proporción elegida en la ficha (4:5, 1:1 o
+ * 1,91:1), con el punto de encuadre lo más cerca posible del centro, como lo
+ * enseña la vista previa con `object-position`. Recortar y no rellenar con un
+ * color: con bandas se ve como una captura mal hecha.
+ *
+ * `foco`, de 0 a 100 en cada eje (el encuadre de la foto de la noticia); sin
+ * él, el centro.
  */
-export function recorteParaInstagram(ancho: number, alto: number): Recorte {
-  const proporcion = ancho / alto;
-  if (proporcion < PROPORCION_MINIMA) {
-    const nuevoAlto = Math.floor(ancho / PROPORCION_MINIMA);
-    return { left: 0, top: Math.floor((alto - nuevoAlto) / 2), width: ancho, height: nuevoAlto };
+export function recorteParaInstagram(ancho: number, alto: number, proporcion: number, foco: { x: number; y: number } = { x: 50, y: 50 }): Recorte {
+  if (ancho / alto > proporcion) {
+    const nuevoAncho = Math.min(ancho, Math.round(alto * proporcion));
+    return { left: desde(ancho, nuevoAncho, foco.x), top: 0, width: nuevoAncho, height: alto };
   }
-  if (proporcion > PROPORCION_MAXIMA) {
-    const nuevoAncho = Math.floor(alto * PROPORCION_MAXIMA);
-    return { left: Math.floor((ancho - nuevoAncho) / 2), top: 0, width: nuevoAncho, height: alto };
-  }
-  return { left: 0, top: 0, width: ancho, height: alto };
+  const nuevoAlto = Math.min(alto, Math.round(ancho / proporcion));
+  return { left: 0, top: desde(alto, nuevoAlto, foco.y), width: ancho, height: nuevoAlto };
+}
+
+/** Dónde empieza el trozo: el sobrante se reparte como `object-position` (0 %, pegado al principio; 100 %, al final). */
+function desde(total: number, trozo: number, porcentaje: number): number {
+  return Math.round(((total - trozo) * Math.min(100, Math.max(0, porcentaje))) / 100);
 }
 
 /**

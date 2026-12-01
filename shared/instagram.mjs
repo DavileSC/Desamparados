@@ -32,3 +32,15 @@ export function problemaDelPie(pie) {
 /** La foto más alta (4:5) y la más apaisada (1,91:1) que admite. */
 export const PROPORCION_MINIMA = 4 / 5
 export const PROPORCION_MAXIMA = 1.91
+
+/**
+ * Los tres recortes que se eligen en la ficha: el de Instagram por defecto
+ * (4:5, el que más ocupa en el móvil), el cuadrado y el más apaisado que admite.
+ */
+export const PROPORCION_DEL_RECORTE = { vertical: 4 / 5, cuadrada: 1, apaisada: 1.91 }
+export const RECORTE_POR_DEFECTO = 'vertical'
+
+/** El pie que se manda: el texto y, debajo, los hashtags, uno por línea. */
+export function pieConHashtags(texto, hashtags) {
+  return [texto.trim(), hashtags.join('\n')].filter(Boolean).join('\n\n')
+}

@@ -37,6 +37,20 @@ function borrarBorrador(clave: string) {
   }
 }
 
+/**
+ * Lo que devuelve el envío de `guardar` para no volver al listado sino a otra
+ * ruta, con su `state`: la noticia que se ha publicado en la web y no ha
+ * llegado a una red vuelve a su ficha, que dice qué ha pasado.
+ */
+export class IrA {
+  readonly ruta: string
+  readonly state: Record<string, unknown>
+  constructor(ruta: string, state: Record<string, unknown>) {
+    this.ruta = ruta
+    this.state = state
+  }
+}
+
 interface Opciones<T, F> {
   /** La ruta del listado al que se vuelve: '/cms/noticias' y sus hermanas. */
   listado: string
@@ -157,19 +171,23 @@ export function useFichaCms<T, F>({ listado, origen, cargar, aFormulario, vacio,
   /**
    * Guardar: enseña el aviso en el listado si sale bien y deja el error a la
    * vista, con la ficha como estaba, si no. La pantalla solo pone la llamada.
+   * Si el envío devuelve un `IrA`, se va allí en vez de al listado, sin dejar
+   * atrás en el historial la ficha que se acaba de guardar.
    */
   const guardar = async (enviar: () => Promise<unknown>, { aviso, siFalla }: { aviso: string; siFalla: string }) => {
     setGuardando(true)
     setError(null)
+    let destino: unknown
     try {
-      await enviar()
+      destino = await enviar()
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : siFalla)
       setGuardando(false)
       return
     }
     borrarBorrador(claveBorrador)
-    navegar(volverAlListado, { state: { aviso } })
+    if (destino instanceof IrA) navegar(destino.ruta, { state: destino.state, replace: true })
+    else navegar(volverAlListado, { state: { aviso } })
   }
 
   const recuperarBorrador = () => {

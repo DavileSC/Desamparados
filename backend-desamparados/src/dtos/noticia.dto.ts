@@ -1,6 +1,19 @@
 // src/dtos/noticia.dto.ts
 
-export interface CrearNoticiaDto {
+/** Lo preparado para Instagram y X en la ficha (ver el modelo Noticia). */
+export interface BorradoresDeRedesDto {
+  igActiva?: boolean;
+  igTexto?: string | null;   // null: el propuesto, que sigue al título y al extracto
+  igHashtags?: string[];
+  igRecorte?: 'vertical' | 'cuadrada' | 'apaisada' | null;
+  igImagenUrl?: string | null; // El cartel; '' o null = la foto de la noticia
+  xActiva?: boolean;
+  xTexto?: string | null;
+  xHashtags?: string[];
+  xConImagen?: boolean;
+}
+
+export interface CrearNoticiaDto extends BorradoresDeRedesDto {
   titulo: string;
   extracto?: string;  // Resumen corto para listados
   contenido: string;  // HTML o Markdown del cuerpo
@@ -12,7 +25,7 @@ export interface CrearNoticiaDto {
   slug?: string;      // Opcional, por si el SEO quiere forzar uno
 }
 
-export interface ActualizarNoticiaDto {
+export interface ActualizarNoticiaDto extends BorradoresDeRedesDto {
   titulo?: string;
   extracto?: string;
   contenido?: string;

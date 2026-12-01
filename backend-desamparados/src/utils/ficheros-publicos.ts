@@ -105,7 +105,7 @@ export async function subidasEnUso(nombres: Iterable<string>): Promise<Set<strin
   };
 
   const [noticias, publicaciones, portada, enseres, paginas, eventos, retablo, productos, campanas, comunicados, cabildos, contenido] = await Promise.all([
-    db.noticia.findMany({ where: mencionaAlguno(['imagenUrl', 'contenido'], candidatos), select: { imagenUrl: true, contenido: true } }),
+    db.noticia.findMany({ where: mencionaAlguno(['imagenUrl', 'igImagenUrl', 'contenido'], candidatos), select: { imagenUrl: true, igImagenUrl: true, contenido: true } }),
     db.publicacion.findMany({ where: mencionaAlguno(['imagenUrl', 'archivoUrl', 'descripcion'], candidatos), select: { imagenUrl: true, archivoUrl: true, descripcion: true } }),
     db.imagenPortada.findMany({ where: mencionaAlguno(['url'], candidatos), select: { url: true } }),
     // Las galerías (`fotos`) son JSON y el filtro JSON de Prisma sobre MariaDB
@@ -131,7 +131,7 @@ export async function subidasEnUso(nombres: Iterable<string>): Promise<Set<strin
     jsonDeContenido(),
   ]);
 
-  for (const n of noticias) marcar(n.imagenUrl, n.contenido);
+  for (const n of noticias) marcar(n.imagenUrl, n.igImagenUrl, n.contenido);
   for (const p of publicaciones) marcar(p.imagenUrl, p.archivoUrl, p.descripcion);
   for (const i of portada) marcar(i.url);
   for (const e of enseres) marcar(e.imagenUrl, e.fotos ? JSON.stringify(e.fotos) : null);
@@ -186,7 +186,7 @@ async function jsonDeContenido(): Promise<string[]> {
 /** Todos los ficheros subidos que menciona alguna tabla (para el script de huérfanos). */
 export async function subidasReferenciadas(): Promise<Set<string>> {
   const [noticias, publicaciones, portada, enseres, paginas, eventos, contenido, productos, campanas, retablo, comunicados, cabildos] = await Promise.all([
-    db.noticia.findMany({ select: { imagenUrl: true, contenido: true } }),
+    db.noticia.findMany({ select: { imagenUrl: true, igImagenUrl: true, contenido: true } }),
     db.publicacion.findMany({ select: { imagenUrl: true, archivoUrl: true, descripcion: true } }),
     db.imagenPortada.findMany({ select: { url: true } }),
     db.enser.findMany({ select: { imagenUrl: true, fotos: true } }),
@@ -201,7 +201,7 @@ export async function subidasReferenciadas(): Promise<Set<string>> {
     db.cabildo.findMany({ select: { acta: true } }),
   ]);
   const textos = [
-    ...noticias.flatMap((n) => [n.imagenUrl, n.contenido]),
+    ...noticias.flatMap((n) => [n.imagenUrl, n.igImagenUrl, n.contenido]),
     ...publicaciones.flatMap((p) => [p.imagenUrl, p.archivoUrl, p.descripcion]),
     ...portada.map((i) => i.url),
     ...enseres.flatMap((e) => [e.imagenUrl, e.fotos ? JSON.stringify(e.fotos) : null]),

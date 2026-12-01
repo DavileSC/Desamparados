@@ -90,7 +90,7 @@ describe('una noticia nueva', () => {
     const user = userEvent.setup()
     montar('/cms/noticias/nueva')
     const guardarBorrador = await screen.findByRole('button', { name: 'Guardar borrador' })
-    const publicar = screen.getByRole('button', { name: 'Publicar' })
+    const publicar = screen.getByRole('button', { name: 'Publicar en la web' })
     expect(guardarBorrador).toBeDisabled()
     expect(publicar).toBeDisabled()
 
@@ -143,7 +143,7 @@ describe('una noticia nueva', () => {
 describe('la foto al publicar', () => {
   it('un borrador sin foto no se puede publicar, y se dice por qué', async () => {
     montar('/cms/noticias/11/editar')
-    expect(await screen.findByRole('button', { name: 'Publicar' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Publicar en la web' })).toBeDisabled()
     expect(screen.getByText('Para publicarla, sube una foto.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeInTheDocument()
   })
@@ -168,13 +168,13 @@ describe('publicar y retirar', () => {
   it('«Publicar» un borrador pregunta antes y lo deja visible', async () => {
     const user = userEvent.setup()
     const simulado = montar('/cms/noticias/9/editar')
-    await user.click(await screen.findByRole('button', { name: 'Publicar' }))
+    await user.click(await screen.findByRole('button', { name: 'Publicar en la web' }))
 
     const dialogo = screen.getByRole('dialog')
     expect(dialogo).toHaveTextContent('¿Publicar la noticia?')
     expect(guardado(simulado)).toBeNull()
 
-    await user.click(within(dialogo).getByRole('button', { name: 'Publicar' }))
+    await user.click(within(dialogo).getByRole('button', { name: 'Publicar en la web' }))
     await waitFor(() => expect(guardado(simulado)).not.toBeNull())
     const peticion = guardado(simulado)!
     expect(peticion).toMatchObject({ metodo: 'PUT', cuerpo: { visible: true } })
@@ -197,7 +197,7 @@ describe('publicar y retirar', () => {
   it('quien se arrepiente de publicar no cambia nada', async () => {
     const user = userEvent.setup()
     const simulado = montar('/cms/noticias/9/editar')
-    await user.click(await screen.findByRole('button', { name: 'Publicar' }))
+    await user.click(await screen.findByRole('button', { name: 'Publicar en la web' }))
     await user.click(screen.getByRole('button', { name: 'Volver' }))
     expect(guardado(simulado)).toBeNull()
   })

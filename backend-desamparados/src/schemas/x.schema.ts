@@ -18,13 +18,10 @@ export const conectarXSchema = type({
   },
 });
 
-// El tope del texto lo pone problemaDelTextoX (domain/x.ts), con su mensaje;
-// aquí solo se corta lo que no puede ser de ningún modo.
+// El texto no viene: se compone con lo guardado en la ficha (domain/redes.ts).
 export const publicarNoticiaXSchema = type({
   params: { id: idParam },
   body: {
-    texto: 'string <= 2000',
-    conFoto: 'boolean',
     'otraVez?': 'boolean',
   },
 });
