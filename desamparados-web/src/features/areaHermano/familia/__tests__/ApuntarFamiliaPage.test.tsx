@@ -38,7 +38,7 @@ describe('ApuntarFamiliaPage', () => {
     const u = usuario()
 
     expect(await screen.findByText(/Entras como Antonio Ruiz Gómez/)).toBeInTheDocument()
-    expect(screen.getByText('Ya en el Grupo')).toBeInTheDocument()
+    expect(screen.getByText('Ya en tu cuenta')).toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'Añadir un menor' }))
     const menor = within(screen.getByRole('group', { name: /^Menor 1/ }))

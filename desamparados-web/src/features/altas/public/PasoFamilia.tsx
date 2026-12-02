@@ -22,7 +22,7 @@ interface Props {
   form: UseFormReturn<FamiliaFormData>
   /** Quien manda la solicitud, encabezando la lista. */
   titular: { nombre: string; detalle: string } | null
-  /** Quienes ya están en el Grupo (desde la cuenta): se ven, pero no se tocan aquí. */
+  /** Quienes ya están en la cuenta (desde el área de hermanos): se ven, pero no se tocan aquí. */
   yaEnElGrupo?: string[]
   /** Los del titular: se proponen como respaldo, solo cuando es hijo o hija. */
   primerApellidoDelTitular: string
@@ -239,7 +239,7 @@ export default function PasoFamilia({ form, titular, yaEnElGrupo, primerApellido
 
       {yaEnElGrupo && yaEnElGrupo.length > 0 && (
         <Box>
-          <Typography sx={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>Ya en el Grupo</Typography>
+          <Typography sx={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>Ya en tu cuenta</Typography>
           <Typography sx={{ fontSize: 15 }}>{yaEnElGrupo.join(' · ')}</Typography>
         </Box>
       )}
