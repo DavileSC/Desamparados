@@ -14,6 +14,8 @@ interface SolicitudRecibidaProps {
   fichas?: number
   /** Quien solo apunta a un menor no se hace hermano: lo que toca no es lo mismo. */
   soloMenores?: boolean
+  /** Los adultos apuntados: a cada uno le llega su invitación para completar lo suyo. */
+  adultos?: string[]
 }
 
 /**
@@ -26,7 +28,11 @@ interface SolicitudRecibidaProps {
  * Se lleva el foco al título para que quien usa teclado o lector de pantalla
  * sepa que la página ha cambiado y no se quede sobre un botón que ya no está.
  */
-export default function SolicitudRecibida({ nombre, email, fichas = 1, soloMenores = false }: SolicitudRecibidaProps) {
+/** «María», «María y Juan», «María, Juan y Ana». */
+const enumerar = (nombres: string[]) =>
+  nombres.length <= 1 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+
+export default function SolicitudRecibida({ nombre, email, fichas = 1, soloMenores = false, adultos = [] }: SolicitudRecibidaProps) {
   const titulo = useRef<HTMLHeadingElement>(null)
   const contacto = useContacto()
   const horario = contacto?.secretaria.horario
@@ -62,6 +68,11 @@ export default function SolicitudRecibida({ nombre, email, fichas = 1, soloMenor
           de hermanos.
           {soloMenores && ' Desde ahí gestionarás sus fichas, aunque tú no seas hermano.'}
         </Typography>
+        {adultos.length > 0 && (
+          <Typography sx={{ fontSize: 15, lineHeight: 1.7, maxWidth: '58ch', color: 'text.secondary', mt: 1.5 }}>
+            {`A ${enumerar(adultos)} ${adultos.length === 1 ? 'le llegará' : 'les llegará'} un correo para completar su parte del alta: bautismo, foto, su consentimiento y su contraseña. Secretaría no puede aprobar${adultos.length === 1 ? 'la' : 'los'} hasta que lo ${adultos.length === 1 ? 'haga' : 'hagan'}.`}
+          </Typography>
+        )}
       </Box>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>

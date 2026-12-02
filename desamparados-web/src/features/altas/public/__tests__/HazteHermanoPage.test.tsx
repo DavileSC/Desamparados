@@ -283,7 +283,7 @@ describe('HazteHermanoPage', () => {
     // que pulsar «añadir».
     expect(screen.getByText('Paso 4 de 7')).toBeInTheDocument()
     await rellenarMenor(u, 0, { Nombre: 'Lucía', 'Primer apellido': 'Pérez', 'Segundo apellido': 'Cano', 'Fecha de nacimiento': '2017-04-12' })
-    await u.click(screen.getByRole('button', { name: /añadir otro menor/i }))
+    await u.click(screen.getByRole('button', { name: /añadir un menor/i }))
     await rellenarMenor(u, 1, { Nombre: 'Martín', 'Primer apellido': 'Pérez', 'Segundo apellido': 'Cano', 'Fecha de nacimiento': '2019-06-30' })
 
     await continuar(u)
@@ -304,6 +304,67 @@ describe('HazteHermanoPage', () => {
     expect(cuerpo.menores[0].dni).toBeUndefined()
   // Siete pasos y dos menores tecleados campo a campo: con la suite entera
   // compitiendo por la CPU se pasa de los 20 s de tope, sin que falle nada.
+  }, 60_000)
+
+  it('apunta a otro adulto de la familia con su DNI y su correo, sin bautismo ni contraseña', async () => {
+    const fetchFalso = vi.fn().mockResolvedValue(respuesta({ fichas: 2, message: 'ok' }, 201))
+    vi.stubGlobal('fetch', fetchFalso)
+    renderWithProviders(<HazteHermanoPage />, { routerDeDatos: true })
+    const u = usuario()
+    await elegir(u, CAMINO_CON_MENORES)
+    await rellenarDatos(u)
+    await continuar(u)
+    await rellenar(u, ['Fecha de bautismo'])
+    await continuar(u)
+
+    // El menor que sale puesto sobra: esta familia solo apunta a la esposa.
+    await u.click(within(bloqueMenor(0)).getByRole('button', { name: /quitar a menor 1/i }))
+    await u.click(screen.getByRole('button', { name: /añadir un adulto/i }))
+    const adulto = within(screen.getByRole('group', { name: /^Adulto 1/ }))
+    for (const [etiqueta, valor] of Object.entries({
+      Nombre: 'María', 'Primer apellido': 'Martín', 'Segundo apellido': 'López', 'Fecha de nacimiento': '1982-03-14',
+      'DNI/NIE': '00000000T', 'Su correo (el suyo, no el tuyo)': 'maria@ejemplo.es',
+    })) await u.type(adulto.getByLabelText(etiqueta), valor)
+    // «Listo» la pliega en una línea que dice a quién le llegará la invitación.
+    await u.click(adulto.getByRole('button', { name: 'Listo' }))
+    expect(await screen.findByText(/invitación a maria@ejemplo\.es/)).toBeInTheDocument()
+
+    await continuar(u)
+    await rellenar(u, PASO_2)
+    await continuar(u)
+    await pagarEnSecretaria(u)
+    await continuar(u)
+    await rellenar(u, ['Contraseña'])
+    await u.click(screen.getByLabelText('Acepto la política de privacidad'))
+    await enviar(u)
+
+    await waitFor(() => expect(fetchFalso).toHaveBeenCalled())
+    const cuerpo = JSON.parse(fetchFalso.mock.calls[0][1].body)
+    expect(cuerpo.menores).toBeUndefined()
+    expect(cuerpo.adultos).toEqual([{
+      nombre: 'María', primerApellido: 'Martín', segundoApellido: 'López', fechaNacimiento: '1982-03-14',
+      parentesco: 'CONYUGE', dni: '00000000T', email: 'maria@ejemplo.es',
+    }])
+    // A ella le escribimos aparte: la confirmación lo dice.
+    expect(await screen.findByText(/A María le llegará un correo/)).toBeInTheDocument()
+  }, 60_000)
+
+  it('un adulto menor de edad no pasa: se apunta como menor', async () => {
+    renderWithProviders(<HazteHermanoPage />, { routerDeDatos: true })
+    const u = usuario()
+    await elegir(u, CAMINO_CON_MENORES)
+    await rellenarDatos(u)
+    await continuar(u)
+    await rellenar(u, ['Fecha de bautismo'])
+    await continuar(u)
+    await u.click(within(bloqueMenor(0)).getByRole('button', { name: /quitar a menor 1/i }))
+    await u.click(screen.getByRole('button', { name: /añadir un adulto/i }))
+    const adulto = within(screen.getByRole('group', { name: /^Adulto 1/ }))
+    await u.type(adulto.getByLabelText('Fecha de nacimiento'), '2015-05-05')
+    await continuar(u)
+
+    expect(await adulto.findByText(/apúntalo como menor/i)).toBeInTheDocument()
+    expect(screen.getByText('Paso 4 de 7')).toBeInTheDocument()
   }, 60_000)
 
   it('quien solo apunta a un menor no da su fecha de nacimiento: no tendrá ficha', async () => {

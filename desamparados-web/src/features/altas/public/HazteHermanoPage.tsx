@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
+import { Controller, useForm, type FieldErrors, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  Alert, Box, Checkbox, FormControl, FormControlLabel, FormHelperText, FormLabel, Grid, MenuItem, Radio, RadioGroup,
-  TextField, Typography,
+  Alert, Box, Checkbox, FormControl, FormControlLabel, FormHelperText, Grid, MenuItem, TextField, Typography,
 } from '@mui/material'
 import { bajoLaBarra } from '../../../components/barra/estilos'
 import { ThemeProvider } from '@mui/material/styles'
@@ -22,7 +21,7 @@ import { ErrorDeApi } from '../../../lib/api/cliente'
 import { GOLD, SERIF, ceja } from '../../inicio/estilos'
 import {
   DOCUMENTOS_ALTA, ESTADOS_CIVILES, SEXOS, conFichaPropia, conMenores, membershipSchema, menorVacio,
-  type Camino, type MembershipFormData,
+  type Camino, type CuotaFormData, type FamiliaFormData, type MembershipFormData,
 } from './schema'
 import { ESTADO_CIVIL, SEXO } from '../../areaHermano/perfil/etiquetas'
 import { esDeLaTabla, provinciaDeCodigoPostal } from '../../../lib/provincias'
@@ -31,7 +30,8 @@ import { temaTarjeta, FILETE_TARJETA, TARJETA } from './temaTarjeta'
 import ProcesoAlta from './ProcesoAlta'
 import SolicitudRecibida from './SolicitudRecibida'
 import EleccionCamino from './EleccionCamino'
-import PasoMenores from './PasoMenores'
+import PasoFamilia from './PasoFamilia'
+import PasoCuota from './PasoCuota'
 import FondoDeSolicitud from './FondoDeSolicitud'
 
 import { CAMPOS_API, VALORES_INICIALES, pasosDe, type Campo } from './pasos'
@@ -53,16 +53,10 @@ const TRAMPA_OCULTA = { position: 'absolute', left: '-10000px', top: 'auto', wid
 const BOTON_PIE = { borderRadius: '3px', height: 48, py: 0, whiteSpace: 'nowrap' } as const
 
 /** Campos que no son una casilla con foco: el cambio de paso no se lo pasa. */
-const SIN_FOCO: Campo[] = ['camino', 'menores', 'foto', 'certificadoBautismo', 'titularidad', 'formaPago', 'sexo', 'estadoCivil']
+const SIN_FOCO: Campo[] = ['camino', 'menores', 'adultos', 'foto', 'certificadoBautismo', 'titularidad', 'formaPago', 'sexo', 'estadoCivil']
 
 const ETIQUETA_DOMICILIO = { provincia: 'Provincia', comunidadAutonoma: 'Comunidad autónoma', pais: 'País' } as const
 const AUTOCOMPLETAR_DOMICILIO = { provincia: 'address-level1', comunidadAutonoma: 'off', pais: 'country-name' } as const
-
-const TITULARIDAD = {
-  PROPIA: 'Sí, soy titular',
-  FAMILIAR_HERMANO: 'No, es un familiar hermano/a',
-  OTRA_PERSONA: 'No, es otra persona',
-} as const
 
 export default function HazteHermanoPage() {
   const [paso, setPaso] = useState(0)
@@ -73,18 +67,19 @@ export default function HazteHermanoPage() {
   // Fijo desde el 26-11-2026, cuando la página cuelga de la puerta del alta en /acceso: ya no hay nombre del menú que seguir.
   const nombreEnMenu = 'Hazte hermano'
   const [camino, setCamino] = useState<Camino | null>(null)
-  const [enviada, setEnviada] = useState<{ nombre: string; email: string; fichas: number; soloMenores: boolean } | null>(null)
+  const [enviada, setEnviada] = useState<{ nombre: string; email: string; fichas: number; soloMenores: boolean; adultos: string[] } | null>(null)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
 
-  const {
-    register, handleSubmit, setError, setFocus, trigger, reset, getValues, setValue, watch, control,
-    formState: { errors, isSubmitting },
-  } = useForm<MembershipFormData>({
+  const form = useForm<MembershipFormData>({
     resolver: zodResolver(membershipSchema),
     defaultValues: VALORES_INICIALES,
     // Cada campo avisa al salir de él, no al final con diez errores de golpe.
     mode: 'onTouched',
   })
+  const {
+    register, handleSubmit, setError, setFocus, trigger, reset, getValues, setValue, control,
+    formState: { errors, isSubmitting },
+  } = form
 
   const PASOS = pasosDe(camino)
   const esUltimo = paso === PASOS.length - 1
@@ -127,15 +122,10 @@ export default function HazteHermanoPage() {
   const empezada = camino !== null && enviada === null
   const bloqueo = useBlocker(({ currentLocation, nextLocation }) => empezada && currentLocation.pathname !== nextLocation.pathname)
   useAvisoAlCerrarLaPestana(empezada)
-  /**
-   * `useWatch` y no `watch('menores')`: el valor se lee para pintar, y `watch`
-   * devuelve funciones que el compilador de React no puede memorizar, así que
-   * renunciaba a memorizar la pantalla entera. `watch` se sigue usando, pero
-   * solo se pasa hacia abajo (a `PasoMenores`), que es lo que sí necesita.
-   */
-  const menores = useWatch({ control, name: 'menores' })
-  const formaPago = useWatch({ control, name: 'formaPago' })
-  const titularidad = useWatch({ control, name: 'titularidad' })
+  // Los pasos de la familia y de la cuota son piezas aparte, que también usa
+  // el alta desde la cuenta: cada una ve solo sus campos del formulario.
+  const formFamilia = form as unknown as UseFormReturn<FamiliaFormData>
+  const formCuota = form as unknown as UseFormReturn<CuotaFormData>
 
   /**
    * El código postal dice la provincia y la comunidad: se rellenan solas, salvo
@@ -207,8 +197,12 @@ export default function HazteHermanoPage() {
         foto: propia ? data.foto : null,
         certificadoBautismo: propia ? data.certificadoBautismo : null,
         menores: conMenores(data.camino) ? data.menores : undefined,
+        adultos: conMenores(data.camino) ? data.adultos : undefined,
       })
-      setEnviada({ nombre: data.nombre.trim(), email: data.email.trim(), fichas: respuesta.fichas, soloMenores: !conFichaPropia(data.camino) })
+      setEnviada({
+        nombre: data.nombre.trim(), email: data.email.trim(), fichas: respuesta.fichas, soloMenores: !conFichaPropia(data.camino),
+        adultos: conMenores(data.camino) ? data.adultos.map((a) => a.nombre.trim()) : [],
+      })
       reset()
       setCamino(null)
       setPaso(0)
@@ -317,6 +311,7 @@ export default function HazteHermanoPage() {
                       email={enviada.email}
                       fichas={enviada.fichas}
                       soloMenores={enviada.soloMenores}
+                      adultos={enviada.adultos}
                     />
                   ) : (
                     <Box component="form" noValidate onSubmit={alEnviar} sx={{ display: 'grid', gap: { xs: 2.5, md: 3 } }}>
@@ -491,12 +486,13 @@ export default function HazteHermanoPage() {
 
                                 {p.campos[0] === 'menores' && (
                                   <Grid size={{ xs: 12 }}>
-                                    <PasoMenores
-                                      menores={menores}
-                                      errores={errors}
-                                      register={register}
-                                      setValue={setValue}
-                                      watch={watch}
+                                    <PasoFamilia
+                                      form={formFamilia}
+                                      titular={{
+                                        nombre: [getValues('nombre'), getValues('primerApellido'), getValues('segundoApellido')].map((t) => t.trim()).filter(Boolean).join(' '),
+                                        detalle: camino === 'SOLO_MENORES' ? 'Tú · abres la solicitud, sin hacerte hermano' : 'Tú · titular de la solicitud',
+                                      }}
+                                      titularCuenta={camino !== null && conFichaPropia(camino)}
                                       primerApellidoDelTitular={getValues('primerApellido')}
                                       hoy={hoy}
                                     />
@@ -550,61 +546,10 @@ export default function HazteHermanoPage() {
                                 )}
 
                                 {p.campos[0] === 'formaPago' && (
-                                  <>
-                                    <Grid size={{ xs: 12 }}>
-                                      <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', maxWidth: '60ch' }}>
-                                        La cuota de hermano es anual. Puedes domiciliarla en tu banco o pagarla en Secretaría.
-                                      </Typography>
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <Controller
-                                        control={control}
-                                        name="formaPago"
-                                        render={({ field }) => (
-                                          <TextField select label="Forma de pago" fullWidth {...field} error={!!errors.formaPago} helperText={errors.formaPago?.message}>
-                                            <MenuItem value="DOMICILIACION">Domiciliación bancaria</MenuItem>
-                                            <MenuItem value="EFECTIVO">En Secretaría</MenuItem>
-                                          </TextField>
-                                        )}
-                                      />
-                                    </Grid>
-                                    {formaPago === 'DOMICILIACION' && (
-                                      <>
-                                        <Grid size={{ xs: 12 }}>
-                                          <TextField
-                                            label="IBAN"
-                                            autoComplete="off"
-                                            placeholder="ES00 0000 0000 0000 0000 0000"
-                                            slotProps={{ htmlInput: { autoCapitalize: 'characters', spellCheck: false } }}
-                                            {...campo('iban')}
-                                          />
-                                        </Grid>
-                                        <Grid size={{ xs: 12 }}>
-                                          <FormControl>
-                                            <FormLabel id="alta-titularidad" sx={{ fontSize: 15, color: 'text.primary', '&.Mui-focused': { color: 'text.primary' } }}>
-                                              ¿Eres titular de la cuenta?
-                                            </FormLabel>
-                                            <Controller
-                                              control={control}
-                                              name="titularidad"
-                                              render={({ field }) => (
-                                                <RadioGroup aria-labelledby="alta-titularidad" {...field}>
-                                                  {(Object.entries(TITULARIDAD) as [keyof typeof TITULARIDAD, string][]).map(([valor, texto]) => (
-                                                    <FormControlLabel key={valor} value={valor} control={<Radio />} label={texto} />
-                                                  ))}
-                                                </RadioGroup>
-                                              )}
-                                            />
-                                          </FormControl>
-                                        </Grid>
-                                        {titularidad !== 'PROPIA' && (
-                                          <Grid size={{ xs: 12 }}>
-                                            <TextField label="Nombre y apellidos del titular" autoComplete="off" {...campo('titularCuenta')} />
-                                          </Grid>
-                                        )}
-                                      </>
-                                    )}
-                                  </>
+                                  <PasoCuota
+                                    form={formCuota}
+                                    explicacion="La cuota de hermano es anual. Puedes domiciliarla en tu banco o pagarla en Secretaría."
+                                  />
                                 )}
 
                                 {p.campos.includes('password') && (

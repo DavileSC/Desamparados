@@ -115,10 +115,10 @@ describe('HermanosAdminPage', () => {
     renderWithProviders(<HermanosAdminPage />)
     // En la pestaña del censo está el buscador y no las solicitudes.
     expect(await screen.findByLabelText(/buscar por nombre/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aprobar la familia' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /solicitudes/i }))
-    expect(screen.getByRole('button', { name: 'Aprobar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Aprobar la familia' })).toBeInTheDocument()
     expect(screen.queryByLabelText(/buscar por nombre/i)).not.toBeInTheDocument()
   })
 
@@ -183,9 +183,10 @@ describe('HermanosAdminPage', () => {
       const metodo = init.method ?? 'GET'
       llamadas.push({ url: String(url), metodo })
       let cuerpo: unknown
-      if (metodo === 'POST') cuerpo = await (acciones.aprobar?.() ?? Promise.resolve({ message: 'ok' }))
+      // El aviso es el mensaje del servidor, que sabe a quién ha aprobado.
+      if (metodo === 'POST') cuerpo = await (acciones.aprobar?.() ?? Promise.resolve({ message: 'Solicitud aprobada.' }))
       else if (metodo === 'DELETE') cuerpo = await (acciones.rechazar?.() ?? Promise.resolve({ message: 'ok' }))
-      else if (String(url).includes('solicitudes')) cuerpo = { data: [{ ...solicitud, hermanos: [{ id: 9 }] }], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } }
+      else if (String(url).includes('solicitudes')) cuerpo = { data: [{ ...solicitud, hermanos: [{ id: 9, nombre: 'Lucía', apellidos: 'Ramos Gil', esTitular: true }] }], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } }
       else cuerpo = { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } }
       return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }))
@@ -198,7 +199,7 @@ describe('HermanosAdminPage', () => {
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
 
     await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
-    const dialogo = screen.getByRole('dialog', { name: /rechazar la solicitud/i })
+    const dialogo = screen.getByRole('dialog', { name: /rechazar a lucía/i })
     expect(dialogo).toHaveTextContent(/lucía ramos gil/i)
     expect(dialogo).toHaveTextContent(/no se puede deshacer/i)
 
@@ -208,11 +209,49 @@ describe('HermanosAdminPage', () => {
 
     // El diálogo tarda en cerrarse: hasta entonces el resto de la página queda oculto.
     await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
-    await user.click(screen.getByRole('button', { name: 'Rechazar solicitud' }))
+    await user.click(screen.getByRole('button', { name: 'Rechazar y borrar' }))
     await waitFor(() => {
       const borrado = llamadas.find((l) => l.metodo === 'DELETE')
-      expect(borrado?.url).toContain('/hermanos/admin/solicitudes/3/rechazar')
+      // Se rechaza a la persona, no a la familia: su ficha.
+      expect(borrado?.url).toContain('/hermanos/admin/solicitudes/fichas/9')
     })
+  })
+
+  it('una familia con un adulto sin completar: se aprueba a los listos y se reenvía su invitación', async () => {
+    const user = userEvent.setup()
+    const llamadas: { url: string; metodo: string; cuerpo?: string }[] = []
+    const familia = {
+      ...solicitud,
+      hermanos: [{ id: 9, nombre: 'Lucía', apellidos: 'Ramos Gil', esTitular: true }],
+      familiares: [{
+        id: 21, email: 'pablo@ejemplo.invalido', nombre: 'Pablo', apellidos: 'Ruiz Soto', altaFamiliarParentesco: 'CONYUGE',
+        altaCompletadaEn: null, invitadoEn: new Date().toISOString(), estado: 'esperando',
+        hermanos: [{ id: 22, nombre: 'Pablo', apellidos: 'Ruiz Soto', esTitular: true, dni: '00000000T' }],
+      }],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init: RequestInit = {}) => {
+      const metodo = init.method ?? 'GET'
+      llamadas.push({ url: String(url), metodo, cuerpo: init.body ? String(init.body) : undefined })
+      const cuerpo = metodo !== 'GET' ? { message: 'Hecho.' }
+        : String(url).includes('solicitudes') ? { data: [familia], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } }
+        : { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } }
+      return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+    renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
+
+    expect(await screen.findByText('Familia de Lucía Ramos Gil')).toBeInTheDocument()
+    expect(screen.getByText('Adulto · esposo o esposa')).toBeInTheDocument()
+    expect(screen.getByText('Esperando sus datos')).toBeInTheDocument()
+    // Sin sus datos no se puede aprobar a la familia entera, pero sí a quien está listo.
+    expect(screen.getByRole('button', { name: 'Aprobar la familia' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Aprobar a la persona lista' }))
+    await waitFor(() => {
+      const aprobar = llamadas.find((l) => l.url.includes('/aprobar'))
+      expect(aprobar?.cuerpo).toBe(JSON.stringify({ soloListas: true }))
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Reenviar' }))
+    await waitFor(() => expect(llamadas.some((l) => l.metodo === 'POST' && l.url.includes('/solicitudes/21/reenviar'))).toBe(true))
   })
 
   it('mientras se aprueba, ningún botón de la solicitud responde', async () => {
@@ -221,15 +260,15 @@ describe('HermanosAdminPage', () => {
     const llamadas = servidorSolicitudes({ aprobar: () => new Promise((r) => { terminar = r }) })
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
 
-    await user.click(await screen.findByRole('button', { name: 'Aprobar' }))
+    await user.click(await screen.findByRole('button', { name: 'Aprobar la familia' }))
     const ocupado = screen.getByRole('button', { name: /procesando/i })
     expect(ocupado).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Rechazar' })).toBeDisabled()
     expect(llamadas.filter((l) => l.metodo === 'POST')).toHaveLength(1)
 
     terminar({ message: 'Solicitud aprobada.' })
-    expect(await screen.findByText(/solicitud aprobada correctamente/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Aprobar' })).toBeEnabled()
+    expect(await screen.findByText(/solicitud aprobada/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Aprobar la familia' })).toBeEnabled()
   })
 
   it('ofrece asignar números a los hermanos que no lo tienen', async () => {
@@ -287,9 +326,9 @@ describe('HermanosAdminPage', () => {
     const espia = espiarInvalidaciones()
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
 
-    const aprobar = await screen.findByRole('button', { name: 'Aprobar' })
+    const aprobar = await screen.findByRole('button', { name: 'Aprobar la familia' })
     await usuario.click(aprobar)
-    await screen.findByText(/solicitud aprobada correctamente/i)
+    await screen.findByText(/solicitud aprobada/i)
 
     expect(invalidoElPanel(espia)).toBe(true)
   })

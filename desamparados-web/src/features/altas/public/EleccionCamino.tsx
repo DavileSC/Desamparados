@@ -25,13 +25,13 @@ const OPCIONES: { camino: Camino; titulo: string; descripcion: string; icono: ty
   {
     camino: 'HERMANO_Y_MENORES',
     titulo: 'Queremos ser hermanos',
-    descripcion: 'Tu alta y la de quienes tengas a tu cargo, en la misma solicitud',
+    descripcion: 'Tu alta y la de tu familia: los menores a tu cargo y los adultos de casa, en la misma solicitud',
     icono: FamilyRestroomIcon,
   },
   {
     camino: 'SOLO_MENORES',
     titulo: 'Apunto a un familiar',
-    descripcion: 'El alta de un menor a tu cargo, sin entrar tú en el censo',
+    descripcion: 'El alta de un menor a tu cargo, sin entrar tú en el censo; si quieres, también la de otros adultos de casa',
     icono: EscalatorWarningIcon,
   },
 ]

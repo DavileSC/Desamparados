@@ -74,18 +74,13 @@ describe('FamiliaPage', () => {
     expect(cuerpo.parentesco).toBeUndefined()
   })
 
-  it('no deja apuntar como menor a quien ya tiene 18', async () => {
+  it('apuntar a un familiar lleva a la solicitud, no a un diálogo', async () => {
     responder([ficha(1, 'Javier', { esTitular: true, parentesco: null })])
     renderWithProviders(<FamiliaPage />)
-    const u = usuario()
 
-    await u.click(await screen.findByRole('button', { name: /apuntar a un menor/i }))
-    const dialogo = await screen.findByRole('dialog')
-    await u.type(within(dialogo).getByLabelText('Nombre'), 'Andrés')
-    await u.type(within(dialogo).getByLabelText('Fecha de nacimiento'), '1995-01-01')
-    await u.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
-
-    expect(await within(dialogo).findByText(/el alta la hace la propia persona/i)).toBeInTheDocument()
+    // El alta va por el mismo camino que cualquier otra, para que Secretaría la vea en Solicitudes.
+    const enlace = await screen.findByRole('link', { name: /apuntar a un familiar/i })
+    expect(enlace).toHaveAttribute('href', '/area-hermano/familia/apuntar')
   })
 
   it('solo ofrece cuenta propia a quien ya cumplió los 18', async () => {

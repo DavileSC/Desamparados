@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Box, Chip, CircularProgress, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
+import { Link, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import ContenedorDePagina from '../../../components/ContenedorDePagina'
 import SeccionAnimada from '../../../components/SeccionAnimada'
@@ -34,7 +35,9 @@ export default function FamiliaPage() {
   const [fichas, setFichas] = useState<ApiProfile[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  // El aviso de la solicitud recién enviada desde «Apuntar a un familiar».
+  const avisoAlVolver = (useLocation().state as { aviso?: string } | null)?.aviso ?? null
+  const [aviso, setAviso] = useState<string | null>(avisoAlVolver)
   const [anadiendo, setAnadiendo] = useState<'menor' | 'yo' | null>(null)
   const [emancipando, setEmancipando] = useState<ApiProfile | null>(null)
 
@@ -77,8 +80,9 @@ export default function FamiliaPage() {
                 {`Las personas a tu cargo en ${laCorporacion()}.`}
               </Typography>
             </Box>
-            <Boton onClick={() => setAnadiendo('menor')}>
-              Apuntar a un menor
+            {/* Por el formulario del alta, como cualquier otra: Secretaría la ve en Solicitudes. */}
+            <Boton component={Link} to="/area-hermano/familia/apuntar">
+              Apuntar a un familiar
             </Boton>
           </Box>
 
@@ -113,7 +117,7 @@ export default function FamiliaPage() {
 
               {aCargo.length === 0 && (
                 <Typography sx={{ color: 'text.secondary' }}>
-                  No tienes a nadie a tu cargo. Con «Apuntar a un menor» se abre su alta, que Secretaría revisa como
+                  No tienes a nadie a tu cargo. Con «Apuntar a un familiar» se abre su alta, que Secretaría revisa como
                   cualquier otra.
                 </Typography>
               )}

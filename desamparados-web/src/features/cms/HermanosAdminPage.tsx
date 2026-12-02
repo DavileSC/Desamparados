@@ -6,7 +6,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../altas/auth/store'
 import { useModulos } from '../../hooks/useModulos'
 import { CLAVE_PANEL_HOY } from '../../app/usePanelDeHoy'
-import { aprobarSolicitud, cerrarHuecosDeNumero, descartarPeticionVuelta, descartarRetenida, solicitudesPendientes, reactivarHermano, rechazarSolicitud, buscarHermanos, tramitarRetenida, type AdminBrother, type AltaRetenida, type FiltrosCenso, type PendingRequest, type PeticionVuelta } from '../../lib/api/hermanos'
+import { aprobarSolicitud, cerrarHuecosDeNumero, descartarPeticionVuelta, descartarRetenida, solicitudesPendientes, reactivarHermano, rechazarPersona, reenviarInvitacion, buscarHermanos, tramitarRetenida, type AdminBrother, type AltaRetenida, type FiltrosCenso, type PendingRequest, type PeticionVuelta } from '../../lib/api/hermanos'
+import SolicitudFamiliar, { type PersonaDeSolicitud } from './censo/SolicitudFamiliar'
 import AltasRetenidas from './censo/AltasRetenidas'
 import { usePaginacion } from '../../hooks/usePaginacion'
 import Paginador from '../../components/Paginador'
@@ -138,7 +139,7 @@ export default function HermanosAdminPage() {
   // su botón llegaría antes que el nuevo estado.
   const [procesando, setProcesando] = useState<number | null>(null)
   const enMarcha = useRef(false)
-  const [porRechazar, setPorRechazar] = useState<PendingRequest | null>(null)
+  const [porRechazar, setPorRechazar] = useState<{ solicitud: PendingRequest; persona: PersonaDeSolicitud } | null>(null)
   const [porAsignarNumeros, setPorAsignarNumeros] = useState(false)
 
   // `vigente` es la guarda de cancelación de useListadoPaginado traída aquí: dos
@@ -214,11 +215,16 @@ export default function HermanosAdminPage() {
     }
   }
 
-  const handleRequest = async (request: PendingRequest, approve: boolean) => {
+  /**
+   * Aprobar, rechazar a una persona o reenviar una invitación: lo que diga el
+   * servidor es el aviso, porque sabe a quién ha aprobado y quién sigue
+   * esperando. La misma guarda del doble clic para las tres.
+   */
+  const atenderSolicitud = async (request: PendingRequest, accion: () => Promise<{ message: string }>) => {
     if (enMarcha.current) return
     enMarcha.current = true
     setProcesando(request.id); setError(null); setNotice(null)
-    try { await (approve ? aprobarSolicitud(request.id) : rechazarSolicitud(request.id)); await recargarYRefrescarMenu(); setNotice(approve ? 'Solicitud aprobada correctamente.' : 'Solicitud rechazada correctamente.') }
+    try { const { message } = await accion(); await recargarYRefrescarMenu(); setNotice(message) }
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'No se ha podido procesar la solicitud.') }
     finally { enMarcha.current = false; setProcesando(null) }
   }
@@ -254,12 +260,17 @@ export default function HermanosAdminPage() {
     } finally { enMarcha.current = false }
   }
 
-  /** Qué se borra al rechazar: depende de si la cuenta ya estaba aprobada. */
-  const mensajeRechazo = (request: PendingRequest) => {
-    const perfiles = request.hermanos.length === 1 ? 'su perfil pendiente' : `sus ${request.hermanos.length} perfiles pendientes`
-    return request.active || (request.role !== undefined && request.role !== 'USER')
-      ? `Se borrarán ${perfiles} de ${request.nombre} ${request.apellidos}; su cuenta se mantiene. No se puede deshacer.`
-      : `Se borrará la solicitud de ${request.nombre} ${request.apellidos} con sus datos personales y la cuenta que abrió. No se puede deshacer.`
+  /**
+   * Qué se borra al rechazar a una persona: un adulto invitado se lleva su
+   * cuenta; la última ficha de una cuenta nueva, también la cuenta; cualquier
+   * otra, solo su ficha. Lo mismo que decide el servidor (`rechazarPersona`).
+   */
+  const mensajeRechazo = ({ solicitud, persona }: { solicitud: PendingRequest; persona: PersonaDeSolicitud }) => {
+    const quien = `${persona.ficha.nombre} ${persona.ficha.apellidos}`
+    if (persona.invitado) return `Se borrarán los datos de ${quien} y la cuenta que se le abrió, y se le avisará por correo. El resto de la familia sigue. No se puede deshacer.`
+    const cuentaNueva = !solicitud.active && (solicitud.role === undefined || solicitud.role === 'USER')
+    if (cuentaNueva && solicitud.hermanos.length === 1) return `Se borrará la solicitud de ${quien} con sus datos personales y la cuenta que abrió. No se puede deshacer.`
+    return `Se borrará la ficha de ${quien} con sus datos; la cuenta y el resto de la familia siguen. No se puede deshacer.`
   }
 
   return <>
@@ -294,11 +305,15 @@ export default function HermanosAdminPage() {
     {/* Rechazar borra datos personales (y a veces la cuenta entera): se pregunta antes. */}
     <DialogoConfirmacion
       abierto={porRechazar !== null}
-      titulo="¿Rechazar la solicitud?"
+      titulo={porRechazar ? `¿Rechazar a ${porRechazar.persona.ficha.nombre}?` : ''}
       mensaje={porRechazar ? mensajeRechazo(porRechazar) : ''}
-      textoConfirmar="Rechazar solicitud"
+      textoConfirmar="Rechazar y borrar"
       peligro
-      onConfirmar={() => { const solicitud = porRechazar; setPorRechazar(null); if (solicitud) void handleRequest(solicitud, false) }}
+      onConfirmar={() => {
+        const elegido = porRechazar
+        setPorRechazar(null)
+        if (elegido) void atenderSolicitud(elegido.solicitud, () => rechazarPersona(elegido.persona.ficha.id))
+      }}
       onCancelar={() => setPorRechazar(null)}
     />
     {/* Asignar números toca el censo entero: se pregunta antes, como al rechazar. */}
@@ -318,28 +333,18 @@ export default function HermanosAdminPage() {
       onDescartar={(retenida) => atenderRetenida(retenida, () => descartarRetenida(retenida.id))}
     />
     <Stack spacing={2}>
+      {/* Por familias: quien la mandó, sus menores y los adultos que apuntó,
+          y quién falta por completar lo suyo. */}
       {requests.map((request) => (
-        <Box key={request.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
-          <Box>
-            <Typography>{request.nombre} {request.apellidos}</Typography>
-            <Typography variant="body2" color="text.secondary">{request.email}</Typography>
-            {/* Quiénes son, no cuántos: un alta puede traer al adulto y a los
-                menores a su cargo, y quien aprueba tiene que saber a quién. */}
-            <Box component="ul" sx={{ m: 0, mt: 0.75, pl: 2.5 }}>
-              {request.hermanos.map((ficha) => (
-                <Typography key={ficha.id} component="li" variant="body2" color="text.secondary">
-                  {ficha.nombre} {ficha.apellidos}
-                  {ficha.fechaNacimiento && ` · ${new Date(ficha.fechaNacimiento).toLocaleDateString('es-ES')}`}
-                  {ficha.dni ? ` · ${ficha.dni}` : ' · sin DNI'}
-                </Typography>
-              ))}
-            </Box>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            <Button variant="contained" disabled={procesando !== null} onClick={() => void handleRequest(request, true)}>{procesando === request.id ? 'Procesando…' : 'Aprobar'}</Button>
-            <Button color="error" disabled={procesando !== null} onClick={() => setPorRechazar(request)}>Rechazar</Button>
-          </Stack>
-        </Box>
+        <SolicitudFamiliar
+          key={request.id}
+          solicitud={request}
+          ocupado={procesando !== null}
+          procesando={procesando === request.id}
+          onAprobar={(soloListas) => void atenderSolicitud(request, () => aprobarSolicitud(request.id, soloListas))}
+          onRechazar={(persona) => setPorRechazar({ solicitud: request, persona })}
+          onReenviar={(invitado) => void atenderSolicitud(request, () => reenviarInvitacion(invitado.id))}
+        />
       ))}
       {requests.length === 0 && <Alert severity="info">{retenidas.length > 0 ? 'No hay más solicitudes pendientes.' : 'No hay solicitudes pendientes.'}</Alert>}
     </Stack>

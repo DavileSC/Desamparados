@@ -33,7 +33,7 @@ export function pasosDe(camino: Camino | null): Paso[] {
         : ['nombre', 'primerApellido', 'segundoApellido', 'dni'],
     },
     ...(propia ? [{ titulo: 'Bautismo', campos: ['fechaBautismo', 'lugarBautismo', 'parroquiaBautismo', 'certificadoBautismo'] as Campo[] }] : []),
-    ...(conMenores(camino) ? [{ titulo: 'A quién apuntas', campos: ['menores'] as Campo[] }] : []),
+    ...(conMenores(camino) ? [{ titulo: 'Tu familia', campos: ['menores', 'adultos'] as Campo[] }] : []),
     {
       titulo: 'Contacto y domicilio',
       campos: ['email', 'telefono', 'direccion', 'codigoPostal', 'ciudad', 'provincia', 'comunidadAutonoma', 'pais'],
@@ -80,7 +80,7 @@ export const CAMPOS_API: Record<string, Campo> = {
 
 export const VALORES_INICIALES: MembershipFormData = {
   camino: 'HERMANO', nombre: '', primerApellido: '', segundoApellido: '', email: '', password: '', dni: '', telefono: '',
-  direccion: '', ciudad: '', codigoPostal: '', fechaNacimiento: '', menores: [], aceptarPolitica: false,
+  direccion: '', ciudad: '', codigoPostal: '', fechaNacimiento: '', menores: [], adultos: [], aceptarPolitica: false,
   sexo: '', estadoCivil: '', fechaBautismo: '', lugarBautismo: '', parroquiaBautismo: '',
   provincia: '', comunidadAutonoma: '', pais: 'España',
   formaPago: '', iban: '', titularidad: 'PROPIA', titularCuenta: '',

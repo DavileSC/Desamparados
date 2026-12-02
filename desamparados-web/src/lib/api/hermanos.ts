@@ -1,6 +1,6 @@
 import { llamarApi, traerArchivo } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
-import type { Parentesco } from './auth'
+import type { Parentesco, ParentescoAdulto } from './auth'
 import type { EstadoCivil, Sexo } from './perfil'
 import type { Prenda } from './inventario'
 import type { ReceiptStatus } from './recibos'
@@ -32,6 +32,8 @@ export interface AdminBrother {
   fechaBaja: string | null
   motivoBaja: MotivoBaja | null
   esTitular: boolean
+  /** Qué es para el titular de la cuenta, si va a su cargo. */
+  parentesco?: Parentesco | null
   tieneTunicaPropia: boolean
   tunica: string | null
   alturaHombro: number | null
@@ -78,6 +80,27 @@ export interface PendingRequest {
   active?: boolean
   /** Con un cargo (no `USER`), la cuenta nunca se borra al rechazar: solo sus fichas pendientes. */
   role?: string
+  hermanos: AdminBrother[]
+  /**
+   * Los adultos que apuntó en la misma solicitud, cada uno con su cuenta. Se
+   * aprueban con la familia, pero solo cuando han completado lo suyo.
+   */
+  familiares?: FamiliarInvitado[]
+}
+
+/** Cómo va la parte de un adulto invitado: `sin-enviar` es que su correo no llegó a salir. */
+export type EstadoDelInvitado = 'lista' | 'esperando' | 'caducada' | 'sin-enviar'
+
+/** Un adulto apuntado por otro: su cuenta y su ficha, pendientes las dos. */
+export interface FamiliarInvitado {
+  id: number
+  email: string
+  nombre: string
+  apellidos: string
+  altaFamiliarParentesco: ParentescoAdulto | null
+  altaCompletadaEn: string | null
+  invitadoEn: string | null
+  estado: EstadoDelInvitado
   hermanos: AdminBrother[]
 }
 
@@ -159,8 +182,23 @@ export function descartarPeticionVuelta(hermanoId: number) {
   return llamarApi<{ message: string }>(`/hermanos/admin/reactivaciones/${hermanoId}`, { method: 'DELETE' })
 }
 
-export function aprobarSolicitud(id: number) {
-  return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${id}/aprobar`, { method: 'POST' })
+/**
+ * Aprueba la familia de una solicitud: lo pendiente de la cuenta y sus adultos
+ * invitados. Si alguno no ha completado lo suyo, el servidor no aprueba nada
+ * (409), salvo con `soloListas`: entonces entran los listos y el resto espera.
+ */
+export function aprobarSolicitud(id: number, soloListas = false) {
+  return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${id}/aprobar`, { method: 'POST', json: soloListas ? { soloListas } : {} })
+}
+
+/** Rechaza a una persona de la solicitud, no a la familia entera. */
+export function rechazarPersona(hermanoId: number) {
+  return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/fichas/${hermanoId}`, { method: 'DELETE' })
+}
+
+/** Manda otra vez la invitación a un adulto invitado; la anterior deja de valer. */
+export function reenviarInvitacion(userId: number) {
+  return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${userId}/reenviar`, { method: 'POST' })
 }
 
 export function rechazarSolicitud(id: number) {

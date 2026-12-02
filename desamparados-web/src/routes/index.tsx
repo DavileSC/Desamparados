@@ -44,6 +44,7 @@ const PublicacionesPage = lazy(() => import('../features/publicaciones/Publicaci
 const BoletinesPage = lazy(() => import('../features/publicaciones/BoletinesPage'))
 const DossierPrensaPage = lazy(() => import('../features/publicaciones/DossierPrensaPage'))
 const HazteHermanoPage = lazy(() => import('../features/altas/public/HazteHermanoPage'))
+const CompletarAltaPage = lazy(() => import('../features/altas/public/CompletarAltaPage'))
 const ContactoPage = lazy(() => import('../features/contacto/ContactoPage'))
 const NoEncontradaPage = lazy(() => import('../features/noEncontrado/NoEncontradaPage'))
 const PaginaEnVivo = lazy(() => import('../features/cms/constructor/PaginaEnVivo'))
@@ -117,6 +118,7 @@ const RevisarFichaPage = lazy(() => import('../features/areaHermano/primerAcceso
 const PerfilPage = lazy(() => import('../features/areaHermano/perfil/PerfilPage'))
 const CuentaPage = lazy(() => import('../features/areaHermano/perfil/CuentaPage'))
 const FamiliaPage = lazy(() => import('../features/areaHermano/familia/FamiliaPage'))
+const ApuntarFamiliaPage = lazy(() => import('../features/areaHermano/familia/ApuntarFamiliaPage'))
 const AvisosPage = lazy(() => import('../features/areaHermano/avisos/AvisosPage'))
 const AvisoPersonalPage = lazy(() => import('../features/areaHermano/avisos/AvisoPersonalPage'))
 const ProcesionPage = lazy(() => import('../features/areaHermano/procesion/ProcesionPage'))
@@ -225,6 +227,14 @@ const router = createBrowserRouter([
         children: [{ index: true, element: pagina(BajaBoletinPage, 'nucleo') }],
       },
       {
+        // La invitación del adulto que otro apuntó en su alta familiar. Fuera
+        // del bloque público por lo mismo que la baja del boletín: es un enlace
+        // de un solo uso, no una página del sitemap.
+        path: '/completar-alta',
+        element: <MarcoPublico />,
+        children: [{ index: true, element: pagina(CompletarAltaPage, 'alta-web') }],
+      },
+      {
         path: '/acceso',
         element: <MarcoAcceso aPantalla />,
         // Del núcleo a propósito: con el área de hermanos apagada, la pantalla de acceso enseña ella misma el aviso.
@@ -266,6 +276,8 @@ const router = createBrowserRouter([
           { path: 'perfil/editar', element: <Navigate to="/area-hermano/perfil" replace /> },
           { path: 'cuenta', element: pagina(CuentaPage, 'nucleo') },
           { path: 'familia', element: pagina(FamiliaPage, 'nucleo') },
+          // Apuntar a familiares: la solicitud de «Hazte hermano» sin los datos propios.
+          { path: 'familia/apuntar', element: pagina(ApuntarFamiliaPage, 'alta-web') },
           { path: 'procesion', element: pagina(ProcesionPage, 'procesion') },
           // La papeleta se pide y se consulta ya en la propia página de Procesión.
           { path: 'procesion/papeleta', element: <Navigate to="/area-hermano/procesion" replace /> },
