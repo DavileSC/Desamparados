@@ -79,9 +79,8 @@ export class HermanoController {
     res.status(200).json(perfiles);
   });
 
-  static addProfile = manejar('Error añadiendo perfil familiar', async (req, res) => {
-    const newProfile = await MisFichasService.createDependentProfile(req.user!.id, req.body, AuditoriaService.metaFromReq(req));
-    res.status(201).json(newProfile);
+  static crearFichaPropia = manejar('Error creando tu ficha', async (req, res) => {
+    res.status(201).json(await MisFichasService.crearFichaPropia(req.user!.id, req.body, AuditoriaService.metaFromReq(req)));
   });
 
   static updateProfile = manejar('Error actualizando el perfil', async (req, res) => {

@@ -9,10 +9,8 @@ import { after, before, test } from 'node:test';
 import db from '../src/config/db.js';
 import { AuditoriaService } from '../src/services/auditoria.service.js';
 import { HttpError } from '../src/utils/error.handle.js';
-import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
-import type { CreateHermanoDto } from '../src/dtos/hermano.dto.js';
+import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente } from './fixtures/usuarios.js';
 import { SolicitudesService } from '../src/services/solicitudes.service.js';
-import { MisFichasService } from '../src/services/mis-fichas.service.js';
 import { CensoService } from '../src/services/censo.service.js';
 import { sinDb } from './fixtures/sin-db.js';
 
@@ -152,8 +150,7 @@ test('una ficha recién creada por su tutor nace sin número, y lo recibe al apr
   const tutor = await crearUsuarioPrueba();
   usuariosCreados.push(tutor.id);
 
-  const datosFicha: CreateHermanoDto = { nombre: 'Hija', apellidos: 'De Prueba', fechaNacimiento: '2015-05-20' };
-  const ficha = await MisFichasService.createDependentProfile(tutor.id, datosFicha);
+  const ficha = await crearMenorPendiente(tutor.id, { nombre: 'Hija', apellidos: 'De Prueba', fechaNacimiento: '2015-05-20' });
 
   // Pendiente de aprobación: activo false y sin número. Lo contrario sería
   // colar a alguien en el censo sin que Secretaría lo admita.
@@ -172,8 +169,7 @@ test('dar de baja libera el número y reactivar da uno nuevo', async (t) => {
 
   const tutor = await crearUsuarioPrueba();
   usuariosCreados.push(tutor.id);
-  const datosFicha: CreateHermanoDto = { nombre: 'Alta', apellidos: 'Y Baja', fechaNacimiento: '2014-01-01' };
-  const ficha = await MisFichasService.createDependentProfile(tutor.id, datosFicha);
+  const ficha = await crearMenorPendiente(tutor.id, { nombre: 'Alta', apellidos: 'Y Baja', fechaNacimiento: '2014-01-01' });
   await SolicitudesService.aprobarSolicitud(tutor.id);
 
   // Sin este dato, "queda a null tras la baja" no demuestra que la baja
@@ -206,11 +202,9 @@ test('las fichas de este test no quedan activas sin número tras pasar por sus v
   // de abajo mira el estado que dejaron las vías tal cual, no uno reparado.
   // Menores las dos: una ficha a cargo de otra cuenta es la de alguien que aún
   // no puede darse de alta por su cuenta (domain/fechas-hermano).
-  const datosQuieta: CreateHermanoDto = { nombre: 'Quieta', apellidos: 'Tras Aprobar', fechaNacimiento: '2015-01-01' };
-  const quieta = await MisFichasService.createDependentProfile(tutor.id, datosQuieta);
+  const quieta = await crearMenorPendiente(tutor.id, { nombre: 'Quieta', apellidos: 'Tras Aprobar', fechaNacimiento: '2015-01-01' });
 
-  const datosVaiven: CreateHermanoDto = { nombre: 'Va', apellidos: 'Y Viene', fechaNacimiento: '2016-01-01' };
-  const vaiven = await MisFichasService.createDependentProfile(tutor.id, datosVaiven);
+  const vaiven = await crearMenorPendiente(tutor.id, { nombre: 'Va', apellidos: 'Y Viene', fechaNacimiento: '2016-01-01' });
 
   await SolicitudesService.aprobarSolicitud(tutor.id); // aprueba las dos fichas pendientes del tutor de golpe
 

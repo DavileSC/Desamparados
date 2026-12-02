@@ -9,7 +9,7 @@ import {
   transaccionReintentable,
 } from './hermanos/comunes.js';
 import { encrypt } from '../utils/bcrypt.handle';
-import { CreateHermanoDto, UpdateHermanoDto, EmancipateHermanoDto } from '../dtos/hermano.dto';
+import { FichaPropiaDto, UpdateHermanoDto, EmancipateHermanoDto } from '../dtos/hermano.dto';
 import { comprobarBautismo, comprobarEsAdulto, comprobarEsMenor, diaDeHoy } from '../domain/fechas-hermano';
 import { diferenciasFicha, valorParaAuditoria } from '../domain/cambios-ficha';
 import { apellidosTrasCambio, partirApellidos } from '../domain/apellidos.js';
@@ -147,51 +147,49 @@ export class MisFichasService {
     return respuestaPaginada(fichas, total, paginacion);
   }
 
-  static async createDependentProfile(managerUserId: number, data: CreateHermanoDto, meta?: MetaDeAuditoria) {
-    if (data.dni) {
-      await contarIntentoDeDni(managerUserId);
-      await exigirDniLibreSinDelatar(data.dni, null, meta);
-    }
+  /**
+   * Quien tiene cuenta sin ser hermano (la abrió para gestionar a otros) se
+   * hace hermano él: su propia ficha, con el DNI de la cuenta. Nace pendiente y
+   * Secretaría la ve en Solicitudes.
+   *
+   * Solo eso. A un familiar ya no se le apunta por aquí: va por el alta
+   * familiar, con la cuota y la misma revisión que «Hazte hermano».
+   */
+  static async crearFichaPropia(userId: number, data: FichaPropiaDto, meta?: MetaDeAuditoria) {
+    const cuenta = await db.user.findUnique({
+      where: { id: userId },
+      select: { dni: true, apellidos: true, telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
+    });
+    if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
+    if (data.dni !== cuenta.dni) throw new HttpError('Para tu propia ficha hace falta tu DNI, el mismo de la cuenta.');
+    if (cuenta.hermanos.length > 0) throw new HttpError('Ya tienes tu ficha en esta cuenta.', 409);
 
-    const manager = await db.user.findUnique({ where: { id: managerUserId } });
-    if (!manager) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
-
-    const esTitular = !!data.dni && data.dni === manager.dni;
-
-    // Su propia ficha (se apunta él con su DNI) tiene que ser de un adulto; la
-    // de alguien a su cargo, de un menor: con 18 cumplidos el alta la hace la
-    // propia persona, o quedaría un adulto dependiendo de la cuenta de otro.
+    await contarIntentoDeDni(userId);
+    await exigirDniLibreSinDelatar(data.dni, null, meta);
     const nacimiento = new Date(data.fechaNacimiento);
-    if (esTitular) comprobarEsAdulto(nacimiento);
-    else comprobarEsMenor(nacimiento, data.nombre);
+    comprobarEsAdulto(nacimiento);
 
     const creado = await db.hermano.create({
       data: {
-        userId: managerUserId,
-        esTitular,
+        userId,
+        esTitular: true,
         nombre: data.nombre,
-        // De un hijo se heredan si no vienen; de un sobrino o un ahijado no
-        // valen, y por eso el formulario los pide en blanco cuando no es hijo.
-        ...(apellidosTrasCambio(data) ?? partirApellidos(manager.apellidos)),
-        dni: data.dni || null,
-        // La ficha del propio titular no tiene parentesco: no es de nadie.
-        parentesco: esTitular ? null : (data.parentesco ?? null),
+        ...(apellidosTrasCambio(data) ?? partirApellidos(cuenta.apellidos)),
+        dni: data.dni,
         fechaNacimiento: nacimiento,
-        telefono: data.telefono || manager.telefono,
-        email: data.email || manager.email,
-        direccion: data.direccion || manager.direccion,
-        poblacion: data.poblacion || manager.poblacion,
-        codigoPostal: data.codigoPostal || manager.codigoPostal,
-        // SEGURIDAD: un familiar nuevo NO entra en el censo hasta que Secretaría lo apruebe
-        // (igual que el registro normal). Antes nacía activo y recibía cuotas sin control.
-        activo: false
-      }
+        telefono: data.telefono || cuenta.telefono,
+        email: cuenta.email,
+        direccion: cuenta.direccion,
+        poblacion: cuenta.poblacion,
+        codigoPostal: cuenta.codigoPostal,
+        // No entra en el censo hasta que Secretaría lo apruebe, como cualquier alta.
+        activo: false,
+      },
     });
 
-    // Auditoría: una solicitud de alta nueva desde el área familiar. Sin los datos
-    // personales del familiar: basta el id de la ficha para encontrarlos.
+    // Sin los datos personales: basta el id de la ficha para encontrarlos.
     await AuditoriaService.log(ACCIONES_AUDITORIA.FAMILIAR_CREAR, meta ?? {}, 'hermano', creado.id, {
-      despues: { estado: 'pendiente', esTitular }
+      despues: { estado: 'pendiente', esTitular: true },
     });
     return creado;
   }

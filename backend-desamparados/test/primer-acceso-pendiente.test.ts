@@ -76,7 +76,7 @@ const pedir = (ruta: string, opciones: { metodo?: string; cookie?: string; cuerp
 const fueraDeLaRevision = (hijoId: number) => [
   { ruta: '/api/procesion/mi-estado' },
   { ruta: '/api/recibos/mis-recibos' },
-  { ruta: '/api/hermanos/mis-perfiles', metodo: 'POST', cuerpo: { nombre: 'Ana', fechaNacimiento: '2018-01-01', parentesco: 'HIJO' } },
+  { ruta: '/api/hermanos/mis-perfiles', metodo: 'POST', cuerpo: { nombre: 'Ana', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: '12345678Z' } },
   { ruta: `/api/hermanos/mis-perfiles/${hijoId}`, metodo: 'DELETE' },
   { ruta: `/api/hermanos/mis-perfiles/${hijoId}/emancipar`, metodo: 'POST', cuerpo: { newEmail: 'pablo@ejemplo.test', newPassword: 'Trono-Alameda-84-Verde' } },
 ];

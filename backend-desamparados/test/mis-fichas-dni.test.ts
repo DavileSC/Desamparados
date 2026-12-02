@@ -11,7 +11,7 @@ import { randomInt } from 'node:crypto';
 import db from '../src/config/db.js';
 import { MENSAJE_DNI_NO_GUARDADO, MisFichasService } from '../src/services/mis-fichas.service.js';
 import { HttpError } from '../src/utils/error.handle.js';
-import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
+import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
@@ -44,21 +44,23 @@ async function cuenta() {
   return u;
 }
 
-const menor = (dni?: string) => ({ nombre: 'Lucía', primerApellido: 'Prueba', fechaNacimiento: '2015-04-12', ...(dni ? { dni } : {}) });
+const menor = (dni?: string) => ({ nombre: 'Lucía', apellidos: 'Prueba', fechaNacimiento: '2015-04-12', ...(dni ? { dni } : {}) });
+const propia = (dni: string) => ({ nombre: 'Prueba', primerApellido: 'Automatica', fechaNacimiento: '1980-01-01', dni });
 const noDelata = (e: unknown) => e instanceof HttpError && e.status === 400 && e.message === MENSAJE_DNI_NO_GUARDADO;
 
 describe('un DNI de otra ficha no se confirma', () => {
-  test('ni al apuntar a un familiar ni al cambiar el DNI de una ficha; Secretaría lo ve en la auditoría', async (t) => {
+  test('ni al hacerse hermano desde la cuenta ni al cambiar el DNI de una ficha; Secretaría lo ve en la auditoría', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    const ajena = await cuenta();
-    const ocupado = nuevoDni();
-    const fichaAjena = await MisFichasService.createDependentProfile(ajena.id, menor(ocupado));
-
     const yo = await cuenta();
-    const meta = { userId: yo.id };
-    await assert.rejects(MisFichasService.createDependentProfile(yo.id, menor(ocupado), meta), noDelata);
+    const ocupado = yo.dni!;
+    // Otra cuenta tiene a su cargo una ficha con el DNI de la mía.
+    const ajena = await cuenta();
+    const fichaAjena = await crearMenorPendiente(ajena.id, menor(ocupado));
 
-    const mia = await MisFichasService.createDependentProfile(yo.id, menor(nuevoDni()), meta);
+    const meta = { userId: yo.id };
+    await assert.rejects(MisFichasService.crearFichaPropia(yo.id, propia(ocupado), meta), noDelata);
+
+    const mia = await crearMenorPendiente(yo.id, menor(nuevoDni()));
     await assert.rejects(MisFichasService.updateProfileIfOwned(mia.id, yo.id, { dni: ocupado }, meta), noDelata);
 
     const rastros = await db.auditLog.findMany({ where: { action: 'FAMILIAR_DNI_OCUPADO', userId: yo.id } });
@@ -72,13 +74,40 @@ describe('un DNI de otra ficha no se confirma', () => {
   test('cada cuenta escribe como mucho diez DNI al día, salgan bien o mal', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const yo = await cuenta();
-    const mia = await MisFichasService.createDependentProfile(yo.id, menor(nuevoDni()));
-    for (let i = 0; i < 9; i++) await MisFichasService.updateProfileIfOwned(mia.id, yo.id, { dni: nuevoDni() });
+    const mia = await crearMenorPendiente(yo.id, menor(nuevoDni()));
+    for (let i = 0; i < 10; i++) await MisFichasService.updateProfileIfOwned(mia.id, yo.id, { dni: nuevoDni() });
     await assert.rejects(
       MisFichasService.updateProfileIfOwned(mia.id, yo.id, { dni: nuevoDni() }),
       (e: unknown) => e instanceof HttpError && e.status === 429,
     );
     // Lo que no toca el DNI sigue funcionando.
     assert.ok(await MisFichasService.updateProfileIfOwned(mia.id, yo.id, { nombre: 'Lucía María' }));
+  });
+});
+
+describe('hacerse hermano desde la cuenta', () => {
+  test('solo con el DNI de la cuenta y una sola vez; la ficha nace de titular y pendiente', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const yo = await cuenta();
+    // Con otro DNI sería apuntar a otra persona, y eso va por el alta familiar.
+    await assert.rejects(
+      MisFichasService.crearFichaPropia(yo.id, propia(nuevoDni())),
+      (e: unknown) => e instanceof HttpError && e.status === 400 && /DNI, el mismo de la cuenta/.test(e.message),
+    );
+    const ficha = await MisFichasService.crearFichaPropia(yo.id, propia(yo.dni!));
+    assert.equal(ficha.esTitular, true);
+    assert.equal(ficha.activo, false);
+    assert.equal(ficha.parentesco, null);
+    assert.equal(ficha.email, yo.email);
+    await assert.rejects(
+      MisFichasService.crearFichaPropia(yo.id, propia(yo.dni!)),
+      (e: unknown) => e instanceof HttpError && e.status === 409,
+    );
+  });
+
+  test('un menor no se hace hermano por aquí', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const yo = await cuenta();
+    await assert.rejects(MisFichasService.crearFichaPropia(yo.id, { ...propia(yo.dni!), fechaNacimiento: '2015-04-12' }), HttpError);
   });
 });

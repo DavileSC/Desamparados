@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ArkErrors } from 'arktype';
-import { addProfileSchema, updateAdminHermanoSchema, updateProfileSchema } from '../src/schemas/hermano.schema.js';
+import { fichaPropiaSchema, updateAdminHermanoSchema, updateProfileSchema } from '../src/schemas/hermano.schema.js';
 import { registerSchema } from '../src/schemas/auth.schema.js';
 
 const valido = (esquema: (d: unknown) => unknown, body: unknown) => !(esquema({ body }) instanceof ArkErrors);
@@ -34,8 +34,12 @@ describe('editar la ficha desde el área de hermanos', () => {
   test('los apellidos juntos no admiten etiquetas', () => {
     assert.equal(valido(updateProfileSchema, { apellidos: '<img src=x onerror=alert(1)>' }), false);
     assert.equal(valido(updateProfileSchema, { apellidos: 'Ruiz Montes' }), true);
-    assert.equal(valido(addProfileSchema, { nombre: 'Ana', fechaNacimiento: '2018-01-01', apellidos: '<img src=x>' }), false);
-    assert.equal(valido(addProfileSchema, { nombre: 'Ana', fechaNacimiento: '2018-01-01', apellidos: 'Ruiz Montes' }), true);
+    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', fechaNacimiento: '1980-01-01', dni: '12345678Z', apellidos: '<img src=x>' }), false);
+    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', fechaNacimiento: '1980-01-01', dni: '12345678Z', apellidos: 'Ruiz Montes' }), true);
+  });
+
+  test('la ficha propia lleva DNI: es con lo que se comprueba que es la de la cuenta', () => {
+    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01' }), false);
   });
 
   test('la tarjeta no es una forma de pago que elija el hermano', () => {

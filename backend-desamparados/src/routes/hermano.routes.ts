@@ -18,7 +18,7 @@ import { ROLES_CENSO } from './roles';
 import { idParam } from '../config/common'; 
 
 import { 
-    addProfileSchema, 
+    fichaPropiaSchema, 
     updateProfileSchema, 
     updateAdminHermanoSchema,
     searchHermanoSchema,
@@ -132,7 +132,8 @@ hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/primer-acceso', '/mis-aviso
 hermanoRouter.post('/mi-familia/alta', conModulo('alta-web'), validate(altaDesdeLaCuentaSchema), AltaFamiliarController.altaDesdeLaCuenta);
 
 hermanoRouter.get('/mis-perfiles', HermanoController.getMyProfiles);
-hermanoRouter.post('/mis-perfiles', validate(addProfileSchema), HermanoController.addProfile);
+// Solo la ficha propia del titular; los familiares, por /mi-familia/alta.
+hermanoRouter.post('/mis-perfiles', validate(fichaPropiaSchema), HermanoController.crearFichaPropia);
 hermanoRouter.put('/mis-perfiles/:id', validateId, validate(updateProfileSchema), HermanoController.updateProfile);
 hermanoRouter.delete('/mis-perfiles/:id', validateId, HermanoController.deleteProfile);
 hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipateSchema), HermanoController.emancipate);

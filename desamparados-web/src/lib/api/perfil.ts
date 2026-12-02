@@ -151,27 +151,23 @@ export function actualizarFicha(id: number, cambios: CambiosDeFicha) {
   })
 }
 
-interface DatosDeFichaNueva {
+interface DatosDeFichaPropia {
   nombre: string
   primerApellido: string
   segundoApellido: string
   fechaNacimiento: string
-  /** Sin parentesco cuando es su propia ficha: se reconoce por el DNI. */
-  parentesco?: Parentesco
-  dni?: string
-  email?: string
+  /** El de la cuenta: es como el servidor sabe que la ficha es la suya. */
+  dni: string
 }
 
 /**
- * Apuntar a alguien desde «Mi familia».
+ * Hacerse hermano desde «Mi familia», para quien tiene cuenta sin ficha propia
+ * (la abrió solo para gestionar a otros). Nace pendiente de Secretaría.
  *
- * Sirve para dos cosas: un menor a su cargo, y él mismo si aún no tiene ficha
- * (quien solo apuntó a sus hijos y luego se anima). Para lo segundo basta con
- * mandar su propio DNI: el servidor la crea como ficha de titular.
- *
- * Nace pendiente de Secretaría, como cualquier alta.
+ * A los familiares no se les apunta por aquí: van por el alta familiar
+ * (`altaDesdeLaCuenta`), con la cuota.
  */
-export function anadirFicha(payload: DatosDeFichaNueva) {
+export function crearFichaPropia(payload: DatosDeFichaPropia) {
   return llamarApi<ApiProfile>('/hermanos/mis-perfiles', {
     method: 'POST',
     json: {
@@ -179,9 +175,7 @@ export function anadirFicha(payload: DatosDeFichaNueva) {
       primerApellido: payload.primerApellido,
       ...(payload.segundoApellido.trim() ? { segundoApellido: payload.segundoApellido } : {}),
       fechaNacimiento: payload.fechaNacimiento,
-      ...(payload.parentesco ? { parentesco: payload.parentesco } : {}),
-      ...(payload.dni ? { dni: normalizarDni(payload.dni) } : {}),
-      ...(payload.email ? { email: payload.email } : {}),
+      dni: normalizarDni(payload.dni),
     },
   })
 }

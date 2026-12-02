@@ -48,3 +48,26 @@ export async function crearUsuarioPrueba(role: Role = Role.USER, { dobleFactor =
 export async function borrarUsuarioPrueba(id: number) {
   await db.user.deleteMany({ where: { id } });
 }
+
+/**
+ * Un menor pendiente de Secretaría en la cuenta de `userId`, como lo deja el
+ * alta familiar. Directo a la base: la cuenta ya no apunta menores por
+ * /mis-perfiles, y las pruebas que lo usan miran lo que pasa después.
+ */
+export async function crearMenorPendiente(userId: number, datos: { nombre: string; apellidos?: string; fechaNacimiento: string; dni?: string; parentesco?: 'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO' }) {
+  const [primerApellido = 'Prueba', ...resto] = (datos.apellidos ?? 'Prueba').split(' ');
+  return db.hermano.create({
+    data: {
+      userId,
+      esTitular: false,
+      nombre: datos.nombre,
+      apellidos: datos.apellidos ?? 'Prueba',
+      primerApellido,
+      segundoApellido: resto.join(' ') || null,
+      dni: datos.dni ?? null,
+      parentesco: datos.parentesco ?? 'HIJO',
+      fechaNacimiento: new Date(datos.fechaNacimiento),
+      activo: false,
+    },
+  });
+}

@@ -11,7 +11,7 @@ import db from '../src/config/db.js';
 import { MisFichasService } from '../src/services/mis-fichas.service.js';
 import { HttpError } from '../src/utils/error.handle.js';
 import { diaDe, diaDeHoy } from '../src/domain/fechas-hermano.js';
-import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
+import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 
 let dbDisponible = false;
@@ -36,9 +36,9 @@ after(async () => {
 async function familia() {
   const u = await crearUsuarioPrueba();
   usuarios.push(u.id);
-  const titular = await MisFichasService.createDependentProfile(u.id, { nombre: 'Antonio', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: u.dni });
+  const titular = await MisFichasService.crearFichaPropia(u.id, { nombre: 'Antonio', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: u.dni! });
   await db.hermano.update({ where: { id: titular.id }, data: { fechaBautismo: new Date(Date.UTC(1980, 2, 1)) } });
-  const hijo = await MisFichasService.createDependentProfile(u.id, { nombre: 'Pablo', primerApellido: 'Ruiz', fechaNacimiento: '2015-04-12', parentesco: 'HIJO' });
+  const hijo = await crearMenorPendiente(u.id, { nombre: 'Pablo', apellidos: 'Ruiz', fechaNacimiento: '2015-04-12' });
   return { u, titular, hijo };
 }
 

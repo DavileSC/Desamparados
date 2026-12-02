@@ -1,18 +1,15 @@
-// Datos que un usuario puede rellenar al crear un familiar
-export interface CreateHermanoDto {
+/**
+ * La ficha propia de quien tiene cuenta sin ser hermano (la abrió para
+ * gestionar a otros y luego se anima). El DNI es el de su cuenta.
+ */
+export interface FichaPropiaDto {
   nombre: string;
   apellidos?: string;
   primerApellido?: string;
   segundoApellido?: string | null;
   fechaNacimiento: string;
-  /** Qué es para quien lo apunta: no todo menor a cargo de alguien es su hijo. */
-  parentesco?: 'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO';
-  dni?: string;
+  dni: string;
   telefono?: string;
-  email?: string;
-  direccion?: string;
-  poblacion?: string;
-  codigoPostal?: string;
 }
 
 // Datos que un usuario puede editar de su propia ficha o la de sus familiares
