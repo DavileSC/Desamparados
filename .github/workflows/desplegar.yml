@@ -50,8 +50,14 @@ jobs:
             echo "::error::Solo se despliega main (se ha lanzado sobre $GITHUB_REF)."
             exit 1
           fi
+          # Las últimas verificaciones, filtradas aquí por el commit: los filtros
+          # de GitHub (`--commit`, `--branch`) tiran de un índice que el
+          # 02-12-2026 tardó más de media hora en ver las nuevas, y el despliegue
+          # no arrancaba con la verificación ya en verde. La lista sin filtrar
+          # sí las trae al momento.
           verdes=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow verificacion.yml \
-            --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+            --limit 50 --json headSha,conclusion \
+            --jq "[.[] | select(.headSha == \"$GITHUB_SHA\" and .conclusion == \"success\")] | length")
           if [ "$verdes" -eq 0 ]; then
             echo "::error::La verificación de ${GITHUB_SHA:0:7} no ha pasado (o no ha terminado). Espera a que esté en verde."
             exit 1
