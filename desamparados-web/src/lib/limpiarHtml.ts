@@ -1,4 +1,6 @@
 import DOMPurify from 'dompurify'
+import { VIDEO_INCRUSTADO } from '../../../shared/video.mjs'
+import { esVideoPropio } from './videoPropio'
 
 /**
  * Segunda barrera contra XSS almacenado.
@@ -28,7 +30,15 @@ export const ETIQUETAS_PERMITIDAS = [
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'col', 'colgroup',
 ]
 
-const ATRIBUTOS_PERMITIDOS = ['href', 'src', 'alt', 'title', 'target', 'rel', 'colspan', 'rowspan']
+const ATRIBUTOS_PERMITIDOS = ['href', 'src', 'alt', 'title', 'target', 'rel', 'colspan', 'rowspan', 'data-video']
+
+/**
+ * La dirección de un vídeo dentro de una noticia (`<figure data-video>`): la
+ * misma que deja el servidor, YouTube o Vimeo ya sin cookies o un MP4 subido.
+ * Acaba en un iframe, así que aquí no se normaliza nada: lo que no venga ya en
+ * esa forma se quita.
+ */
+const esVideoAdmitido = (url: string) => VIDEO_INCRUSTADO.test(url) || esVideoPropio(url)
 
 /** Las mismas rutas propias que admite el servidor (`rutaImagenPublica` en portada.schema.ts). */
 const IMAGEN_PROPIA = /^\/(?:storage\/public|images)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i
@@ -62,6 +72,9 @@ DOMPurify.addHook('uponSanitizeAttribute', (nodo, datos) => {
 })
 
 DOMPurify.addHook('afterSanitizeAttributes', (nodo) => {
+  if (nodo.hasAttribute('data-video') && (nodo.nodeName !== 'FIGURE' || !esVideoAdmitido(nodo.getAttribute('data-video') ?? ''))) {
+    nodo.removeAttribute('data-video')
+  }
   if (nodo.nodeName === 'IMG' && !IMAGEN_PROPIA.test(nodo.getAttribute('src') ?? '')) {
     nodo.parentNode?.removeChild(nodo)
     return
@@ -89,6 +102,9 @@ export function limpiarHtml(html: string): string {
     // él la pestaña nueva) y los `colspan` de las tablas. Ninguno de los cuatro
     // puede llevar una URL ejecutable.
     ADD_URI_SAFE_ATTR: ['target', 'rel', 'colspan', 'rowspan'],
+    // Por defecto DOMPurify deja pasar cualquier `data-*`: solo vale el del
+    // vídeo, que va en la lista de arriba y lo vigila el gancho.
+    ALLOW_DATA_ATTR: false,
     // Ojo: `USE_PROFILES` NO puede usarse aquí. DOMPurify lo trata como
     // alternativa excluyente a `ALLOWED_TAGS`, no como refuerzo: al activarlo,
     // la lista blanca de arriba se ignora y vuelven a colarse etiquetas como

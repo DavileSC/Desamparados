@@ -357,7 +357,7 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
                     slotProps={{ htmlInput: { maxLength: EXTRACTO_MAXIMO } }}
                     helperText={<ContadorExtracto largo={form.extracto?.length ?? 0} />}
                   />
-                  <EditorTexto valor={form.contenido} onCambio={(html) => campo('contenido', html)} etiqueta="Contenido de la noticia" conHuecos />
+                  <EditorTexto valor={form.contenido} onCambio={(html) => campo('contenido', html)} etiqueta="Contenido de la noticia" conHuecos completo emojisFrecuentes={listas?.emojis ?? []} />
                   {huecosWeb && <AvisoDeHuecos texto={huecosWeb} />}
                 </Stack>
               )}

@@ -94,6 +94,36 @@ describe('URLs absolutas de fotos nuestras en el HTML', () => {
   });
 });
 
+describe('vídeos dentro de una noticia (<figure data-video>)', () => {
+  const portada = `<img src="/storage/public/${HEX}.jpg" alt="Traslado" />`;
+
+  test('un enlace de YouTube o Vimeo se guarda ya en su forma sin cookies', () => {
+    assert.equal(
+      sanearContenidoCms(`<figure data-video="https://www.youtube.com/watch?v=dQw4w9WgXcQ">${portada}<figcaption>Pie</figcaption></figure>`),
+      `<figure data-video="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ">${portada}<figcaption>Pie</figcaption></figure>`,
+    );
+    assert.match(sanearContenidoCms('<figure data-video="https://vimeo.com/123456789"></figure>'), /data-video="https:\/\/player\.vimeo\.com\/video\/123456789\?dnt=1"/);
+  });
+
+  test('un clip subido se queda como ruta propia, aunque llegue con el dominio delante', () => {
+    assert.equal(
+      sanearContenidoCms(`<figure data-video="https://www.desamparados.es/storage/public/${HEX}.mp4">${portada}</figure>`),
+      `<figure data-video="/storage/public/${HEX}.mp4">${portada}</figure>`,
+    );
+  });
+
+  test('cualquier otra dirección se quita y queda una foto con pie', () => {
+    for (const malo of ['https://sitio-malo.example/x', 'javascript:alert(1)', 'https://youtube.com.sitio-malo.example/watch?v=dQw4w9WgXcQ', `/storage/private/${HEX}.mp4`]) {
+      assert.equal(sanearContenidoCms(`<figure data-video="${malo}">${portada}</figure>`), `<figure>${portada}</figure>`, malo);
+    }
+  });
+
+  test('data-video solo vale en una figure, y ningún otro data-*', () => {
+    assert.equal(sanearContenidoCms('<div data-video="https://youtu.be/dQw4w9WgXcQ" data-x="1">a</div>'), '<div>a</div>');
+    assert.equal(sanearContenidoCms('<figure data-x="1"></figure>'), '<figure></figure>');
+  });
+});
+
 describe('listas del HTML alineadas con la web (C4)', () => {
   test('conserva las celdas combinadas y los title, como la web', () => {
     const limpio = sanearContenidoCms('<table><tr><th colspan="2" title="Cabecera">A</th></tr><tr><td rowspan="3">B</td></tr></table><p title="nota">x</p><a href="/x" title="Ir">y</a><img src="/images/a.jpg" alt="b" title="c">');

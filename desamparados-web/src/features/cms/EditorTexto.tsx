@@ -19,7 +19,11 @@ import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternate
 import UndoIcon from '@mui/icons-material/Undo'
 import RedoIcon from '@mui/icons-material/Redo'
 import { subirImagenPublica } from '../../lib/api/subida'
+import { estaVacio } from './editor/vacio'
 import { MarcarHuecos, estiloDeHueco } from './huecos'
+import EditorCompleto from './editor/EditorCompleto'
+
+const AYUDA_DEL_EDITOR = 'Escribe con normalidad. Usa los botones para dar formato: no hace falta saber HTML.'
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES = 5 * 1024 * 1024
@@ -37,6 +41,21 @@ interface Props {
   ayuda?: string
   /** Pinta en dorado los huecos de plantilla («[lugar]»): en las noticias, que nacen de una. */
   conHuecos?: boolean
+  /**
+   * El editor de la noticia: barra por grupos, foto con pie, vídeo, tabla,
+   * menú «/», buscar, pantalla completa, índice y pie con las cuentas
+   * (`editor/EditorCompleto.tsx`). Los demás textos del CMS (boletín, acta,
+   * bloques) siguen con el sencillo.
+   */
+  completo?: boolean
+  /** Los emojis del Grupo, primeros en el selector del editor completo. */
+  emojisFrecuentes?: readonly string[]
+}
+
+export type PropsDelEditor = Props
+
+export default function EditorTexto(props: Props) {
+  return props.completo ? <EditorCompleto {...props} /> : <EditorSencillo {...props} />
 }
 
 /**
@@ -56,11 +75,11 @@ interface Props {
  * noticia; dos H1 en la misma página desordenan el esquema para los lectores de
  * pantalla y para los buscadores.
  */
-export default function EditorTexto({
+function EditorSencillo({
   valor,
   onCambio,
   etiqueta = 'Contenido',
-  ayuda = 'Escribe con normalidad. Usa los botones para dar formato: no hace falta saber HTML.',
+  ayuda = AYUDA_DEL_EDITOR,
   conHuecos = false,
 }: Props) {
   const idAyuda = useId()
@@ -100,7 +119,7 @@ export default function EditorTexto({
       // «<p></p>» tiene longitud suficiente para colarse por contenido en las
       // validaciones del servidor. Se guardaría una noticia con el cuerpo en
       // blanco sin que nada protestara.
-      const html = actual.isEmpty ? '' : actual.getHTML()
+      const html = estaVacio(actual) ? '' : actual.getHTML()
       ultimoEmitido.current = html
       onCambio(html)
     },
@@ -108,7 +127,7 @@ export default function EditorTexto({
 
   /**
    * Contenido que llega de FUERA (la noticia recién cargada), frente al que
-   * acabamos de emitir nosotros.
+   * acaba de emitir el propio editor.
    *
    * Sin esta distinción se perdían letras al escribir: cada tecla emite el HTML
    * al formulario, el formulario vuelve a pintar, y este efecto comparaba el

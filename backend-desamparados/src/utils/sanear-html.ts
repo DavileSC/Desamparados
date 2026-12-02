@@ -1,5 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
-import { aRutaPropia, esImagenPropia } from './rutas-propias.js';
+import { aRutaPropia, esImagenPropia, esVideoPropio } from './rutas-propias.js';
 import { normalizarVideo } from '../domain/video-galeria.js';
 
 /**
@@ -38,6 +38,10 @@ export const ATRIBUTOS_CMS: Record<string, string[]> = {
   '*': ['title'],
   a: ['href', 'target', 'rel'],
   img: ['src', 'alt'],
+  // Un vídeo dentro de una noticia: la `figure` lleva la dirección, la `img` de
+  // dentro su portada y el `figcaption` el pie. La web cambia esa `figure` por
+  // el reproductor, que no carga nada de fuera hasta que se pulsa.
+  figure: ['data-video'],
   td: ['colspan', 'rowspan'],
   th: ['colspan', 'rowspan'],
 };
@@ -65,6 +69,16 @@ const OPCIONES_CONTENIDO: sanitizeHtml.IOptions = {
       return target
         ? { tagName, attribs: { ...resto, target: '_blank', rel: 'noopener noreferrer' } }
         : { tagName, attribs: resto };
+    },
+    // La dirección del vídeo acaba en el `src` de un iframe o de un <video>:
+    // solo YouTube o Vimeo, ya en su forma sin cookies, o un MP4 subido aquí.
+    // Lo que no sea eso se quita y queda una foto con pie, que no hace daño.
+    figure: (tagName, attribs) => {
+      const { 'data-video': video, ...resto } = attribs;
+      if (video === undefined) return { tagName, attribs: resto };
+      const propio = aRutaPropia(video, esVideoPropio);
+      const valido = esVideoPropio(propio) ? propio : normalizarVideo(video);
+      return { tagName, attribs: valido ? { ...resto, 'data-video': valido } : resto };
     },
   },
   // Una <img> sin una ruta propia válida se quita entera: sin `src` no pinta nada.

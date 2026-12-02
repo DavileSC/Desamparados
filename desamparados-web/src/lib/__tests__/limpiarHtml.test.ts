@@ -84,4 +84,28 @@ describe('limpiarHtml', () => {
   it('conserva las celdas combinadas de las tablas', () => {
     expect(limpiarHtml('<table><tr><td colspan="2" rowspan="3">x</td></tr></table>')).toMatch(/colspan="2" rowspan="3"/)
   })
+
+  describe('vídeos dentro de una noticia', () => {
+    const portada = '<img src="/storage/public/portada.webp" alt="Traslado">'
+
+    it('conserva el vídeo de YouTube o Vimeo ya sin cookies y el clip subido', () => {
+      for (const url of [
+        'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+        'https://player.vimeo.com/video/123456789?dnt=1',
+        '/storage/public/0123456789abcdef0123456789abcdef.mp4',
+      ]) {
+        expect(limpiarHtml(`<figure data-video="${url}">${portada}</figure>`)).toContain(`data-video="${url}"`)
+      }
+    })
+
+    it('quita la dirección que no viene en esa forma: acabaría en un iframe', () => {
+      for (const url of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://sitio-malo.example/x', 'javascript:alert(1)']) {
+        expect(limpiarHtml(`<figure data-video="${url}">${portada}</figure>`)).not.toContain('data-video')
+      }
+    })
+
+    it('data-video solo en una figure, y ningún otro data-*', () => {
+      expect(limpiarHtml('<div data-video="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" data-x="1">a</div>')).toBe('<div>a</div>')
+    })
+  })
 })

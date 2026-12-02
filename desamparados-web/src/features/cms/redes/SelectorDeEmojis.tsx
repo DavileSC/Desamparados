@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Box, Button, CircularProgress, IconButton, InputAdornment, Popover, TextField, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, IconButton, InputAdornment, Popover, TextField, Tooltip, Typography } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import SearchIcon from '@mui/icons-material/Search'
 
@@ -81,6 +81,8 @@ interface Props {
   onElegir: (emoji: string) => void
   /** El nombre del botón para el lector de pantalla: dice en qué texto se mete. */
   etiqueta?: string
+  /** En la barra del editor, que va justa de sitio, el botón es solo la cara. */
+  soloIcono?: boolean
 }
 
 /**
@@ -88,7 +90,7 @@ interface Props {
  * buscador en español («vela», «cruz», «flor») y categorías. Lo elegido se
  * mete donde esté el cursor; eso lo hace quien lo usa, con `onElegir`.
  */
-export default function SelectorDeEmojis({ frecuentes, onElegir, etiqueta = 'Poner un emoji' }: Props) {
+export default function SelectorDeEmojis({ frecuentes, onElegir, etiqueta = 'Poner un emoji', soloIcono = false }: Props) {
   const [ancla, setAncla] = useState<HTMLElement | null>(null)
   const buscador = useRef<HTMLInputElement>(null)
   const abierto = ancla !== null
@@ -131,9 +133,17 @@ export default function SelectorDeEmojis({ frecuentes, onElegir, etiqueta = 'Pon
 
   return (
     <>
-      <Button size="small" color="inherit" onClick={(e) => abrir(e.currentTarget)} aria-haspopup="dialog" aria-expanded={abierto} aria-label={etiqueta} startIcon={<span aria-hidden="true">☺</span>}>
-        Emoji
-      </Button>
+      {soloIcono ? (
+        <Tooltip title="Emoji">
+          <Button size="small" color="inherit" onClick={(e) => abrir(e.currentTarget)} aria-haspopup="dialog" aria-expanded={abierto} aria-label={etiqueta} sx={{ minWidth: 34, px: 1, fontSize: 17, lineHeight: 1 }}>
+            <span aria-hidden="true">☺</span>
+          </Button>
+        </Tooltip>
+      ) : (
+        <Button size="small" color="inherit" onClick={(e) => abrir(e.currentTarget)} aria-haspopup="dialog" aria-expanded={abierto} aria-label={etiqueta} startIcon={<span aria-hidden="true">☺</span>}>
+          Emoji
+        </Button>
+      )}
       <Popover
         open={abierto}
         anchorEl={ancla}

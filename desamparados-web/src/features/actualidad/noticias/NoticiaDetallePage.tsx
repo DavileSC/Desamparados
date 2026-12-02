@@ -11,6 +11,7 @@ import { noticiaPorDireccion } from '../../../lib/api/noticias'
 import { ErrorDeApi } from '../../../lib/api/cliente'
 import NoEncontradaPage from '../../noEncontrado/NoEncontradaPage'
 import { limpiarHtml } from '../../../lib/limpiarHtml'
+import HtmlConVideos from '../../../components/HtmlConVideos'
 import { useVolverAlListado } from '../../../hooks/useVolverAlListado'
 import EnCarga from '../../../components/esqueleto/EnCarga'
 import { Lineas } from '../../../components/esqueleto/Hueso'
@@ -21,6 +22,26 @@ import { posicionDe } from '../../../lib/encuadre'
 // La cabecera y el cuerpo de la ficha: los comparten la ficha y su esqueleto.
 const cabeceraSx = { position: 'relative', pt: { xs: 10, md: 14 }, [desktopMq]: { pt: bajoLaBarra(40) }, pb: { xs: 4, md: 5 }, mb: { xs: 3, md: 4 }, backgroundColor: 'background.paper', overflow: 'hidden' } as const
 const columna = { maxWidth: '900px !important' } as const
+
+/**
+ * Lo que el editor de la noticia sabe poner, con la misma cara en todas: foto
+ * con pie, tabla y separador. Sin esto la tabla salía sin bordes y la foto se
+ * salía de la columna en el móvil.
+ */
+const estiloDelCuerpo = {
+  '& p': { m: 0, mb: 2.5 },
+  '& p:last-child': { mb: 0 },
+  '& img': { maxWidth: '100%', height: 'auto', display: 'block', borderRadius: 2 },
+  '& figure': { mx: 0, my: 4 },
+  '& figcaption': { mt: 1.5, fontSize: '0.85em', color: 'text.secondary', fontStyle: 'italic' },
+  '& hr': { border: 0, borderTop: 1, borderColor: 'divider', my: 5 },
+  // En el móvil, la tabla ancha se desplaza dentro de su caja sin mover la
+  // página; en escritorio ocupa la columna, como en el editor.
+  '& table': { display: { xs: 'block', md: 'table' }, overflowX: 'auto', borderCollapse: 'collapse', width: '100%', my: 3, fontSize: '0.9em' },
+  '& th, & td': { border: 1, borderColor: 'divider', px: 1.5, py: 1, textAlign: 'left', verticalAlign: 'top' },
+  '& th': { fontWeight: 600, backgroundColor: 'action.hover' },
+  '& th p, & td p': { m: 0 },
+} as const
 
 export default function NoticiaDetallePage() {
   const { slug = '' } = useParams<{ slug: string }>()
@@ -49,7 +70,7 @@ export default function NoticiaDetallePage() {
   // Un texto en HTML ya trae sus párrafos: con `pre-line`, los saltos de línea
   // entre etiquetas se pintaban como líneas en blanco de más. Solo el texto
   // plano (el de antes del editor) necesita que se respeten sus saltos.
-  const esHtml = /<(p|br|h[1-6]|ul|ol|blockquote|div)[\s>]/i.test(cuerpo)
+  const esHtml = /<(p|br|h[1-6]|ul|ol|blockquote|div|figure|table|hr)[\s>]/i.test(cuerpo)
   const fecha = new Date(noticia.fecha).toLocaleDateString('es-ES', {
     day: 'numeric',
     month: 'long',
@@ -99,9 +120,9 @@ export default function NoticiaDetallePage() {
           <Typography
             component="article"
             variant="body1"
-            sx={{ color: 'text.primary', fontSize: { xs: '16px', md: '18px' }, lineHeight: 1.8, whiteSpace: esHtml ? 'normal' : 'pre-line', '& p': { m: 0, mb: 2.5 }, '& p:last-child': { mb: 0 } }}
+            sx={{ color: 'text.primary', fontSize: { xs: '16px', md: '18px' }, lineHeight: 1.8, whiteSpace: esHtml ? 'normal' : 'pre-line', ...estiloDelCuerpo }}
           >
-            <span dangerouslySetInnerHTML={{ __html: limpiarHtml(cuerpo) }} />
+            <HtmlConVideos html={limpiarHtml(cuerpo)} />
           </Typography>
 
           <Box

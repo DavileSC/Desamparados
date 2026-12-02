@@ -57,8 +57,8 @@ export default function PoliticaDeCookiesPage() {
           columnas={['Servicio', 'Para qué', 'Cuándo se carga', 'Más información']}
           filas={[
             ['Google Maps', 'Mostrar el mapa de la iglesia en el pie y en algunas páginas.', 'Si se aceptan las cookies, en toda la web. Si se rechazan, solo en el mapa en que se pulse «Mostrar mapa», y solo esa vez.', <EnlaceFuera key="g" a="https://policies.google.com/technologies/cookies?hl=es">Política de Google</EnlaceFuera>],
-            ['YouTube', 'Reproducir los vídeos publicados allí.', 'Solo al pulsar el botón de reproducir, y en su modo sin cookies de seguimiento (youtube-nocookie.com).', <EnlaceFuera key="y" a="https://policies.google.com/technologies/cookies?hl=es">Política de Google</EnlaceFuera>],
-            ['Vimeo', 'Reproducir los vídeos publicados allí.', 'Solo al pulsar el botón de reproducir.', <EnlaceFuera key="v" a="https://vimeo.com/cookie_policy">Política de Vimeo</EnlaceFuera>],
+            ['YouTube', 'Reproducir los vídeos publicados allí que se ponen en las páginas y en las noticias.', 'Solo al pulsar el botón de reproducir, y en su modo sin cookies de seguimiento (youtube-nocookie.com).', <EnlaceFuera key="y" a="https://policies.google.com/technologies/cookies?hl=es">Política de Google</EnlaceFuera>],
+            ['Vimeo', 'Reproducir los vídeos publicados allí que se ponen en las páginas y en las noticias.', 'Solo al pulsar el botón de reproducir.', <EnlaceFuera key="v" a="https://vimeo.com/cookie_policy">Política de Vimeo</EnlaceFuera>],
           ]}
         />
         {activo('pago-en-linea') && (
