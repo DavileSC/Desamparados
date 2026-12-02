@@ -123,7 +123,8 @@ export function revisarFamilia(
   // Dos fichas con el mismo DNI chocarían en el servidor; se dice antes y se
   // señala cuál de las dos hay que corregir.
   const normal = (dni: string) => dni.trim().toUpperCase()
-  const dnis = [...datos.menores, ...datos.adultos].map((p) => normal(p.dni)).filter(Boolean)
+  // Sin quitar los vacíos: la posición en esta lista es la de la persona.
+  const dnis = [...datos.menores, ...datos.adultos].map((p) => normal(p.dni))
   const revisarDni = (lista: 'menores' | 'adultos', desde: number) => (persona: { dni: string }, i: number) => {
     const suyo = normal(persona.dni)
     if (!suyo) return
