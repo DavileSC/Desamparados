@@ -537,6 +537,33 @@ describe('auditoría de la ficha (D19)', () => {
     assert.equal(await db.hermano.findUnique({ where: { id: pendiente.id } }), null, 'la pendiente se borra');
   });
 
+  test('el hijo que apunta un cargo sale en Solicitudes, se aprueba y rechazarlo no borra la cuenta', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    // Un cargo usa su misma cuenta como hermano: la lista solo miraba cuentas
+    // USER y la ficha del hijo se quedaba pendiente sin que nadie la viera.
+    // Incluso con la cuenta sin activar, la de un cargo nunca se borra.
+    const cargo = await crearUsuarioPrueba(Role.TESORERIA);
+    creados.usuarios.push(cargo.id);
+    await db.user.update({ where: { id: cargo.id }, data: { active: false } });
+    const hijo = await ficha(cargo.id, { esTitular: false, parentesco: 'HIJO', fechaNacimiento: new Date('2016-05-01') });
+
+    const lista = await SolicitudesService.getSolicitudesPendientes({ limit: 100 });
+    const suya = lista.data.find((s) => s.id === cargo.id);
+    assert.ok(suya, 'la solicitud del cargo sale en la lista');
+    assert.equal(suya.role, Role.TESORERIA, 'con su rol, para no anunciar que se borra la cuenta');
+    assert.deepEqual(suya.hermanos.map((h) => h.id), [hijo.id]);
+
+    await SolicitudesService.rechazarSolicitud(cargo.id, meta());
+    assert.ok(await db.user.findUnique({ where: { id: cargo.id } }), 'la cuenta del cargo sigue');
+    assert.equal(await db.hermano.findUnique({ where: { id: hijo.id } }), null, 'la ficha pendiente se borra');
+
+    const otro = await ficha(cargo.id, { esTitular: false, parentesco: 'HIJO', fechaNacimiento: new Date('2018-02-01') });
+    await SolicitudesService.aprobarSolicitud(cargo.id, meta());
+    const aprobada = await db.hermano.findUnique({ where: { id: otro.id } });
+    assert.equal(aprobada?.activo, true, 'y la siguiente se aprueba con su número');
+    assert.ok(aprobada?.numeroHermano);
+  });
+
   test('la baja familiar se anota y libera el número, como la de secretaría', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const { usuario, ficha: activa } = await hermanoActivo();

@@ -29,7 +29,6 @@ export const HERMANO_ERRORS = {
   ALREADY_ACTIVE: 'Este usuario ya está activo en el sistema.',
   NOTHING_TO_APPROVE: 'Este usuario no tiene perfiles pendientes de aprobación.',
   CANNOT_DELETE_ACTIVE: 'No puedes destruir la cuenta de un hermano activo.',
-  CANNOT_TOUCH_STAFF: 'Esta cuenta pertenece a un miembro del staff: gestiona su rol desde Administración.',
   PENDING_PROFILE: 'Este perfil aún no ha sido aprobado por Secretaría.',
   HERMANO_NOT_FOUND: 'Hermano no encontrado.',
   HERMANO_ALREADY_ACTIVE: 'El hermano ya está activo.',

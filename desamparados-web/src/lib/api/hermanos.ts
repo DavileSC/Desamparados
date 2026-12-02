@@ -76,6 +76,8 @@ export interface PendingRequest {
   createdAt: string
   /** Cuenta ya aprobada (un familiar añadido después) o solicitud nueva (false). */
   active?: boolean
+  /** Con un cargo (no `USER`), la cuenta nunca se borra al rechazar: solo sus fichas pendientes. */
+  role?: string
   hermanos: AdminBrother[]
 }
 

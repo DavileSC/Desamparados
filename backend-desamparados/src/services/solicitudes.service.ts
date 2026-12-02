@@ -1,5 +1,5 @@
 import db from '../config/db';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AuditoriaService, ACCIONES_AUDITORIA, MetaDeAuditoria } from './auditoria.service';
 import { HttpError, NotFoundError } from '../utils/error.handle';
 import { sanearPaginacion, respuestaPaginada } from '../domain/paginacion.js';
@@ -24,9 +24,14 @@ import { borrarDocumentosPrivados, documentosDe } from '../utils/documentos-priv
 export class SolicitudesService {
 
   /**
-   * Solicitudes pendientes: cuentas USER con alguna ficha sin aprobar (activo:false y sin
+   * Solicitudes pendientes: cuentas con alguna ficha sin aprobar (activo:false y sin
    * fecha de baja). Incluye tanto registros nuevos (cuenta inactiva) como familiares añadidos
    * por un hermano ya aprobado (cuenta activa, ficha pendiente).
+   *
+   * Cualquier rol, no solo USER: quien tiene un cargo usa la misma cuenta como
+   * hermano (una por persona), y el hijo que apuntaba se quedaba pendiente sin
+   * salir aquí ni poder aprobarse. El rol va en la respuesta para que la
+   * pantalla no diga que se borrará una cuenta que nunca se borra.
    *
    * SEGURIDAD: `select` explícito. Antes se devolvía el objeto User completo con el hash
    * de contraseña, el secreto 2FA, el token de reset y el IBAN de las fichas.
@@ -34,7 +39,6 @@ export class SolicitudesService {
   static async getSolicitudesPendientes(query: { page?: unknown; limit?: unknown } = {}) {
     const paginacion = sanearPaginacion(query);
     const where: Prisma.UserWhereInput = {
-      role: Role.USER,
       hermanos: {
         some: FICHA_PENDIENTE
       }
@@ -45,7 +49,7 @@ export class SolicitudesService {
         where,
         select: {
           id: true, email: true, dni: true, nombre: true, apellidos: true, telefono: true,
-          direccion: true, poblacion: true, codigoPostal: true, active: true, createdAt: true,
+          direccion: true, poblacion: true, codigoPostal: true, active: true, createdAt: true, role: true,
           hermanos: {
             where: FICHA_PENDIENTE,
             select: HERMANO_SAFE_SELECT
@@ -319,8 +323,10 @@ export class SolicitudesService {
       select: { role: true, email: true, nombre: true, hermanos: { where: { esTitular: true }, select: { sexo: true }, take: 1 } }
     });
     if (!user) throw new NotFoundError(HERMANO_ERRORS.USER_NOT_FOUND);
-    // SEGURIDAD: jamás se borra una cuenta del staff desde el panel de solicitudes
-    if (esCuentaStaff(user.role)) throw new HttpError(HERMANO_ERRORS.CANNOT_TOUCH_STAFF, 403);
+    // SEGURIDAD: jamás se borra una cuenta del staff desde el panel de
+    // solicitudes. Sí se rechazan sus fichas pendientes (el hijo que apuntó un
+    // cargo): la cuenta se queda siempre, como la de un hermano ya aprobado.
+    const conservarCuenta = esCuentaStaff(user.role);
 
     const resultado = await transaccionReintentable(async (tx) => {
       // Se relee dentro de la transacción: con dos clics seguidos, la segunda
@@ -340,7 +346,7 @@ export class SolicitudesService {
       // rechazan sus fichas pendientes y la cuenta se queda.
       const tuvoAlta = cuenta.hermanos.length > pendientes.length;
 
-      if (cuenta.active || tuvoAlta) {
+      if (cuenta.active || tuvoAlta || conservarCuenta) {
         // Cuenta ya aprobada: solo se eliminan las fichas pendientes, la cuenta sigue viva
         if (pendientes.length === 0) throw new HttpError(HERMANO_ERRORS.CANNOT_DELETE_ACTIVE);
         await tx.hermano.deleteMany({ where: { id: { in: pendientes }, ...FICHA_PENDIENTE } });

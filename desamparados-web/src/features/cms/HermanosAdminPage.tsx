@@ -257,7 +257,7 @@ export default function HermanosAdminPage() {
   /** Qué se borra al rechazar: depende de si la cuenta ya estaba aprobada. */
   const mensajeRechazo = (request: PendingRequest) => {
     const perfiles = request.hermanos.length === 1 ? 'su perfil pendiente' : `sus ${request.hermanos.length} perfiles pendientes`
-    return request.active
+    return request.active || (request.role !== undefined && request.role !== 'USER')
       ? `Se borrarán ${perfiles} de ${request.nombre} ${request.apellidos}; su cuenta se mantiene. No se puede deshacer.`
       : `Se borrará la solicitud de ${request.nombre} ${request.apellidos} con sus datos personales y la cuenta que abrió. No se puede deshacer.`
   }
