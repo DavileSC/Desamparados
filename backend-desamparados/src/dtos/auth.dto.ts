@@ -17,6 +17,23 @@ export interface MenorAltaDto {
   fechaNacimiento: string; // 'AAAA-MM-DD'
 }
 
+/** Qué es un adulto apuntado para quien lo apunta (`ParentescoAdulto` en Prisma). */
+export type ParentescoAdulto = 'CONYUGE' | 'PAREJA' | 'HIJO' | 'PADRE' | 'HERMANO' | 'OTRO';
+
+/**
+ * Otro adulto de la familia: tendrá su propia cuenta y completará lo suyo
+ * (bautismo, foto, consentimiento y contraseña) desde su invitación.
+ */
+export interface AdultoAltaDto {
+  nombre: string;
+  primerApellido: string;
+  segundoApellido?: string;
+  dni: string;
+  email: string;
+  parentesco: ParentescoAdulto;
+  fechaNacimiento: string; // 'AAAA-MM-DD'
+}
+
 /**
  * El alta, en sus tres caminos: solo `titular` (un adulto que se hace hermano),
  * `titular` y `menores` (y además apunta a quien tiene a su cargo), o solo
@@ -69,6 +86,9 @@ export interface RegisterDto {
 
   /** Los menores que apunta. */
   menores?: MenorAltaDto[];
+
+  /** Los otros adultos de la familia, cada uno con su cuenta. */
+  adultos?: AdultoAltaDto[];
 
   /**
    * Campo trampa: en la web está escondido y ninguna persona lo ve. Si llega

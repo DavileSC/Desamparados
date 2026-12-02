@@ -178,6 +178,53 @@
       }
     },
     {
+      "clave": "alta_familiar_invitacion",
+      "grupo": "Cuenta",
+      "nombre": "Invitación a completar el alta",
+      "descripcion": "Cuando alguien apunta a otro adulto de su familia en su solicitud de alta: le llega a él para que ponga lo suyo (bautismo, foto, consentimiento y contraseña).",
+      "antetitulo": "Solicitud de alta",
+      "firma": "La Secretaría",
+      "campos": [
+        {
+          "clave": "saludo",
+          "etiqueta": "Saludo",
+          "ayuda": "«Estimado/a María:»: aún no se sabe su sexo",
+          "ejemplo": "Estimado/a María:"
+        },
+        {
+          "clave": "nombre",
+          "etiqueta": "Nombre",
+          "ayuda": "El nombre de pila",
+          "ejemplo": "María"
+        },
+        {
+          "clave": "quien",
+          "etiqueta": "Quién le apuntó",
+          "ayuda": "Nombre y apellidos de quien mandó la solicitud",
+          "ejemplo": "Antonio Ruiz Gómez"
+        },
+        {
+          "clave": "plazo",
+          "etiqueta": "Plazo del enlace",
+          "ayuda": "Cuánto vale el enlace",
+          "ejemplo": "14 días"
+        }
+      ],
+      "bloques": [
+        {
+          "clave": "enlace",
+          "ayuda": "El botón con el enlace para completar el alta",
+          "obligatorio": true
+        }
+      ],
+      "porDefecto": {
+        "asunto": "Completa tu solicitud de alta",
+        "titulo": "Te han apuntado como hermano",
+        "cuerpo": "{{saludo}}\n\n{{quien}} te ha incluido en la solicitud de alta de vuestra familia en {{la_corporacion}}.\n\nPara que la Secretaría pueda tramitarla, faltan unos datos que solo puedes dar tú: tu bautismo, tu foto, tu consentimiento y la contraseña de tu cuenta. Son unos minutos.\n\n[[enlace]]\n\nEl enlace caduca en {{plazo}} y solo puede usarse una vez. Si no quieres hacerte hermano, desde el mismo enlace puedes decirlo y se borrarán tus datos. Si no conoces a quien te ha apuntado, ignora este correo.",
+        "despedida": ""
+      }
+    },
+    {
       "clave": "contrasena_cambiada",
       "grupo": "Cuenta",
       "nombre": "Contraseña cambiada",

@@ -160,6 +160,13 @@ export const ACCIONES_AUDITORIA = {
   // Un DNI escrito en «Mi familia» o «Mi perfil» que ya es de otra ficha: al
   // hermano no se le dice (revelaría quién está en el censo); Secretaría lo ve aquí.
   FAMILIAR_DNI_OCUPADO: 'FAMILIAR_DNI_OCUPADO',
+  // Alta familiar: la familia que manda un hermano desde su cuenta, el adulto
+  // invitado que completa lo suyo o dice que no, y lo que hace Secretaría.
+  ALTA_FAMILIAR_DESDE_CUENTA: 'ALTA_FAMILIAR_DESDE_CUENTA',
+  ALTA_INVITADA_COMPLETAR: 'ALTA_INVITADA_COMPLETAR',
+  ALTA_INVITADA_RENUNCIAR: 'ALTA_INVITADA_RENUNCIAR',
+  ALTA_INVITACION_REENVIAR: 'ALTA_INVITACION_REENVIAR',
+  SOLICITUD_RECHAZAR_PERSONA: 'SOLICITUD_RECHAZAR_PERSONA',
   // La propia cuenta: cambiar la contraseña con la sesión abierta
   CONTRASENA_CAMBIAR: 'CONTRASENA_CAMBIAR',
   // RGPD

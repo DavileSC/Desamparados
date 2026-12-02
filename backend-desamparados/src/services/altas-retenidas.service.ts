@@ -6,6 +6,7 @@ import { HttpError, NotFoundError } from '../utils/error.handle';
 import { borrarDocumentosPrivados } from '../utils/documentos-privados.js';
 import type { RegisterDto } from '../dtos/auth.dto';
 import { apellidosTrasCambio } from '../domain/apellidos.js';
+import { invitarAdultos } from './alta-familiar/invitacion.js';
 
 /**
  * Las altas por la web con un DNI ya registrado (ver `RegistroService.retener`).
@@ -33,7 +34,12 @@ const MOTIVOS: Record<ChoqueDeDni['motivo'], string> = {
   dni_de_cuenta: 'ya es de otra cuenta',
   dni_en_el_censo: 'ya está en el censo',
   dni_de_menor_en_el_censo: 'ya está en el censo',
+  dni_de_adulto_de_la_familia: 'ya está registrado',
 };
+
+/** La posición de un adulto de la familia en su choque (`familiar-2` → 2), o null si el choque es de otro. */
+const posicionDeFamiliar = (quien: ChoqueDeDni['quien']): number | null =>
+  typeof quien === 'string' && quien.startsWith('familiar-') ? Number(quien.slice('familiar-'.length)) : null;
 
 export class AltasRetenidasService {
   /**
@@ -47,6 +53,7 @@ export class AltasRetenidasService {
       const datos = fila.datos as unknown as DatosRetenidos;
       const choques = await RegistroService.buscarChoquesDeDni(datos);
       const menores = datos.menores ?? [];
+      const adultos = datos.adultos ?? [];
       return {
         id: fila.id,
         creadaEl: fila.creadaEl,
@@ -54,12 +61,17 @@ export class AltasRetenidasService {
         apellidos: datos.usuario.apellidos,
         email: datos.usuario.email,
         telefono: datos.usuario.telefono,
-        // Quiénes trae el alta: el adulto (hermano o solo quien apunta) y los menores.
+        // Quiénes trae el alta: el adulto (hermano o solo quien apunta), los
+        // menores y los otros adultos (`familiar-<posición>`).
         personas: [
           { quien: 'adulto' as const, nombre: datos.usuario.nombre, apellidos: datos.usuario.apellidos, dni: datos.usuario.dni, fechaNacimiento: datos.titular?.fechaNacimiento ?? null, seHaceHermano: Boolean(datos.titular) },
           ...menores.map((menor, indice) => ({
             quien: indice, nombre: menor.nombre, apellidos: apellidosTrasCambio(menor)?.apellidos ?? datos.usuario.apellidos,
             dni: menor.dni || null, fechaNacimiento: menor.fechaNacimiento, seHaceHermano: true,
+          })),
+          ...adultos.map((adulto, indice) => ({
+            quien: `familiar-${indice}` as const, nombre: adulto.nombre, apellidos: apellidosTrasCambio(adulto)?.apellidos ?? '',
+            dni: adulto.dni, fechaNacimiento: adulto.fechaNacimiento, seHaceHermano: true,
           })),
         ],
         choques: await Promise.all(choques.map(async (choque) => ({
@@ -90,7 +102,7 @@ export class AltasRetenidasService {
    */
   static async tramitar(
     id: number,
-    correcciones: { adulto?: string; menores?: { indice: number; dni: string }[] },
+    correcciones: { adulto?: string; menores?: { indice: number; dni: string }[]; familiares?: { indice: number; dni: string }[] },
     meta: MetaDeAuditoria = {},
   ) {
     const fila = await db.altaRetenida.findUnique({ where: { id } });
@@ -98,14 +110,26 @@ export class AltasRetenidasService {
 
     const datos = structuredClone(fila.datos as unknown as DatosRetenidos);
     const menores = datos.menores ?? [];
+    const adultos = datos.adultos ?? [];
     if (correcciones.adulto) datos.usuario.dni = correcciones.adulto;
     for (const { indice, dni } of correcciones.menores ?? []) {
       if (!menores[indice]) throw new HttpError('Ese menor no está en la solicitud.');
       menores[indice].dni = dni;
     }
-    const dnisDeMenores = menores.map((m) => m.dni).filter((d): d is string => Boolean(d));
-    if (new Set(dnisDeMenores).size !== dnisDeMenores.length || dnisDeMenores.includes(datos.usuario.dni)) {
+    for (const { indice, dni } of correcciones.familiares ?? []) {
+      if (!adultos[indice]) throw new HttpError('Ese familiar no está en la solicitud.');
+      adultos[indice].dni = dni;
+    }
+    const dnis = [...menores.map((m) => m.dni), ...adultos.map((a) => a.dni)].filter((d): d is string => Boolean(d));
+    if (new Set(dnis).size !== dnis.length || dnis.includes(datos.usuario.dni)) {
       throw new HttpError('Hay dos personas de la solicitud con el mismo DNI.');
+    }
+    // El correo de un adulto pudo pasar a ser de otra cuenta mientras esperaba.
+    const deOtra = adultos.length > 0
+      ? await db.user.findFirst({ where: { email: { in: adultos.map((a) => a.email) } }, select: { email: true } })
+      : null;
+    if (deOtra) {
+      throw new HttpError(`El correo ${deOtra.email} de un familiar ya es de otra cuenta: descarta la solicitud y que se apunte de nuevo sin él.`, 409);
     }
 
     if (await db.user.findFirst({ where: { email: datos.usuario.email }, select: { id: true } })) {
@@ -113,7 +137,13 @@ export class AltasRetenidasService {
     }
     const siguen = await RegistroService.buscarChoquesDeDni(datos);
     if (siguen.length > 0) {
-      const cuales = siguen.map((c) => `${c.dni} (${c.quien === 'adulto' ? 'del adulto' : `de ${menores[c.quien]?.nombre ?? 'un menor'}`}) ${MOTIVOS[c.motivo]}`);
+      const de = (c: ChoqueDeDni) => {
+        if (c.quien === 'adulto') return 'del adulto';
+        const familiar = posicionDeFamiliar(c.quien);
+        if (familiar !== null) return `de ${adultos[familiar]?.nombre ?? 'un familiar'}`;
+        return `de ${menores[c.quien as number]?.nombre ?? 'un menor'}`;
+      };
+      const cuales = siguen.map((c) => `${c.dni} (${de(c)}) ${MOTIVOS[c.motivo]}`);
       throw new HttpError(`Sigue registrado: ${cuales.join('; ')}. Corrígelo o descarta la solicitud.`, 409);
     }
 
@@ -128,10 +158,17 @@ export class AltasRetenidasService {
     }
     // Los documentos pasan a la ficha: se borra la fila, no los ficheros.
     await db.altaRetenida.deleteMany({ where: { id } });
+    // Los adultos de la familia reciben ahora su invitación: hasta tramitarla
+    // no tenían cuenta en la que completar nada.
+    invitarAdultos(creada.adultos.map((a) => a.id));
 
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_RETENIDA_TRAMITAR, meta, 'user', creada.user.id, {
       retenida: id,
-      corregidos: [...(correcciones.adulto ? ['adulto'] : []), ...(correcciones.menores ?? []).map((m) => `menor ${m.indice + 1}`)],
+      corregidos: [
+        ...(correcciones.adulto ? ['adulto'] : []),
+        ...(correcciones.menores ?? []).map((m) => `menor ${m.indice + 1}`),
+        ...(correcciones.familiares ?? []).map((f) => `familiar ${f.indice + 1}`),
+      ],
     });
     return { message: 'Tramitada: ya está entre las solicitudes, lista para aprobar.' };
   }

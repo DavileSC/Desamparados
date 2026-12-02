@@ -97,6 +97,19 @@ export class EmailService {
   }
 
   /**
+   * Al adulto que otro apuntó en su solicitud: el enlace para poner lo suyo.
+   * Sin sexo en el saludo: aún no lo ha dicho él.
+   */
+  static async enviarInvitacionAltaFamiliar(emailDestino: string, nombre: string, token: string, opciones: { horas: number; quien: string }) {
+    const enlace = urlDeLaWeb(`/completar-alta?token=${encodeURIComponent(token)}`);
+    const { asunto, html, uso } = await PlantillasCorreoService.correo('alta_familiar_invitacion', {
+      campos: { saludo: textoDeSaludo(nombre), nombre, quien: opciones.quien, plazo: plazo(opciones.horas) },
+      bloques: { enlace: boton('Completar mi alta', enlace) },
+    });
+    return await enviarCorreo(emailDestino, asunto, html, { uso });
+  }
+
+  /**
    * Aviso de que la contraseña se ha cambiado desde la propia cuenta. Si no
    * fue su dueño, es la única forma de que se entere a tiempo.
    */

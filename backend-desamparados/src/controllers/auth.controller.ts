@@ -35,7 +35,7 @@ export class AuthController {
     if (trampaRellena(comentarioAdicional)) {
       console.warn('[Alta] Solicitud descartada como spam (campo trampa relleno).');
       return res.status(201).json({
-        fichas: (body.menores?.length ?? 0) + (body.titular ? 1 : 0),
+        fichas: (body.menores?.length ?? 0) + (body.adultos?.length ?? 0) + (body.titular ? 1 : 0),
         message: MENSAJE_ALTA,
       });
     }

@@ -131,6 +131,21 @@ export function comprobarEsAdulto(fechaNacimiento: Date, hoy: string = diaDeHoy(
 }
 
 /**
+ * Otro adulto apuntado en la misma solicitud: tendrá su propia cuenta, así
+ * que tiene que ser mayor de edad. Si no lo es, va como menor, a cargo de
+ * quien lo apunta.
+ */
+export function comprobarEsAdultoApuntado(fechaNacimiento: Date, quien: string, hoy: string = diaDeHoy()): void {
+  const edad = aniosCumplidos(fechaNacimiento, hoy);
+  if (edad < 0) {
+    throw new HttpError(`Revisa la fecha de nacimiento de ${quien}: es una fecha futura.`);
+  }
+  if (edad < MAYORIA_DE_EDAD) {
+    throw new HttpError(`${quien} aún no tiene ${MAYORIA_DE_EDAD} años: apúntalo como menor de edad.`);
+  }
+}
+
+/**
  * El bautismo, al editar la ficha: ni futuro ni anterior al nacimiento. Es un
  * dato opcional y sin él no hay nada que mirar; sin nacimiento, solo lo
  * primero. Se razona en días de Madrid porque el bautismo se guarda al

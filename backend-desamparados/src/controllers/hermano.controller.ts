@@ -159,11 +159,6 @@ export class HermanoController {
     res.status(200).json(solicitudes);
   });
 
-  static aprobarSolicitud = manejar('Error aprobando la solicitud', async (req, res) => {
-    const result = await SolicitudesService.aprobarSolicitud(Number(req.params.id), AuditoriaService.metaFromReq(req));
-    res.status(200).json(result);
-  });
-
   static rechazarSolicitud = manejar('Error rechazando la solicitud', async (req, res) => {
     const result = await SolicitudesService.rechazarSolicitud(Number(req.params.id), AuditoriaService.metaFromReq(req));
     res.status(200).json(result);

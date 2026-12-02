@@ -1100,3 +1100,35 @@ Trampas:
   relleno, puesta justo bajo la barra. Así se coló la primera vez.
 - Una sección nueva de la portada usa `aPantalla` y se comprueba de 360×640
   a 1920×1080, pasando por un portátil bajo (1280×560).
+
+---
+
+## 19. El alta familiar: un adulto apuntado por otro tiene su propia cuenta
+
+Desde el 02-12-2026, «Hazte hermano» (y el alta desde la cuenta, `POST
+/hermanos/mi-familia/alta`) admite otros adultos de la familia. Cada uno nace
+con **su propia cuenta**, bloqueada, con `altaFamiliarDeId` apuntando a la de
+quien lo apuntó, y su ficha titular pendiente. Lo suyo (bautismo, foto,
+consentimiento y contraseña) lo pone él con su invitación (`/completar-alta`,
+rutas `/auth/alta-invitada…`), que marca `altaCompletadaEn`.
+
+Trampas:
+
+- **Su enlace no es el del primer acceso** aunque use el mismo campo
+  (`resetPasswordToken` + `invitacionCaducaEn`): `cuentaDelEnlace` exige cuenta
+  activa, así que `/primer-acceso` no le sirve, y «¿Has olvidado tu
+  contraseña?» no hace nada con él (pisaría la invitación).
+- **Nunca se aprueba sin completar:** lo frena `aprobarSolicitud`, no solo la
+  pantalla. `aprobarFamilia` lo dice por nombre o, con `soloListas`, aprueba al
+  resto.
+- **Solicitudes agrupa por familia:** la cuenta de un invitado pendiente no
+  sale suelta (`INVITADO_PENDIENTE`), va en `familiares` de la suya. Si se borra
+  la cuenta que trajo la solicitud, `altaFamiliarDeId` pasa a null y el
+  invitado sale como solicitud propia.
+- **No delatar, también con los adultos:** su correo ya de una cuenta lo quita
+  del alta sin decirlo (aviso de «no tramitada» a ese buzón); su DNI ya
+  registrado retiene el alta entera, con el choque `familiar-<posición>`.
+  Desde la cuenta, como el resto del área: `MENSAJE_DNI_NO_GUARDADO` y el tope
+  de DNI al día.
+- **Solo adultos, no:** quien manda la solicitud se apunta o apunta a un
+  menor; si no, su cuenta no gestionaría a nadie.

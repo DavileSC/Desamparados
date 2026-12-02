@@ -233,5 +233,6 @@ export const tramitarRetenidaSchema = type({
     body: type({
         "adulto?": dni,
         "menores?": type({ indice: "number.integer >= 0", dni: dni }).array(),
+        "familiares?": type({ indice: "number.integer >= 0", dni: dni }).array(),
     }),
 });

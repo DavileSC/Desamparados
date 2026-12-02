@@ -42,7 +42,7 @@ export const MENSAJE_DNI_NO_GUARDADO = 'No se ha podido guardar ese DNI. Si es c
 const intentosDeDni = new ContadorFallos({ nombre: 'dni-desde-el-area', maxFallos: 10, bloqueoMs: UN_DIA, ventanaMs: UN_DIA, tope: 10_000 });
 
 /** Cuenta un DNI escrito desde el área de hermanos y frena a quien escribe demasiados. */
-async function contarIntentoDeDni(userId: number) {
+export async function contarIntentoDeDni(userId: number) {
   const clave = String(userId);
   if ((await intentosDeDni.restanteBloqueo(clave)) > 0) {
     throw new HttpError('Has cambiado demasiados DNI por hoy. Si necesitas corregir alguno, habla con Secretaría.', 429);
@@ -54,7 +54,7 @@ async function contarIntentoDeDni(userId: number) {
  * Que el DNI no sea ya de otra ficha, sin decirlo. El choque queda en la
  * auditoría, con la ficha con la que choca, para que Secretaría lo resuelva.
  */
-async function exigirDniLibreSinDelatar(dni: string, exceptoId: number | null, meta: MetaDeAuditoria | undefined) {
+export async function exigirDniLibreSinDelatar(dni: string, exceptoId: number | null, meta: MetaDeAuditoria | undefined) {
   const otra = await db.hermano.findFirst({
     where: { dni, ...(exceptoId !== null ? { id: { not: exceptoId } } : {}) },
     select: { id: true },

@@ -43,7 +43,7 @@ const diaBautismo = type("string")
  * bautismo son obligatorios en el alta; dónde y en qué parroquia, no. Que el
  * bautismo no sea anterior al nacimiento ni futuro lo mira el servicio.
  */
-const titularSchema = type({
+export const titularSchema = type({
     fechaNacimiento: diaNacimiento,
     sexo: "'HOMBRE' | 'MUJER'",
     estadoCivil: "'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'",
@@ -58,7 +58,7 @@ const titularSchema = type({
  * domiciliación traiga su IBAN, y el nombre del titular cuando no es quien
  * se apunta, lo comprueba el servicio: aquí son todos opcionales.
  */
-const pagoSchema = type({
+export const pagoSchema = type({
     forma: "'DOMICILIACION' | 'EFECTIVO'",
     "iban?": iban,
     "titularidad?": "'PROPIA' | 'FAMILIAR_HERMANO' | 'OTRA_PERSONA'",
@@ -72,7 +72,7 @@ const pagoSchema = type({
  * dejaría fuera a media adolescencia. La edad no se comprueba aquí sino en el
  * servicio (`comprobarEsMenor`), que es quien sabe qué día es hoy.
  */
-const menorSchema = type({
+export const menorSchema = type({
     nombre: textoRequerido,
     "apellidos?": textoOpcional,  // Sin ellos se heredan los del adulto: ver auth.service
     "primerApellido?": textoRequerido,
@@ -84,6 +84,27 @@ const menorSchema = type({
     "parentesco?": "'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'",
     fechaNacimiento: diaNacimiento
 });
+
+/**
+ * Otro adulto de la familia apuntado en la misma solicitud. Tendrá su propia
+ * cuenta (una por persona), así que trae su correo, que no puede ser el de
+ * quien lo apunta, y su DNI, que el de un adulto no es opcional. El bautismo,
+ * la foto, el consentimiento y la contraseña los pone él al abrir su
+ * invitación: lo que es suyo no lo acepta otro. Que sea mayor de edad lo
+ * comprueba el servicio.
+ */
+export const adultoSchema = type({
+    nombre: textoRequerido,
+    primerApellido: textoRequerido,
+    "segundoApellido?": textoOpcional,
+    dni: dni,
+    email: email,
+    parentesco: "'CONYUGE' | 'PAREJA' | 'HIJO' | 'PADRE' | 'HERMANO' | 'OTRO'",
+    fechaNacimiento: diaNacimiento
+});
+
+/** Los adultos que caben en un alta, además de quien la manda. */
+export const MAXIMO_ADULTOS_POR_ALTA = 6;
 
 /**
  * Tantos menores como caben en un alta. El tope existe para que un solo envío
@@ -102,6 +123,9 @@ export const MAXIMO_MENORES_POR_ALTA = 8;
  *                                 apunta a un menor: su cuenta es la de quien
  *                                 lo gestiona.
  *
+ * Y en cualquiera de ellos, `adultos`: otros adultos de la familia, cada uno
+ * con su cuenta y su invitación para completar lo suyo.
+ *
  * Que venga al menos uno de los dos lo comprueba el servicio, junto al resto de
  * reglas que necesitan mirar la base de datos o el calendario.
  */
@@ -112,6 +136,7 @@ export const registerSchema = type({
         // Opcional solo para las webs de antes de pedirlo: sin él, en Secretaría.
         "pago?": pagoSchema,
         "menores?": menorSchema.array().moreThanLength(0).atMostLength(MAXIMO_MENORES_POR_ALTA),
+        "adultos?": adultoSchema.array().moreThanLength(0).atMostLength(MAXIMO_ADULTOS_POR_ALTA),
         // El campo trampa para robots. Se admite y se ignora: quien lo rellena
         // recibe la misma respuesta que una persona, pero no se le crea nada.
         // Con tope de longitud para que no sirva de cubo donde volcar texto.

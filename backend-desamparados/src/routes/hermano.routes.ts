@@ -3,6 +3,8 @@ import { type } from 'arktype';
 import { HermanoController } from '../controllers/hermano.controller';
 import { CensoHojaController } from '../controllers/censo-hoja.controller';
 import { PrimerAccesoController } from '../controllers/primer-acceso.controller';
+import { AltaFamiliarController } from '../controllers/alta-familiar.controller';
+import { altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
 import { conIdSchema } from '../schemas/avisos-hermanos.schema.js';
 import { fichaAjenaSchema, invitarSchema, listadoPrimerAccesoSchema } from '../schemas/primer-acceso.schema';
@@ -68,7 +70,11 @@ hermanoRouter.post('/admin/censo/importar', checkRole(rolesGestionCenso), ficher
 
 // 3. Gestión de Solicitudes
 hermanoRouter.get('/admin/solicitudes', checkRole(rolesGestionCenso), HermanoController.getSolicitudes);
-hermanoRouter.post('/admin/solicitudes/:id/aprobar', checkRole(rolesGestionCenso), validateId, HermanoController.aprobarSolicitud);
+// Aprobar es por familia: lo pendiente de la cuenta y sus adultos invitados
+// (`soloListas` para no esperar a quien aún no ha completado lo suyo).
+hermanoRouter.post('/admin/solicitudes/:id/aprobar', checkRole(rolesGestionCenso), validate(aprobarFamiliaSchema), AltaFamiliarController.aprobarFamilia);
+hermanoRouter.post('/admin/solicitudes/:id/reenviar', checkRole(rolesGestionCenso), validateId, AltaFamiliarController.reenviar);
+hermanoRouter.delete('/admin/solicitudes/fichas/:id', checkRole(rolesGestionCenso), validateId, AltaFamiliarController.rechazarPersona);
 hermanoRouter.delete('/admin/solicitudes/:id/rechazar', checkRole(rolesGestionCenso), validateId, HermanoController.rechazarSolicitud);
 // Las peticiones de volver salen en la misma pantalla que las solicitudes, pero
 // se atienden con «reactivar» (más abajo) o descartándolas: nunca con aprobar,
@@ -119,7 +125,11 @@ hermanoRouter.post('/admin/:id/emancipar', checkRole(rolesGestionCenso), validat
 
 // Del área de hermanos y solo con su sesión: con el área apagada, la ficha
 // sin confirmar o solo la sesión del CMS, no se abren (ver `exigirAreaHermanos`).
-hermanoRouter.use(['/mis-perfiles', '/primer-acceso', '/mis-avisos'], exigirAreaHermanos);
+hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/primer-acceso', '/mis-avisos'], exigirAreaHermanos);
+
+// Apuntar a familiares desde la cuenta: la misma solicitud que «Hazte
+// hermano» sin los datos propios, que ya están. Va a Solicitudes.
+hermanoRouter.post('/mi-familia/alta', conModulo('alta-web'), validate(altaDesdeLaCuentaSchema), AltaFamiliarController.altaDesdeLaCuenta);
 
 hermanoRouter.get('/mis-perfiles', HermanoController.getMyProfiles);
 hermanoRouter.post('/mis-perfiles', validate(addProfileSchema), HermanoController.addProfile);

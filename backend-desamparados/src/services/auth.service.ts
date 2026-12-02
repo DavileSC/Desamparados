@@ -88,7 +88,7 @@ export async function asegurarQueQuedaOtroAdmin(tx: Prisma.TransactionClient, ro
 }
 
 /** El testigo del enlace de recuperación se guarda cifrado, nunca en claro. */
-function hashDelTestigoDeRecuperacion(token: string): string {
+export function hashDelTestigoDeRecuperacion(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
@@ -393,9 +393,16 @@ export class AuthService {
   static async prepararRecuperacion(email: string, contexto: AreaSesion = 'hermanos'): Promise<void> {
     const user = await db.user.findUnique({
       where: { email },
-      select: { id: true, email: true, nombre: true, hermanos: { where: { esTitular: true }, select: { sexo: true }, take: 1 } },
+      select: {
+        id: true, email: true, nombre: true, active: true, altaFamiliarDeId: true, altaCompletadaEn: true,
+        hermanos: { where: { esTitular: true }, select: { sexo: true }, take: 1 },
+      },
     });
     if (!user) return;
+    // Un adulto apuntado por otro que aún no ha completado su alta no tiene
+    // contraseña que recuperar, y el enlace nuevo pisaría el de su invitación
+    // (es el mismo campo): se quedaría sin poder completarla.
+    if (!user.active && user.altaFamiliarDeId !== null && !user.altaCompletadaEn) return;
 
     // Una hora de validez: la persona está delante de la pantalla.
     const { token: resetToken, datos } = this.enlaceSinGuardar(1);

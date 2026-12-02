@@ -12,6 +12,8 @@ import { idParam, password } from '../config/common';
 import { authLimiter, limitadorEntrada } from '../config/limiter';
 import { recibirAlta, comprobarDocumentosDelAlta } from '../middleware/alta-documentos.middleware';
 import { PrimerAccesoController } from '../controllers/primer-acceso.controller';
+import { AltaFamiliarController } from '../controllers/alta-familiar.controller';
+import { completarAltaInvitadaSchema, testigoAltaInvitadaSchema } from '../schemas/alta-familiar.schema';
 import { datosInvitacionSchema, estrenarCuentaSchema } from '../schemas/primer-acceso.schema';
 
 // 2. Esquemas blindados
@@ -91,6 +93,14 @@ authRoutes.post('/reset-password/confirmar', limitadorEntrada, validate(resetPas
 // del área de hermanos. Con el limitador de la entrada, como la recuperación.
 authRoutes.post('/primer-acceso/datos', conModulo('area-hermanos'), limitadorEntrada, validate(datosInvitacionSchema), PrimerAccesoController.datosDeLaInvitacion);
 authRoutes.post('/primer-acceso', conModulo('area-hermanos'), limitadorEntrada, validate(estrenarCuentaSchema), PrimerAccesoController.estrenar);
+
+// El adulto que otro apuntó en su alta: con el enlace de su invitación ve lo
+// que escribieron de él, completa lo suyo (multipart, con la foto y el
+// certificado, como el alta) o dice que no quiere. Sin sesión: la cuenta
+// sigue bloqueada hasta que Secretaría apruebe. Módulo y limitador del alta.
+authRoutes.post('/alta-invitada/datos', conModulo('alta-web'), limitadorEntrada, validate(testigoAltaInvitadaSchema), AltaFamiliarController.datosDeLaInvitacion);
+authRoutes.post('/alta-invitada', conModulo('alta-web'), limitadorEntrada, recibirAlta, validate(completarAltaInvitadaSchema), comprobarDocumentosDelAlta, AltaFamiliarController.completar);
+authRoutes.post('/alta-invitada/renunciar', conModulo('alta-web'), limitadorEntrada, validate(testigoAltaInvitadaSchema), AltaFamiliarController.renunciar);
 
 // ==========================================
 //  RUTAS PRIVADAS (Gestión del Perfil)

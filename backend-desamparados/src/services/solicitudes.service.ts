@@ -14,6 +14,22 @@ import { AltasRetenidasService } from './altas-retenidas.service';
 import { borrarDocumentosPrivados, documentosDe } from '../utils/documentos-privados.js';
 
 /**
+ * Un adulto apuntado por otro que aún no está en el censo: su cuenta sale en
+ * la familia de quien lo apuntó, no como solicitud suelta.
+ */
+const INVITADO_PENDIENTE = { altaFamiliarDeId: { not: null }, active: false } satisfies Prisma.UserWhereInput;
+
+/** Cómo va la parte de un invitado, para Solicitudes. */
+export type EstadoDelInvitado = 'lista' | 'esperando' | 'caducada' | 'sin-enviar';
+
+export function estadoDelInvitado(c: { altaCompletadaEn: Date | null; invitacionCaducaEn: Date | null; invitadoEn: Date | null }, ahora = new Date()): EstadoDelInvitado {
+  if (c.altaCompletadaEn) return 'lista';
+  if (c.invitacionCaducaEn && c.invitacionCaducaEn > ahora) return 'esperando';
+  // Sin fecha de invitación: el correo no llegó a salir.
+  return c.invitadoEn ? 'caducada' : 'sin-enviar';
+}
+
+/**
  * La cola de Secretaría: quien pide entrar y quien pide volver.
  *
  * Aprobar reparte el número de hermano, rechazar borra lo que nunca llegó a
@@ -38,10 +54,14 @@ export class SolicitudesService {
    */
   static async getSolicitudesPendientes(query: { page?: unknown; limit?: unknown } = {}) {
     const paginacion = sanearPaginacion(query);
+    // Una solicitud por familia: la cuenta que la mandó, con fichas pendientes
+    // o con algún familiar invitado aún fuera del censo. Los invitados no
+    // salen sueltos: van dentro de la suya (`familiares`).
     const where: Prisma.UserWhereInput = {
-      hermanos: {
-        some: FICHA_PENDIENTE
-      }
+      OR: [
+        { hermanos: { some: FICHA_PENDIENTE }, NOT: INVITADO_PENDIENTE },
+        { altasFamiliares: { some: { active: false, hermanos: { some: FICHA_PENDIENTE } } } },
+      ],
     };
 
     const [data, total] = await db.$transaction([
@@ -53,7 +73,16 @@ export class SolicitudesService {
           hermanos: {
             where: FICHA_PENDIENTE,
             select: HERMANO_SAFE_SELECT
-          }
+          },
+          altasFamiliares: {
+            where: { active: false, hermanos: { some: FICHA_PENDIENTE } },
+            orderBy: { id: 'asc' },
+            select: {
+              id: true, email: true, nombre: true, apellidos: true, altaFamiliarParentesco: true,
+              altaCompletadaEn: true, invitacionCaducaEn: true, invitadoEn: true,
+              hermanos: { where: FICHA_PENDIENTE, select: HERMANO_SAFE_SELECT },
+            },
+          },
         },
         orderBy: [
           { createdAt: 'asc' },
@@ -68,8 +97,18 @@ export class SolicitudesService {
       db.user.count({ where })
     ]);
 
+    const ahora = new Date();
+    const familias = data.map(({ altasFamiliares, ...cuenta }) => ({
+      ...cuenta,
+      familiares: altasFamiliares.map(({ invitacionCaducaEn, invitadoEn, ...familiar }) => ({
+        ...familiar,
+        invitadoEn,
+        estado: estadoDelInvitado({ altaCompletadaEn: familiar.altaCompletadaEn, invitacionCaducaEn, invitadoEn }, ahora),
+      })),
+    }));
+
     return {
-      ...respuestaPaginada(data, total, paginacion),
+      ...respuestaPaginada(familias, total, paginacion),
       reactivaciones: await SolicitudesService.getReactivacionesPedidas(),
       // Las altas con un DNI ya registrado: sin paginar, como las de volver.
       retenidas: await AltasRetenidasService.listar(),
@@ -126,6 +165,11 @@ export class SolicitudesService {
     if (user.hermanos.length === 0) {
       throw new HttpError(user.active ? HERMANO_ERRORS.NOTHING_TO_APPROVE : HERMANO_ERRORS.ALREADY_ACTIVE);
     }
+    // Lo suyo (bautismo, consentimiento, contraseña) lo pone el invitado: sin
+    // eso no entra en el censo, lo apruebe quien lo apruebe.
+    if (!user.active && user.altaFamiliarDeId !== null && !user.altaCompletadaEn) {
+      throw new HttpError(`${user.nombre} aún no ha completado sus datos: no se puede aprobar hasta que lo haga.`, 409);
+    }
 
     const fechaAlta = new Date();
     const { aprobadas, cuentaActivada } = await transaccionReintentable(async (tx) => {
@@ -181,6 +225,81 @@ export class SolicitudesService {
     ).catch((err) => console.error('Error enviando el aviso de aprobación:', err));
 
     return { message: 'Solicitud aprobada. Los perfiles ya son oficiales y tienen número de hermano asignado.' };
+  }
+
+  /**
+   * Aprueba la solicitud de una familia: lo pendiente de la cuenta que la
+   * mandó y a cada adulto invitado que ya completó lo suyo. Con
+   * `soloListas: false` (lo normal), si alguno aún no ha completado no se
+   * aprueba nada y se dice quién falta; con `true`, se aprueba a los listos y
+   * los demás siguen esperando.
+   */
+  static async aprobarFamilia(userId: number, { soloListas = false }: { soloListas?: boolean } = {}, meta?: MetaDeAuditoria) {
+    const cuenta = await db.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true, active: true, altaFamiliarDeId: true, altaCompletadaEn: true,
+        hermanos: { where: FICHA_PENDIENTE, select: { id: true } },
+        altasFamiliares: {
+          where: { active: false, hermanos: { some: FICHA_PENDIENTE } },
+          orderBy: { id: 'asc' },
+          select: { id: true, nombre: true, altaCompletadaEn: true },
+        },
+      },
+    });
+    if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.USER_NOT_FOUND);
+    const faltan = cuenta.altasFamiliares.filter((f) => !f.altaCompletadaEn);
+    if (faltan.length > 0 && !soloListas) {
+      const quienes = faltan.map((f) => f.nombre).join(', ');
+      throw new HttpError(`Falta que complete sus datos: ${quienes}. Aprueba solo a los que están listos o espera.`, 409);
+    }
+    const listos = cuenta.altasFamiliares.filter((f) => f.altaCompletadaEn);
+    if (cuenta.hermanos.length === 0 && listos.length === 0) throw new HttpError(HERMANO_ERRORS.NOTHING_TO_APPROVE);
+
+    let aprobadas = 0;
+    if (cuenta.hermanos.length > 0) { await SolicitudesService.aprobarSolicitud(cuenta.id, meta); aprobadas += 1; }
+    for (const familiar of listos) { await SolicitudesService.aprobarSolicitud(familiar.id, meta); aprobadas += 1; }
+
+    return {
+      message: faltan.length > 0
+        ? `Aprobados los que estaban listos. Siguen esperando sus datos: ${faltan.map((f) => f.nombre).join(', ')}.`
+        : 'Solicitud aprobada. Los perfiles ya son oficiales y tienen número de hermano asignado.',
+      cuentas: aprobadas,
+    };
+  }
+
+  /**
+   * Rechaza a una persona de una solicitud, no a la familia entera.
+   *
+   * - Un adulto invitado: su cuenta nunca estuvo en el censo y se borra entera
+   *   (`rechazarSolicitud`, que le avisa).
+   * - La última ficha pendiente de una cuenta nunca aprobada: lo mismo.
+   * - Cualquier otra (un menor, o el titular de una cuenta que sigue para
+   *   gestionar a sus menores): solo esa ficha. Sin correo: Secretaría habla
+   *   con la familia.
+   */
+  static async rechazarPersona(hermanoId: number, meta?: MetaDeAuditoria) {
+    const ficha = await db.hermano.findFirst({
+      where: { id: hermanoId, ...FICHA_PENDIENTE },
+      select: {
+        id: true, foto: true, certificadoBautismo: true, userId: true,
+        user: { select: { id: true, active: true, role: true, altaFamiliarDeId: true, hermanos: { select: { id: true, activo: true, fechaBaja: true } } } },
+      },
+    });
+    if (!ficha || !ficha.user) throw new NotFoundError('Esa ficha ya no está pendiente: puede que otra persona la haya atendido.');
+    const cuenta = ficha.user;
+    const otras = cuenta.hermanos.filter((h) => h.id !== ficha.id);
+    const cuentaNuncaAprobada = !cuenta.active && !esCuentaStaff(cuenta.role) && cuenta.hermanos.every((h) => !h.activo && h.fechaBaja === null);
+    if (cuentaNuncaAprobada && (cuenta.altaFamiliarDeId !== null || otras.length === 0)) {
+      return SolicitudesService.rechazarSolicitud(cuenta.id, meta);
+    }
+
+    const { count } = await db.hermano.deleteMany({ where: { id: ficha.id, ...FICHA_PENDIENTE } });
+    if (count === 0) throw new NotFoundError('Esa ficha ya no está pendiente: puede que otra persona la haya atendido.');
+    await borrarDocumentosPrivados(documentosDe([ficha]));
+    // Solo ids: guardar el nombre desharía el borrado.
+    await AuditoriaService.log(ACCIONES_AUDITORIA.SOLICITUD_RECHAZAR_PERSONA, meta ?? {}, 'hermano', ficha.id, { cuenta: cuenta.id });
+    return { message: 'Rechazada y borrada. El resto de la solicitud sigue pendiente.' };
   }
 
   /**

@@ -177,6 +177,23 @@ model User {
   // no sirve, que también lo mueven un cambio de rol o un cierre de sesiones.
   contrasenaPuestaEn    DateTime?
 
+  // --- ALTA FAMILIAR ---
+  // El adulto que otro apuntó en su solicitud («Hazte hermano» o desde su
+  // cuenta) tiene cuenta propia, una por persona, pero Secretaría tiene que
+  // ver la familia junta: esta es la cuenta que mandó la solicitud. Se queda
+  // al aprobarla, como constancia de quién la trajo.
+  altaFamiliarDeId       Int?
+  altaFamiliarDe         User?             @relation("AltaFamiliar", fields: [altaFamiliarDeId], references: [id], onDelete: SetNull)
+  altasFamiliares        User[]            @relation("AltaFamiliar")
+  // Qué es para quien lo apuntó. Va en la cuenta y no en la ficha: el
+  // `parentesco` de la ficha es el de un menor respecto a la cuenta de la que
+  // cuelga, y la ficha del adulto es la titular de la suya.
+  altaFamiliarParentesco ParentescoAdulto?
+  // Cuándo puso él lo suyo (bautismo, foto, consentimiento y contraseña).
+  // Sin fecha, Solicitudes lo enseña «esperando sus datos» y no se aprueba:
+  // lo que es suyo no lo acepta quien lo apuntó.
+  altaCompletadaEn       DateTime?
+
   // --- JUNTA DE GOBIERNO ---
   esJuntaDeGobierno Boolean @default(false)
 
@@ -198,6 +215,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   @@index([primerAccesoPendiente])
+  @@index([altaFamiliarDeId])
 }
 
 // ---------------------------------------------------------
@@ -213,6 +231,17 @@ enum Parentesco {
   SOBRINO
   NIETO
   AHIJADO
+  OTRO
+}
+
+// Qué es un adulto apuntado en el alta para quien lo apunta. Neutros: el
+// frontend dice «esposa», «hija» o «madre» según el sexo que ponga él.
+enum ParentescoAdulto {
+  CONYUGE
+  PAREJA
+  HIJO
+  PADRE
+  HERMANO
   OTRO
 }
 
@@ -425,8 +454,8 @@ model Cita {
   papeleta  PapeletaSitio?
   solicitud Solicitud?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   /// Cuándo se le recordó la víspera. Vuelve a null si cambia de día.
   recordadaEl DateTime?
 
@@ -854,25 +883,25 @@ enum EstadoPrenda {
 // ---------------------------------------------------------
 
 model Noticia {
-  id        Int      @id @default(autoincrement())
-  slug      String   @unique
-  titulo    String
+  id              Int       @id @default(autoincrement())
+  slug            String    @unique
+  titulo          String
   /// Hasta 300 (24-11-2026): con 191, lo que el CMS dejaba escribir de más
   /// fallaba al guardar. El tope de verdad lo pone el esquema de la API.
-  extracto  String?  @db.VarChar(300)
-  contenido String   @db.Text
-  imagenUrl String?
+  extracto        String?   @db.VarChar(300)
+  contenido       String    @db.Text
+  imagenUrl       String?
   /// El punto de la foto que se queda a la vista al recortarla, de 0 a 100 en
   /// cada eje: la principal del archivo es muy apaisada y la miniatura,
   /// cuadrada. Sin él, el centro.
-  encuadreX Int?
-  encuadreY Int?
-  fecha     DateTime @default(now())
-  visible   Boolean  @default(true)
+  encuadreX       Int?
+  encuadreY       Int?
+  fecha           DateTime  @default(now())
+  visible         Boolean   @default(true)
   /// La destacada de la portada: encabeza la rejilla y las otras dos plazas
   /// siguen siendo las más recientes. Solo una a la vez (fijar una suelta la
   /// anterior) y solo si está publicada. El archivo no la mira: ahí manda la fecha.
-  fijada    Boolean  @default(false)
+  fijada          Boolean   @default(false)
   /// Su publicación en Instagram, si se mandó desde el CMS: el id que da
   /// Instagram, el enlace para verla allí y cuándo. Con ellos puestos, el CMS
   /// no la deja mandar otra vez sin preguntar.
@@ -899,8 +928,8 @@ model Noticia {
   xTexto          String?   @db.Text
   xHashtags       Json?
   xConImagen      Boolean   @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   // La web pública filtra por visible y ordena por fecha; el CMS ordena por
   // fecha sin filtrar. Mismo par de índices que Publicacion, que se consulta igual.
@@ -915,26 +944,26 @@ model Noticia {
 /// (en la primera línea en Instagram, delante de « | » en X), y así cambiarla
 /// aquí la cambia en los dos.
 model PlantillaNoticia {
-  id          Int      @id @default(autoincrement())
-  nombre      String   @unique @db.VarChar(60)
+  id           Int      @id @default(autoincrement())
+  nombre       String   @unique @db.VarChar(60)
   /// «📆 AGENDA»; vacía, el texto va sin ella.
-  etiqueta    String   @default("") @db.VarChar(60)
+  etiqueta     String   @default("") @db.VarChar(60)
   /// Para qué sirve, dicho en el desplegable.
-  uso         String   @default("") @db.VarChar(200)
-  orden       Int      @default(0)
+  uso          String   @default("") @db.VarChar(200)
+  orden        Int      @default(0)
   /// Las redes que se marcan al elegirla en la pestaña de la web.
-  igActiva    Boolean  @default(true)
-  xActiva     Boolean  @default(true)
-  webTitulo   String   @default("") @db.VarChar(191)
-  webExtracto String   @default("") @db.VarChar(300)
+  igActiva     Boolean  @default(true)
+  xActiva      Boolean  @default(true)
+  webTitulo    String   @default("") @db.VarChar(191)
+  webExtracto  String   @default("") @db.VarChar(300)
   /// HTML, saneado como el de la noticia.
-  webContenido String  @db.Text
-  igTexto     String   @db.Text
-  igHashtags  Json?
-  xTexto      String   @db.Text
-  xHashtags   Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  webContenido String   @db.Text
+  igTexto      String   @db.Text
+  igHashtags   Json?
+  xTexto       String   @db.Text
+  xHashtags    Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@index([orden])
 }
@@ -947,23 +976,23 @@ enum TipoPublicacion {
 }
 
 model Publicacion {
-  id          Int             @id @default(autoincrement())
-  titulo      String
-  descripcion String?         @db.Text
-  imagenUrl   String?
-  archivoUrl  String
-  fecha       DateTime        @default(now())
-  categoria   TipoPublicacion
-  visible     Boolean         @default(true)
+  id           Int             @id @default(autoincrement())
+  titulo       String
+  descripcion  String?         @db.Text
+  imagenUrl    String?
+  archivoUrl   String
+  fecha        DateTime        @default(now())
+  categoria    TipoPublicacion
+  visible      Boolean         @default(true)
   /// La destacada de la portada, igual que en Noticia: una sola, publicada, y
   /// ocupa el puesto grande del bloque de Publicaciones.
-  fijada      Boolean         @default(false)
+  fijada       Boolean         @default(false)
   /// Letra y velo de la cubierta según la foto, arriba y abajo
   /// (domain/tinta-de-portada.ts). Se calcula al guardar la portada; null sin
   /// foto o en las de antes, que la portada rellena al servirlas.
   tintaPortada Json?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
 
   @@index([categoria, fecha])
   @@index([visible, fecha])
@@ -1117,24 +1146,24 @@ model Configuracion {
 /// factor (utils/cifrado-totp.ts): un volcado de la base no da para publicar
 /// en nombre del Grupo.
 model CuentaInstagram {
-  id           Int       @id @default(1)
+  id             Int       @id @default(1)
   /// El id de la cuenta en Instagram, al que se mandan las publicaciones.
-  cuentaId     String    @db.VarChar(40)
+  cuentaId       String    @db.VarChar(40)
   /// El nombre de usuario, sin @, para que el CMS diga dónde se publica.
-  usuario      String    @db.VarChar(60)
+  usuario        String    @db.VarChar(60)
   /// `IG…` (inicio de sesión de Instagram) o `EA…` (usuario del sistema, por
   /// graph.facebook.com): instagram-api.ts elige la puerta por el prefijo.
-  token        String    @db.Text
+  token          String    @db.Text
   /// null: el token de usuario del sistema no caduca.
-  caducaEl     DateTime?
+  caducaEl       DateTime?
   /// La última vez que se renovó (o se conectó): Instagram no deja renovar
   /// un token con menos de 24 horas.
-  renovadoEl   DateTime
-  conectadoEl  DateTime  @default(now())
+  renovadoEl     DateTime
+  conectadoEl    DateTime  @default(now())
   /// El correo de quien la conectó desde el CMS.
-  conectadoPor String?   @db.VarChar(120)
+  conectadoPor   String?   @db.VarChar(120)
   /// Por qué falló la última renovación, para enseñarlo en el CMS; null si fue bien.
-  errorAlRenovar String? @db.VarChar(500)
+  errorAlRenovar String?   @db.VarChar(500)
 }
 
 /// La cuenta de X en la que el CMS publica las noticias, por la API de pago.
@@ -1207,16 +1236,16 @@ model AvisoPersonal {
 /// tramita, o la descarta. No se crea la cuenta porque el DNI es único en
 /// `User` y en `Hermano`. Ver `services/altas-retenidas.service.ts`.
 model AltaRetenida {
-  id        Int      @id @default(autoincrement())
-  creadaEl  DateTime @default(now())
+  id       Int      @id @default(autoincrement())
+  creadaEl DateTime @default(now())
   /// El formulario tal como llegó (RegisterDto sin la contraseña) y los
   /// documentos que se adjuntaron.
-  datos     Json
+  datos    Json
   /// La contraseña ya cifrada, para crear la cuenta al tramitarla.
-  password  String
+  password String
   /// Los choques al recibirla: [{ motivo, quien, dni, con }]. Al listarla y al
   /// tramitarla se vuelven a buscar: lo que hubiera entonces puede haber cambiado.
-  choques   Json
+  choques  Json
 
   @@index([creadaEl])
 }
@@ -1436,22 +1465,22 @@ model CorreoQueRebota {
 /// Un boletín o un aviso masivo por correo. El cuerpo, saneado como el resto
 /// del contenido del CMS; a quién va, por el segmento elegido.
 model Comunicado {
-  id          Int               @id @default(autoincrement())
-  tipo        TipoComunicado
-  asunto      String            @db.VarChar(150)
-  cuerpo      String            @db.LongText
+  id             Int               @id @default(autoincrement())
+  tipo           TipoComunicado
+  asunto         String            @db.VarChar(150)
+  cuerpo         String            @db.LongText
   /// Los filtros del segmento, tal como se eligieron (ver domain/comunicados.ts).
-  segmento    Json
-  estado      EstadoComunicado  @default(BORRADOR)
+  segmento       Json
+  estado         EstadoComunicado  @default(BORRADOR)
   /// Cuándo empieza a salir uno PROGRAMADO. A quién va se calcula entonces, no al programarlo.
   programadoPara DateTime?
-  enviadoEl   DateTime?
+  enviadoEl      DateTime?
   /// Quién lo escribió y quién lo mandó, copiados: sobreviven a las cuentas.
-  autorId     Int?
-  autorNombre String?
-  envios      ComunicadoEnvio[]
+  autorId        Int?
+  autorNombre    String?
+  envios         ComunicadoEnvio[]
   /// El cabildo del que es convocatoria, si lo es.
-  cabildos    Cabildo[]
+  cabildos       Cabildo[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
