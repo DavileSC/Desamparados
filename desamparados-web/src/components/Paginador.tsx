@@ -68,7 +68,7 @@ export default function Paginador({ meta, onPagina, onTamano, etiqueta }: Props)
   return (
     <Box sx={{ mt: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
       <Typography variant="body2" color="text.secondary">
-        {totalPages > 1 ? `Mostrando ${desde}-${hasta} de ${total}` : `${total} resultados`}
+        {totalPages > 1 ? `Mostrando ${desde}-${hasta} de ${total}` : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
       </Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', width: { xs: '100%', sm: 'auto' }, justifyContent: { xs: 'center', sm: 'flex-start' }, '& > .MuiFormControl-root': { flex: { xs: '1 1 100%', sm: 'none' } } }}>
         {/* Sin anchura mínima, la etiqueta flotante se recortaba a «Resul…» sobre un valor de dos cifras. */}

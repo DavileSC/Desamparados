@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
 import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
-import type { AltaRetenida, ConQuienChoca } from '../../../lib/api/hermanos'
+import type { AltaRetenida, ConQuienChoca, DnisCorregidos, QuienEnLaRetenida } from '../../../lib/api/hermanos'
 
 const dia = (iso: string) => new Date(iso).toLocaleDateString('es-ES')
 
@@ -16,7 +16,11 @@ function conQuien(con: ConQuienChoca) {
   return `ya está en el censo: ${quien}`
 }
 
-const clave = (quien: 'adulto' | number) => String(quien)
+const clave = (quien: QuienEnLaRetenida) => String(quien)
+
+/** La posición del familiar adulto (`familiar-2` → 2), o null si es otra persona. */
+const posicionDeFamiliar = (quien: QuienEnLaRetenida) =>
+  typeof quien === 'string' && quien.startsWith('familiar-') ? Number(quien.slice('familiar-'.length)) : null
 
 /**
  * Las altas por la web con un DNI que ya estaba registrado. A quien la mandó
@@ -31,7 +35,7 @@ export default function AltasRetenidas({
   retenidas: AltaRetenida[]
   /** Otra acción de la pantalla en marcha: mientras, ningún botón responde. */
   ocupado: boolean
-  onTramitar: (retenida: AltaRetenida, dnis: { adulto?: string; menores?: { indice: number; dni: string }[] }) => Promise<void>
+  onTramitar: (retenida: AltaRetenida, dnis: DnisCorregidos) => Promise<void>
   onDescartar: (retenida: AltaRetenida) => Promise<void>
 }) {
   // Los DNI corregidos de cada retenida, por persona.
@@ -53,16 +57,28 @@ export default function AltasRetenidas({
       </Typography>
       <Stack spacing={2}>
         {retenidas.map((retenida) => {
-          const choquesDe = (quien: 'adulto' | number) => retenida.choques.filter((c) => c.quien === quien)
+          const choquesDe = (quien: QuienEnLaRetenida) => retenida.choques.filter((c) => c.quien === quien)
           const suyos = corregidos[retenida.id] ?? {}
           const conChoque = retenida.personas.filter((p) => choquesDe(p.quien).length > 0)
           const completo = conChoque.every((p) => (suyos[clave(p.quien)] ?? '').trim().length > 0)
           const tramitar = () => {
             const adulto = suyos.adulto?.trim()
-            const menores = retenida.personas
-              .filter((p): p is typeof p & { quien: number } => typeof p.quien === 'number' && Boolean(suyos[clave(p.quien)]?.trim()))
-              .map((p) => ({ indice: p.quien, dni: suyos[clave(p.quien)].trim().toUpperCase() }))
-            void onTramitar(retenida, { ...(adulto ? { adulto: adulto.toUpperCase() } : {}), ...(menores.length ? { menores } : {}) })
+            const escritos = retenida.personas.filter((p) => Boolean(suyos[clave(p.quien)]?.trim()))
+            const bueno = (quien: QuienEnLaRetenida) => suyos[clave(quien)].trim().toUpperCase()
+            const menores = escritos
+              .filter((p): p is typeof p & { quien: number } => typeof p.quien === 'number')
+              .map((p) => ({ indice: p.quien, dni: bueno(p.quien) }))
+            // Los otros adultos de la familia van aparte: con ellos en `menores`
+            // (o sin mandarlos) la API buscaba el DNI viejo y no la tramitaba.
+            const familiares = escritos.flatMap((p) => {
+              const indice = posicionDeFamiliar(p.quien)
+              return indice === null ? [] : [{ indice, dni: bueno(p.quien) }]
+            })
+            void onTramitar(retenida, {
+              ...(adulto ? { adulto: adulto.toUpperCase() } : {}),
+              ...(menores.length ? { menores } : {}),
+              ...(familiares.length ? { familiares } : {}),
+            })
           }
           return (
             <Paper key={retenida.id} variant="outlined" sx={{ p: 2.5, borderColor: 'warning.main' }}>

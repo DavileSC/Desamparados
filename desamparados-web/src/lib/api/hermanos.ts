@@ -154,8 +154,18 @@ export type ConQuienChoca =
  * Un alta por la web con un DNI ya registrado. A quien la mandó se le
  * respondió como a cualquier alta; aquí espera a que Secretaría compruebe
  * quién es y la tramite con el DNI bueno o la descarte. `quien` es «adulto»
- * (quien rellenó el formulario) o la posición del menor.
+ * (quien rellenó el formulario), la posición del menor o `familiar-<posición>`
+ * para otro adulto de la familia.
  */
+export type QuienEnLaRetenida = 'adulto' | number | `familiar-${number}`
+
+/** Los DNI buenos de una retenida, por persona: lo que espera `tramitar`. */
+export interface DnisCorregidos {
+  adulto?: string
+  menores?: { indice: number; dni: string }[]
+  familiares?: { indice: number; dni: string }[]
+}
+
 export interface AltaRetenida {
   id: number
   creadaEl: string
@@ -163,12 +173,12 @@ export interface AltaRetenida {
   apellidos: string
   email: string
   telefono: string
-  personas: { quien: 'adulto' | number; nombre: string; apellidos: string; dni: string | null; fechaNacimiento: string | null; seHaceHermano: boolean }[]
-  choques: { quien: 'adulto' | number; motivo: 'dni_de_cuenta' | 'dni_en_el_censo' | 'dni_de_menor_en_el_censo'; dni: string; con: ConQuienChoca }[]
+  personas: { quien: QuienEnLaRetenida; nombre: string; apellidos: string; dni: string | null; fechaNacimiento: string | null; seHaceHermano: boolean }[]
+  choques: { quien: QuienEnLaRetenida; motivo: 'dni_de_cuenta' | 'dni_en_el_censo' | 'dni_de_menor_en_el_censo' | 'dni_de_adulto_de_la_familia'; dni: string; con: ConQuienChoca }[]
 }
 
 /** Tramitar una retenida con los DNI corregidos: pasa a ser una solicitud normal. */
-export function tramitarRetenida(id: number, dnis: { adulto?: string; menores?: { indice: number; dni: string }[] }) {
+export function tramitarRetenida(id: number, dnis: DnisCorregidos) {
   return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/retenidas/${id}/tramitar`, { method: 'POST', json: dnis })
 }
 

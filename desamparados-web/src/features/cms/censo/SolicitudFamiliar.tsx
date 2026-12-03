@@ -29,6 +29,16 @@ const ESTADO: Record<EstadoDelInvitado, string> = {
   'sin-enviar': 'Correo sin enviar',
 }
 
+/**
+ * El correo con un corte posible tras la arroba: en la columna estrecha se
+ * partía a mitad del dominio («ejemplo.invali / d»).
+ */
+function correoPartible(email: string) {
+  const arroba = email.indexOf('@')
+  if (arroba < 0) return email
+  return <>{email.slice(0, arroba + 1)}<wbr />{email.slice(arroba + 1)}</>
+}
+
 /** Las personas de una familia, en el orden en que Secretaría las revisa: titular, menores, adultos. */
 function personasDe(solicitud: PendingRequest): PersonaDeSolicitud[] {
   const deLaCuenta = [...solicitud.hermanos]
@@ -69,10 +79,12 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
   const faltan = personas.filter((p) => p.invitado && p.invitado.estado !== 'lista')
   const listos = personas.length - faltan.length
   const cargo = solicitud.role && solicitud.role !== 'USER' ? NOMBRE_CARGO[solicitud.role] ?? solicitud.role : null
-  // Desde una cuenta ya aprobada (o con cargo) solo hay personas nuevas; si no, es una cuenta que nace con la solicitud.
+  // Con la cuenta ya activa (o con cargo) solo hay personas nuevas; si no, es una cuenta que nace con la solicitud.
+  // No dice «desde su cuenta»: una familia que llegó por la web y de la que ya
+  // se aprobó al titular también tiene la cuenta activa, y no se sabe por dónde vino.
   const origen = cargo
-    ? `Desde su cuenta (tiene cargo: ${cargo})`
-    : solicitud.active ? 'Desde su cuenta' : 'Nueva cuenta'
+    ? `Cuenta ya activa (tiene cargo: ${cargo})`
+    : solicitud.active ? 'Cuenta ya activa' : 'Nueva cuenta'
   const nuevas = solicitud.active || cargo ? `${personas.length} ${personas.length === 1 ? 'persona nueva' : 'personas nuevas'}` : `${personas.length} ${personas.length === 1 ? 'persona' : 'personas'}`
 
   return (
@@ -119,7 +131,7 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
                 <TableRow key={ficha.id}>
                   <TableCell>
                     {ficha.nombre} {ficha.apellidos}
-                    {invitado && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{invitado.email}</Typography>}
+                    {invitado && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{correoPartible(invitado.email)}</Typography>}
                   </TableCell>
                   <TableCell>{persona.es}</TableCell>
                   <TableCell>{ficha.dni ?? 'Sin DNI'}</TableCell>

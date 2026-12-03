@@ -104,7 +104,7 @@ export class EmailService {
     const enlace = urlDeLaWeb(`/completar-alta?token=${encodeURIComponent(token)}`);
     const { asunto, html, uso } = await PlantillasCorreoService.correo('alta_familiar_invitacion', {
       campos: { saludo: textoDeSaludo(nombre), nombre, quien: opciones.quien, plazo: plazo(opciones.horas) },
-      bloques: { enlace: boton('Completar mi alta', enlace) },
+      bloques: { enlace: boton('Completar mi alta', enlace, 'tu') },
     });
     return await enviarCorreo(emailDestino, asunto, html, { uso });
   }

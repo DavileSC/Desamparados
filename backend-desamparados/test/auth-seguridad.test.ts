@@ -726,6 +726,10 @@ test('registrarse con el DNI de una ficha que ya existe no crea nada', async (t)
     assert.equal(await db.user.count({ where: { email: emailNuevo } }), 0, 'no debe quedar una cuenta a medias');
   } finally {
     await db.user.deleteMany({ where: { email: emailNuevo } });
+    // Queda retenida para Secretaría: sin esto se acumulaba una por pasada.
+    const retenidas = await db.altaRetenida.findMany({ select: { id: true, datos: true } });
+    const suya = retenidas.filter((r) => (r.datos as { usuario?: { email?: string } }).usuario?.email === emailNuevo);
+    await db.altaRetenida.deleteMany({ where: { id: { in: suya.map((r) => r.id) } } });
     await db.hermano.deleteMany({ where: { id: ficha.id } });
     await borrarUsuarioPrueba(antiguo.id);
   }

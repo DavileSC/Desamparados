@@ -39,6 +39,25 @@ describe('AltasRetenidas', () => {
     expect(onTramitar).toHaveBeenCalledWith(RETENIDA, { adulto: '87654321X' })
   })
 
+  it('el DNI corregido de otro adulto de la familia va en «familiares»', async () => {
+    // Se rompe si la corrección del familiar no se manda: la API volvía a
+    // encontrar el DNI viejo y respondía «Sigue registrado» (revisión del 03-12).
+    const onTramitar = vi.fn().mockResolvedValue(undefined)
+    const conFamiliar: AltaRetenida = {
+      ...RETENIDA,
+      personas: [
+        RETENIDA.personas[0],
+        { quien: 'familiar-0', nombre: 'Marta', apellidos: 'Ruiz Gil', dni: '11111111H', fechaNacimiento: '1985-05-05', seHaceHermano: true },
+      ],
+      choques: [{ quien: 'familiar-0', motivo: 'dni_de_adulto_de_la_familia', dni: '11111111H', con: { tipo: 'cuenta', nombre: 'Marta', apellidos: 'Gil' } }],
+    }
+    renderWithProviders(<AltasRetenidas retenidas={[conFamiliar]} ocupado={false} onTramitar={onTramitar} onDescartar={vi.fn()} />)
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'DNI correcto de Marta' }), '22222222j')
+    await userEvent.click(screen.getByRole('button', { name: 'Tramitar con el DNI corregido' }))
+    expect(onTramitar).toHaveBeenCalledWith(conFamiliar, { familiares: [{ indice: 0, dni: '22222222J' }] })
+  })
+
   it('descartar pide confirmación antes de borrar', async () => {
     const onDescartar = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(<AltasRetenidas retenidas={[RETENIDA]} ocupado={false} onTramitar={vi.fn()} onDescartar={onDescartar} />)

@@ -115,9 +115,11 @@ export const segunSexo = (sexo: Sexo, hombre: string, mujer: string) =>
 /**
  * Botón a prueba de Outlook (una celda con fondo, no un <a> con relleno), y
  * debajo la dirección en claro por si el botón no se pinta o el enlace no
- * se puede pulsar.
+ * se puede pulsar. Los correos van de usted; el que habla de tú (la
+ * invitación a completar el alta) pide `'tu'` para no cambiar de trato en el
+ * pie.
  */
-export function boton(texto: string, url: string): string {
+export function boton(texto: string, url: string, trato: 'usted' | 'tu' = 'usted'): string {
   const { negro, suave } = COLORES;
   return `
     <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin: 28px 0 10px 0;">
@@ -128,7 +130,7 @@ export function boton(texto: string, url: string): string {
       </tr>
     </table>
     <p data-alternativa style="margin: 0 0 24px 0; font-family: ${SANS}; font-size: 12px; line-height: 1.5; color: ${suave};">
-      Si el botón no funciona, copie esta dirección en el navegador:<br>
+      Si el botón no funciona, ${trato === 'tu' ? 'copia' : 'copie'} esta dirección en el navegador:<br>
       <a href="${url}" style="color: ${suave}; word-break: break-all;">${esc(url)}</a>
     </p>`;
 }

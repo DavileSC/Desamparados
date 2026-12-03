@@ -112,7 +112,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
           <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
             {previa.conCuenta > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.conCuenta, 'recibe', 'reciben')} su propia cuenta (tienen DNI y correo): se les invita desde la pestaña «Primer acceso».
+                {plural(previa.conCuenta, 'recibe', 'reciben')} su propia cuenta ({previa.conCuenta === 1 ? 'tiene' : 'tienen'} DNI y correo): {previa.conCuenta === 1 ? 'se le invita' : 'se les invita'} desde la pestaña «Primer acceso».
               </Typography>
             )}
             {previa.aCargo > 0 && (
@@ -122,7 +122,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
             )}
             {previa.importables - previa.conCuenta - previa.aCargo > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.importables - previa.conCuenta - previa.aCargo, 'queda', 'quedan')} sin cuenta: se les da con «Darle cuenta propia» desde su ficha cuando la pidan.
+                {plural(previa.importables - previa.conCuenta - previa.aCargo, 'queda', 'quedan')} sin cuenta: {previa.importables - previa.conCuenta - previa.aCargo === 1 ? 'se le da' : 'se les da'} con «Darle cuenta propia» desde su ficha cuando la {previa.importables - previa.conCuenta - previa.aCargo === 1 ? 'pida' : 'pidan'}.
               </Typography>
             )}
             {previa.sinNumero > 0 && (

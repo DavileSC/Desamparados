@@ -90,7 +90,8 @@ export default function DialogoEmancipar({ ficha, onCerrar, onHecho }: Props) {
           <Grid size={{ xs: 12, sm: 5 }}>
             <TextField
               fullWidth label="Su DNI/NIE" value={dni} onChange={(e) => setDni(e.target.value)}
-              helperText="Si ya lo tiene."
+              // La API lo exige si la ficha no lo trae: sin DNI no hay cuenta propia.
+              helperText={ficha?.dni ? 'El de su ficha.' : 'Hace falta para su cuenta propia.'}
               slotProps={{ htmlInput: { autoCapitalize: 'characters', spellCheck: false } }}
             />
           </Grid>

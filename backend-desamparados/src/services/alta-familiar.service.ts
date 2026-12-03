@@ -170,7 +170,7 @@ export class AltaFamiliarService {
     await borrarDocumentosPrivados(resultado.documentos);
     // Solo el id: guardar el nombre desharía el borrado.
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_INVITADA_RENUNCIAR, meta, 'user', resultado.id, {});
-    return { message: 'Hecho: tus datos se han borrado. El resto de la solicitud sigue adelante.' };
+    return { message: 'Tus datos se han borrado. El resto de la solicitud sigue adelante.' };
   }
 
   // --- Desde la cuenta de un hermano -----------------------------------------
@@ -276,7 +276,7 @@ export class AltaFamiliarService {
       despues: { menores: menores.length, adultos: creados.length },
     });
     return {
-      message: 'Solicitud enviada. La Secretaría la revisará y verás a tus familiares «En Secretaría» hasta que la apruebe.',
+      message: 'Solicitud enviada. La Secretaría la revisará y verás a tus familiares «Pendiente de Secretaría» hasta que la apruebe.',
       menores: menores.length,
       adultos: creados.length,
     };

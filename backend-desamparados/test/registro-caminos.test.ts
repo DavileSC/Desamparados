@@ -85,6 +85,11 @@ describe('el alta contra la base de datos', () => {
       const usuarios = await db.user.findMany({ where: { email: { in: correos } }, select: { id: true } });
       await db.hermano.deleteMany({ where: { userId: { in: usuarios.map((u) => u.id) } } });
       await db.user.deleteMany({ where: { id: { in: usuarios.map((u) => u.id) } } });
+      // El alta con un DNI ocupado no crea cuenta: queda retenida, y sin esto
+      // se acumulaba una en Solicitudes por cada pasada de la suite.
+      const retenidas = await db.altaRetenida.findMany({ select: { id: true, datos: true } });
+      const suyas = retenidas.filter((r) => correos.includes((r.datos as { usuario?: { email?: string } }).usuario?.email ?? ''));
+      await db.altaRetenida.deleteMany({ where: { id: { in: suyas.map((r) => r.id) } } });
     }
     await db.$disconnect();
   });

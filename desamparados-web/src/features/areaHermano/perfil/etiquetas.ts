@@ -16,7 +16,11 @@ export const ESTADO_CIVIL: Record<EstadoCivil, string> = {
 
 /** Las que tienen sentido para los recibos de un hermano: la tarjeta es de ventanilla. */
 export const FORMAS_DE_PAGO: FormaDePago[] = ['DOMICILIACION', 'TRANSFERENCIA', 'BIZUM', 'EFECTIVO']
-export const FORMA_DE_PAGO: Record<FormaDePago, string> = METODO_PAGO
+/**
+ * Cómo prefiere pagar la cuota. El efectivo se dice «En Secretaría», como en
+ * el alta: es dónde se paga, no con qué. En un recibo ya cobrado sí es «Efectivo».
+ */
+export const FORMA_DE_PAGO: Record<FormaDePago, string> = { ...METODO_PAGO, EFECTIVO: 'En Secretaría' }
 
 /** Quién es el titular de la cuenta, visto desde la ficha. */
 export const TITULARIDAD_CUENTA: Record<TitularidadCuenta, string> = {

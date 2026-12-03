@@ -423,7 +423,7 @@ export class CensoService {
     }
 
     return cuentaBloqueada
-      ? { message: `${hermano.nombre} ${hermano.apellidos} dado de baja. Se ha bloqueado el acceso a la App porque no le quedan perfiles activos.` }
+      ? { message: `${hermano.nombre} ${hermano.apellidos} dado de baja. Se ha bloqueado su acceso al área de hermanos porque no le quedan fichas activas.` }
       : { message: `${hermano.nombre} ${hermano.apellidos} dado de baja. El usuario mantiene el acceso.` };
   }
 
