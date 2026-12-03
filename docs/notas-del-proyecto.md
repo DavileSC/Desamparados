@@ -1008,7 +1008,15 @@ Trampas:
 
 - **Sus documentos viven en storage/private sin ficha.** Por eso
   `documentosPrivadosReferenciados` suma los de `AltaRetenida`; sin eso, la
-  limpieza de huérfanos se los llevaría a las 24 horas.
+  limpieza de huérfanos se los llevaría a las 24 horas. Desde el 03-12-2026
+  cada familiar trae los suyos (`datos.documentos.menores[i]`,
+  `.adultos[i]`): leerlos siempre con `documentosDelAlta`, que los junta
+  todos, al borrar, al caducar y al contar los que están en uso.
+- **Las contraseñas de los adultos que pusieron su acceso no van en `datos`:**
+  se guardan cifradas en `passwordsAdultos`, por posición (null si no lo
+  puso), y al tramitar se pasan a `crearCuentaYFichas`.
+- **El número corregido se comprueba con el tipo de esa persona** (DNI, NIE o
+  pasaporte, `numeroCorregido`): el esquema de tramitar no sabe de quién es.
 - **Al tramitar no se escribe a nadie** (la confirmación ya salió) y al
   descartar tampoco: el correo del formulario puede ser de quien usó un DNI
   ajeno. Si hay que avisar, lo hace Secretaría en persona.
@@ -1106,7 +1114,7 @@ Trampas:
 ## 19. El alta familiar: un adulto apuntado por otro tiene su propia cuenta
 
 Desde el 02-12-2026, «Hazte hermano» (y el alta desde la cuenta, `POST
-/hermanos/mi-familia/alta`) admite otros adultos de la familia. Cada uno nace
+/hermanos/mi-familia/alta`, en multipart desde el 03-12) admite otros adultos de la familia. Cada uno nace
 con **su propia cuenta**, bloqueada, con `altaFamiliarDeId` apuntando a la de
 quien lo apuntó, y su ficha titular pendiente. Lo suyo (bautismo, foto,
 consentimiento y contraseña) lo pone él con su invitación (`/completar-alta`,
@@ -1132,3 +1140,24 @@ Trampas:
   de DNI al día.
 - **Solo adultos, no:** quien manda la solicitud se apunta o apunta a un
   menor; si no, su cuenta no gestionaría a nadie.
+- **Si el adulto está delante, pone su acceso en el formulario** (desde el
+  03-12-2026, `adultos[i].acceso`): su cuenta nace con `altaCompletadaEn` y
+  `contrasenaPuestaEn`, sin invitación, y le llega el aviso «Se ha creado tu
+  cuenta» (`alta_familiar_cuenta_creada`), por si no fue él. Entra, como
+  todos, cuando Secretaría aprueba. Sin `acceso`, la invitación de siempre
+  (`RegistroService.avisarAdultos` decide cuál).
+
+## 19 bis. Documento de identidad: DNI, NIE o pasaporte
+
+Desde el 03-12-2026 el número sigue en la columna `dni` de `User` y de
+`Hermano`, y el tipo va al lado en `tipoDocumento`
+(`domain/documento-identidad.ts`). Trampas:
+
+- **Validar siempre con su tipo:** los esquemas lo hacen en un `.pipe` con
+  `comprobarDocumento` / `documentoEn(...)`, envuelto en una flecha en cada
+  sitio (pasado tal cual, arktype pierde el tipo de salida). El pasaporte no
+  lleva letra de control ni se rellena con ceros.
+- **Sin tipo es DNI o NIE según la primera letra** (`tipoPorElNumero`), como
+  dejó la migración `tipo_documento_y_alta_rehecha` las filas de antes. Al
+  emancipar, en la mesa de procesión y en la ficha propia, el tipo viaja con
+  el número.

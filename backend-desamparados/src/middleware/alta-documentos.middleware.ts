@@ -7,13 +7,20 @@ import { fileTypeFromBuffer } from 'file-type';
 import { MAX_BYTES_IMAGEN, privateStorageDir } from './upload.middleware.js';
 import { conExtensionWebp, FOTO_SIN_SESION, FotoDemasiadoGrande, prepararFoto } from '../controllers/subida.controller.js';
 import { scanBufferClamav } from '../utils/clamd.js';
+import { MAXIMO_ADULTOS_POR_ALTA, MAXIMO_MENORES_POR_ALTA } from '../schemas/auth.schema.js';
+import type { DocumentosDelAltaDto } from '../dtos/auth.dto.js';
 
 /**
- * Los dos documentos que se adjuntan al alta: la foto y el certificado de
- * bautismo. Es la única subida de la API sin sesión, así que va aparte de la
- * del CMS y con sus propias reglas:
+ * Los documentos que se adjuntan al alta: la foto y el certificado de
+ * bautismo de cada persona. Es la única subida de la API sin sesión, así que
+ * va aparte de la del CMS y con sus propias reglas:
  *
- *  - Solo dos ficheros, cada uno con su campo y sus tipos. La foto, JPG o PNG;
+ *  - Dos ficheros por persona, cada uno con su campo y sus tipos. Los de
+ *    quien manda la solicitud van en `foto` y `certificadoBautismo`; los de
+ *    cada familiar, por su posición en la lista: `menores.0.foto`,
+ *    `adultos.1.certificadoBautismo`… Un campo de una posición que no está en
+ *    la solicitud se rechaza (y en las rutas de una sola persona, todos los
+ *    de familiares). La foto, JPG o PNG;
  *    el certificado, PDF o una foto (JPG o PNG), que es como se escanea o se
  *    fotografía. Nada de Word: un .doc puede llevar macros, y quien lo sube
  *    no tiene sesión.
@@ -50,10 +57,24 @@ const DOCUMENTOS = {
 } as const;
 
 type CampoDocumento = keyof typeof DOCUMENTOS;
-const CAMPOS = Object.keys(DOCUMENTOS) as CampoDocumento[];
+const TIPOS_DE_DOCUMENTO = Object.keys(DOCUMENTOS) as CampoDocumento[];
 
-/** Los nombres ya comprobados, para la ficha. */
-type DocumentosDelAlta = Partial<Record<CampoDocumento, string>>;
+/** Los campos que admite el alta: los de quien la manda y los de cada familiar por su posición. */
+const CAMPOS: string[] = [
+  ...TIPOS_DE_DOCUMENTO,
+  ...Array.from({ length: MAXIMO_MENORES_POR_ALTA }, (_, i) => TIPOS_DE_DOCUMENTO.map((t) => `menores.${i}.${t}`)).flat(),
+  ...Array.from({ length: MAXIMO_ADULTOS_POR_ALTA }, (_, i) => TIPOS_DE_DOCUMENTO.map((t) => `adultos.${i}.${t}`)).flat(),
+];
+
+/** De qué es un campo: su tipo (lo que dice qué se admite) y de quién es. */
+function leerCampo(campo: string): { tipo: CampoDocumento; lista?: 'menores' | 'adultos'; posicion?: number } | null {
+  if ((TIPOS_DE_DOCUMENTO as string[]).includes(campo)) return { tipo: campo as CampoDocumento };
+  const m = /^(menores|adultos)\.(\d+)\.(foto|certificadoBautismo)$/.exec(campo);
+  return m ? { lista: m[1] as 'menores' | 'adultos', posicion: Number(m[2]), tipo: m[3] as CampoDocumento } : null;
+}
+
+/** Los nombres ya comprobados, para las fichas. */
+type DocumentosDelAlta = DocumentosDelAltaDto;
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -65,7 +86,7 @@ declare global {
 }
 
 class DocumentoRechazado extends Error {
-  constructor(public campo: CampoDocumento, message: string, public status = 400) {
+  constructor(public campo: string, message: string, public status = 400) {
     super(message);
   }
 }
@@ -76,11 +97,12 @@ const subida = multer({
     filename: (_req, file, cb) => cb(null, `${crypto.randomBytes(16).toString('hex')}${path.extname(file.originalname).toLowerCase()}`),
   }),
   fileFilter: (_req, file, cb) => {
-    const reglas = DOCUMENTOS[file.fieldname as CampoDocumento];
-    if (!reglas) return cb(new DocumentoRechazado('foto', 'Solo se adjuntan la foto y el certificado de bautismo.'));
+    const campo = leerCampo(file.fieldname);
+    if (!campo) return cb(new DocumentoRechazado('foto', 'Solo se adjuntan la foto y el certificado de bautismo.'));
+    const reglas = DOCUMENTOS[campo.tipo];
     const ext = path.extname(file.originalname).toLowerCase();
     if (!Object.values(reglas.tipos).flat().includes(ext)) {
-      return cb(new DocumentoRechazado(file.fieldname as CampoDocumento, reglas.formato));
+      return cb(new DocumentoRechazado(file.fieldname, reglas.formato));
     }
     cb(null, true);
   },
@@ -114,9 +136,9 @@ export function recibirAlta(req: Request, res: Response, next: NextFunction) {
 
     if (error instanceof DocumentoRechazado) return rechazar(res, error.campo, error.message);
     if (error instanceof multer.MulterError) {
-      const campo = (CAMPOS as string[]).includes(error.field ?? '') ? error.field! : 'certificadoBautismo';
+      const campo = CAMPOS.includes(error.field ?? '') ? error.field! : 'certificadoBautismo';
       return error.code === 'LIMIT_FILE_SIZE'
-        ? rechazar(res, campo, DOCUMENTOS[campo as CampoDocumento].pesada, 413)
+        ? rechazar(res, campo, DOCUMENTOS[leerCampo(campo)!.tipo].pesada, 413)
         : rechazar(res, campo, 'No se han podido recibir los documentos. Vuelve a adjuntarlos.');
     }
     if (error) return next(error);
@@ -138,13 +160,20 @@ export function recibirAlta(req: Request, res: Response, next: NextFunction) {
  * se analiza nada de una solicitud que no iba a salir.
  */
 export async function comprobarDocumentosDelAlta(req: Request, res: Response, next: NextFunction) {
-  const recibidos = (req.files ?? {}) as Partial<Record<CampoDocumento, Express.Multer.File[]>>;
+  const recibidos = (req.files ?? {}) as Partial<Record<string, Express.Multer.File[]>>;
   const documentos: DocumentosDelAlta = {};
+  // Cuántos familiares trae la solicitud (ya validada): un documento de una
+  // posición que no existe no tendría ficha donde ir.
+  const cuantos = { menores: req.body?.menores?.length ?? 0, adultos: req.body?.adultos?.length ?? 0 };
   try {
     for (const campo of CAMPOS) {
       const fichero = recibidos[campo]?.[0];
       if (!fichero) continue;
-      const reglas = DOCUMENTOS[campo];
+      const { tipo: tipoDeCampo, lista, posicion } = leerCampo(campo)!;
+      if (lista && posicion! >= cuantos[lista]) {
+        throw new DocumentoRechazado(campo, 'Hay un documento de una persona que no está en la solicitud. Vuelve a adjuntarlo.');
+      }
+      const reglas = DOCUMENTOS[tipoDeCampo];
 
       const original = await fs.readFile(fichero.path);
       const tipo = await fileTypeFromBuffer(original);
@@ -175,7 +204,7 @@ export async function comprobarDocumentosDelAlta(req: Request, res: Response, ne
           if (error instanceof FotoDemasiadoGrande) {
             throw new DocumentoRechazado(campo, 'La foto es demasiado grande (tiene más de 40 megapíxeles). Hazle una captura o redúcela antes de adjuntarla.', 413);
           }
-          throw new DocumentoRechazado(campo, campo === 'foto' ? 'No se ha podido leer la foto. Comprueba que no está dañada.' : 'No se ha podido leer la foto del certificado. Comprueba que no está dañada.');
+          throw new DocumentoRechazado(campo, tipoDeCampo === 'foto' ? 'No se ha podido leer la foto. Comprueba que no está dañada.' : 'No se ha podido leer la foto del certificado. Comprueba que no está dañada.');
         }
         if (limpia.length > reglas.tope) throw new DocumentoRechazado(campo, reglas.pesada, 413);
         // Sale en WebP: se guarda con su extensión y el original se va.
@@ -186,7 +215,12 @@ export async function comprobarDocumentosDelAlta(req: Request, res: Response, ne
         fichero.path = rutaWebp;
         fichero.filename = enWebp;
       }
-      documentos[campo] = fichero.filename;
+      if (lista) {
+        const deLaLista = (documentos[lista] ??= {});
+        (deLaLista[posicion!] ??= {})[tipoDeCampo] = fichero.filename;
+      } else {
+        documentos[tipoDeCampo] = fichero.filename;
+      }
     }
   } catch (error) {
     if (error instanceof DocumentoRechazado) {

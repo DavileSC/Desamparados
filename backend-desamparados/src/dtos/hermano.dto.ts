@@ -1,3 +1,5 @@
+import type { TipoDocumento } from '../domain/documento-identidad';
+
 /**
  * La ficha propia de quien tiene cuenta sin ser hermano (la abrió para
  * gestionar a otros y luego se anima). El DNI es el de su cuenta.
@@ -8,11 +10,12 @@ export interface FichaPropiaDto {
   primerApellido?: string;
   segundoApellido?: string | null;
   fechaNacimiento: string;
+  tipoDocumento?: TipoDocumento;
   dni: string;
   telefono?: string;
   sexo: 'HOMBRE' | 'MUJER';
   estadoCivil: 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO';
-  fechaBautismo: string;
+  fechaBautismo?: string;
   lugarBautismo?: string;
   parroquiaBautismo?: string;
   aceptarPolitica: true;
@@ -29,6 +32,7 @@ export interface UpdateHermanoDto {
   primerApellido?: string;
   segundoApellido?: string | null;
   fechaNacimiento?: string;
+  tipoDocumento?: TipoDocumento;
   dni?: string;
   sexo?: 'HOMBRE' | 'MUJER' | null;
   estadoCivil?: 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO' | null;
@@ -82,5 +86,6 @@ export type MotivoBaja = 'VOLUNTARIA' | 'IMPAGO' | 'FALLECIMIENTO' | 'OTRO';
 export interface EmancipateHermanoDto {
   newEmail: string;
   newPassword: string;
-  newDni?: string; 
+  newDni?: string;
+  newTipoDocumento?: TipoDocumento;
 }

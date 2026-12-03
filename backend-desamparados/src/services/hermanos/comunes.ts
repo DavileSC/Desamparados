@@ -8,6 +8,7 @@
  * datos bancarios, cómo se reintenta una transacción que choca con otra, y la
  * emancipación, que hacen igual el tutor y Secretaría.
  */
+import { tipoPorElNumero, type TipoDocumento } from '../../domain/documento-identidad.js';
 import db from '../../config/db';
 import { Prisma, Role } from '@prisma/client';
 import { UpdateAdminHermanoDto } from '../../dtos/hermano.dto';
@@ -86,7 +87,7 @@ export const WHERE_SITUACION: Record<NonNullable<SearchHermanoQuery['estado']>, 
 // (domain/apellidos.ts). Los datos bancarios sí: el hermano cambia su cuenta él
 // mismo. El parentesco, solo en las fichas a cargo (lo mira updateProfileIfOwned).
 export const USER_EDITABLE_FIELDS = [
-  'nombre', 'primerApellido', 'segundoApellido', 'fechaNacimiento', 'dni',
+  'nombre', 'primerApellido', 'segundoApellido', 'fechaNacimiento', 'dni', 'tipoDocumento',
   'sexo', 'estadoCivil', 'profesion', 'lugarNacimiento',
   'telefono', 'telefonoFijo', 'email', 'email2',
   'direccion', 'poblacion', 'codigoPostal', 'provincia', 'comunidadAutonoma', 'pais', 'boletin', 'autorizaImagen',
@@ -124,7 +125,7 @@ type EditableField = typeof ADMIN_EDITABLE_FIELDS[number] | typeof USER_EDITABLE
 
 // Campos de la ficha que se pueden mostrar al staff sin exponer datos bancarios
 export const HERMANO_SAFE_SELECT = {
-  id: true, nombre: true, apellidos: true, dni: true, fechaNacimiento: true,
+  id: true, nombre: true, apellidos: true, dni: true, tipoDocumento: true, fechaNacimiento: true,
   telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true,
   fechaAlta: true, activo: true, numeroHermano: true, fechaBaja: true, motivoBaja: true, esTitular: true,
   // Quién es para el titular: «Mi familia» lo enseña, porque una ficha a cargo
@@ -213,6 +214,7 @@ export async function transaccionReintentable<T>(
 export type FichaEmancipable = {
   id: number; userId: number; nombre: string; apellidos: string | null; telefono: string | null;
   direccion: string | null; dni: string | null; email: string | null; activo: boolean;
+  tipoDocumento?: TipoDocumento | null;
   esTitular: boolean; fechaNacimiento: Date | null; user: { role: Role };
   sexo?: 'HOMBRE' | 'MUJER' | null;
 };
@@ -290,7 +292,9 @@ export async function emanciparFicha(
    * dice cuál de los dos es, ni siquiera que exista. Con dos 409 distintos,
    * emancipar una ficha a cargo servía para probar DNI y correos del censo.
    */
-  sinDelatar = false
+  sinDelatar = false,
+  /** El tipo de `newDni` (sin él, DNI o NIE según el número). */
+  newTipo?: TipoDocumento,
 ) {
   const hermanoId = hermano.id;
   const managerUserId = hermano.userId;
@@ -304,6 +308,7 @@ export async function emanciparFicha(
 
   const dniFinal = hermano.dni || newDni;
   if (!dniFinal) throw new HttpError(HERMANO_ERRORS.DNI_REQUIRED_EMANCIPATION);
+  const tipoFinal = hermano.dni ? hermano.tipoDocumento ?? tipoPorElNumero(hermano.dni) : newTipo ?? tipoPorElNumero(dniFinal);
 
   const emailExists = await db.user.findUnique({ where: { email: newEmail } });
   // El DNI también es único en User: si ya pertenece a otra cuenta (ej. el propio tutor),
@@ -325,6 +330,7 @@ export async function emanciparFicha(
         password: hashedPassword,
         role: Role.USER,
         dni: dniFinal,
+        tipoDocumento: tipoFinal,
         nombre: hermano.nombre,
         apellidos: hermano.apellidos || '',
         telefono: hermano.telefono || '',
@@ -337,7 +343,7 @@ export async function emanciparFicha(
       where: { id: hermanoId },
       // El parentesco era respecto a la cuenta del tutor: en la suya propia es
       // titular y no es «hijo» de nadie.
-      data: { userId: newUser.id, esTitular: true, parentesco: null, email: newEmail, dni: dniFinal }
+      data: { userId: newUser.id, esTitular: true, parentesco: null, email: newEmail, dni: dniFinal, tipoDocumento: tipoFinal }
     });
 
     // --- Control del Gestor Fantasma ---

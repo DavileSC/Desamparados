@@ -1,18 +1,18 @@
 import db from '../config/db';
 import { Prisma } from '@prisma/client';
-import crypto from 'crypto';
 import { encrypt } from '../utils/bcrypt.handle';
 import { HttpError, NotFoundError } from '../utils/error.handle';
 import { comprobarPagoDelAlta } from './pago-del-alta.js';
 import { hashDelTestigoDeRecuperacion } from './auth.service';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service';
-import { RegistroService } from './registro.service';
+import { comprobarBautismoDelAlta, RegistroService } from './registro.service';
+import { tipoPorElNumero } from '../domain/documento-identidad.js';
 import { contarIntentoDeDni, exigirDniLibreSinDelatar, MENSAJE_DNI_NO_GUARDADO } from './mis-fichas.service';
-import { ESPERANDO_SUS_DATOS, invitarAdulto, invitarAdultos } from './alta-familiar/invitacion.js';
-import { comprobarEsAdultoApuntado, diaDeHoy, instanteDeDia } from '../domain/fechas-hermano.js';
+import { ESPERANDO_SUS_DATOS, invitarAdulto } from './alta-familiar/invitacion.js';
+import { comprobarEsAdultoApuntado, instanteDeDia } from '../domain/fechas-hermano.js';
 import { apellidosTrasCambio, partirApellidos } from '../domain/apellidos.js';
 import { borrarDocumentosPrivados, documentosDe } from '../utils/documentos-privados.js';
-import type { AdultoAltaDto, MenorAltaDto, RegisterDto } from '../dtos/auth.dto';
+import type { AdultoAltaDto, DocumentosDelAltaDto, MenorAltaDto, RegisterDto } from '../dtos/auth.dto';
 
 const ENLACE_NO_VALIDO = 'El enlace no es válido o ha caducado. Pide a la Secretaría que te lo vuelva a enviar.';
 
@@ -25,7 +25,7 @@ export interface CompletarAltaDto {
   fechaNacimiento: string;
   sexo: 'HOMBRE' | 'MUJER';
   estadoCivil: 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO';
-  fechaBautismo: string;
+  fechaBautismo?: string;
   lugarBautismo?: string;
   parroquiaBautismo?: string;
   password: string;
@@ -98,9 +98,7 @@ export class AltaFamiliarService {
   static async completar(datos: CompletarAltaDto, documentos: { foto?: string; certificadoBautismo?: string }, meta: MetaDeAuditoria = {}) {
     const nacimiento = new Date(datos.fechaNacimiento);
     comprobarEsAdultoApuntado(nacimiento, datos.nombre);
-    if (datos.fechaBautismo < datos.fechaNacimiento || datos.fechaBautismo > diaDeHoy()) {
-      throw new HttpError('Revisa la fecha de bautismo: no puede ser anterior al nacimiento ni posterior a hoy.');
-    }
+    comprobarBautismoDelAlta(null, datos.fechaNacimiento, datos.fechaBautismo);
     // El bcrypt antes de la transacción: es lo lento.
     const password = await encrypt(datos.password);
     const apellidos = apellidosTrasCambio(datos)!;
@@ -132,7 +130,7 @@ export class AltaFamiliarService {
           fechaNacimiento: nacimiento,
           sexo: datos.sexo,
           estadoCivil: datos.estadoCivil,
-          fechaBautismo: instanteDeDia(datos.fechaBautismo, 'fechaBautismo'),
+          fechaBautismo: datos.fechaBautismo ? instanteDeDia(datos.fechaBautismo, 'fechaBautismo') : null,
           lugarBautismo: datos.lugarBautismo?.trim() || null,
           parroquiaBautismo: datos.parroquiaBautismo?.trim() || null,
           autorizaImagen: datos.autorizaImagen ?? false,
@@ -186,7 +184,10 @@ export class AltaFamiliarService {
    * resto del área de hermanos: con un mensaje que no dice con quién choca, el
    * choque en la auditoría y un tope de DNI al día.
    */
-  static async altaDesdeLaCuenta(userId: number, { menores = [], adultos = [], pago }: AltaDesdeLaCuentaDto, meta: MetaDeAuditoria = {}) {
+  static async altaDesdeLaCuenta(
+    userId: number, { menores = [], adultos = [], pago }: AltaDesdeLaCuentaDto,
+    documentos: Pick<DocumentosDelAltaDto, 'menores' | 'adultos'> = {}, meta: MetaDeAuditoria = {},
+  ) {
     if (menores.length === 0 && adultos.length === 0) {
       throw new HttpError('Añade al menos a un familiar.');
     }
@@ -212,7 +213,8 @@ export class AltaFamiliarService {
         throw new HttpError(MENSAJE_DNI_NO_GUARDADO);
       }
     }
-    const conCorreoLibre = await RegistroService.sinCorreosDeCuenta(adultos, meta);
+    const libres = await RegistroService.sinCorreosDeCuenta(adultos, documentos.adultos, meta);
+    const conCorreoLibre = libres.adultos;
 
     const nombreDeQuienApunta = `${cuenta.nombre} ${cuenta.apellidos}`.trim();
     const esHermano = Boolean(cuenta.hermanos[0]?.activo);
@@ -235,12 +237,12 @@ export class AltaFamiliarService {
       comunidadAutonoma: cuenta.hermanos[0]?.comunidadAutonoma ?? null,
       pais: cuenta.hermanos[0]?.pais ?? null,
     };
-    const sinContrasena = await Promise.all(conCorreoLibre.map(() => encrypt(crypto.randomBytes(32).toString('hex'))));
+    const contrasenas = await RegistroService.contrasenasDeAdultos(conCorreoLibre);
 
     let creados;
     try {
       creados = await db.$transaction(async (tx) => {
-        for (const menor of menores) {
+        for (const [i, menor] of menores.entries()) {
           await tx.hermano.create({
             data: {
               ...contacto,
@@ -251,14 +253,20 @@ export class AltaFamiliarService {
               // De un hijo se heredan si no vienen; de un sobrino o un ahijado, el formulario los pide.
               ...(apellidosTrasCambio(menor) ?? partirApellidos(cuenta.apellidos)),
               dni: menor.dni || null,
+              tipoDocumento: menor.dni ? menor.tipoDocumento ?? tipoPorElNumero(menor.dni) : null,
               email: menor.email || cuenta.email,
               parentesco: menor.parentesco ?? null,
               fechaNacimiento: new Date(menor.fechaNacimiento),
+              fechaBautismo: menor.fechaBautismo ? instanteDeDia(menor.fechaBautismo, 'fechaBautismo') : null,
+              lugarBautismo: menor.lugarBautismo?.trim() || null,
+              parroquiaBautismo: menor.parroquiaBautismo?.trim() || null,
+              foto: documentos.menores?.[i]?.foto ?? null,
+              certificadoBautismo: documentos.menores?.[i]?.certificadoBautismo ?? null,
               activo: false,
             },
           });
         }
-        return RegistroService.crearAdultos(tx, userId, conCorreoLibre, sinContrasena, contacto, cuota);
+        return RegistroService.crearAdultos(tx, userId, conCorreoLibre, contrasenas, contacto, cuota, libres.documentos);
       });
     } catch (error) {
       // Otra alta con el mismo DNI o correo que entró a la vez: el índice único la para.
@@ -266,7 +274,7 @@ export class AltaFamiliarService {
       throw error;
     }
 
-    invitarAdultos(creados.map((a) => a.id));
+    RegistroService.avisarAdultos(creados);
     RegistroService.avisarASecretaria(cuenta.nombre, cuenta.apellidos, cuenta.email, menores.length + creados.length, true);
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_FAMILIAR_DESDE_CUENTA, meta, 'user', userId, {
       despues: { menores: menores.length, adultos: creados.length },

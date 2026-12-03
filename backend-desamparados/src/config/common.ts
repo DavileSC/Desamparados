@@ -1,4 +1,5 @@
-import { type } from 'arktype';
+import { type, type Traversal } from 'arktype';
+import { documentoValido, ESPERADO_POR_TIPO, normalizarDocumento, tipoPorElNumero, TIPOS_DOCUMENTO, type TipoDocumento } from '../domain/documento-identidad.js';
 import { motivoContrasenaDebil, palabrasPropias } from '../domain/password-debil.js';
 import { alCambiarLaMarca, identidad } from '../domain/datos-entidad.js';
 import { laCorporacion } from '../domain/articulos.js';
@@ -151,6 +152,38 @@ export const dni = type("string").pipe(
         return letra === LETRAS_DNI[numero % 23];
     }).describe("un DNI/NIE válido con letra correcta"),
 );
+
+// El documento de identidad, con su tipo (DNI, NIE o pasaporte). El número no
+// se puede comprobar solo: «AB1234567» vale como pasaporte y no como DNI. Por
+// eso el campo `dni` es un texto cualquiera y la comprobación va en el objeto
+// que lleva los dos, con `.pipe(comprobarDocumento)`, que además lo deja
+// normalizado y con el tipo puesto. Sin tipo (las webs de antes, o un número
+// que se guardó cuando no había tipo) se toma por DNI o NIE, como siempre.
+export const tipoDocumento = type.enumerated(...TIPOS_DOCUMENTO);
+export const numeroDocumento = type("1 <= string <= 40").describe("el número del documento");
+
+/**
+ * La comprobación del documento en un objeto cuyos campos se llaman de otra
+ * manera (la emancipación manda `newDni`). Devuelve la función para `.pipe()`.
+ */
+export function documentoEn<N extends string, T extends string>(campoNumero: N, campoTipo: T) {
+    return <O extends Partial<Record<N, string | null>> & Partial<Record<T, TipoDocumento | null>>>(objeto: O, ctx: Traversal) => {
+        const escrito = objeto[campoNumero];
+        if (!escrito) {
+            // Un tipo sin número no dice nada: se quita para no guardarlo suelto.
+            const { [campoTipo]: _tipo, ...sinTipo } = objeto;
+            return sinTipo as O;
+        }
+        const tipo = (objeto[campoTipo] ?? tipoPorElNumero(escrito)) as TipoDocumento;
+        const numero = normalizarDocumento(escrito, tipo);
+        if (!documentoValido(tipo, numero)) {
+            return ctx.error({ path: [...ctx.path, campoNumero], expected: ESPERADO_POR_TIPO[tipo], actual: '' });
+        }
+        return { ...objeto, [campoNumero]: numero, [campoTipo]: tipo } as O & Record<N, string> & Record<T, TipoDocumento>;
+    };
+}
+
+export const comprobarDocumento = documentoEn('dni', 'tipoDocumento');
 
 // ID numérico (para params)
 export const idParam = type("string")

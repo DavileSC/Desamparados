@@ -75,7 +75,7 @@ export interface UsoDeCorreo extends Omit<UsoDelCatalogo, 'porDefecto'> {
 }
 
 export type ClaveDeUso =
-  | 'contrasena_recuperar' | 'contrasena_cuenta_nueva' | 'primer_acceso_invitacion' | 'alta_familiar_invitacion' | 'contrasena_cambiada' | 'doble_factor_bloqueado'
+  | 'contrasena_recuperar' | 'contrasena_cuenta_nueva' | 'primer_acceso_invitacion' | 'alta_familiar_invitacion' | 'alta_familiar_cuenta_creada' | 'contrasena_cambiada' | 'doble_factor_bloqueado'
   | 'cuenta_bancaria_cambiada'
   | 'solicitud_recibida' | 'solicitud_no_tramitada' | 'alta_aprobada' | 'solicitud_rechazada'
   | 'baja' | 'baja_impago' | 'reactivacion' | 'apertura'

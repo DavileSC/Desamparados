@@ -37,10 +37,10 @@ let server: Server;
 let baseUrl: string;
 let dbDisponible = false;
 const enviados: CorreoParaBuzon[] = [];
-const titular = { fechaNacimiento: '1986-11-03', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' };
+const titular = { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' };
 
 const usuario = (email: string, dni: string) => ({
-  email, dni, password: 'Trono-Alameda-84-Verde', nombre: 'Javier', apellidos: 'Ruiz Montes',
+  email, dni, password: 'Trono-Alameda-84-Verde', nombre: 'Javier', apellidos: 'Ruiz Montes', fechaNacimiento: '1986-11-03', aceptarPolitica: true,
   telefono: '661223344', direccion: 'Calle Alameda 84', poblacion: 'Málaga', codigoPostal: '29013',
 });
 
@@ -90,7 +90,7 @@ describe('un dato ya registrado no se delata', () => {
     const dniMenor = nuevoDni();
     const primero = nuevoCorreo('primero');
     enviados.length = 0;
-    const buena = await alta({ usuario: usuario(primero, dniAdulto), titular, menores: [{ nombre: 'Marta', dni: dniMenor, fechaNacimiento: '2012-05-01' }] });
+    const buena = await alta({ usuario: usuario(primero, dniAdulto), titular, menores: [{ parentesco: 'HIJO', nombre: 'Marta', dni: dniMenor, fechaNacimiento: '2012-05-01' }] });
     assert.equal(buena.status, 201);
     const cuerpoBueno = await buena.json() as Record<string, unknown>;
     assert.deepEqual(Object.keys(cuerpoBueno).sort(), ['fichas', 'message'], 'sin el id de la cuenta, que delataría la diferencia');
@@ -99,9 +99,9 @@ describe('un dato ya registrado no se delata', () => {
     assert.ok(confirmacion, 'el alta hecha escribe su confirmación');
 
     const intentos = {
-      'el DNI del adulto ya es de una cuenta y una ficha': { usuario: usuario(nuevoCorreo('otro-adulto'), dniAdulto), titular, menores: [{ nombre: 'Luis', fechaNacimiento: '2013-01-01' }] },
-      'el DNI de un menor ya tiene ficha': { usuario: usuario(nuevoCorreo('otro-menor'), nuevoDni()), titular, menores: [{ nombre: 'Otra', dni: dniMenor, fechaNacimiento: '2011-01-01' }] },
-      'el correo ya es de una cuenta': { usuario: usuario(primero, nuevoDni()), titular, menores: [{ nombre: 'Ana', fechaNacimiento: '2014-01-01' }] },
+      'el DNI del adulto ya es de una cuenta y una ficha': { usuario: usuario(nuevoCorreo('otro-adulto'), dniAdulto), titular, menores: [{ parentesco: 'HIJO', nombre: 'Luis', fechaNacimiento: '2013-01-01' }] },
+      'el DNI de un menor ya tiene ficha': { usuario: usuario(nuevoCorreo('otro-menor'), nuevoDni()), titular, menores: [{ parentesco: 'HIJO', nombre: 'Otra', dni: dniMenor, fechaNacimiento: '2011-01-01' }] },
+      'el correo ya es de una cuenta': { usuario: usuario(primero, nuevoDni()), titular, menores: [{ parentesco: 'HIJO', nombre: 'Ana', fechaNacimiento: '2014-01-01' }] },
     };
     for (const [caso, cuerpo] of Object.entries(intentos)) {
       enviados.length = 0;

@@ -34,12 +34,14 @@ const cuerpo = (extra: Record<string, unknown>) => ({
     password: PASSWORD,
     nombre: 'Robot',
     apellidos: 'De Prueba',
+    fechaNacimiento: '1990-05-14',
+    aceptarPolitica: true,
     telefono: '661223344',
     direccion: 'Calle Alameda 84',
     poblacion: 'Málaga',
     codigoPostal: '29013',
   },
-  titular: { fechaNacimiento: '1990-05-14', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1990-12-28' },
+  titular: { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1990-12-28' },
   ...extra,
 });
 

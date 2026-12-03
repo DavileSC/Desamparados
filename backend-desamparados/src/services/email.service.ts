@@ -110,6 +110,19 @@ export class EmailService {
   }
 
   /**
+   * A un adulto que otro apuntó en su solicitud y que puso él mismo su acceso
+   * en el mismo envío: su cuenta ya existe. No hay nada que completar, pero
+   * si no fue él quien rellenó sus datos, este correo es como se entera.
+   */
+  static async enviarCuentaCreadaEnElAltaFamiliar(emailDestino: string, nombre: string, opciones: { quien: string; sexo?: Sexo }) {
+    const { asunto, html, uso } = await PlantillasCorreoService.correo('alta_familiar_cuenta_creada', {
+      campos: { saludo: textoDeSaludo(nombre, opciones.sexo), nombre, quien: opciones.quien },
+      bloques: { secretaria: bloqueDeSecretaria('Atención en Secretaría') },
+    });
+    return await enviarCorreo(emailDestino, asunto, html, { uso });
+  }
+
+  /**
    * Aviso de que la contraseña se ha cambiado desde la propia cuenta. Si no
    * fue su dueño, es la única forma de que se entere a tiempo.
    */

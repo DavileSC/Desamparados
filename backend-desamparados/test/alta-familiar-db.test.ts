@@ -22,6 +22,8 @@ import { AuthService } from '../src/services/auth.service.js';
 import { esperarInvitaciones } from '../src/services/alta-familiar/invitacion.js';
 import type { AdultoAltaDto, RegisterDto } from '../src/dtos/auth.dto.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
+import type { CorreoParaBuzon } from '../src/utils/buzon-pruebas.js';
+import { verified as compare } from '../src/utils/bcrypt.handle.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { encenderModulos } from './fixtures/modulos.js';
 
@@ -43,7 +45,7 @@ const nuevoCorreo = (quien: string) => {
   return email;
 };
 
-const titular = { fechaNacimiento: '1979-07-05', sexo: 'HOMBRE', estadoCivil: 'CASADO', fechaBautismo: '1979-08-12' } as RegisterDto['titular'];
+const titular = { sexo: 'HOMBRE', estadoCivil: 'CASADO', fechaBautismo: '1979-08-12' } as RegisterDto['titular'];
 const adulto = (datos: Partial<AdultoAltaDto> = {}): AdultoAltaDto => ({
   nombre: 'María', primerApellido: 'Martín', segundoApellido: 'López', dni: nuevoDni(),
   email: nuevoCorreo('maria'), parentesco: 'CONYUGE', fechaNacimiento: '1982-03-14', ...datos,
@@ -51,6 +53,7 @@ const adulto = (datos: Partial<AdultoAltaDto> = {}): AdultoAltaDto => ({
 const alta = (extra: Partial<RegisterDto> = {}): RegisterDto => ({
   usuario: {
     email: nuevoCorreo('antonio'), dni: nuevoDni(), password: 'Trono-Alameda-84-Verde', nombre: 'Antonio', apellidos: 'Ruiz Gómez',
+    fechaNacimiento: '1979-07-05', aceptarPolitica: true,
     telefono: '661223344', direccion: 'Calle Alameda 84', poblacion: 'Málaga', codigoPostal: '29013',
   },
   titular,
@@ -62,6 +65,7 @@ const completo = (token: string, extra: Partial<CompletarAltaDto> = {}): Complet
   autorizaImagen: true, ...extra,
 });
 
+const enviados: CorreoParaBuzon[] = [];
 let dbDisponible = false;
 let server: Server;
 let baseUrl: string;
@@ -74,7 +78,7 @@ before(async () => {
   const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
   dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
   if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
-  ponerTransporte({ sendMail: async () => {} });
+  ponerTransporte({ sendMail: async (correo) => { enviados.push(correo); } });
 });
 
 after(async () => {
@@ -180,6 +184,66 @@ describe('el alta con adultos de la familia', () => {
     await AltasRetenidasService.tramitar(vista.id, { familiares: [{ indice: 0, dni: nuevoDni() }] });
     const cabeza = await db.user.findUniqueOrThrow({ where: { email: pedida.usuario.email }, select: { id: true } });
     assert.equal(await db.user.count({ where: { altaFamiliarDeId: cabeza.id, email: pedida.adultos![0].email } }), 1);
+  });
+
+  const ACCESO = { password: 'Cirio-Verde-Plaza-27', aceptarPolitica: true as const, boletin: true, autorizaImagen: true };
+
+  test('el adulto que pone su acceso en el formulario tiene la cuenta lista: sin invitación, con aviso', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    enviados.length = 0;
+    const pedida = alta({ adultos: [adulto({ sexo: 'MUJER', estadoCivil: 'CASADO', telefono: '622334455', acceso: ACCESO }), adulto()] });
+    await RegistroService.registerUser(pedida);
+    await esperarInvitaciones();
+
+    const [conAcceso, sinAcceso] = await Promise.all(pedida.adultos!.map((a) => db.user.findUniqueOrThrow({
+      where: { email: a.email },
+      select: { password: true, active: true, altaCompletadaEn: true, contrasenaPuestaEn: true, invitadoEn: true, telefono: true, hermanos: { select: { sexo: true, estadoCivil: true, boletin: true, autorizaImagen: true } } },
+    })));
+    assert.ok(conAcceso.altaCompletadaEn, 'ya ha completado: no hay nada que esperar de él');
+    assert.ok(conAcceso.contrasenaPuestaEn);
+    assert.equal(conAcceso.invitadoEn, null, 'ni invitación ni enlace');
+    assert.equal(conAcceso.active, false, 'pero no entra hasta que Secretaría apruebe');
+    assert.ok(await compare(ACCESO.password, conAcceso.password), 'con la contraseña que escribió');
+    assert.equal(conAcceso.telefono, '622334455', 'su teléfono, no el de casa');
+    assert.deepEqual(conAcceso.hermanos, [{ sexo: 'MUJER', estadoCivil: 'CASADO', boletin: true, autorizaImagen: true }]);
+
+    assert.equal(sinAcceso.altaCompletadaEn, null);
+    assert.ok(sinAcceso.invitadoEn, 'quien no estaba delante recibe su invitación');
+
+    const aEl = enviados.filter((c) => c.to === pedida.adultos![0].email);
+    assert.equal(aEl.length, 1, 'un solo correo: el aviso de que se ha creado su cuenta');
+    assert.match(aEl[0].subject, /Se ha creado tu cuenta/);
+  });
+
+  test('retenida con un adulto que puso su acceso: su contraseña no queda en claro y vale al tramitar', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const ocupado = alta();
+    await RegistroService.registerUser(ocupado);
+    const pedida = alta({ adultos: [adulto({ dni: ocupado.usuario.dni, sexo: 'MUJER', estadoCivil: 'CASADO', acceso: ACCESO })] });
+    assert.equal((await RegistroService.registerUser(pedida)).retenida, true);
+
+    const fila = (await db.altaRetenida.findMany()).find((r) => (r.datos as { usuario: { email: string } }).usuario.email === pedida.usuario.email)!;
+    assert.ok(!JSON.stringify(fila.datos).includes(ACCESO.password), 'ni rastro de la contraseña en los datos');
+    const cifradas = fila.passwordsAdultos as (string | null)[];
+    assert.equal(cifradas.length, 1);
+    assert.ok(await compare(ACCESO.password, cifradas[0]!));
+
+    await AltasRetenidasService.tramitar(fila.id, { familiares: [{ indice: 0, dni: nuevoDni() }] });
+    const cuenta = await db.user.findUniqueOrThrow({ where: { email: pedida.adultos![0].email }, select: { password: true, altaCompletadaEn: true } });
+    assert.ok(cuenta.altaCompletadaEn);
+    assert.ok(await compare(ACCESO.password, cuenta.password), 'entra con la que escribió, no con otra');
+  });
+
+  test('al tramitar, el número corregido se comprueba según el tipo de documento de esa persona', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const ocupado = alta();
+    await RegistroService.registerUser(ocupado);
+    const pedida = alta({ adultos: [adulto({ dni: ocupado.usuario.dni })] });
+    await RegistroService.registerUser(pedida);
+    const fila = (await db.altaRetenida.findMany()).find((r) => (r.datos as { usuario: { email: string } }).usuario.email === pedida.usuario.email)!;
+    await assert.rejects(AltasRetenidasService.tramitar(fila.id, { familiares: [{ indice: 0, dni: '12345678A' }] }), /no es un DNI/);
+    await assert.rejects(AltasRetenidasService.tramitar(fila.id, { familiares: [{ indice: 0, dni: 'PA1234567' }] }), /no es un DNI/, 'un pasaporte donde iba un DNI tampoco');
+    await AltasRetenidasService.descartar(fila.id);
   });
 });
 

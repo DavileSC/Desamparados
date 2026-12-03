@@ -1,33 +1,8 @@
 import { type } from 'arktype';
-import { email, password, dni, textoRequerido, textoOpcional, telefono, codigoPostal, iban } from '../config/common';
+import { email, password, textoRequerido, textoOpcional, telefono, codigoPostal, iban, tipoDocumento, numeroDocumento, comprobarDocumento } from '../config/common';
 
 // =================================================================
 //  1. ESQUEMAS BASE REUTILIZABLES
-// =================================================================
-
-// Datos del adulto responsable (el que se registra, sea tutor o no)
-const usuarioSchema = type({
-    email: email,
-    password: password,
-    dni: dni,
-    nombre: textoRequerido,
-    apellidos: textoRequerido,
-    // Por separado, si el formulario los manda así: mandan sobre `apellidos`.
-    "primerApellido?": textoRequerido,
-    "segundoApellido?": textoOpcional,
-    telefono: telefono,
-    direccion: textoRequerido,
-    poblacion: textoRequerido,
-    codigoPostal: codigoPostal,
-    "provincia?": textoOpcional,
-    "comunidadAutonoma?": textoOpcional,
-    "pais?": textoOpcional,
-    "boletin?": "boolean",
-    "autorizaImagen?": "boolean"
-});
-
-// =================================================================
-//  2. REGISTRO: UNA FORMA PARA LOS TRES CAMINOS
 // =================================================================
 
 const diaNacimiento = type("string")
@@ -39,17 +14,79 @@ const diaBautismo = type("string")
     .describe("una fecha de bautismo válida (YYYY-MM-DD)");
 
 /**
- * La ficha propia de quien se hace hermano. Sexo, estado civil y fecha de
- * bautismo son obligatorios en el alta; dónde y en qué parroquia, no. Que el
- * bautismo no sea anterior al nacimiento ni futuro lo mira el servicio.
+ * El bautismo de cualquiera que se apunta. Nada es obligatorio (03-12-2026):
+ * quien no tiene los datos a mano no se queda sin enviar, y Secretaría los
+ * pide al revisar. Que la fecha no sea anterior al nacimiento ni futura lo
+ * mira el servicio, que sabe qué día es hoy.
+ */
+const bautismo = {
+    "fechaBautismo?": diaBautismo,
+    "lugarBautismo?": textoOpcional,
+    "parroquiaBautismo?": textoOpcional,
+} as const;
+
+const sexo = type("'HOMBRE' | 'MUJER'");
+const estadoCivil = type("'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'");
+
+/** El domicilio de otro adulto que no vive con quien lo apunta. */
+const domicilioSchema = type({
+    direccion: textoRequerido,
+    poblacion: textoRequerido,
+    codigoPostal: codigoPostal,
+    "provincia?": textoOpcional,
+    "comunidadAutonoma?": textoOpcional,
+    "pais?": textoOpcional,
+});
+
+/**
+ * Quien manda la solicitud y abre la cuenta, se haga hermano o solo apunte a
+ * menores. `fechaNacimiento` va aquí y no en `titular` desde el 03-12-2026:
+ * también el tutor que no se hace hermano tiene que ser mayor de edad. (Las
+ * altas retenidas de antes la traen en `titular`; se leen sin pasar por aquí:
+ * ver `RegisterDto`.)
+ *
+ * Dos permisos de imagen: el suyo (`autorizaImagen`) y el que da como tutor
+ * por los menores que apunta (`autorizaImagenMenores`). Sin el segundo, el
+ * primero vale para los dos, como en las webs de antes.
+ */
+const usuarioSchema = type({
+    email: email,
+    password: password,
+    "tipoDocumento?": tipoDocumento,
+    dni: numeroDocumento,
+    nombre: textoRequerido,
+    apellidos: textoRequerido,
+    // Por separado, si el formulario los manda así: mandan sobre `apellidos`.
+    "primerApellido?": textoRequerido,
+    "segundoApellido?": textoOpcional,
+    fechaNacimiento: diaNacimiento,
+    telefono: telefono,
+    direccion: textoRequerido,
+    poblacion: textoRequerido,
+    codigoPostal: codigoPostal,
+    "provincia?": textoOpcional,
+    "comunidadAutonoma?": textoOpcional,
+    "pais?": textoOpcional,
+    "boletin?": "boolean",
+    "autorizaImagen?": "boolean",
+    "autorizaImagenMenores?": "boolean",
+    // La política se acepta en el formulario; la API lo exige también, que
+    // aceptarla es lo que permite tratar los datos.
+    aceptarPolitica: "true",
+}).pipe((o, ctx) => comprobarDocumento(o, ctx));
+
+// =================================================================
+//  2. REGISTRO: UNA FORMA PARA LOS TRES CAMINOS
+// =================================================================
+
+/**
+ * La ficha propia de quien se hace hermano. Sexo y estado civil son
+ * obligatorios; el bautismo no (ver `bautismo`). Su nacimiento, en `usuario`.
  */
 export const titularSchema = type({
-    fechaNacimiento: diaNacimiento,
-    sexo: "'HOMBRE' | 'MUJER'",
-    estadoCivil: "'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'",
-    fechaBautismo: diaBautismo,
-    "lugarBautismo?": textoOpcional,
-    "parroquiaBautismo?": textoOpcional
+    sexo: sexo,
+    estadoCivil: estadoCivil,
+    ...bautismo,
 });
 
 /**
@@ -66,42 +103,65 @@ export const pagoSchema = type({
 });
 
 /**
- * Un menor a cargo del adulto que se registra. El DNI y el correo son
+ * Un menor a cargo del adulto que se registra. El documento y el correo son
  * opcionales **a propósito**: un niño de siete años no tiene ninguno de los
  * dos, pero uno de quince ya suele tener ambos, y obligar a dejarlos en blanco
  * dejaría fuera a media adolescencia. La edad no se comprueba aquí sino en el
  * servicio (`comprobarEsMenor`), que es quien sabe qué día es hoy.
+ *
+ * El parentesco es obligatorio desde el 03-12-2026: un tío, un abuelo o un
+ * padrino pueden ser su tutor, y Secretaría pide con ello la autorización de
+ * los padres.
  */
 export const menorSchema = type({
     nombre: textoRequerido,
-    "apellidos?": textoOpcional,  // Sin ellos se heredan los del adulto: ver auth.service
+    "apellidos?": textoOpcional,  // Sin ellos se heredan los del adulto: ver registro.service
     "primerApellido?": textoRequerido,
     "segundoApellido?": textoOpcional,
-    "dni?": dni,             // Si viene, pasa por la validación de la letra
+    "tipoDocumento?": tipoDocumento,
+    "dni?": numeroDocumento,
     "email?": email,
-    // Qué es el menor para quien lo apunta. No siempre es su hijo: un tío, un abuelo
-    // o un padrino pueden ser su tutor, y Secretaría pide con ello la autorización de los padres.
-    "parentesco?": "'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'",
-    fechaNacimiento: diaNacimiento
+    parentesco: "'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'",
+    fechaNacimiento: diaNacimiento,
+    ...bautismo,
+}).pipe((o, ctx) => comprobarDocumento(o, ctx));
+
+/**
+ * Lo que solo puede poner el propio adulto: su contraseña y lo que acepta.
+ * Viene si estaba delante y rellenó su pantalla; si no («no está ahora»), le
+ * llega la invitación para hacerlo él.
+ */
+export const accesoAdultoSchema = type({
+    password: password,
+    aceptarPolitica: "true",
+    "boletin?": "boolean",
+    "autorizaImagen?": "boolean",
 });
 
 /**
  * Otro adulto de la familia apuntado en la misma solicitud. Tendrá su propia
  * cuenta (una por persona), así que trae su correo, que no puede ser el de
- * quien lo apunta, y su DNI, que el de un adulto no es opcional. El bautismo,
- * la foto, el consentimiento y la contraseña los pone él al abrir su
- * invitación: lo que es suyo no lo acepta otro. Que sea mayor de edad lo
- * comprueba el servicio.
+ * quien lo apunta, y su documento, que el de un adulto no es opcional. Que
+ * sea mayor de edad lo comprueba el servicio.
+ *
+ * Sin `telefono` ni `domicilio`, los de quien lo apunta (viven juntos).
  */
 export const adultoSchema = type({
     nombre: textoRequerido,
     primerApellido: textoRequerido,
     "segundoApellido?": textoOpcional,
-    dni: dni,
+    "tipoDocumento?": tipoDocumento,
+    dni: numeroDocumento,
     email: email,
     parentesco: "'CONYUGE' | 'PAREJA' | 'HIJO' | 'PADRE' | 'HERMANO' | 'OTRO'",
-    fechaNacimiento: diaNacimiento
-});
+    fechaNacimiento: diaNacimiento,
+    sexo: sexo,
+    estadoCivil: estadoCivil,
+    "telefono?": telefono,
+    "domicilio?": domicilioSchema,
+    ...bautismo,
+    "acceso?": accesoAdultoSchema,
+}).pipe((o, ctx) => comprobarDocumento(o, ctx));
 
 /** Los adultos que caben en un alta, además de quien la manda. */
 export const MAXIMO_ADULTOS_POR_ALTA = 6;
@@ -120,14 +180,16 @@ export const MAXIMO_MENORES_POR_ALTA = 8;
  *  - Solo `titular`             → un adulto que se hace hermano.
  *  - `titular` y `menores`      → y que además apunta a menores a su cargo.
  *  - Solo `menores`             → un adulto que NO se hace hermano y solo
- *                                 apunta a un menor: su cuenta es la de quien
- *                                 lo gestiona.
+ *                                 apunta a menores: su cuenta es la de quien
+ *                                 los gestiona.
  *
  * Y en cualquiera de ellos, `adultos`: otros adultos de la familia, cada uno
- * con su cuenta y su invitación para completar lo suyo.
+ * con su cuenta.
  *
  * Que venga al menos uno de los dos lo comprueba el servicio, junto al resto de
- * reglas que necesitan mirar la base de datos o el calendario.
+ * reglas que necesitan mirar la base de datos o el calendario. Las fotos y las
+ * partidas de bautismo de cada persona llegan como ficheros (ver
+ * `alta-documentos.middleware`), nunca en este cuerpo.
  */
 export const registerSchema = type({
     body: {
@@ -151,10 +213,11 @@ export const registerSchema = type({
  * probar DNI sueltos no tenga ningún premio (la respuesta es siempre la misma).
  */
 export const reactivacionSchema = type({
-    body: {
-        dni: dni,
+    body: type({
+        "tipoDocumento?": tipoDocumento,
+        dni: numeroDocumento,
         email: email
-    }
+    }).pipe((o, ctx) => comprobarDocumento(o, ctx))
 });
 
 // =================================================================

@@ -1,7 +1,8 @@
 // test/alta-completa.test.ts
 //
-// Lo que el alta pide desde que se completó el formulario: sexo, estado civil
-// y bautismo de quien se hace hermano; provincia, comunidad y país; la cuota
+// Lo que el alta pide desde que se completó el formulario: sexo y estado civil
+// de quien se hace hermano, y su bautismo si lo da (desde el 03-12-2026 no es
+// obligatorio); provincia, comunidad y país; la cuota
 // (domiciliada o en Secretaría) con quién es el titular de la cuenta; el
 // boletín; y la foto y el certificado de bautismo, que llegan en multipart.
 
@@ -19,6 +20,7 @@ import { registerSchema } from '../src/schemas/auth.schema.js';
 import { RegistroService } from '../src/services/registro.service.js';
 import { HttpError } from '../src/utils/error.handle.js';
 import { privateStorageDir } from '../src/middleware/upload.middleware.js';
+import { esperarInvitaciones } from '../src/services/alta-familiar/invitacion.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { encenderModulos } from './fixtures/modulos.js';
 
@@ -32,12 +34,12 @@ const dniValido = (n: number) => `${String(n).padStart(8, '0')}${LETRAS[n % 23]}
 const IBAN = 'ES9121000418450200051332';
 
 const adulto = (email: string, dni: string) => ({
-  email, dni, password: PASSWORD, nombre: 'Rocío', apellidos: 'Vega Luna',
-  telefono: '661223344', direccion: 'Calle Alameda 84', poblacion: 'Málaga', codigoPostal: '29013',
+  email, dni, password: PASSWORD, nombre: 'Rocío', apellidos: 'Vega Luna', fechaNacimiento: '1985-02-10',
+  aceptarPolitica: true as const, telefono: '661223344', direccion: 'Calle Alameda 84', poblacion: 'Málaga', codigoPostal: '29013',
   provincia: 'Málaga', comunidadAutonoma: 'Andalucía', pais: 'España',
 });
 const titular = {
-  fechaNacimiento: '1985-02-10', sexo: 'MUJER', estadoCivil: 'CASADO', fechaBautismo: '1985-05-19',
+  sexo: 'MUJER', estadoCivil: 'CASADO', fechaBautismo: '1985-05-19',
   lugarBautismo: 'Málaga', parroquiaBautismo: 'Santo Domingo',
 } as const;
 
@@ -47,12 +49,19 @@ const valida = (body: unknown) =>
 describe('lo que acepta el esquema del alta completa', () => {
   const usuario = adulto('quien@ejemplo.test', dniValido(12345678));
 
-  test('quien se hace hermano da sexo, estado civil y fecha de bautismo', () => {
+  test('quien se hace hermano da sexo y estado civil; el bautismo, si lo tiene a mano', () => {
     assert.ok(valida({ usuario, titular }));
     const { sexo: _s, ...sinSexo } = titular;
     assert.ok(!valida({ usuario, titular: sinSexo }));
-    const { fechaBautismo: _f, ...sinBautismo } = titular;
-    assert.ok(!valida({ usuario, titular: sinBautismo }));
+    const { fechaBautismo: _f, lugarBautismo: _l, parroquiaBautismo: _p, ...sinBautismo } = titular;
+    assert.ok(valida({ usuario, titular: sinBautismo }), 'sin bautismo también se envía: Secretaría lo pide al revisar');
+  });
+
+  test('sin aceptar la política o sin su fecha de nacimiento no se envía', () => {
+    const { aceptarPolitica: _a, ...sinPolitica } = usuario;
+    assert.ok(!valida({ usuario: sinPolitica, titular }));
+    const { fechaNacimiento: _n, ...sinNacimiento } = usuario;
+    assert.ok(!valida({ usuario: sinNacimiento, titular }));
   });
 
   test('el IBAN se comprueba y se guarda limpio', () => {
@@ -95,6 +104,9 @@ describe('el alta completa contra la base de datos', () => {
     await restaurarModulos?.();
     if (dbDisponible) {
       const usuarios = await db.user.findMany({ where: { email: { in: correos } }, select: { id: true } });
+      await esperarInvitaciones();
+      // Los familiares adultos cuelgan de quien los apuntó: suelta el enlace antes de borrar.
+      await db.user.updateMany({ where: { id: { in: usuarios.map((u) => u.id) } }, data: { altaFamiliarDeId: null } });
       const fichas = await db.hermano.findMany({ where: { userId: { in: usuarios.map((u) => u.id) } }, select: { foto: true, certificadoBautismo: true } });
       for (const nombre of fichas.flatMap((f) => [f.foto, f.certificadoBautismo])) {
         if (nombre) fs.rmSync(path.join(privateStorageDir, nombre), { force: true });
@@ -205,6 +217,48 @@ describe('el alta completa contra la base de datos', () => {
     assert.equal(datos.format, 'webp');
     assert.equal(datos.exif, undefined, 'sin EXIF');
     assert.ok(fs.existsSync(path.join(privateStorageDir, suya.certificadoBautismo!)));
+  });
+
+  test('cada familiar trae sus documentos en su campo, y van a su ficha', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const email = nuevoCorreo('familia-docs');
+    const emailDeElla = nuevoCorreo('familia-docs-ella');
+    const foto = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#1a181b' } }).jpeg().toBuffer();
+    const res = await multipart(
+      {
+        usuario: adulto(email, nuevoDni()), titular, comentarioAdicional: '',
+        menores: [
+          { nombre: 'Lola', parentesco: 'HIJO', fechaNacimiento: '2016-09-01' },
+          { nombre: 'Pablo', parentesco: 'HIJO', fechaNacimiento: '2018-02-11' },
+        ],
+        adultos: [{
+          nombre: 'Elena', primerApellido: 'Vega', segundoApellido: 'Luna', dni: nuevoDni(), email: emailDeElla,
+          parentesco: 'HERMANO', fechaNacimiento: '1988-04-02', sexo: 'MUJER', estadoCivil: 'SOLTERO',
+          acceso: { password: 'Cirio-Verde-Plaza-27', aceptarPolitica: true },
+        }],
+      },
+      { 'menores.1.certificadoBautismo': [PDF, 'partida-pablo.pdf'], 'adultos.0.foto': [foto, 'elena.jpg'] },
+    );
+    assert.equal(res.status, 201, await res.clone().text());
+
+    const [suya, lola, pablo] = await fichasDe(email);
+    assert.equal(suya.foto, null, 'a quien manda el alta no le toca ninguno');
+    assert.equal(lola.certificadoBautismo, null);
+    assert.match(pablo.certificadoBautismo ?? '', /^[a-f0-9]{32}\.pdf$/, 'la partida de Pablo, en la de Pablo');
+    const [deElla] = await fichasDe(emailDeElla);
+    assert.match(deElla.foto ?? '', /^[a-f0-9]{32}\.webp$/);
+  });
+
+  test('un documento de una persona que no está en la solicitud no se acepta', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const antes = ficherosPrivados();
+    const res = await multipart(
+      { usuario: adulto(nuevoCorreo('menor-fantasma'), nuevoDni()), titular, comentarioAdicional: '', menores: [{ nombre: 'Lola', parentesco: 'HIJO', fechaNacimiento: '2016-09-01' }] },
+      { 'menores.3.certificadoBautismo': [PDF, 'nadie.pdf'] },
+    );
+    assert.equal(res.status, 400);
+    assert.match((await res.json() as { message: string }).message, /no está en la solicitud/);
+    assert.deepEqual(ficherosPrivados(), antes, 'y no se queda en disco');
   });
 
   test('un documento que no es lo que dice se rechaza en su campo y no deja nada en disco', async (t) => {

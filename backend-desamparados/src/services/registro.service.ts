@@ -1,7 +1,9 @@
 import db from '../config/db';
 import { encrypt } from '../utils/bcrypt.handle';
 import { MotivoBaja, Prisma, Role } from '@prisma/client';
-import { RegisterDto, ReactivacionDto, type AdultoAltaDto, type MenorAltaDto } from '../dtos/auth.dto';
+import { RegisterDto, ReactivacionDto, type AdultoAltaDto, type MenorAltaDto, type DocumentosDelAltaDto, type DocumentosDePersona } from '../dtos/auth.dto';
+import { tipoPorElNumero } from '../domain/documento-identidad.js';
+import type { TipoDocumento } from '../domain/documento-identidad.js';
 import { comprobarEsAdulto, comprobarEsAdultoApuntado, comprobarEsMenor, diaDeHoy, instanteDeDia } from '../domain/fechas-hermano.js';
 import { EmailService } from './email.service';
 import { HttpError } from '../utils/error.handle';
@@ -9,7 +11,7 @@ import { comprobarPagoDelAlta } from './pago-del-alta.js';
 import { enmascararEmail } from '../utils/log-privacidad.js';
 import { apellidosTrasCambio } from '../domain/apellidos.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service.js';
-import { invitarAdultos } from './alta-familiar/invitacion.js';
+import { avisarCuentasCreadas, invitarAdultos } from './alta-familiar/invitacion.js';
 import crypto from 'crypto';
 
 /**
@@ -35,6 +37,53 @@ export type ChoqueDeDni =
   | { motivo: 'dni_de_menor_en_el_censo'; quien: number; dni: string; entidad: 'hermano'; id: number }
   // Otro adulto de la familia: `familiar-<posición>` en la lista de adultos.
   | { motivo: 'dni_de_adulto_de_la_familia'; quien: `familiar-${number}`; dni: string; entidad: 'user' | 'hermano'; id: number };
+
+/**
+ * La fecha de nacimiento de quien manda la solicitud: en `usuario` desde el
+ * 03-12-2026; en `titular`, en las altas retenidas de antes.
+ */
+export function nacimientoDeQuienManda({ usuario, titular }: Pick<RegisterDto, 'titular'> & { usuario: Pick<RegisterDto['usuario'], 'fechaNacimiento'> }) {
+  return usuario.fechaNacimiento ?? titular?.fechaNacimiento;
+}
+
+/**
+ * El bautismo de una persona del alta: si viene la fecha, ni anterior al
+ * nacimiento ni futura. `quien` es el nombre de un familiar (null, quien
+ * manda la solicitud), para que el mensaje diga de quién es la que falla.
+ */
+export function comprobarBautismoDelAlta(quien: string | null, nacimiento: string | undefined, bautismo: string | undefined) {
+  if (!bautismo) return;
+  if ((nacimiento && bautismo < nacimiento) || bautismo > diaDeHoy()) {
+    throw new HttpError(`Revisa la fecha de bautismo${quien ? ` de ${quien}` : ''}: no puede ser anterior al nacimiento ni posterior a hoy.`);
+  }
+}
+
+/** El tipo de documento que se guarda: el que vino, o el de antes de haber tipo. Null sin número. */
+const tipoDe = (p: { dni?: string | null; tipoDocumento?: TipoDocumento }) =>
+  (p.dni ? p.tipoDocumento ?? tipoPorElNumero(p.dni) : null);
+
+/** El bautismo para la ficha: lo que no vino, a null. */
+const bautismoDe = (p: { fechaBautismo?: string; lugarBautismo?: string; parroquiaBautismo?: string }) => ({
+  fechaBautismo: p.fechaBautismo ? instanteDeDia(p.fechaBautismo, 'fechaBautismo') : null,
+  lugarBautismo: p.lugarBautismo?.trim() || null,
+  parroquiaBautismo: p.parroquiaBautismo?.trim() || null,
+});
+
+/** La foto y la partida de una persona para su ficha (null si no las trajo). */
+const documentosDePersona = (d: DocumentosDePersona | undefined) => ({
+  foto: d?.foto ?? null,
+  certificadoBautismo: d?.certificadoBautismo ?? null,
+});
+
+/**
+ * Si cada persona que se apunta ha adjuntado su partida de bautismo: entonces
+ * el correo de confirmación no la pide para el día de Secretaría.
+ */
+function todosTraenPartida({ titular, menores = [], adultos = [], documentos = {} }: Pick<RegisterDto, 'titular' | 'menores' | 'adultos' | 'documentos'>) {
+  return (!titular || Boolean(documentos.certificadoBautismo))
+    && menores.every((_m, i) => Boolean(documentos.menores?.[i]?.certificadoBautismo))
+    && adultos.every((_a, i) => Boolean(documentos.adultos?.[i]?.certificadoBautismo));
+}
 
 /**
  * Darse de alta: el formulario de «Hazte hermano» y la petición de volver de
@@ -67,18 +116,17 @@ export class RegistroService {
         : 'No hay a quién dar de alta: marca si te apuntas tú, si apuntas a un menor, o las dos cosas.');
     }
 
-    // El bautismo, después del nacimiento y no en el futuro.
-    if (titular && (titular.fechaBautismo < titular.fechaNacimiento || titular.fechaBautismo > diaDeHoy())) {
-      throw new HttpError('Revisa la fecha de bautismo: no puede ser anterior al nacimiento ni posterior a hoy.');
-    }
-
     // La cuota (anual): sin forma de pago, como las webs de antes, en Secretaría.
     await comprobarPagoDelAlta(pago);
 
-    // Las edades, antes de tocar nada: quien va a tener ficha propia es mayor
-    // de edad, y a quien se apunta como menor se le comprueba que de verdad lo
-    // es (con 18 cumplidos el alta la hace él, con su DNI).
-    if (titular) comprobarEsAdulto(new Date(titular.fechaNacimiento));
+    // Las edades y los bautismos, antes de tocar nada. Quien manda la
+    // solicitud es mayor de edad aunque no se haga hermano: es el tutor de los
+    // menores que apunta. A quien se apunta como menor se le comprueba que de
+    // verdad lo es (con 18 cumplidos el alta la hace él, con su documento).
+    const nacimiento = nacimientoDeQuienManda({ usuario, titular });
+    if (!nacimiento) throw new HttpError('Falta tu fecha de nacimiento.');
+    comprobarEsAdulto(new Date(nacimiento));
+    if (titular) comprobarBautismoDelAlta(null, nacimiento, titular.fechaBautismo);
     RegistroService.comprobarFamilia({ dni: usuario.dni, email: usuario.email }, menores, adultos);
 
     const fichasPedidas = (titular ? 1 : 0) + menores.length + adultos.length;
@@ -92,7 +140,7 @@ export class RegistroService {
     // El correo de la confirmación es el mismo en todos los caminos.
     const confirmacion = {
       sexo: titular?.sexo,
-      certificadoAdjunto: !!documentos.certificadoBautismo && menores.length === 0,
+      certificadoAdjunto: todosTraenPartida({ titular, menores, adultos, documentos }),
     };
     // El correo primero: si es de una cuenta, el buzón es de su dueño y a él sí
     // se le puede contar que esa alta no sigue. Otra cuenta con ese correo no
@@ -106,14 +154,22 @@ export class RegistroService {
     // que ya estaba y no se acordaba, o un DNI ajeno).
     // Un adulto de la familia cuyo correo ya es de una cuenta no se apunta
     // (otra cuenta con ese correo no puede existir) y el resto sigue: a ese
-    // buzón le llega el aviso de «no tramitada», que solo lee su dueño.
-    adultos = await RegistroService.sinCorreosDeCuenta(adultos, meta);
+    // buzón le llega el aviso de «no tramitada», que solo lee su dueño. Sus
+    // documentos se quedan sin ficha y los borra el limpiador de huérfanos.
+    const libres = await RegistroService.sinCorreosDeCuenta(adultos, documentos.adultos, meta);
+    adultos = libres.adultos;
+    documentos = { ...documentos, adultos: libres.documentos };
     const choques = await this.buscarChoquesDeDni({ usuario, titular, menores, adultos });
     if (choques.length > 0) return this.retener({ usuario, titular, menores, adultos, pago, documentos }, choques, meta, confirmacion);
 
+    // Los bcrypt, fuera de la transacción: son lo lento.
+    const [contrasena, contrasenasAdultos] = await Promise.all([
+      encrypt(usuario.password),
+      RegistroService.contrasenasDeAdultos(adultos),
+    ]);
     let result;
     try {
-      result = await this.crearCuentaYFichas({ usuario, titular, menores, adultos, pago, documentos }, await encrypt(usuario.password));
+      result = await this.crearCuentaYFichas({ usuario, titular, menores, adultos, pago, documentos }, contrasena, new Date(), contrasenasAdultos);
     } catch (error) {
       // Otra alta con el mismo correo o DNI que entró entre la comprobación y
       // la transacción: el índice único la para, y se contesta igual que a
@@ -126,8 +182,6 @@ export class RegistroService {
 
     // 2. TAREAS ASÍNCRONAS (Envío de Email fuera de la transacción)
     // El "catch" asegura que si falla el email, no se rompa el registro de la API
-    // El certificado solo se da por entregado si es el único que hace falta:
-    // los menores traen el suyo en persona.
     EmailService.enviarConfirmacionRegistro(result.user.email, result.user.nombre, confirmacion)
       .catch(error => {
         console.error(`❌ [Error Email] Fallo al enviar el correo de confirmación a ${enmascararEmail(result.user.email)}:`, error);
@@ -136,12 +190,31 @@ export class RegistroService {
     // Aviso al buzón de Secretaría. Sin él, una solicitud solo se veía entrando
     // al CMS a mirar el contador de «Hermanos», y podía quedarse parada semanas.
     this.avisarASecretaria(result.user.nombre, result.user.apellidos, result.user.email, result.fichas.length + result.adultos.length);
-    // Cada adulto, su invitación para completar lo suyo.
-    invitarAdultos(result.adultos.map((a) => a.id));
+    RegistroService.avisarAdultos(result.adultos);
 
     // 3. LA RESPUESTA: sin el id de la cuenta, que el alta que choca no tiene
     // y que bastaría para distinguir las dos.
     return { fichas: result.fichas.length + result.adultos.length, message: MENSAJE_ALTA, creada: true, retenida: false };
+  }
+
+  /**
+   * Lo que les llega a los otros adultos de un alta recién creada: a quien
+   * puso su acceso, el aviso de que su cuenta existe; a quien no, la
+   * invitación para poner lo suyo.
+   */
+  static avisarAdultos(creados: { id: number; conAcceso: boolean }[]) {
+    invitarAdultos(creados.filter((a) => !a.conAcceso).map((a) => a.id));
+    avisarCuentasCreadas(creados.filter((a) => a.conAcceso).map((a) => a.id));
+  }
+
+  /**
+   * La contraseña de cada adulto, cifrada. La suya si puso su acceso (o la
+   * que se guardó cifrada en una retenida); si no, una que nadie conoce hasta
+   * que complete el alta con su invitación.
+   */
+  static contrasenasDeAdultos(adultos: AdultoAltaDto[], yaCifradas: (string | null)[] = []): Promise<string[]> {
+    return Promise.all(adultos.map((adulto, i) =>
+      yaCifradas[i] ?? encrypt(adulto.acceso ? adulto.acceso.password : crypto.randomBytes(32).toString('hex'))));
   }
 
   /**
@@ -151,15 +224,17 @@ export class RegistroService {
    *
    * `enviadaEl` es cuándo llegó el formulario: dar la cuenta en él es firmar el
    * mandato SEPA, y una retenida se tramita días después de enviarse.
+   * `contrasenasAdultos`, las de `contrasenasDeAdultos`, una por adulto.
    */
-  static async crearCuentaYFichas({ usuario, titular, menores = [], adultos = [], pago, documentos = {} }: Omit<RegisterDto, 'usuario'> & { usuario: Omit<RegisterDto['usuario'], 'password'> }, hashedPassword: string, enviadaEl: Date = new Date()) {
+  static async crearCuentaYFichas(
+    { usuario, titular, menores = [], adultos = [], pago, documentos = {} }: Omit<RegisterDto, 'usuario'> & { usuario: Omit<RegisterDto['usuario'], 'password'> },
+    hashedPassword: string, enviadaEl: Date = new Date(), contrasenasAdultos?: string[],
+  ) {
     const domiciliada = pago?.forma === 'DOMICILIACION';
-    // La contraseña de cada adulto la pone él al completar su alta: hasta
-    // entonces, una que nadie conoce. Fuera de la transacción, que el bcrypt
-    // es lento y la alargaría.
-    const sinContrasena = await Promise.all(adultos.map(() => encrypt(crypto.randomBytes(32).toString('hex'))));
+    const contrasenas = contrasenasAdultos ?? await RegistroService.contrasenasDeAdultos(adultos);
     // Los apellidos del adulto: por separado si vienen así, y si no, partidos.
     const apellidosDelAdulto = apellidosTrasCambio(usuario)!;
+    const nacimiento = nacimientoDeQuienManda({ usuario, titular });
 
     // La cuenta del IBAN, vista desde cada ficha. Quien rellena el alta dice si
     // es suya, de un familiar hermano o de otra persona; para la ficha de un
@@ -187,11 +262,13 @@ export class RegistroService {
         data: {
           email: usuario.email,
           dni: usuario.dni,
+          tipoDocumento: tipoDe(usuario)!,
           password: hashedPassword,
           role: Role.USER,
           active: false, // <--- Nace bloqueado, pendiente de pago/aprobación
           nombre: usuario.nombre,
           apellidos: apellidosDelAdulto.apellidos,
+          fechaNacimiento: nacimiento ? instanteDeDia(nacimiento, 'fechaNacimiento') : null,
           telefono: usuario.telefono,
           direccion: usuario.direccion,
           poblacion: usuario.poblacion,
@@ -222,19 +299,17 @@ export class RegistroService {
             nombre: usuario.nombre,
             ...apellidosDelAdulto,
             dni: usuario.dni,
-            fechaNacimiento: new Date(titular.fechaNacimiento),
+            tipoDocumento: tipoDe(usuario),
+            fechaNacimiento: new Date(nacimiento!),
             sexo: titular.sexo,
             estadoCivil: titular.estadoCivil,
-            fechaBautismo: instanteDeDia(titular.fechaBautismo, 'fechaBautismo'),
-            lugarBautismo: titular.lugarBautismo?.trim() || null,
-            parroquiaBautismo: titular.parroquiaBautismo?.trim() || null,
+            ...bautismoDe(titular),
             boletin: usuario.boletin ?? false,
             autorizaImagen: usuario.autorizaImagen ?? false,
             ...cuentaDe(true),
-            foto: documentos.foto ?? null,
-            certificadoBautismo: documentos.certificadoBautismo ?? null,
+            ...documentosDePersona(documentos),
           }] : []),
-          ...menores.map((menor) => ({
+          ...menores.map((menor, i) => ({
             ...contacto,
             esTitular: false,
             nombre: menor.nombre,
@@ -242,14 +317,18 @@ export class RegistroService {
             // los suyos, y el formulario los pide en blanco cuando no es un hijo.
             ...(apellidosTrasCambio(menor) ?? apellidosDelAdulto),
             dni: menor.dni || null,
+            tipoDocumento: tipoDe(menor),
             email: menor.email || usuario.email,
             parentesco: menor.parentesco ?? null,
             fechaNacimiento: new Date(menor.fechaNacimiento),
+            ...bautismoDe(menor),
             // El boletín va a la ficha del adulto; si no tiene, a las de ellos.
             boletin: !titular && (usuario.boletin ?? false),
-            // La foto, en cambio, es de cada uno: quien inscribe decide por los menores.
-            autorizaImagen: usuario.autorizaImagen ?? false,
+            // La foto la autoriza quien inscribe, como tutor; en las altas de
+            // antes una sola casilla valía para él y para los menores.
+            autorizaImagen: usuario.autorizaImagenMenores ?? usuario.autorizaImagen ?? false,
             ...cuentaDe(false),
+            ...documentosDePersona(documentos.menores?.[i]),
           })),
         ],
       });
@@ -258,9 +337,9 @@ export class RegistroService {
       const fichas = await tx.hermano.findMany({ where: { userId: newUser.id }, select: { id: true } });
 
       // Los otros adultos: cuenta propia, bloqueada y ligada a esta, con su
-      // ficha titular pendiente. Su domicilio y teléfono, los de quien los
-      // apunta (viven en la misma casa; cada uno los corrige en su perfil).
-      const creados = await RegistroService.crearAdultos(tx, newUser.id, adultos, sinContrasena, contacto, cuentaDe(false));
+      // ficha titular pendiente. Su domicilio y teléfono, los suyos si los
+      // dio y si no los de quien los apunta (viven en la misma casa).
+      const creados = await RegistroService.crearAdultos(tx, newUser.id, adultos, contrasenas, contacto, cuentaDe(false), documentos.adultos);
       return { user: newUser, fichas, adultos: creados };
     });
   }
@@ -268,31 +347,45 @@ export class RegistroService {
   /**
    * Las cuentas de los otros adultos de una solicitud, dentro de su
    * transacción. `contacto` y `cuota` son lo que heredan de quien los apunta;
-   * nacen sin contraseña conocida y sin completar, esperando su invitación.
+   * `contrasenas`, las de `contrasenasDeAdultos`. Quien trae su acceso nace
+   * completo (Solicitudes lo ve «listo»); quien no, esperando su invitación.
    */
   static async crearAdultos(
     tx: Prisma.TransactionClient, deId: number, adultos: AdultoAltaDto[], contrasenas: string[],
     contacto: { telefono: string; direccion?: string | null; poblacion?: string | null; codigoPostal?: string | null; provincia?: string | null; comunidadAutonoma?: string | null; pais?: string | null },
     cuota: Omit<Prisma.HermanoUncheckedCreateInput, 'userId' | 'nombre' | 'apellidos' | 'fechaNacimiento'>,
+    documentos: DocumentosDelAltaDto['adultos'] = {},
   ) {
-    const creados: { id: number; email: string; nombre: string }[] = [];
+    const creados: { id: number; email: string; nombre: string; conAcceso: boolean }[] = [];
+    const ahora = new Date();
     for (const [indice, adulto] of adultos.entries()) {
       const apellidos = apellidosTrasCambio(adulto)!;
+      const casa = adulto.domicilio ?? contacto;
+      const domicilio = {
+        direccion: casa.direccion ?? null,
+        poblacion: casa.poblacion ?? null,
+        codigoPostal: casa.codigoPostal ?? null,
+      };
+      const telefono = adulto.telefono ?? contacto.telefono;
+      const acceso = adulto.acceso;
       const cuenta = await tx.user.create({
         data: {
           email: adulto.email,
           dni: adulto.dni,
+          tipoDocumento: tipoDe(adulto)!,
           password: contrasenas[indice],
           role: Role.USER,
           active: false,
           nombre: adulto.nombre,
           apellidos: apellidos.apellidos,
-          telefono: contacto.telefono,
-          direccion: contacto.direccion ?? null,
-          poblacion: contacto.poblacion ?? null,
-          codigoPostal: contacto.codigoPostal ?? null,
+          fechaNacimiento: instanteDeDia(adulto.fechaNacimiento, 'fechaNacimiento'),
+          telefono,
+          ...domicilio,
           altaFamiliarDeId: deId,
           altaFamiliarParentesco: adulto.parentesco,
+          // Con su acceso puesto ya no espera nada suyo: lo que la invitación
+          // le habría pedido lo ha dado él en el mismo envío.
+          ...(acceso ? { altaCompletadaEn: ahora, contrasenaPuestaEn: ahora } : {}),
         },
         select: { id: true, email: true, nombre: true },
       });
@@ -304,19 +397,25 @@ export class RegistroService {
           nombre: adulto.nombre,
           ...apellidos,
           dni: adulto.dni,
+          tipoDocumento: tipoDe(adulto),
           email: adulto.email,
-          telefono: contacto.telefono,
-          direccion: contacto.direccion ?? null,
-          poblacion: contacto.poblacion ?? null,
-          codigoPostal: contacto.codigoPostal ?? null,
-          provincia: contacto.provincia ?? null,
-          comunidadAutonoma: contacto.comunidadAutonoma ?? null,
-          pais: contacto.pais ?? null,
+          telefono,
+          ...domicilio,
+          provincia: (adulto.domicilio ? adulto.domicilio.provincia?.trim() : contacto.provincia) || null,
+          comunidadAutonoma: (adulto.domicilio ? adulto.domicilio.comunidadAutonoma?.trim() : contacto.comunidadAutonoma) || null,
+          pais: (adulto.domicilio ? adulto.domicilio.pais?.trim() : contacto.pais) || null,
           fechaNacimiento: new Date(adulto.fechaNacimiento),
+          sexo: adulto.sexo ?? null,
+          estadoCivil: adulto.estadoCivil ?? null,
+          ...bautismoDe(adulto),
+          // Lo que acepta lo acepta él: sin su acceso, nada hasta que complete.
+          boletin: acceso?.boletin ?? false,
+          autorizaImagen: acceso?.autorizaImagen ?? false,
+          ...documentosDePersona(documentos?.[indice]),
           activo: false,
         },
       });
-      creados.push(cuenta);
+      creados.push({ ...cuenta, conAcceso: Boolean(acceso) });
     }
     return creados;
   }
@@ -331,8 +430,14 @@ export class RegistroService {
    * valen para otro.
    */
   static comprobarFamilia(quienApunta: { dni: string; email: string }, menores: MenorAltaDto[], adultos: AdultoAltaDto[]) {
-    for (const menor of menores) comprobarEsMenor(new Date(menor.fechaNacimiento), menor.nombre);
-    for (const adulto of adultos) comprobarEsAdultoApuntado(new Date(adulto.fechaNacimiento), adulto.nombre);
+    for (const menor of menores) {
+      comprobarEsMenor(new Date(menor.fechaNacimiento), menor.nombre);
+      comprobarBautismoDelAlta(menor.nombre, menor.fechaNacimiento, menor.fechaBautismo);
+    }
+    for (const adulto of adultos) {
+      comprobarEsAdultoApuntado(new Date(adulto.fechaNacimiento), adulto.nombre);
+      comprobarBautismoDelAlta(adulto.nombre, adulto.fechaNacimiento, adulto.fechaBautismo);
+    }
 
     const dnisDeMenores = menores.map((m) => m.dni).filter((valor): valor is string => Boolean(valor));
     const dnis = [...dnisDeMenores, ...adultos.map((a) => a.dni)].map((d) => d.toUpperCase());
@@ -355,16 +460,27 @@ export class RegistroService {
    * Quita de la lista a los adultos cuyo correo ya es de una cuenta y avisa a
    * ese buzón, como a un alta entera que choca por correo. Quien rellena el
    * formulario no se entera: la respuesta es la misma.
+   *
+   * Sus documentos van por posición, así que se devuelven renumerados con los
+   * que quedan; los del que sale se quedan sin ficha y los borra el limpiador
+   * de huérfanos.
    */
-  static async sinCorreosDeCuenta(adultos: AdultoAltaDto[], meta: MetaDeAuditoria): Promise<AdultoAltaDto[]> {
-    if (adultos.length === 0) return adultos;
+  static async sinCorreosDeCuenta(
+    adultos: AdultoAltaDto[], documentos: DocumentosDelAltaDto['adultos'] = {}, meta: MetaDeAuditoria = {},
+  ): Promise<{ adultos: AdultoAltaDto[]; documentos: NonNullable<DocumentosDelAltaDto['adultos']> }> {
+    if (adultos.length === 0) return { adultos, documentos };
     const deCuenta = await db.user.findMany({ where: { email: { in: adultos.map((a) => a.email) } }, select: { id: true, email: true } });
-    if (deCuenta.length === 0) return adultos;
+    if (deCuenta.length === 0) return { adultos, documentos };
     const tomados = new Map(deCuenta.map((c) => [c.email.toLowerCase(), c.id]));
     const quedan: AdultoAltaDto[] = [];
-    for (const adulto of adultos) {
+    const susDocumentos: NonNullable<DocumentosDelAltaDto['adultos']> = {};
+    for (const [indice, adulto] of adultos.entries()) {
       const id = tomados.get(adulto.email.toLowerCase());
-      if (id === undefined) { quedan.push(adulto); continue; }
+      if (id === undefined) {
+        if (documentos[indice]) susDocumentos[quedan.length] = documentos[indice];
+        quedan.push(adulto);
+        continue;
+      }
       await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_NO_TRAMITADA, meta, 'user', id, {
         motivo: 'correo_de_cuenta_de_un_familiar',
         para: enmascararEmail(adulto.email),
@@ -373,7 +489,7 @@ export class RegistroService {
         console.error(`❌ [Error Email] Fallo al avisar a ${enmascararEmail(adulto.email)} de un alta no tramitada:`, error);
       });
     }
-    return quedan;
+    return { adultos: quedan, documentos: susDocumentos };
   }
 
   /**
@@ -423,12 +539,21 @@ export class RegistroService {
     choques: ChoqueDeDni[], meta: MetaDeAuditoria,
     confirmacion: Parameters<typeof EmailService.enviarConfirmacionRegistro>[2],
   ) {
+    // Las contraseñas de los adultos que pusieron su acceso, cifradas y fuera
+    // del formulario guardado: `datos` se enseña en Solicitudes.
+    const [contrasena, passwordsAdultos] = await Promise.all([
+      encrypt(password),
+      Promise.all(adultos.map((a) => (a.acceso ? encrypt(a.acceso.password) : null))),
+    ]);
+    const adultosSinContrasena = adultos.map(({ acceso, ...adulto }) =>
+      acceso ? { ...adulto, acceso: { ...acceso, password: undefined } } : adulto);
     const retenida = await db.altaRetenida.create({
       data: {
         // Por JSON: lo que no vino (undefined) no se guarda.
-        datos: JSON.parse(JSON.stringify({ usuario, titular, menores, adultos, pago, documentos })) as Prisma.InputJsonValue,
-        password: await encrypt(password),
+        datos: JSON.parse(JSON.stringify({ usuario, titular, menores, adultos: adultosSinContrasena, pago, documentos })) as Prisma.InputJsonValue,
+        password: contrasena,
         choques: choques as unknown as Prisma.InputJsonValue,
+        passwordsAdultos: passwordsAdultos as Prisma.InputJsonValue,
       },
     });
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_RETENIDA, meta, 'altaRetenida', retenida.id, {

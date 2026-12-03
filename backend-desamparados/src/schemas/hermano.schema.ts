@@ -1,5 +1,5 @@
 import { type } from 'arktype';
-import { idParam, dni, textoRequerido, textoOpcional, telefono, email, iban, password, ordenQuery, codigoPostal } from '../config/common';
+import { idParam, tipoDocumento, numeroDocumento, comprobarDocumento, documentoEn, textoRequerido, textoOpcional, telefono, email, iban, password, ordenQuery, codigoPostal } from '../config/common';
 import { ORDENES_CENSO } from '../domain/ordenacion.js';
 import { pagoSchema, titularSchema } from './auth.schema';
 
@@ -34,7 +34,8 @@ const baseUpdateBody = type({
     "primerApellido?": textoRequerido,
     "segundoApellido?": opcional,
     "fechaNacimiento?": type("string").matching(/^\d{4}-\d{2}-\d{2}$/),
-    "dni?": dni,
+    "tipoDocumento?": tipoDocumento,
+    "dni?": numeroDocumento,
     "sexo?": "'HOMBRE' | 'MUJER' | null",
     "estadoCivil?": "'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO' | null",
     "profesion?": opcional,
@@ -81,18 +82,20 @@ export const fichaPropiaSchema = type({
         "primerApellido?": textoRequerido,
         "segundoApellido?": opcional,
         fechaNacimiento: type("string").matching(/^\d{4}-\d{2}-\d{2}$/),
-        dni: dni,
+        "tipoDocumento?": tipoDocumento,
+        dni: numeroDocumento,
         "telefono?": telefono,
         sexo: titularSchema.get('sexo'),
         estadoCivil: titularSchema.get('estadoCivil'),
-        fechaBautismo: type("string").matching(/^\d{4}-\d{2}-\d{2}$/),
+        // El bautismo no es obligatorio, como en «Hazte hermano».
+        "fechaBautismo?": type("string").matching(/^\d{4}-\d{2}-\d{2}$/),
         "lugarBautismo?": textoOpcional,
         "parroquiaBautismo?": textoOpcional,
         aceptarPolitica: 'true',
         "autorizaImagen?": 'boolean',
         "boletin?": 'boolean',
         "pago?": pagoSchema,
-    })
+    }).pipe((o, ctx) => comprobarDocumento(o, ctx))
 });
 
 // 2. Actualizar mi propio perfil o el de un dependiente
@@ -108,7 +111,7 @@ export const updateProfileSchema = type({
         "poblacion?": textoRequerido,
         "codigoPostal?": codigoPostal,
         "formaPagoPref?": "'EFECTIVO' | 'BIZUM' | 'TRANSFERENCIA' | 'DOMICILIACION'",
-    })
+    }).pipe((o, ctx) => comprobarDocumento(o, ctx))
 });
 
 const fechaDia = type("string").matching(/^\d{4}-\d{2}-\d{2}$/).describe("una fecha AAAA-MM-DD");
@@ -137,7 +140,7 @@ export const updateAdminHermanoSchema = type({
         "presentadoPor2?": opcional,
         "fechaMedalla?": diaOpcional,
         "tratamiento?": type("string <= 40").or("null")
-    }))
+    })).pipe((o, ctx) => comprobarDocumento(o, ctx))
 });
 
 // 3 bis. Dar de baja desde secretaría. La fecha es opcional (por defecto, hoy):
@@ -176,20 +179,22 @@ export const searchHermanoSchema = type({
 
 // 5. Emancipación: un dependiente crea su propia cuenta de usuario
 export const emancipateSchema = type({
-    body: {
+    body: type({
         newEmail: email,
         newPassword: password,
-        "newDni?": dni
-    }
+        "newTipoDocumento?": tipoDocumento,
+        "newDni?": numeroDocumento
+    }).pipe((o, ctx) => documentoEn('newDni', 'newTipoDocumento')(o, ctx))
 });
 
 // 6. Emancipación desde secretaría: sin contraseña, va un enlace al hermano.
 // Quien está en el mostrador no elige la contraseña de otra persona.
 export const emancipateByStaffSchema = type({
-    body: {
+    body: type({
         newEmail: email,
-        "newDni?": dni
-    }
+        "newTipoDocumento?": tipoDocumento,
+        "newDni?": numeroDocumento
+    }).pipe((o, ctx) => documentoEn('newDni', 'newTipoDocumento')(o, ctx))
 });
 // Exportar el censo: en Excel (por defecto) o CSV, y solo los activos salvo
 // que se pidan también las bajas.
@@ -239,8 +244,10 @@ export const pesameSchema = type({
 export const tramitarRetenidaSchema = type({
     params: { id: idParam },
     body: type({
-        "adulto?": dni,
-        "menores?": type({ indice: "number.integer >= 0", dni: dni }).array(),
-        "familiares?": type({ indice: "number.integer >= 0", dni: dni }).array(),
+        // El número se comprueba en el servicio con el tipo de documento de
+        // cada persona, que está en la solicitud guardada.
+        "adulto?": numeroDocumento,
+        "menores?": type({ indice: "number.integer >= 0", dni: numeroDocumento }).array(),
+        "familiares?": type({ indice: "number.integer >= 0", dni: numeroDocumento }).array(),
     }),
 });

@@ -24,7 +24,10 @@ export class AltaFamiliarController {
   });
 
   static altaDesdeLaCuenta = manejar('Error enviando la solicitud', async (req, res) => {
-    res.status(201).json(await AltaFamiliarService.altaDesdeLaCuenta(req.user!.id, req.body, AuditoriaService.metaFromReq(req)));
+    const respuesta = await AltaFamiliarService.altaDesdeLaCuenta(req.user!.id, req.body, req.documentosDelAlta ?? {}, AuditoriaService.metaFromReq(req));
+    // Ya están en las fichas: que no los borre la limpieza de alta-documentos.
+    res.locals.conservarDocumentos = true;
+    res.status(201).json(respuesta);
   });
 
   static aprobarFamilia = manejar('Error aprobando la solicitud', async (req, res) => {

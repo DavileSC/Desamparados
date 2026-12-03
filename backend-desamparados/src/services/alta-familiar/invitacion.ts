@@ -49,6 +49,34 @@ export function invitarAdultos(ids: number[]): void {
   });
 }
 
+/**
+ * El aviso a los adultos que pusieron su acceso en el mismo envío: su cuenta
+ * ya existe y no tienen nada que completar. Por la misma fila que las
+ * invitaciones, y por lo mismo: un correo que falla no tumba la solicitud.
+ */
+export function avisarCuentasCreadas(ids: number[]): void {
+  if (ids.length === 0) return;
+  enMarcha = enMarcha.then(async () => {
+    for (const id of ids) {
+      try {
+        const cuenta = await db.user.findUnique({
+          where: { id },
+          select: {
+            email: true, nombre: true,
+            altaFamiliarDe: { select: { nombre: true, apellidos: true } },
+            hermanos: { where: { esTitular: true }, select: { sexo: true }, take: 1 },
+          },
+        });
+        if (!cuenta) continue;
+        const quien = cuenta.altaFamiliarDe ? `${cuenta.altaFamiliarDe.nombre} ${cuenta.altaFamiliarDe.apellidos}`.trim() : 'Un familiar';
+        await EmailService.enviarCuentaCreadaEnElAltaFamiliar(cuenta.email, cuenta.nombre, { quien, sexo: cuenta.hermanos[0]?.sexo ?? undefined });
+      } catch (error) {
+        console.error(`❌ [Error Email] Fallo al avisar de la cuenta creada (cuenta ${id}):`, error instanceof Error ? error.message : error);
+      }
+    }
+  });
+}
+
 let enMarcha: Promise<void> = Promise.resolve();
 
 /** Para las pruebas: espera a que salgan las invitaciones encoladas. */

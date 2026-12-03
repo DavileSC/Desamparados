@@ -24,8 +24,8 @@ const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const dniValido = (n: number) => `${String(n).padStart(8, '0')}${LETRAS[n % 23]}`;
 
 const adulto = (email: string, dni: string) => ({
-  email, dni, password: PASSWORD, nombre: 'Javier', apellidos: 'Ruiz Montes',
-  telefono: '661223344', direccion: 'Calle Alameda 84', poblacion: 'Málaga', codigoPostal: '29013',
+  email, dni, password: PASSWORD, nombre: 'Javier', apellidos: 'Ruiz Montes', fechaNacimiento: '1986-11-03',
+  aceptarPolitica: true as const, telefono: '661223344', direccion: 'Calle Alameda 84', poblacion: 'Málaga', codigoPostal: '29013',
 });
 
 const valida = (body: unknown) =>
@@ -35,15 +35,25 @@ describe('lo que acepta el esquema del alta', () => {
   const usuario = adulto('quien@ejemplo.test', dniValido(12345678));
 
   test('los tres caminos son válidos', () => {
-    assert.ok(valida({ usuario, titular: { fechaNacimiento: '1986-11-03', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } }));
-    assert.ok(valida({ usuario, titular: { fechaNacimiento: '1986-11-03', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' }, menores: [{ nombre: 'Lucía', fechaNacimiento: '2017-04-12' }] }));
-    assert.ok(valida({ usuario, menores: [{ nombre: 'Lucía', fechaNacimiento: '2017-04-12' }] }));
+    assert.ok(valida({ usuario, titular: { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } }));
+    assert.ok(valida({ usuario, titular: { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' }, menores: [{ nombre: 'Lucía', parentesco: 'HIJO', fechaNacimiento: '2017-04-12' }] }));
+    assert.ok(valida({ usuario, menores: [{ nombre: 'Lucía', parentesco: 'HIJO', fechaNacimiento: '2017-04-12' }] }));
   });
 
-  test('el menor puede traer DNI, correo y parentesco, o no traer ninguno', () => {
+  test('el menor puede traer DNI y correo, o no traerlos; el parentesco, siempre', () => {
     const conTodo = { nombre: 'Marta', apellidos: 'Cano Ruiz', dni: dniValido(51234567), email: 'marta@ejemplo.test', parentesco: 'SOBRINO', fechaNacimiento: '2010-05-01' };
     assert.ok(valida({ usuario, menores: [conTodo] }));
-    assert.ok(valida({ usuario, menores: [{ nombre: 'Martín', fechaNacimiento: '2019-06-30' }] }));
+    assert.ok(valida({ usuario, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }));
+    // Sin él no se sabe si la ficha va con los apellidos de quien la manda.
+    assert.ok(!valida({ usuario, menores: [{ nombre: 'Martín', fechaNacimiento: '2019-06-30' }] }));
+  });
+
+  test('el documento puede ser DNI, NIE o pasaporte, y se comprueba según su tipo', () => {
+    assert.ok(valida({ usuario: { ...usuario, tipoDocumento: 'NIE', dni: 'X1234567L' }, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }));
+    assert.ok(!valida({ usuario: { ...usuario, tipoDocumento: 'NIE', dni: 'X1234567A' }, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }), 'la letra del NIE no cuadra');
+    assert.ok(valida({ usuario: { ...usuario, tipoDocumento: 'PASAPORTE', dni: 'pa-123 4567' }, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }));
+    assert.ok(!valida({ usuario: { ...usuario, tipoDocumento: 'PASAPORTE', dni: 'AB1' }, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }), 'demasiado corto');
+    assert.ok(!valida({ usuario: { ...usuario, tipoDocumento: 'DNI', dni: 'X1234567L' }, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }), 'un NIE no vale como DNI');
   });
 
   test('un parentesco inventado no cuela', () => {
@@ -52,7 +62,7 @@ describe('lo que acepta el esquema del alta', () => {
 
   test('la lista de menores ni va vacía ni pasa del tope', () => {
     assert.ok(!valida({ usuario, menores: [] }));
-    const muchos = Array.from({ length: MAXIMO_MENORES_POR_ALTA + 1 }, (_, i) => ({ nombre: `Menor ${i}`, fechaNacimiento: '2018-01-01' }));
+    const muchos = Array.from({ length: MAXIMO_MENORES_POR_ALTA + 1 }, (_, i) => ({ nombre: `Menor ${i}`, parentesco: 'HIJO', fechaNacimiento: '2018-01-01' }));
     assert.ok(!valida({ usuario, menores: muchos }));
   });
 });
@@ -103,7 +113,7 @@ describe('el alta contra la base de datos', () => {
   test('camino 1: un adulto que se hace hermano tiene una ficha, la suya', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const email = nuevoCorreo('solo-yo');
-    await RegistroService.registerUser({ usuario: adulto(email, nuevoDni()), titular: { fechaNacimiento: '1986-11-03', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } });
+    await RegistroService.registerUser({ usuario: adulto(email, nuevoDni()), titular: { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } });
 
     const { user, fichas } = await fichasDe(email);
     assert.equal(user!.active, false, 'la cuenta nace bloqueada');
@@ -118,7 +128,7 @@ describe('el alta contra la base de datos', () => {
     const email = nuevoCorreo('yo-y-los-mios');
     await RegistroService.registerUser({
       usuario: adulto(email, nuevoDni()),
-      titular: { fechaNacimiento: '1986-11-03', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' },
+      titular: { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' },
       menores: [
         { nombre: 'Lucía', parentesco: 'HIJO', fechaNacimiento: '2017-04-12' },
         { nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' },
@@ -137,7 +147,7 @@ describe('el alta contra la base de datos', () => {
 
   test('el permiso para publicar fotos va a todas las fichas del alta, y sin marcarlo no hay permiso', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    const titular = { fechaNacimiento: '1986-11-03', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } as const;
+    const titular = { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } as const;
     const menores = [{ nombre: 'Lucía', parentesco: 'HIJO', fechaNacimiento: '2017-04-12' }] as const;
     const conPermiso = nuevoCorreo('fotos-si');
     await RegistroService.registerUser({ usuario: { ...adulto(conPermiso, nuevoDni()), autorizaImagen: true }, titular, menores: [...menores] });
@@ -211,7 +221,7 @@ describe('el alta contra la base de datos', () => {
     await assert.rejects(
       () => RegistroService.registerUser({
         usuario: adulto(nuevoCorreo('mayor-como-menor'), nuevoDni()),
-        menores: [{ nombre: 'Andrés', fechaNacimiento: '1995-01-01' }],
+        menores: [{ nombre: 'Andrés', parentesco: 'HIJO', fechaNacimiento: '1995-01-01' }],
       }),
       (e: HttpError) => e instanceof HttpError && /con su DNI/.test(e.message),
     );
@@ -221,8 +231,9 @@ describe('el alta contra la base de datos', () => {
     if (!dbDisponible) return t.skip(SIN_DB);
     await assert.rejects(
       () => RegistroService.registerUser({
-        usuario: adulto(nuevoCorreo('nino-solo'), nuevoDni()),
-        titular: { fechaNacimiento: '2015-03-01', sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '2015-12-28' },
+        // La fecha de nacimiento es la de quien manda el alta, no la del titular.
+        usuario: { ...adulto(nuevoCorreo('nino-solo'), nuevoDni()), fechaNacimiento: '2015-03-01' },
+        titular: { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '2015-12-28' },
       }),
       (e: HttpError) => e instanceof HttpError && /tiene que apuntarte un adulto/.test(e.message),
     );

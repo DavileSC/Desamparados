@@ -1,5 +1,5 @@
 import { type } from 'arktype';
-import { idParam, textoRequerido, paginacionQuery, textoOpcional, email, telefono, dni } from '../config/common.js';
+import { idParam, textoRequerido, paginacionQuery, textoOpcional, email, telefono, tipoDocumento, numeroDocumento, comprobarDocumento } from '../config/common.js';
 import { esFechaValida, instanteLimiteAusencias } from '../domain/datos-procesion.js';
 
 const metodoPagoSchema = type("'EFECTIVO' | 'BIZUM' | 'TRANSFERENCIA' | 'TARJETA'");
@@ -138,7 +138,7 @@ export const mesaListadoSchema = type({
 // Alta en el momento. Un adulto trae DNI, correo y teléfono (se le abre la
 // cuenta); un menor, su tutor: uno del censo o uno nuevo, que abre la cuenta.
 export const mesaAltaSchema = type({
-    body: {
+    body: type({
         nombre: nombrePropio,
         primerApellido: nombrePropio,
         "segundoApellido?": apellidoOpcional,
@@ -146,19 +146,21 @@ export const mesaAltaSchema = type({
         "sexo?": "'HOMBRE' | 'MUJER'",
         "telefono?": telefono,
         "email?": email,
-        "dni?": dni,
+        "tipoDocumento?": tipoDocumento,
+        "dni?": numeroDocumento,
         "parentesco?": "'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'",
         // El tutor de un menor: uno del censo o uno nuevo (solo la cuenta).
         "tutorHermanoId?": idCuerpo,
-        "tutorNuevo?": {
+        "tutorNuevo?": type({
             nombre: nombrePropio,
             primerApellido: nombrePropio,
             "segundoApellido?": apellidoOpcional,
-            dni: dni,
+            "tipoDocumento?": tipoDocumento,
+            dni: numeroDocumento,
             telefono: telefono,
             email: email,
-        },
-    }
+        }).pipe((o, ctx) => comprobarDocumento(o, ctx)),
+    }).pipe((o, ctx) => comprobarDocumento(o, ctx))
 });
 
 // «Editar antes de guardar»: los datos que la mesa comprueba con la persona.

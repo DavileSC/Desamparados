@@ -7,6 +7,7 @@
  * Es lo que antes se llevaba en una hoja de cálculo: nombre, fecha de
  * nacimiento, teléfono, puesto, altura de hombro, túnica y capirote o faraona.
  */
+import { tipoPorElNumero, type TipoDocumento } from '../../domain/documento-identidad.js';
 import { randomBytes } from 'node:crypto';
 import { Cingulo, EstadoCita, EstadoPrenda, EstadoSolicitud, Parentesco, Prisma, Role, Sexo, TipoPrenda } from '@prisma/client';
 import { transactionWithRetry } from '../../utils/transaction-retry.js';
@@ -109,9 +110,11 @@ export interface AltaEnMesaDto {
   sexo?: Sexo;
   telefono?: string;
   email?: string;
+  /** El esquema ya lo trae normalizado y con su tipo (ver `comprobarDocumento`). */
+  tipoDocumento?: TipoDocumento;
   dni?: string;
   /** Solo los menores: de qué cuenta cuelgan. */
-  tutor?: { hermanoId: number } | { nuevo: { nombre: string; primerApellido: string; segundoApellido?: string; dni: string; telefono: string; email: string } };
+  tutor?: { hermanoId: number } | { nuevo: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string } };
   parentesco?: Parentesco;
 }
 
@@ -402,11 +405,12 @@ export class MesaService {
     }
 
     // La cuenta: la de la propia persona, la del tutor que ya está, o una nueva para el tutor.
-    type Cuenta = { id?: number; nueva?: { email: string; dni: string; telefono: string; nombre: string; apellidos: string } };
+    type Cuenta = { id?: number; nueva?: { email: string; dni: string; tipoDocumento: TipoDocumento; telefono: string; nombre: string; apellidos: string } };
+    const tipo = dni ? dto.tipoDocumento ?? tipoPorElNumero(dni) : null;
     let cuenta: Cuenta;
     let contacto: { telefono: string | null; email: string | null };
     if (!dto.tutor) {
-      cuenta = { nueva: { email: email!, dni: dni!, telefono: dto.telefono!.trim(), nombre: dto.nombre.trim(), apellidos: apellidos.apellidos } };
+      cuenta = { nueva: { email: email!, dni: dni!, tipoDocumento: tipo!, telefono: dto.telefono!.trim(), nombre: dto.nombre.trim(), apellidos: apellidos.apellidos } };
       contacto = { telefono: dto.telefono!.trim(), email };
     } else if ('hermanoId' in dto.tutor) {
       const tutor = await db.hermano.findUnique({
@@ -430,7 +434,7 @@ export class MesaService {
     } else {
       const t = dto.tutor.nuevo;
       const apellidosTutor = componerApellidos(t.primerApellido, t.segundoApellido ?? null).apellidos;
-      cuenta = { nueva: { email: t.email.trim().toLowerCase(), dni: t.dni.trim().toUpperCase(), telefono: t.telefono.trim(), nombre: t.nombre.trim(), apellidos: apellidosTutor } };
+      cuenta = { nueva: { email: t.email.trim().toLowerCase(), dni: t.dni.trim().toUpperCase(), tipoDocumento: t.tipoDocumento ?? tipoPorElNumero(t.dni), telefono: t.telefono.trim(), nombre: t.nombre.trim(), apellidos: apellidosTutor } };
       contacto = { telefono: dto.telefono?.trim() || t.telefono.trim(), email: email || t.email.trim().toLowerCase() };
     }
 
@@ -460,6 +464,7 @@ export class MesaService {
           nombre: dto.nombre.trim(),
           ...apellidos,
           dni,
+          tipoDocumento: tipo,
           fechaNacimiento,
           sexo: dto.sexo ?? null,
           ...contacto,

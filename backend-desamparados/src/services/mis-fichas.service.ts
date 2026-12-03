@@ -164,20 +164,20 @@ export class MisFichasService {
   static async datosParaFichaPropia(userId: number) {
     const cuenta = await db.user.findUnique({
       where: { id: userId },
-      select: { nombre: true, apellidos: true, dni: true, telefono: true, email: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
+      select: { nombre: true, apellidos: true, dni: true, tipoDocumento: true, telefono: true, email: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
     });
     if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
     const { primerApellido, segundoApellido } = partirApellidos(cuenta.apellidos);
     return {
       nombre: cuenta.nombre, primerApellido: primerApellido ?? '', segundoApellido: segundoApellido ?? '',
-      dni: cuenta.dni, telefono: cuenta.telefono, email: cuenta.email, yaTieneFicha: cuenta.hermanos.length > 0,
+      dni: cuenta.dni, tipoDocumento: cuenta.tipoDocumento, telefono: cuenta.telefono, email: cuenta.email, yaTieneFicha: cuenta.hermanos.length > 0,
     };
   }
 
   static async crearFichaPropia(userId: number, data: FichaPropiaDto, documentos: { foto?: string; certificadoBautismo?: string } = {}, meta?: MetaDeAuditoria) {
     const cuenta = await db.user.findUnique({
       where: { id: userId },
-      select: { nombre: true, dni: true, apellidos: true, telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
+      select: { nombre: true, dni: true, tipoDocumento: true, apellidos: true, telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
     });
     if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
     if (data.dni !== cuenta.dni) throw new HttpError('Para tu propia ficha hace falta tu DNI, el mismo de la cuenta.');
@@ -187,7 +187,8 @@ export class MisFichasService {
     await exigirDniLibreSinDelatar(data.dni, null, meta);
     const nacimiento = new Date(data.fechaNacimiento);
     comprobarEsAdulto(nacimiento);
-    const bautismo = instanteDeDia(data.fechaBautismo, 'fechaBautismo');
+    // El bautismo no es obligatorio, como en «Hazte hermano».
+    const bautismo = data.fechaBautismo ? instanteDeDia(data.fechaBautismo, 'fechaBautismo') : null;
     comprobarBautismo(nacimiento, bautismo);
     const pago = data.pago;
     const domiciliada = await comprobarPagoDelAlta(pago);
@@ -210,6 +211,8 @@ export class MisFichasService {
         nombre: data.nombre,
         ...(apellidosTrasCambio(data) ?? partirApellidos(cuenta.apellidos)),
         dni: data.dni,
+        // El documento es el de la cuenta (lo comprueba arriba): su tipo, también.
+        tipoDocumento: cuenta.tipoDocumento,
         fechaNacimiento: nacimiento,
         telefono: data.telefono || cuenta.telefono,
         email: cuenta.email,
@@ -423,7 +426,7 @@ export class MisFichasService {
     // correo: los dos dicen si alguien tiene cuenta.
     await contarIntentoDeDni(managerUserId);
     if (dto.newDni && !hermano.dni) await exigirDniLibreSinDelatar(dto.newDni, hermanoId, meta);
-    return await emanciparFicha(hermano, dto.newEmail, dto.newDni, await encrypt(dto.newPassword), false, meta, true);
+    return await emanciparFicha(hermano, dto.newEmail, dto.newDni, await encrypt(dto.newPassword), false, meta, true, dto.newTipoDocumento);
   }
   /**
    * Tronco común de la emancipación: las reglas y la transacción son las mismas

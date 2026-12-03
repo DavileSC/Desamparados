@@ -225,6 +225,46 @@
       }
     },
     {
+      "clave": "alta_familiar_cuenta_creada",
+      "grupo": "Cuenta",
+      "nombre": "Cuenta creada en el alta familiar",
+      "descripcion": "Cuando alguien apunta a otro adulto de su familia y ese adulto pone su propio acceso en el mismo envío: le llega a él, para que sepa que su cuenta existe y pueda avisar si no fue él.",
+      "antetitulo": "Solicitud de alta",
+      "firma": "La Secretaría",
+      "campos": [
+        {
+          "clave": "saludo",
+          "etiqueta": "Saludo",
+          "ayuda": "«Estimada María:», según el sexo que puso",
+          "ejemplo": "Estimada María:"
+        },
+        {
+          "clave": "nombre",
+          "etiqueta": "Nombre",
+          "ayuda": "El nombre de pila",
+          "ejemplo": "María"
+        },
+        {
+          "clave": "quien",
+          "etiqueta": "Quién mandó la solicitud",
+          "ayuda": "Nombre y apellidos de quien la envió",
+          "ejemplo": "Antonio Ruiz Gómez"
+        }
+      ],
+      "bloques": [
+        {
+          "clave": "secretaria",
+          "ayuda": "Cómo contactar con la Secretaría (dirección, horario, teléfono)"
+        }
+      ],
+      "porDefecto": {
+        "asunto": "Se ha creado tu cuenta",
+        "titulo": "Tu solicitud de alta",
+        "cuerpo": "{{saludo}}\n\n{{quien}} ha enviado la solicitud de alta de vuestra familia en {{la_corporacion}}, y en ella va la tuya: se ha creado tu cuenta con este correo y la contraseña que pusiste.\n\nNo tienes que hacer nada más. La Secretaría revisará la solicitud y te escribirá cuando esté aprobada; desde entonces podrás entrar en el área de hermanos.\n\n> **Si no has sido tú**\n> Si no rellenaste tus datos en esa solicitud, avisa cuanto antes a la Secretaría {{de_la_corporacion}}.\n\n[[secretaria]]",
+        "despedida": ""
+      }
+    },
+    {
       "clave": "contrasena_cambiada",
       "grupo": "Cuenta",
       "nombre": "Contraseña cambiada",

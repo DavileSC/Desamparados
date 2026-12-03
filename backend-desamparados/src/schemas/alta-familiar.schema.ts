@@ -26,7 +26,7 @@ export const completarAltaInvitadaSchema = type({
     fechaNacimiento: dia,
     sexo: titularSchema.get('sexo'),
     estadoCivil: titularSchema.get('estadoCivil'),
-    fechaBautismo: dia,
+    'fechaBautismo?': dia,
     'lugarBautismo?': textoOpcional,
     'parroquiaBautismo?': textoOpcional,
     password: password,

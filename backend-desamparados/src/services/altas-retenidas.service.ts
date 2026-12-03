@@ -3,10 +3,11 @@ import db from '../config/db';
 import { RegistroService, type ChoqueDeDni } from './registro.service';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service';
 import { HttpError, NotFoundError } from '../utils/error.handle';
-import { borrarDocumentosPrivados } from '../utils/documentos-privados.js';
+import { borrarDocumentosPrivados, documentosDelAlta } from '../utils/documentos-privados.js';
+import { documentoValido, ESPERADO_POR_TIPO, normalizarDocumento, tipoPorElNumero, type TipoDocumento } from '../domain/documento-identidad.js';
+import { nacimientoDeQuienManda } from './registro.service';
 import type { RegisterDto } from '../dtos/auth.dto';
 import { apellidosTrasCambio } from '../domain/apellidos.js';
-import { invitarAdultos } from './alta-familiar/invitacion.js';
 
 /**
  * Las altas por la web con un DNI ya registrado (ver `RegistroService.retener`).
@@ -41,6 +42,18 @@ const MOTIVOS: Record<ChoqueDeDni['motivo'], string> = {
 const posicionDeFamiliar = (quien: ChoqueDeDni['quien']): number | null =>
   typeof quien === 'string' && quien.startsWith('familiar-') ? Number(quien.slice('familiar-'.length)) : null;
 
+/**
+ * El número corregido por Secretaría, comprobado con el tipo de documento de
+ * esa persona en la solicitud (un pasaporte no lleva letra de control). Sin
+ * tipo, el de antes de haberlo: DNI o NIE.
+ */
+function numeroCorregido(escrito: string, tipo: TipoDocumento | undefined): string {
+  const deVerdad = tipo ?? tipoPorElNumero(escrito);
+  const numero = normalizarDocumento(escrito, deVerdad);
+  if (!documentoValido(deVerdad, numero)) throw new HttpError(`«${escrito}» no es ${ESPERADO_POR_TIPO[deVerdad]}.`);
+  return numero;
+}
+
 export class AltasRetenidasService {
   /**
    * Las retenidas, de la más antigua a la más reciente, con sus choques
@@ -64,14 +77,14 @@ export class AltasRetenidasService {
         // Quiénes trae el alta: el adulto (hermano o solo quien apunta), los
         // menores y los otros adultos (`familiar-<posición>`).
         personas: [
-          { quien: 'adulto' as const, nombre: datos.usuario.nombre, apellidos: datos.usuario.apellidos, dni: datos.usuario.dni, fechaNacimiento: datos.titular?.fechaNacimiento ?? null, seHaceHermano: Boolean(datos.titular) },
+          { quien: 'adulto' as const, nombre: datos.usuario.nombre, apellidos: datos.usuario.apellidos, dni: datos.usuario.dni, tipoDocumento: datos.usuario.tipoDocumento ?? tipoPorElNumero(datos.usuario.dni), fechaNacimiento: nacimientoDeQuienManda(datos) ?? null, seHaceHermano: Boolean(datos.titular) },
           ...menores.map((menor, indice) => ({
             quien: indice, nombre: menor.nombre, apellidos: apellidosTrasCambio(menor)?.apellidos ?? datos.usuario.apellidos,
-            dni: menor.dni || null, fechaNacimiento: menor.fechaNacimiento, seHaceHermano: true,
+            dni: menor.dni || null, tipoDocumento: menor.dni ? menor.tipoDocumento ?? tipoPorElNumero(menor.dni) : null, fechaNacimiento: menor.fechaNacimiento, seHaceHermano: true,
           })),
           ...adultos.map((adulto, indice) => ({
             quien: `familiar-${indice}` as const, nombre: adulto.nombre, apellidos: apellidosTrasCambio(adulto)?.apellidos ?? '',
-            dni: adulto.dni, fechaNacimiento: adulto.fechaNacimiento, seHaceHermano: true,
+            dni: adulto.dni, tipoDocumento: adulto.tipoDocumento ?? tipoPorElNumero(adulto.dni), fechaNacimiento: adulto.fechaNacimiento, seHaceHermano: true,
           })),
         ],
         choques: await Promise.all(choques.map(async (choque) => ({
@@ -111,14 +124,14 @@ export class AltasRetenidasService {
     const datos = structuredClone(fila.datos as unknown as DatosRetenidos);
     const menores = datos.menores ?? [];
     const adultos = datos.adultos ?? [];
-    if (correcciones.adulto) datos.usuario.dni = correcciones.adulto;
+    if (correcciones.adulto) datos.usuario.dni = numeroCorregido(correcciones.adulto, datos.usuario.tipoDocumento);
     for (const { indice, dni } of correcciones.menores ?? []) {
       if (!menores[indice]) throw new HttpError('Ese menor no está en la solicitud.');
-      menores[indice].dni = dni;
+      menores[indice].dni = numeroCorregido(dni, menores[indice].tipoDocumento);
     }
     for (const { indice, dni } of correcciones.familiares ?? []) {
       if (!adultos[indice]) throw new HttpError('Ese familiar no está en la solicitud.');
-      adultos[indice].dni = dni;
+      adultos[indice].dni = numeroCorregido(dni, adultos[indice].tipoDocumento);
     }
     const dnis = [...menores.map((m) => m.dni), ...adultos.map((a) => a.dni)].filter((d): d is string => Boolean(d));
     if (new Set(dnis).size !== dnis.length || dnis.includes(datos.usuario.dni)) {
@@ -149,7 +162,9 @@ export class AltasRetenidasService {
 
     let creada;
     try {
-      creada = await RegistroService.crearCuentaYFichas(datos, fila.password, fila.creadaEl);
+      // Las contraseñas de los adultos que pusieron su acceso, cifradas aparte.
+      const contrasenas = await RegistroService.contrasenasDeAdultos(adultos, (fila.passwordsAdultos as (string | null)[] | null) ?? []);
+      creada = await RegistroService.crearCuentaYFichas(datos, fila.password, fila.creadaEl, contrasenas);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new HttpError('Otra alta con ese DNI o ese correo acaba de entrar. Vuelve a cargar las solicitudes.', 409);
@@ -160,7 +175,7 @@ export class AltasRetenidasService {
     await db.altaRetenida.deleteMany({ where: { id } });
     // Los adultos de la familia reciben ahora su invitación: hasta tramitarla
     // no tenían cuenta en la que completar nada.
-    invitarAdultos(creada.adultos.map((a) => a.id));
+    RegistroService.avisarAdultos(creada.adultos);
 
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_RETENIDA_TRAMITAR, meta, 'user', creada.user.id, {
       retenida: id,
@@ -182,8 +197,7 @@ export class AltasRetenidasService {
     const fila = await db.altaRetenida.findUnique({ where: { id }, select: { datos: true } });
     if (!fila) throw new NotFoundError('Esa solicitud retenida ya no está: puede que otra persona la haya tramitado o descartado.');
     await db.altaRetenida.deleteMany({ where: { id } });
-    const documentos = (fila.datos as unknown as DatosRetenidos).documentos ?? {};
-    await borrarDocumentosPrivados([documentos.foto, documentos.certificadoBautismo]);
+    await borrarDocumentosPrivados(documentosDelAlta((fila.datos as unknown as DatosRetenidos).documentos));
     // Solo el id: guardar aquí el nombre desharía el borrado.
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_RETENIDA_DESCARTAR, meta, 'altaRetenida', id, {});
     return { message: 'Solicitud descartada y borrada.' };
@@ -195,8 +209,7 @@ export class AltasRetenidasService {
     const viejas = await db.altaRetenida.findMany({ where: { creadaEl: { lt: limite } }, select: { id: true, datos: true } });
     for (const vieja of viejas) {
       await db.altaRetenida.deleteMany({ where: { id: vieja.id } });
-      const documentos = (vieja.datos as unknown as DatosRetenidos).documentos ?? {};
-      await borrarDocumentosPrivados([documentos.foto, documentos.certificadoBautismo]);
+      await borrarDocumentosPrivados(documentosDelAlta((vieja.datos as unknown as DatosRetenidos).documentos));
     }
     return viejas.length;
   }

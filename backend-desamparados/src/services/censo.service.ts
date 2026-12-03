@@ -1,3 +1,4 @@
+import type { TipoDocumento } from '../domain/documento-identidad.js';
 import crypto from 'crypto';
 import db from '../config/db';
 import { Prisma } from '@prisma/client';
@@ -439,7 +440,7 @@ export class CensoService {
    * Secretaría emancipa: la contraseña no la elige nadie, va un enlace al
    * hermano. Quien está en el mostrador no puede saber la contraseña de otro.
    */
-  static async emancipateByStaff(hermanoId: number, dto: { newEmail: string; newDni?: string }, meta?: MetaDeAuditoria) {
+  static async emancipateByStaff(hermanoId: number, dto: { newEmail: string; newDni?: string; newTipoDocumento?: TipoDocumento }, meta?: MetaDeAuditoria) {
     const hermano = await db.hermano.findUnique({
       where: { id: hermanoId },
       include: { user: { select: { role: true } } }
@@ -448,6 +449,6 @@ export class CensoService {
 
     // Una contraseña aleatoria que nadie conoce: la cuenta se abre con el enlace.
     const inutilizable = await encrypt(crypto.randomBytes(32).toString('hex'));
-    return await emanciparFicha(hermano, dto.newEmail, dto.newDni, inutilizable, true, meta);
+    return await emanciparFicha(hermano, dto.newEmail, dto.newDni, inutilizable, true, meta, false, dto.newTipoDocumento);
   }
 }

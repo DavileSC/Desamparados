@@ -121,8 +121,13 @@ model User {
   // PERFIL DEL RESPONSABLE (ADMIN FIX)
   // Al tener estos datos aquí, el Admin puede loguearse sin ser Hermano.
   dni          String  @unique
+  /// Qué documento es `dni`: el número va en esa columna sea cual sea.
+  tipoDocumento TipoDocumento @default(DNI)
   nombre       String
   apellidos    String
+  /// La de quien abre la cuenta. Sobre todo la del tutor que apunta a un
+  /// menor sin hacerse hermano: no tiene ficha donde guardarla.
+  fechaNacimiento DateTime?
   telefono     String
   direccion    String?
   poblacion    String?
@@ -245,6 +250,14 @@ enum ParentescoAdulto {
   OTRO
 }
 
+// El documento de identidad. El DNI y el NIE llevan letra de control; el
+// pasaporte, no (cada país numera a su manera).
+enum TipoDocumento {
+  DNI
+  NIE
+  PASAPORTE
+}
+
 // Cómo se enseñan están en el frontend; aquí solo los valores posibles.
 enum Sexo {
   HOMBRE
@@ -288,6 +301,8 @@ model Hermano {
   primerApellido  String?
   segundoApellido String?
   dni             String?      @unique // Puede ser null (niños)
+  /// Qué documento es `dni`; null cuando no tiene (un niño).
+  tipoDocumento   TipoDocumento?
   fechaNacimiento DateTime
   sexo            Sexo?
   estadoCivil     EstadoCivil?
@@ -1246,6 +1261,11 @@ model AltaRetenida {
   /// Los choques al recibirla: [{ motivo, quien, dni, con }]. Al listarla y al
   /// tramitarla se vuelven a buscar: lo que hubiera entonces puede haber cambiado.
   choques  Json
+  /// Las contraseñas, ya cifradas, de los otros adultos que pusieron su
+  /// acceso en el mismo envío: una por posición de `datos.adultos`, null si
+  /// no lo pusieron (les irá la invitación). Fuera de `datos` para que el
+  /// formulario guardado no lleve nunca una contraseña.
+  passwordsAdultos Json?
 
   @@index([creadaEl])
 }

@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import db from '../config/db.js';
 import { privateStorageDir } from '../middleware/upload.middleware.js';
+import type { DocumentosDelAltaDto, DocumentosDePersona } from '../dtos/auth.dto.js';
 
 /**
  * El nombre que pone la subida: 32 hex y la extensión. Cualquier otra cosa no
@@ -36,6 +37,18 @@ export const documentosDe = (fichas: { foto: string | null; certificadoBautismo:
   fichas.flatMap((f) => [f.foto, f.certificadoBautismo]);
 
 /**
+ * Todos los documentos de un alta: los de quien la manda y los de cada
+ * familiar (`menores` y `adultos`, por su posición). Para la retenida, que
+ * los guarda en `datos.documentos`.
+ */
+export function documentosDelAlta(documentos: DocumentosDelAltaDto | undefined): (string | undefined)[] {
+  if (!documentos) return [];
+  const deLista = (lista?: Record<number, DocumentosDePersona>) =>
+    Object.values(lista ?? {}).flatMap((d) => [d?.foto, d?.certificadoBautismo]);
+  return [documentos.foto, documentos.certificadoBautismo, ...deLista(documentos.menores), ...deLista(documentos.adultos)];
+}
+
+/**
  * Los documentos privados que algo sigue mencionando. Guardan nombres de
  * storage/private la ficha del censo (`foto` y `certificadoBautismo`, puestos
  * por el alta) y el alta retenida, que los conserva hasta tramitarse o
@@ -50,10 +63,7 @@ export async function documentosPrivadosReferenciados(): Promise<Set<string>> {
     }),
     db.altaRetenida.findMany({ select: { datos: true } }),
   ]);
-  const deRetenidas = retenidas.flatMap(({ datos }) => {
-    const documentos = (datos as { documentos?: { foto?: string; certificadoBautismo?: string } }).documentos ?? {};
-    return [documentos.foto, documentos.certificadoBautismo];
-  });
+  const deRetenidas = retenidas.flatMap(({ datos }) => documentosDelAlta((datos as { documentos?: DocumentosDelAltaDto }).documentos));
   return new Set([...documentosDe(fichas), ...deRetenidas].filter((n): n is string => Boolean(n)).map((n) => n.toLowerCase()));
 }
 

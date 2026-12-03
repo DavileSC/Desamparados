@@ -68,7 +68,7 @@ export class SolicitudesService {
       db.user.findMany({
         where,
         select: {
-          id: true, email: true, dni: true, nombre: true, apellidos: true, telefono: true,
+          id: true, email: true, dni: true, tipoDocumento: true, nombre: true, apellidos: true, telefono: true,
           direccion: true, poblacion: true, codigoPostal: true, active: true, createdAt: true, role: true,
           hermanos: {
             where: FICHA_PENDIENTE,
@@ -131,7 +131,7 @@ export class SolicitudesService {
       where: { reactivacionSolicitada: { not: null } },
       orderBy: [{ reactivacionSolicitada: 'asc' }, { id: 'asc' }],
       select: {
-        id: true, nombre: true, apellidos: true, dni: true, email: true,
+        id: true, nombre: true, apellidos: true, dni: true, tipoDocumento: true, email: true,
         fechaBaja: true, reactivacionSolicitada: true,
       },
     });

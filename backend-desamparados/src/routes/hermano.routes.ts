@@ -130,7 +130,7 @@ hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/primer-acceso', '/mis-aviso
 
 // Apuntar a familiares desde la cuenta: la misma solicitud que «Hazte
 // hermano» sin los datos propios, que ya están. Va a Solicitudes.
-hermanoRouter.post('/mi-familia/alta', conModulo('alta-web'), validate(altaDesdeLaCuentaSchema), AltaFamiliarController.altaDesdeLaCuenta);
+hermanoRouter.post('/mi-familia/alta', conModulo('alta-web'), recibirAlta, validate(altaDesdeLaCuentaSchema), comprobarDocumentosDelAlta, AltaFamiliarController.altaDesdeLaCuenta);
 
 hermanoRouter.get('/mis-perfiles', HermanoController.getMyProfiles);
 // Solo la ficha propia del titular; los familiares, por /mi-familia/alta.
