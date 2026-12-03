@@ -36,11 +36,20 @@ describe('AccesosRapidos', () => {
     expect(destinos).toEqual([
       '/hazte-hermano',
       '/parroquia',
-      '/nuestros-fines/caridad',
+      '/nuestros-fines/caridad#donativo',
       '/historia',
       '/publicaciones/newsletter',
       '/contacto',
     ])
+  })
+
+  it('sin donativos, «Caridad» abre su página por arriba y no el Bizum', () => {
+    // Se rompe si la tesela manda al ancla del donativo cuando el bloque no se pinta.
+    renderWithProviders(<AccesosRapidos />, { modulos: DATOS.modulos.activos.filter((c) => c !== 'donativos') })
+
+    const lista = screen.getByRole('list', { name: /accesos directos/i })
+    const destinos = within(lista).getAllByRole('link').map((enlace) => enlace.getAttribute('href'))
+    expect(destinos).toContain('/nuestros-fines/caridad')
   })
 
   it('anuncia en cada enlace qué hay detrás, no solo su título', async () => {

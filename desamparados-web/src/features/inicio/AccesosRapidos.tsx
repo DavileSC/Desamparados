@@ -254,8 +254,13 @@ export default function AccesosRapidos() {
   // después sería peor que dejarlas un instante de más.
   const sigueEncendido = (clave: Requisito) => activos === null || activo(clave)
   const conPlaca = sigueEncendido('alta-web')
+  // Con los donativos, «Caridad» lleva derecha al Bizum de su página (el bloque
+  // de donativo con ancla #donativo); sin el bloque, la página se abre por arriba.
+  const conDonativo = activos !== null && activo('donativos')
   const teselas: Acceso[] = [
-    ...ACCESOS.filter((a) => a.clave !== 'boletines' || sigueEncendido('publicaciones')),
+    ...ACCESOS
+      .filter((a) => a.clave !== 'boletines' || sigueEncendido('publicaciones'))
+      .map((a) => (a.clave === 'caridad' && conDonativo ? { ...a, href: `${a.href}#donativo` } : a)),
     ...(youtube
       ? [{ clave: 'youtube', icon: <IconoVideo />, href: youtube }]
       : []),
