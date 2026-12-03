@@ -122,7 +122,7 @@ export default function PerfilPage() {
               <Typography sx={{ color: 'text.secondary', maxWidth: '62ch' }}>
                 Tú no tienes ficha de hermano: esta cuenta la abriste para quienes tienes a tu cargo. Si quieres, puedes hacerte hermano sin abrir otra cuenta.
               </Typography>
-              <Boton appVariant="outline" component={Link} to="/area-hermano/familia">Hacerme hermano</Boton>
+              <Boton appVariant="outline" component={Link} to="/area-hermano/familia/hacerme-hermano">Hacerme hermano</Boton>
             </TarjetaCristal>
           )}
 

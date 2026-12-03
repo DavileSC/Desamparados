@@ -1,6 +1,7 @@
 import { type } from 'arktype';
 import { idParam, dni, textoRequerido, textoOpcional, telefono, email, iban, password, ordenQuery, codigoPostal } from '../config/common';
 import { ORDENES_CENSO } from '../domain/ordenacion.js';
+import { pagoSchema, titularSchema } from './auth.schema';
 
 // ==========================================
 // PIEZAS REUTILIZABLES (No exportadas directamente)
@@ -68,8 +69,9 @@ const baseUpdateBody = type({
 // ESQUEMAS FINALES (Exportados para las rutas)
 // ==========================================
 
-// 1. Hacerse hermano desde la cuenta: la ficha propia del titular.
-// SIN datos cofrades. A los familiares ya no se les apunta por aquí: van por
+// 1. Hacerse hermano desde la cuenta: la ficha propia del titular. Pide lo
+// mismo que «Hazte hermano» salvo lo que ya tiene la cuenta (contacto,
+// domicilio, acceso): antes llegaba a Solicitudes «Lista» sin bautismo. A los familiares ya no se les apunta por aquí: van por
 // el alta familiar (/mi-familia/alta), con la cuota, y Secretaría los ve en
 // Solicitudes como cualquier otra alta.
 export const fichaPropiaSchema = type({
@@ -81,6 +83,15 @@ export const fichaPropiaSchema = type({
         fechaNacimiento: type("string").matching(/^\d{4}-\d{2}-\d{2}$/),
         dni: dni,
         "telefono?": telefono,
+        sexo: titularSchema.get('sexo'),
+        estadoCivil: titularSchema.get('estadoCivil'),
+        fechaBautismo: type("string").matching(/^\d{4}-\d{2}-\d{2}$/),
+        "lugarBautismo?": textoOpcional,
+        "parroquiaBautismo?": textoOpcional,
+        aceptarPolitica: 'true',
+        "autorizaImagen?": 'boolean',
+        "boletin?": 'boolean',
+        "pago?": pagoSchema,
     })
 });
 

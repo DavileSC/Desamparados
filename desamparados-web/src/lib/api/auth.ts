@@ -165,8 +165,8 @@ function familiaParaLaApi(menores: MenorAlta[] = [], adultos: AdultoAlta[] = [])
 }
 
 /** La cuota, como la quiere el servidor: sin IBAN si se paga en Secretaría. */
-type PagoAlta = NonNullable<RegistroData['pago']>
-function pagoParaLaApi(pago: PagoAlta) {
+export type PagoAlta = NonNullable<RegistroData['pago']>
+export function pagoParaLaApi(pago: PagoAlta) {
   return pago.forma === 'DOMICILIACION'
     ? {
         forma: pago.forma,

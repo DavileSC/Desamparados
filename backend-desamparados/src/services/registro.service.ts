@@ -449,9 +449,9 @@ export class RegistroService {
     return { fichas, message: MENSAJE_ALTA, creada: false, retenida: true };
   }
 
-  static avisarASecretaria(nombre: string, apellidos: string, email: string, fichas: number) {
+  static avisarASecretaria(nombre: string, apellidos: string, email: string, fichas: number, desdeSuCuenta = false) {
     // Cuántas personas trae el alta: no es lo mismo una ficha que una familia.
-    EmailService.enviarAvisoSolicitud({ nombre, apellidos, email, fichas }).catch(error => {
+    EmailService.enviarAvisoSolicitud({ nombre, apellidos, email, fichas, desdeSuCuenta }).catch(error => {
       console.error('❌ [Error Email] Fallo al avisar a Secretaría de la solicitud nueva:', error);
     });
   }

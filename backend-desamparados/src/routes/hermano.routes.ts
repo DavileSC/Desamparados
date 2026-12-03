@@ -12,6 +12,7 @@ import { ficheroDeDatosMiddleware } from '../middleware/upload.middleware';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
 import { conModulo } from '../middleware/modulos';
+import { comprobarDocumentosDelAlta, recibirAlta } from '../middleware/alta-documentos.middleware';
 
 import { validate } from '../config/validate';
 import { ROLES_CENSO } from './roles';
@@ -133,7 +134,9 @@ hermanoRouter.post('/mi-familia/alta', conModulo('alta-web'), validate(altaDesde
 
 hermanoRouter.get('/mis-perfiles', HermanoController.getMyProfiles);
 // Solo la ficha propia del titular; los familiares, por /mi-familia/alta.
-hermanoRouter.post('/mis-perfiles', validate(fichaPropiaSchema), HermanoController.crearFichaPropia);
+hermanoRouter.get('/mi-familia/datos-de-la-cuenta', HermanoController.datosParaFichaPropia);
+// Con el certificado y la foto, como el alta pública (multipart).
+hermanoRouter.post('/mis-perfiles', recibirAlta, validate(fichaPropiaSchema), comprobarDocumentosDelAlta, HermanoController.crearFichaPropia);
 hermanoRouter.put('/mis-perfiles/:id', validateId, validate(updateProfileSchema), HermanoController.updateProfile);
 hermanoRouter.delete('/mis-perfiles/:id', validateId, HermanoController.deleteProfile);
 hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipateSchema), HermanoController.emancipate);

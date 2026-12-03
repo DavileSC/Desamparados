@@ -80,7 +80,14 @@ export class HermanoController {
   });
 
   static crearFichaPropia = manejar('Error creando tu ficha', async (req, res) => {
-    res.status(201).json(await MisFichasService.crearFichaPropia(req.user!.id, req.body, AuditoriaService.metaFromReq(req)));
+    const creada = await MisFichasService.crearFichaPropia(req.user!.id, req.body, req.documentosDelAlta ?? {}, AuditoriaService.metaFromReq(req));
+    // Ya están en su ficha: que no los borre la limpieza de alta-documentos.
+    res.locals.conservarDocumentos = true;
+    res.status(201).json(creada);
+  });
+
+  static datosParaFichaPropia = manejar('Error leyendo tu cuenta', async (req, res) => {
+    res.status(200).json(await MisFichasService.datosParaFichaPropia(req.user!.id));
   });
 
   static updateProfile = manejar('Error actualizando el perfil', async (req, res) => {

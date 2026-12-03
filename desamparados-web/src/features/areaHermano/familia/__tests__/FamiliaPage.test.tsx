@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import FamiliaPage from '../FamiliaPage'
@@ -49,29 +49,13 @@ describe('FamiliaPage', () => {
     expect(screen.getByText('Pendiente de Secretaría')).toBeInTheDocument()
   })
 
-  it('sin ficha propia ofrece hacerse hermano, y manda su DNI', async () => {
-    const simulado = responder([ficha(2, 'Lucía', { fechaNacimiento: haceAnios(9) })])
+  it('sin ficha propia ofrece hacerse hermano, en su propia página', async () => {
+    responder([ficha(2, 'Lucía', { fechaNacimiento: haceAnios(9) })])
     renderWithProviders(<FamiliaPage />)
-    const u = usuario()
 
-    await u.click(await screen.findByRole('button', { name: /hacerme hermano/i }))
-    const dialogo = await screen.findByRole('dialog')
-    await u.type(within(dialogo).getByLabelText('Nombre'), 'Javier')
-    await u.clear(within(dialogo).getByLabelText('Primer apellido'))
-    await u.type(within(dialogo).getByLabelText('Primer apellido'), 'Ruiz')
-    await u.type(within(dialogo).getByLabelText('Segundo apellido'), 'Montes')
-    await u.type(within(dialogo).getByLabelText('Fecha de nacimiento'), '1986-11-03')
-    await u.type(within(dialogo).getByLabelText('Tu DNI/NIE'), '12345678Z')
-    await u.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
-
-    await waitFor(() => expect(simulado.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
-    const [, init] = simulado.mock.calls.find(([, i]) => i?.method === 'POST')!
-    const cuerpo = JSON.parse(String(init.body))
-    expect(cuerpo.dni).toBe('12345678Z')
-    // Los apellidos van por separado: el servidor compone los dos juntos.
-    expect(cuerpo).toMatchObject({ primerApellido: 'Ruiz', segundoApellido: 'Montes' })
-    // Su propia ficha no es «de» nadie: va sin parentesco.
-    expect(cuerpo.parentesco).toBeUndefined()
+    // Es un alta entera (bautismo, cuota, consentimiento): ya no cabe en un diálogo.
+    const enlace = await screen.findByRole('link', { name: /hacerme hermano/i })
+    expect(enlace).toHaveAttribute('href', '/area-hermano/familia/hacerme-hermano')
   })
 
   it('apuntar a un familiar lleva a la solicitud, no a un diálogo', async () => {
@@ -105,28 +89,4 @@ describe('FamiliaPage', () => {
     await u.click(await screen.findByRole('button', { name: /darle cuenta propia/i }))
     expect(await screen.findByRole('dialog', { name: /cuenta propia a Marta/i })).toBeInTheDocument()
   })
-
-  // Antes, 409 «Ese DNI ya está registrado»: decía quién está en el censo.
-  it.each([
-    [400, 'No se ha podido guardar ese DNI. Si es correcto, habla con Secretaría.'],
-    [429, 'Has cambiado demasiados DNI por hoy. Inténtalo mañana.'],
-  ])('un DNI que el servidor no guarda (%i) enseña su mensaje tal cual', async (status, mensaje) => {
-    const fichas = [ficha(2, 'Lucía', { fechaNacimiento: haceAnios(9) })]
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((_url: string, init?: RequestInit) =>
-      Promise.resolve(init?.method === 'POST' ? json({ error: mensaje }, status) : listado(fichas))))
-    renderWithProviders(<FamiliaPage />)
-    const u = usuario()
-
-    await u.click(await screen.findByRole('button', { name: /hacerme hermano/i }))
-    const dialogo = await screen.findByRole('dialog')
-    await u.type(within(dialogo).getByLabelText('Nombre'), 'Javier')
-    await u.clear(within(dialogo).getByLabelText('Primer apellido'))
-    await u.type(within(dialogo).getByLabelText('Primer apellido'), 'Ruiz')
-    await u.type(within(dialogo).getByLabelText('Fecha de nacimiento'), '1986-11-03')
-    await u.type(within(dialogo).getByLabelText('Tu DNI/NIE'), '12345678Z')
-    await u.click(within(dialogo).getByRole('button', { name: 'Guardar' }))
-
-    expect(await within(dialogo).findByText(mensaje)).toBeInTheDocument()
-  })
 })
-

@@ -261,7 +261,11 @@ export class EmailService {
    * y no a las cuentas personales del staff: el destinatario es el cargo, no la
    * persona que hoy lo ocupa.
    */
-  static async enviarAvisoSolicitud(datosSolicitud: { nombre: string; apellidos?: string | null; email: string; fichas?: number }) {
+  /**
+   * `desdeSuCuenta`: la manda un hermano (o un cargo) desde el área, con la
+   * cuenta ya abierta; no es una cuenta nueva que espera para entrar.
+   */
+  static async enviarAvisoSolicitud(datosSolicitud: { nombre: string; apellidos?: string | null; email: string; fichas?: number; desdeSuCuenta?: boolean }) {
     const destino = process.env.CONTACT_EMAIL_TO || direccionDeEnvio();
     if (!destino) {
       console.error('❌ Aviso de solicitud: ni CONTACT_EMAIL_TO ni EMAIL_FROM o EMAIL_USER están configurados.');
@@ -275,20 +279,22 @@ export class EmailService {
     ];
     // Un alta puede traer varias personas: el adulto y los menores a su cargo.
     if (datosSolicitud.fichas && datosSolicitud.fichas > 1) {
-      filas.push(['Fichas', `${datosSolicitud.fichas} (incluye menores a su cargo)`]);
+      filas.push(['Personas', `${datosSolicitud.fichas}`]);
     }
 
     const content = [
-      parrafo('Ha entrado una <strong>solicitud de ingreso nueva</strong> por la web.'),
+      parrafo(`Ha entrado una <strong>solicitud de ingreso nueva</strong> ${datosSolicitud.desdeSuCuenta ? 'desde el área de hermanos' : 'por la web'}.`),
       datos(filas),
-      parrafo('Queda pendiente hasta que Secretaría la revise. Mientras tanto, la cuenta no puede entrar en el área de hermanos.'),
+      parrafo(datosSolicitud.desdeSuCuenta
+        ? 'La manda alguien que ya tiene cuenta. Las personas nuevas quedan pendientes hasta que Secretaría las revise.'
+        : 'Queda pendiente hasta que Secretaría la revise. Mientras tanto, la cuenta no puede entrar en el área de hermanos.'),
       boton('Revisar las solicitudes', urlDeLaWeb('/cms/hermanos?vista=solicitudes')),
     ].join('');
 
     return await enviarCorreo(destino, `Solicitud de ingreso nueva: ${nombreCompleto}`, maquetar({
       titulo: 'Solicitud de ingreso nueva',
       antetitulo: 'Aviso interno · Secretaría',
-      resumen: `${nombreCompleto} ha pedido el ingreso por la web.`,
+      resumen: `${nombreCompleto} ha pedido el ingreso ${datosSolicitud.desdeSuCuenta ? 'desde el área de hermanos' : 'por la web'}.`,
       contenido: content,
       para: 'interno',
     }), { uso: 'aviso_solicitud' });
@@ -349,6 +355,18 @@ export class EmailService {
     const { asunto, html, uso } = await PlantillasCorreoService.correo(clave, {
       campos: { saludo: textoDeSaludo(nombreHermano, sexo), nombre: nombreHermano },
       bloques: { secretaria: bloqueDeSecretaria('Contacto con Secretaría') },
+    });
+    return await enviarCorreo(emailDestino, asunto, html, { uso });
+  }
+
+  /**
+   * Vuelve al censo tras una baja. El número va en el correo porque es nuevo
+   * (al final de la lista) y el que tenía antes ya no le sirve.
+   */
+  static async enviarReactivacion(emailDestino: string, nombreHermano: string, numero: number, sexo?: Sexo) {
+    const { asunto, html, uso } = await PlantillasCorreoService.correo('reactivacion', {
+      campos: { saludo: textoDeSaludo(nombreHermano, sexo), nombre: nombreHermano, numero },
+      bloques: { boton: boton('Entrar en el área de hermanos', urlDeLaWeb('/acceso')) },
     });
     return await enviarCorreo(emailDestino, asunto, html, { uso });
   }

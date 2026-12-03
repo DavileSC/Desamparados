@@ -36,7 +36,7 @@ after(async () => {
 async function familia() {
   const u = await crearUsuarioPrueba();
   usuarios.push(u.id);
-  const titular = await MisFichasService.crearFichaPropia(u.id, { nombre: 'Antonio', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: u.dni! });
+  const titular = await MisFichasService.crearFichaPropia(u.id, { nombre: 'Antonio', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: u.dni!, sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1980-03-01', aceptarPolitica: true });
   await db.hermano.update({ where: { id: titular.id }, data: { fechaBautismo: new Date(Date.UTC(1980, 2, 1)) } });
   const hijo = await crearMenorPendiente(u.id, { nombre: 'Pablo', apellidos: 'Ruiz', fechaNacimiento: '2015-04-12' });
   return { u, titular, hijo };

@@ -411,9 +411,14 @@ export class MesaService {
     } else if ('hermanoId' in dto.tutor) {
       const tutor = await db.hermano.findUnique({
         where: { id: dto.tutor.hermanoId },
-        select: { userId: true, telefono: true, email: true, user: { select: { email: true, telefono: true } } },
+        select: { userId: true, activo: true, telefono: true, email: true, user: { select: { email: true, telefono: true } } },
       });
       if (!tutor) throw new NotFoundError('No se encontró al tutor en el censo.');
+      // Solo quien está de alta: una cuenta de baja suele estar cerrada, y el
+      // menor quedaría en ella sin nadie que entrara por él.
+      if (!tutor.activo) {
+        throw new HttpError('El tutor tiene que estar de alta en el censo. Busca a otro tutor o dalo de alta como nuevo.', 400);
+      }
       // El menor colgaría de la cuenta de custodia, que no es de nadie: ni
       // tendría quien entrara por él ni familia, y heredaba su contacto de
       // relleno (el teléfono «000000000»).

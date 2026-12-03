@@ -34,12 +34,20 @@ describe('editar la ficha desde el área de hermanos', () => {
   test('los apellidos juntos no admiten etiquetas', () => {
     assert.equal(valido(updateProfileSchema, { apellidos: '<img src=x onerror=alert(1)>' }), false);
     assert.equal(valido(updateProfileSchema, { apellidos: 'Ruiz Montes' }), true);
-    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', fechaNacimiento: '1980-01-01', dni: '12345678Z', apellidos: '<img src=x>' }), false);
-    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', fechaNacimiento: '1980-01-01', dni: '12345678Z', apellidos: 'Ruiz Montes' }), true);
+    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', fechaNacimiento: '1980-01-01', dni: '12345678Z', apellidos: '<img src=x>', sexo: 'MUJER', estadoCivil: 'SOLTERO', fechaBautismo: '1980-03-01', aceptarPolitica: true }), false);
+    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', fechaNacimiento: '1980-01-01', dni: '12345678Z', apellidos: 'Ruiz Montes', sexo: 'MUJER', estadoCivil: 'SOLTERO', fechaBautismo: '1980-03-01', aceptarPolitica: true }), true);
   });
 
   test('la ficha propia lleva DNI: es con lo que se comprueba que es la de la cuenta', () => {
-    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01' }), false);
+    assert.equal(valido(fichaPropiaSchema, { nombre: 'Ana', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', sexo: 'MUJER', estadoCivil: 'SOLTERO', fechaBautismo: '1980-03-01', aceptarPolitica: true }), false);
+  });
+
+  test('la ficha propia pide el bautismo y la aceptación de la política, como el alta pública', () => {
+    const base = { nombre: 'Ana', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: '12345678Z', sexo: 'MUJER', estadoCivil: 'SOLTERO', fechaBautismo: '1980-03-01', aceptarPolitica: true };
+    assert.equal(valido(fichaPropiaSchema, base), true);
+    assert.equal(valido(fichaPropiaSchema, { ...base, fechaBautismo: undefined }), false);
+    assert.equal(valido(fichaPropiaSchema, { ...base, aceptarPolitica: false }), false);
+    assert.equal(valido(fichaPropiaSchema, { ...base, sexo: undefined }), false);
   });
 
   test('la tarjeta no es una forma de pago que elija el hermano', () => {

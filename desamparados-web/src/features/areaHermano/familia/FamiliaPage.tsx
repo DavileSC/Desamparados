@@ -10,7 +10,6 @@ import Boton from '../../../components/Boton'
 import { fichaPropia, fichasACargo, misFichas, type ApiProfile } from '../../../lib/api/perfil'
 import { PARENTESCOS } from '../../../lib/api/auth'
 import { MAYORIA_DE_EDAD, aniosCumplidos } from '../../altas/public/schema'
-import DialogoHacermeHermano from './DialogoHacermeHermano'
 import DialogoEmancipar from './DialogoEmancipar'
 import AvisoSuave from '../../../components/AvisoSuave'
 import { site } from '../../../config/site'
@@ -38,7 +37,6 @@ export default function FamiliaPage() {
   // El aviso de la solicitud recién enviada desde «Apuntar a un familiar».
   const avisoAlVolver = (useLocation().state as { aviso?: string } | null)?.aviso ?? null
   const [aviso, setAviso] = useState<string | null>(avisoAlVolver)
-  const [haciendoseHermano, setHaciendoseHermano] = useState(false)
   const [emancipando, setEmancipando] = useState<ApiProfile | null>(null)
 
   const cargar = useCallback(
@@ -102,7 +100,7 @@ export default function FamiliaPage() {
                     Tu cuenta existe para gestionar las fichas de quienes tienes a tu cargo. Si quieres, puedes
                     hacerte hermano tú también sin abrir otra cuenta.
                   </Typography>
-                  <Boton appVariant="outline" onClick={() => setHaciendoseHermano(true)}>Hacerme hermano</Boton>
+                  <Boton appVariant="outline" component={Link} to="/area-hermano/familia/hacerme-hermano">Hacerme hermano</Boton>
                 </TarjetaCristal>
               )}
 
@@ -126,11 +124,6 @@ export default function FamiliaPage() {
         </ContenedorDePagina>
       </SeccionAnimada>
 
-      <DialogoHacermeHermano
-        abierto={haciendoseHermano}
-        onCerrar={() => setHaciendoseHermano(false)}
-        onHecho={(mensaje) => { setHaciendoseHermano(false); void tras(mensaje) }}
-      />
       <DialogoEmancipar
         ficha={emancipando}
         onCerrar={() => setEmancipando(null)}

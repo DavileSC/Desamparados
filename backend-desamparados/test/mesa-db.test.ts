@@ -837,6 +837,13 @@ test('alta en la mesa: un adulto abre su cuenta y su ficha, activa y con número
       MesaService.darDeAlta({ nombre: 'Mayor', primerApellido: 'Deedad', fechaNacimiento: '1980-01-01', tutor: { hermanoId: alta.id } }, e.meta),
       (err: unknown) => err instanceof HttpError && /años cumplidos/.test(err.message),
     );
+    // Un tutor de baja tampoco: su cuenta suele estar cerrada y el menor
+    // quedaría sin nadie que entrara por él.
+    await db.hermano.update({ where: { id: alta.id }, data: { activo: false, fechaBaja: new Date(), numeroHermano: null } });
+    await assert.rejects(
+      MesaService.darDeAlta({ nombre: 'Otro', primerApellido: 'López', fechaNacimiento: '2022-01-01', tutor: { hermanoId: alta.id }, parentesco: 'HIJO' }, e.meta),
+      (err: unknown) => err instanceof HttpError && /de alta en el censo/.test(err.message),
+    );
   } finally {
     await e.recoger();
   }

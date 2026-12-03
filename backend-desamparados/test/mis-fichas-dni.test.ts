@@ -13,6 +13,11 @@ import { MENSAJE_DNI_NO_GUARDADO, MisFichasService } from '../src/services/mis-f
 import { HttpError } from '../src/utils/error.handle.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
+
+const enviados: Parameters<TransporteDeCorreo['sendMail']>[0][] = [];
+const BUZON = 'secretaria@grupoparroquial.test';
+const buzonAntes = process.env.CONTACT_EMAIL_TO;
 
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const dniValido = (n: number) => `${String(n).padStart(8, '0')}${LETRAS[n % 23]}`;
@@ -23,11 +28,15 @@ let dbDisponible = false;
 const usuarios: number[] = [];
 
 before(async () => {
+  ponerTransporte({ sendMail: async (c) => { enviados.push(c); return {}; } });
+  process.env.CONTACT_EMAIL_TO = BUZON;
   const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
   dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
 });
 
 after(async () => {
+  ponerTransporte(undefined);
+  if (buzonAntes === undefined) delete process.env.CONTACT_EMAIL_TO; else process.env.CONTACT_EMAIL_TO = buzonAntes;
   for (const id of usuarios) {
     const fichas = await db.hermano.findMany({ where: { userId: id }, select: { id: true } });
     await db.auditLog.deleteMany({ where: { entityType: 'hermano', entityId: { in: fichas.map((f) => String(f.id)) } } });
@@ -45,7 +54,11 @@ async function cuenta() {
 }
 
 const menor = (dni?: string) => ({ nombre: 'Lucía', apellidos: 'Prueba', fechaNacimiento: '2015-04-12', ...(dni ? { dni } : {}) });
-const propia = (dni: string) => ({ nombre: 'Prueba', primerApellido: 'Automatica', fechaNacimiento: '1980-01-01', dni });
+const propia = (dni: string) => ({
+  nombre: 'Prueba', primerApellido: 'Automatica', fechaNacimiento: '1980-01-01', dni,
+  sexo: 'MUJER' as const, estadoCivil: 'CASADO' as const, fechaBautismo: '1980-06-01', parroquiaBautismo: 'San Juan',
+  aceptarPolitica: true as const, autorizaImagen: true,
+});
 const noDelata = (e: unknown) => e instanceof HttpError && e.status === 400 && e.message === MENSAJE_DNI_NO_GUARDADO;
 
 describe('un DNI de otra ficha no se confirma', () => {
@@ -58,7 +71,7 @@ describe('un DNI de otra ficha no se confirma', () => {
     const fichaAjena = await crearMenorPendiente(ajena.id, menor(ocupado));
 
     const meta = { userId: yo.id };
-    await assert.rejects(MisFichasService.crearFichaPropia(yo.id, propia(ocupado), meta), noDelata);
+    await assert.rejects(MisFichasService.crearFichaPropia(yo.id, propia(ocupado), {}, meta), noDelata);
 
     const mia = await crearMenorPendiente(yo.id, menor(nuevoDni()));
     await assert.rejects(MisFichasService.updateProfileIfOwned(mia.id, yo.id, { dni: ocupado }, meta), noDelata);
@@ -103,6 +116,36 @@ describe('hacerse hermano desde la cuenta', () => {
       MisFichasService.crearFichaPropia(yo.id, propia(yo.dni!)),
       (e: unknown) => e instanceof HttpError && e.status === 409,
     );
+  });
+
+  // Antes llegaba a Solicitudes «Lista» sin bautismo ni nada, y Secretaría
+  // solo se enteraba si entraba a mirar.
+  test('guarda lo mismo que el alta pública y avisa a Secretaría', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const yo = await cuenta();
+    const ficha = await MisFichasService.crearFichaPropia(yo.id, {
+      ...propia(yo.dni!),
+      pago: { forma: 'DOMICILIACION', iban: 'ES9121000418450200051332', titularidad: 'PROPIA' },
+    });
+    assert.equal(ficha.sexo, 'MUJER');
+    assert.equal(ficha.estadoCivil, 'CASADO');
+    assert.ok(ficha.fechaBautismo, 'con su bautismo');
+    assert.equal(ficha.parroquiaBautismo, 'San Juan');
+    assert.equal(ficha.autorizaImagen, true);
+    assert.equal(ficha.formaPagoPref, 'DOMICILIACION');
+    assert.equal(ficha.titularidadCuenta, 'PROPIA');
+    assert.ok(ficha.fechaMandato, 'dar la cuenta es autorizar el adeudo');
+
+    const alBuzon = () => enviados.filter((c) => c.to === BUZON && String(c.html).includes(yo.email));
+    for (let i = 0; i < 50 && alBuzon().length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(alBuzon().length, 1, 'Secretaría recibe el aviso');
+    assert.match(String(alBuzon()[0].html), /desde el área de hermanos/);
+  });
+
+  test('el bautismo no puede ser anterior al nacimiento', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const yo = await cuenta();
+    await assert.rejects(MisFichasService.crearFichaPropia(yo.id, { ...propia(yo.dni!), fechaBautismo: '1979-01-01' }), /anterior a la de nacimiento/);
   });
 
   test('un menor no se hace hermano por aquí', async (t) => {

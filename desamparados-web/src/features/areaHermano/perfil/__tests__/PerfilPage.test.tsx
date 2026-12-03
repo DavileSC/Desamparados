@@ -220,7 +220,7 @@ describe('PerfilPage', () => {
     renderWithProviders(<PerfilPage />, { routerDeDatos: true })
 
     expect(await screen.findByText(/no tienes ficha de hermano/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /hacerme hermano/i })).toHaveAttribute('href', '/area-hermano/familia')
+    expect(screen.getByRole('link', { name: /hacerme hermano/i })).toHaveAttribute('href', '/area-hermano/familia/hacerme-hermano')
     expect(screen.getByText('Bruno Pérez Ruiz')).toBeInTheDocument()
   })
 

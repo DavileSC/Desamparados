@@ -119,6 +119,7 @@ const PerfilPage = lazy(() => import('../features/areaHermano/perfil/PerfilPage'
 const CuentaPage = lazy(() => import('../features/areaHermano/perfil/CuentaPage'))
 const FamiliaPage = lazy(() => import('../features/areaHermano/familia/FamiliaPage'))
 const ApuntarFamiliaPage = lazy(() => import('../features/areaHermano/familia/ApuntarFamiliaPage'))
+const HacermeHermanoPage = lazy(() => import('../features/areaHermano/familia/HacermeHermanoPage'))
 const AvisosPage = lazy(() => import('../features/areaHermano/avisos/AvisosPage'))
 const AvisoPersonalPage = lazy(() => import('../features/areaHermano/avisos/AvisoPersonalPage'))
 const ProcesionPage = lazy(() => import('../features/areaHermano/procesion/ProcesionPage'))
@@ -278,6 +279,8 @@ const router = createBrowserRouter([
           { path: 'familia', element: pagina(FamiliaPage, 'nucleo') },
           // Apuntar a familiares: la solicitud de «Hazte hermano» sin los datos propios.
           { path: 'familia/apuntar', element: pagina(ApuntarFamiliaPage, 'alta-web') },
+          // La ficha propia de quien tiene cuenta sin ser hermano: el alta sin lo que ya tiene la cuenta.
+          { path: 'familia/hacerme-hermano', element: pagina(HacermeHermanoPage, 'nucleo') },
           { path: 'procesion', element: pagina(ProcesionPage, 'procesion') },
           // La papeleta se pide y se consulta ya en la propia página de Procesión.
           { path: 'procesion/papeleta', element: <Navigate to="/area-hermano/procesion" replace /> },

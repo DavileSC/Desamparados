@@ -10,6 +10,15 @@ export interface FichaPropiaDto {
   fechaNacimiento: string;
   dni: string;
   telefono?: string;
+  sexo: 'HOMBRE' | 'MUJER';
+  estadoCivil: 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO';
+  fechaBautismo: string;
+  lugarBautismo?: string;
+  parroquiaBautismo?: string;
+  aceptarPolitica: true;
+  autorizaImagen?: boolean;
+  boletin?: boolean;
+  pago?: { forma: 'DOMICILIACION' | 'EFECTIVO'; iban?: string; titularidad?: 'PROPIA' | 'FAMILIAR_HERMANO' | 'OTRA_PERSONA'; titularCuenta?: string };
 }
 
 // Datos que un usuario puede editar de su propia ficha o la de sus familiares

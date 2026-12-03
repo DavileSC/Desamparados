@@ -12,7 +12,10 @@ import db from '../src/config/db.js';
 import { RegistroService } from '../src/services/registro.service.js';
 import { SolicitudesService } from '../src/services/solicitudes.service.js';
 import { CensoService } from '../src/services/censo.service.js';
+import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+
+const enviados: Parameters<TransporteDeCorreo['sendMail']>[0][] = [];
 
 
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
@@ -28,6 +31,7 @@ describe('pedir volver tras una baja', () => {
   const email = `vuelve-${sufijo}@ejemplo.test`;
 
   before(async () => {
+    ponerTransporte({ sendMail: async (c) => { enviados.push(c); return {}; } });
     const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
     dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
     if (!dbDisponible) return;
@@ -51,6 +55,7 @@ describe('pedir volver tras una baja', () => {
   });
 
   after(async () => {
+    ponerTransporte(undefined);
     if (dbDisponible) {
       await db.auditLog.deleteMany({ where: { entityType: 'hermano', entityId: { in: fichas.map(String) } } });
       await db.hermano.deleteMany({ where: { id: { in: fichas } } });
@@ -106,6 +111,14 @@ describe('pedir volver tras una baja', () => {
 
     const { reactivaciones } = await SolicitudesService.getSolicitudesPendientes();
     assert.ok(!reactivaciones.some((r) => r.id === fichas[0]));
+
+    // Se le escribe con el número nuevo: el de antes de la baja ya no vale.
+    // El correo sale sin que nadie lo espere, así que se le da un momento.
+    const suyos = () => enviados.filter((c) => c.to === email);
+    for (let i = 0; i < 50 && suyos().length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(suyos().length, 1, 'un aviso de la vuelta');
+    assert.match(suyos()[0].subject, /De nuevo en el censo/);
+    assert.match(String(suyos()[0].html), new RegExp(`\\b${ficha!.numeroHermano}\\b`), 'con su número nuevo');
   });
 
   test('descartarla la saca de la cola y la deja de baja como estaba', async (t) => {

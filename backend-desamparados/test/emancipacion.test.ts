@@ -39,7 +39,7 @@ async function tutorConDependiente(sufijo: string, fechaNacimiento = new Date('2
   const dependiente = await db.hermano.create({
     data: {
       userId: tutor.id, nombre: 'Menor', apellidos: 'De Prueba', dni: `9100000${sufijo}Z`,
-      fechaNacimiento, activo: true, esTitular: false,
+      fechaNacimiento, activo: true, esTitular: false, parentesco: 'HIJO',
     },
   });
   creados.usuarios.push(tutor.id);
@@ -86,6 +86,8 @@ describe('emancipación desde secretaría', () => {
     const ficha = await db.hermano.findUnique({ where: { id: dependiente.id } });
     assert.equal(ficha!.userId, resultado.id);
     assert.equal(ficha!.esTitular, true);
+    // En su cuenta no es «hijo» de nadie: el parentesco era respecto al tutor.
+    assert.equal(ficha!.parentesco, null);
   });
 
   test('un correo que ya usa otra cuenta se rechaza y no deja nada a medias', async (t) => {

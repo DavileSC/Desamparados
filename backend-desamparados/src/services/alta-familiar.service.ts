@@ -271,7 +271,7 @@ export class AltaFamiliarService {
     }
 
     invitarAdultos(creados.map((a) => a.id));
-    RegistroService.avisarASecretaria(cuenta.nombre, cuenta.apellidos, cuenta.email, menores.length + creados.length);
+    RegistroService.avisarASecretaria(cuenta.nombre, cuenta.apellidos, cuenta.email, menores.length + creados.length, true);
     await AuditoriaService.log(ACCIONES_AUDITORIA.ALTA_FAMILIAR_DESDE_CUENTA, meta, 'user', userId, {
       despues: { menores: menores.length, adultos: creados.length },
     });

@@ -567,6 +567,46 @@
       }
     },
     {
+      "clave": "reactivacion",
+      "grupo": "Altas y bajas",
+      "nombre": "Vuelta al censo",
+      "descripcion": "Cuando Secretaría reactiva a un hermano que estaba de baja y recibe su número nuevo.",
+      "antetitulo": "Secretaría",
+      "firma": "La Secretaría",
+      "campos": [
+        {
+          "clave": "saludo",
+          "etiqueta": "Saludo",
+          "ayuda": "«Estimado Juan:», según el sexo de la ficha",
+          "ejemplo": "Estimado Juan:"
+        },
+        {
+          "clave": "nombre",
+          "etiqueta": "Nombre",
+          "ayuda": "El nombre de pila",
+          "ejemplo": "Juan"
+        },
+        {
+          "clave": "numero",
+          "etiqueta": "Número de hermano",
+          "ayuda": "El número nuevo, al final de la lista",
+          "ejemplo": "315"
+        }
+      ],
+      "bloques": [
+        {
+          "clave": "boton",
+          "ayuda": "El botón para entrar en el área de hermanos"
+        }
+      ],
+      "porDefecto": {
+        "asunto": "De nuevo en el censo de hermanos",
+        "titulo": "De nuevo en el censo de hermanos",
+        "cuerpo": "{{saludo}}\n\nLa Secretaría ha tramitado su **vuelta al censo de hermanos** {{de_la_corporacion}}. Su número de hermano es ahora el **{{numero}}**: al volver se entra al final de la lista, y es el que se le pedirá en Secretaría.\n\nYa puede entrar de nuevo en el área de hermanos para consultar sus datos y sus recibos.\n\n[[boton]]",
+        "despedida": "Nos alegra tenerle de vuelta. {{bendicion}}"
+      }
+    },
+    {
       "clave": "apertura",
       "grupo": "Procesión",
       "nombre": "Abierta la inscripción de una salida",

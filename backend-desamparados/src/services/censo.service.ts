@@ -336,6 +336,14 @@ export class CensoService {
       ...(anonimizada ? { cuentaAnonimizada: true } : {})
     });
 
+    // Fuera de la transacción y con catch, como el de la baja: la vuelta ya
+    // está escrita. Una cuenta anonimizada no tiene a quién escribir.
+    const destino = anonimizada ? null : hermano.email || hermano.user.email;
+    if (destino) {
+      EmailService.enviarReactivacion(destino, hermano.nombre, numero, hermano.sexo)
+        .catch((err) => console.error('Error enviando el aviso de reactivación:', err));
+    }
+
     if (anonimizada) {
       return {
         message: `Hermano reactivado con el número ${numero}. Su cuenta de acceso se eliminó a petición suya (RGPD) y sigue cerrada: si necesita entrar en la web, créale una cuenta nueva desde su ficha.`

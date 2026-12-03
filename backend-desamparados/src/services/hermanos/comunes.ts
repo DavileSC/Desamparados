@@ -335,7 +335,9 @@ export async function emanciparFicha(
 
     await tx.hermano.update({
       where: { id: hermanoId },
-      data: { userId: newUser.id, esTitular: true, email: newEmail, dni: dniFinal }
+      // El parentesco era respecto a la cuenta del tutor: en la suya propia es
+      // titular y no es «hijo» de nadie.
+      data: { userId: newUser.id, esTitular: true, parentesco: null, email: newEmail, dni: dniFinal }
     });
 
     // --- Control del Gestor Fantasma ---

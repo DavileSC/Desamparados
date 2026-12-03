@@ -10,7 +10,7 @@ import {
 } from './hermanos/comunes.js';
 import { encrypt } from '../utils/bcrypt.handle';
 import { FichaPropiaDto, UpdateHermanoDto, EmancipateHermanoDto } from '../dtos/hermano.dto';
-import { comprobarBautismo, comprobarEsAdulto, comprobarEsMenor, diaDeHoy } from '../domain/fechas-hermano';
+import { comprobarBautismo, comprobarEsAdulto, comprobarEsMenor, diaDeHoy, instanteDeDia } from '../domain/fechas-hermano';
 import { diferenciasFicha, valorParaAuditoria } from '../domain/cambios-ficha';
 import { apellidosTrasCambio, partirApellidos } from '../domain/apellidos.js';
 import { enmascararIban } from '../domain/iban.js';
@@ -155,10 +155,27 @@ export class MisFichasService {
    * Solo eso. A un familiar ya no se le apunta por aquí: va por el alta
    * familiar, con la cuota y la misma revisión que «Hazte hermano».
    */
-  static async crearFichaPropia(userId: number, data: FichaPropiaDto, meta?: MetaDeAuditoria) {
+  /**
+   * Lo que la cuenta ya sabe de quien quiere hacerse hermano: el formulario lo
+   * trae escrito, y el DNI no se puede cambiar (es como se sabe que la ficha es suya).
+   */
+  static async datosParaFichaPropia(userId: number) {
     const cuenta = await db.user.findUnique({
       where: { id: userId },
-      select: { dni: true, apellidos: true, telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
+      select: { nombre: true, apellidos: true, dni: true, telefono: true, email: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
+    });
+    if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
+    const { primerApellido, segundoApellido } = partirApellidos(cuenta.apellidos);
+    return {
+      nombre: cuenta.nombre, primerApellido: primerApellido ?? '', segundoApellido: segundoApellido ?? '',
+      dni: cuenta.dni, telefono: cuenta.telefono, email: cuenta.email, yaTieneFicha: cuenta.hermanos.length > 0,
+    };
+  }
+
+  static async crearFichaPropia(userId: number, data: FichaPropiaDto, documentos: { foto?: string; certificadoBautismo?: string } = {}, meta?: MetaDeAuditoria) {
+    const cuenta = await db.user.findUnique({
+      where: { id: userId },
+      select: { nombre: true, dni: true, apellidos: true, telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
     });
     if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
     if (data.dni !== cuenta.dni) throw new HttpError('Para tu propia ficha hace falta tu DNI, el mismo de la cuenta.');
@@ -168,6 +185,26 @@ export class MisFichasService {
     await exigirDniLibreSinDelatar(data.dni, null, meta);
     const nacimiento = new Date(data.fechaNacimiento);
     comprobarEsAdulto(nacimiento);
+    const bautismo = instanteDeDia(data.fechaBautismo, 'fechaBautismo');
+    comprobarBautismo(nacimiento, bautismo);
+    const pago = data.pago;
+    const domiciliada = pago?.forma === 'DOMICILIACION';
+    if (domiciliada) {
+      if (!pago.iban) throw new HttpError('Para domiciliar la cuota hace falta el IBAN de la cuenta.');
+      if (!pago.titularidad) throw new HttpError('Indica quién es el titular de la cuenta.');
+      if (pago.titularidad !== 'PROPIA' && !pago.titularCuenta?.trim()) throw new HttpError('Escribe el nombre del titular de la cuenta.');
+    }
+    // Como en el alta pública: vacío es «el propio hermano», y dar la cuenta es
+    // autorizar el adeudo (la fecha del mandato SEPA).
+    const cuota = !domiciliada
+      ? { formaPagoPref: 'EFECTIVO' as const }
+      : {
+        formaPagoPref: 'DOMICILIACION' as const,
+        iban: pago.iban,
+        fechaMandato: new Date(),
+        titularidadCuenta: pago.titularidad,
+        titularCuenta: pago.titularidad === 'PROPIA' ? null : pago.titularCuenta!.trim(),
+      };
 
     const creado = await db.hermano.create({
       data: {
@@ -182,6 +219,16 @@ export class MisFichasService {
         direccion: cuenta.direccion,
         poblacion: cuenta.poblacion,
         codigoPostal: cuenta.codigoPostal,
+        sexo: data.sexo,
+        estadoCivil: data.estadoCivil,
+        fechaBautismo: bautismo,
+        lugarBautismo: data.lugarBautismo?.trim() || null,
+        parroquiaBautismo: data.parroquiaBautismo?.trim() || null,
+        autorizaImagen: data.autorizaImagen ?? false,
+        boletin: data.boletin ?? false,
+        ...cuota,
+        foto: documentos.foto ?? null,
+        certificadoBautismo: documentos.certificadoBautismo ?? null,
         // No entra en el censo hasta que Secretaría lo apruebe, como cualquier alta.
         activo: false,
       },
@@ -191,6 +238,9 @@ export class MisFichasService {
     await AuditoriaService.log(ACCIONES_AUDITORIA.FAMILIAR_CREAR, meta ?? {}, 'hermano', creado.id, {
       despues: { estado: 'pendiente', esTitular: true },
     });
+    // Como cualquier alta: Secretaría se entera por correo, no solo si entra en Solicitudes.
+    EmailService.enviarAvisoSolicitud({ nombre: data.nombre, apellidos: creado.apellidos, email: cuenta.email, fichas: 1, desdeSuCuenta: true })
+      .catch((error) => console.error('Error avisando a Secretaría de la ficha propia:', error));
     return creado;
   }
 

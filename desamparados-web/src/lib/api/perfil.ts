@@ -1,7 +1,7 @@
 import { llamarApi } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
 import { normalizarDni } from '../validacion/identidad'
-import type { Parentesco } from './auth'
+import { pagoParaLaApi, type PagoAlta, type Parentesco } from './auth'
 
 export type Sexo = 'HOMBRE' | 'MUJER'
 export type EstadoCivil = 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'
@@ -151,33 +151,73 @@ export function actualizarFicha(id: number, cambios: CambiosDeFicha) {
   })
 }
 
-interface DatosDeFichaPropia {
+/** Lo que la cuenta ya sabe de quien se hace hermano: el formulario lo trae escrito. */
+export interface DatosDeLaCuenta {
+  nombre: string
+  primerApellido: string
+  segundoApellido: string
+  /** No se cambia: es como el servidor sabe que la ficha es la suya. */
+  dni: string | null
+  telefono: string | null
+  email: string
+  yaTieneFicha: boolean
+}
+
+export function datosDeLaCuenta() {
+  return llamarApi<DatosDeLaCuenta>('/hermanos/mi-familia/datos-de-la-cuenta')
+}
+
+export interface DatosDeFichaPropia {
   nombre: string
   primerApellido: string
   segundoApellido: string
   fechaNacimiento: string
-  /** El de la cuenta: es como el servidor sabe que la ficha es la suya. */
   dni: string
+  sexo: 'HOMBRE' | 'MUJER'
+  estadoCivil: EstadoCivil
+  fechaBautismo: string
+  lugarBautismo: string
+  parroquiaBautismo: string
+  autorizaImagen: boolean
+  boletin: boolean
+  pago: PagoAlta
+  certificadoBautismo: File | null
+  foto: File | null
 }
 
 /**
  * Hacerse hermano desde «Mi familia», para quien tiene cuenta sin ficha propia
- * (la abrió solo para gestionar a otros). Nace pendiente de Secretaría.
+ * (la abrió solo para gestionar a otros, o es un cargo). Pide lo mismo que
+ * «Hazte hermano» salvo lo que ya tiene la cuenta, y nace pendiente de Secretaría.
+ * Va en multipart, como el alta pública, por el certificado y la foto.
  *
  * A los familiares no se les apunta por aquí: van por el alta familiar
- * (`altaDesdeLaCuenta`), con la cuota.
+ * (`altaDesdeLaCuenta`).
  */
-export function crearFichaPropia(payload: DatosDeFichaPropia) {
-  return llamarApi<ApiProfile>('/hermanos/mis-perfiles', {
-    method: 'POST',
-    json: {
-      nombre: payload.nombre,
-      primerApellido: payload.primerApellido,
-      ...(payload.segundoApellido.trim() ? { segundoApellido: payload.segundoApellido } : {}),
-      fechaNacimiento: payload.fechaNacimiento,
-      dni: normalizarDni(payload.dni),
-    },
-  })
+export function crearFichaPropia({ certificadoBautismo, foto, pago, ...datos }: DatosDeFichaPropia) {
+  const texto = (valor: string) => (valor.trim() ? valor.trim() : undefined)
+  const cuerpo = {
+    nombre: datos.nombre.trim(),
+    primerApellido: datos.primerApellido.trim(),
+    segundoApellido: texto(datos.segundoApellido),
+    fechaNacimiento: datos.fechaNacimiento,
+    dni: normalizarDni(datos.dni),
+    sexo: datos.sexo,
+    estadoCivil: datos.estadoCivil,
+    fechaBautismo: datos.fechaBautismo,
+    lugarBautismo: texto(datos.lugarBautismo),
+    parroquiaBautismo: texto(datos.parroquiaBautismo),
+    aceptarPolitica: true,
+    autorizaImagen: datos.autorizaImagen,
+    boletin: datos.boletin,
+    pago: pagoParaLaApi(pago),
+  }
+  const formulario = new FormData()
+  // JSON.stringify deja fuera los undefined: los opcionales vacíos no viajan.
+  formulario.append('datos', JSON.stringify(cuerpo))
+  if (foto) formulario.append('foto', foto)
+  if (certificadoBautismo) formulario.append('certificadoBautismo', certificadoBautismo)
+  return llamarApi<ApiProfile>('/hermanos/mis-perfiles', { method: 'POST', formData: formulario })
 }
 
 /**
