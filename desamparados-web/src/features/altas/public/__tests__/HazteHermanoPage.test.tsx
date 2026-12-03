@@ -232,6 +232,29 @@ describe('HazteHermanoPage', () => {
     expect(cuerpo.menores).toBeUndefined()
   })
 
+  it('sin remesas no hay paso de la cuota: se manda en Secretaría', async () => {
+    const fetchFalso = vi.fn().mockResolvedValue(respuesta({ fichas: 1, message: 'ok' }, 201))
+    vi.stubGlobal('fetch', fetchFalso)
+    renderWithProviders(<HazteHermanoPage />, { routerDeDatos: true, modulos: ['alta-web', 'area-hermanos'] })
+    const u = usuario()
+    await elegir(u, CAMINO_HERMANO)
+    expect(screen.getByText('Paso 2 de 5')).toBeInTheDocument()
+    await rellenarDatos(u)
+    await continuar(u)
+    await rellenar(u, ['Fecha de bautismo'])
+    await continuar(u)
+    await rellenar(u, PASO_2)
+    await continuar(u)
+    // Del domicilio, directo al acceso.
+    expect(screen.queryByRole('combobox', { name: 'Forma de pago' })).not.toBeInTheDocument()
+    await rellenar(u, ['Contraseña'])
+    await u.click(screen.getByLabelText('Acepto la política de privacidad'))
+    await enviar(u)
+
+    await waitFor(() => expect(fetchFalso).toHaveBeenCalled())
+    expect(JSON.parse(fetchFalso.mock.calls[0][1].body).pago).toEqual({ forma: 'EFECTIVO' })
+  })
+
   it('vuelve al paso del campo que rechaza el servidor y lo enfoca', async () => {
     // El servidor manda { message: 'Error de validación', errors: [{field, message}] }
     // y la página solo enseñaba el message: un aviso que no dice qué corregir.

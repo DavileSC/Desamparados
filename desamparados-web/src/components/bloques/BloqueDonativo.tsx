@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Box, ButtonBase, TextField, Typography } from '@mui/material'
+import CheckIcon from '@mui/icons-material/Check'
+import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import CATALOGO from '../../../../shared/paginas-publicas.json'
 import topes from '../../../../shared/topes-contenido.json'
 import Boton from '../Boton'
@@ -16,6 +18,7 @@ import { irAlBanco, type EstadoDelPago, type MetodoEnLinea } from '../../lib/api
 import { donar, estadoDelDonativo, metodosDePago } from '../../lib/api/pagos'
 import type { BloqueDonativo as Datos } from '../../lib/api/contenido'
 import { MARCA, alfa } from '../../theme/marca'
+import { deLaCorporacion } from '../../domain/articulos'
 
 /** El recuadro y el acento: los de la puerta de «Quiero ayudar» en Caridad. */
 const RECUADRO = '#1a181b'
@@ -41,11 +44,13 @@ function useSlugDeLaPagina(): string | null {
  * Paga en la página segura del banco, con tarjeta o Bizum, sin cuenta.
  *
  * El formulario es de código: lo editable es el texto, los importes y los
- * destinos. Sin pago en línea encendido, no se ofrece pagar: se dice.
+ * destinos. Sin pago en línea encendido no hay formulario: se enseña el Bizum
+ * del Grupo (`DonativoPorBizum`).
  */
 export default function BloqueDonativo({ bloque }: { bloque: Datos }) {
   const pagina = useSlugDeLaPagina()
-  const { data } = useQuery({ queryKey: ['pagos', 'metodos'], queryFn: metodosDePago, staleTime: 5 * 60_000 })
+  // Con la pasarela apagada, /pagos/metodos responde 404 de módulo: eso también es «sin pago en línea».
+  const { data, isError } = useQuery({ queryKey: ['pagos', 'metodos'], queryFn: metodosDePago, staleTime: 5 * 60_000, retry: false })
   const pago = data?.pago ?? null
   const [eleccion, setElegido] = useState<number | 'otro'>(bloque.importes[1] ?? bloque.importes[0])
   // Si los importes cambian (en la vista del CMS, mientras se editan), lo elegido puede no estar ya.
@@ -118,6 +123,8 @@ export default function BloqueDonativo({ bloque }: { bloque: Datos }) {
     '& .MuiFormHelperText-root.Mui-error': { color: ACENTO },
   }
 
+  if (isError || (data && !pago)) return <DonativoPorBizum bloque={bloque} />
+
   return (
     <Box component="section" ref={formulario} aria-label={bloque.titulo || 'Donativo'} sx={{
       maxWidth: anchoMaximo(bloque, '760px'), mx: 'auto', p: { xs: 3.5, md: 5.5 },
@@ -189,9 +196,92 @@ export default function BloqueDonativo({ bloque }: { bloque: Datos }) {
               : 'Se paga en la página segura del banco. No guardamos los datos de tu tarjeta.'}
           </Typography>
         </Box>
-      ) : data && (
-        <Typography sx={{ fontSize: 14.5, color: 'rgba(255,255,255,0.75)' }}>
-          Los donativos en línea todavía no están disponibles. Mientras tanto, puedes hacerlo en Secretaría.
+      ) : null}
+    </Box>
+  )
+}
+
+/** «Caridad, Cultos o Formación». */
+const unaOOtra = (lista: string[]) => (lista.length < 2 ? lista.join('') : `${lista.slice(0, -1).join(', ')} o ${lista[lista.length - 1]}`)
+
+/**
+ * Sin pago en línea: el Bizum del Grupo para copiar y los pasos en la app del
+ * banco. No se recoge ningún dato (el donativo no pasa por la web), así que
+ * no hay importes ni formulario: el dinero llega a la cuenta y Tesorería lo
+ * apunta. Un código de 5 cifras es de ONG («Donar» en Bizum); uno de 9, el
+ * móvil de la cuenta («Enviar dinero»). Sin Bizum puesto, a Secretaría.
+ */
+function DonativoPorBizum({ bloque }: { bloque: Datos }) {
+  const [copiado, setCopiado] = useState(false)
+  const bizum = bloque.bizum
+  const deOng = bizum?.length === 5
+  const legible = bizum && !deOng ? bizum.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') : bizum
+  const copiar = () => {
+    if (!bizum) return
+    navigator.clipboard?.writeText(bizum).then(() => {
+      setCopiado(true)
+      window.setTimeout(() => setCopiado(false), 2500)
+    }, () => setCopiado(false))
+  }
+  const concepto = bloque.destinos.length > 0
+    ? `En el concepto, escribe «Donativo» y a qué lo destinas: ${unaOOtra(bloque.destinos)}.`
+    : 'En el concepto, escribe «Donativo».'
+  const pasos = [
+    'Abre la app de tu banco y entra en Bizum.',
+    deOng ? `Elige «Donar» y escribe el código ${bizum}.` : `Elige «Enviar dinero» y escribe el número ${legible}.`,
+    `Pon el importe que quieras. ${concepto}`,
+  ]
+  const texto = { fontSize: 15.5, lineHeight: 1.6, color: 'rgba(255,255,255,0.85)' }
+
+  return (
+    <Box component="section" aria-label={bloque.titulo || 'Donativo'} sx={{
+      maxWidth: anchoMaximo(bloque, '760px'), mx: 'auto', p: { xs: 3.5, md: 5.5 },
+      backgroundColor: RECUADRO, color: '#ffffff', borderRadius: '2px', display: 'grid', gap: 3,
+    }}>
+      {bloque.texto && <Typography sx={{ fontFamily: SERIF, fontSize: { xs: 19, md: 21 }, lineHeight: 1.5, color: 'rgba(255,255,255,0.9)' }}>{bloque.texto}</Typography>}
+
+      {bizum ? (
+        <>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 3, rowGap: 1, borderBottom: `1px solid ${FILETE}`, pb: 2.5 }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>
+                {deOng ? 'Código de ONG en Bizum' : `Bizum ${deLaCorporacion({ corto: true })}`}
+              </Typography>
+              <Typography sx={{ fontFamily: SERIF, fontSize: { xs: 36, md: 44 }, lineHeight: 1.1, color: ACENTO, letterSpacing: '0.04em', mt: 0.5 }}>
+                {legible}
+              </Typography>
+            </Box>
+            <ButtonBase onClick={copiar} aria-label={copiado ? 'Número copiado' : `Copiar el ${deOng ? 'código' : 'número'}`} sx={{
+              gap: 0.75, minHeight: 44, px: 1.5, mb: 0.5, borderRadius: '2px', border: `1px solid ${FILETE}`, fontFamily: 'inherit', fontSize: 14, fontWeight: 600,
+              color: '#ffffff', '&:hover': { borderColor: ACENTO },
+              '&:focus-visible': { outline: `2px solid ${ACENTO}`, outlineOffset: '2px' },
+            }}>
+              {copiado ? <CheckIcon sx={{ fontSize: 16 }} aria-hidden /> : <ContentCopyIcon sx={{ fontSize: 16 }} aria-hidden />}
+              <span aria-live="polite">{copiado ? 'Copiado' : 'Copiar'}</span>
+            </ButtonBase>
+          </Box>
+
+          <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.5, counterReset: 'paso' }}>
+            {pasos.map((paso) => (
+              <Box component="li" key={paso} sx={{
+                ...texto, display: 'grid', gridTemplateColumns: '28px 1fr', columnGap: 1.5, counterIncrement: 'paso',
+                '&::before': { content: 'counter(paso)', fontFamily: SERIF, fontSize: 20, lineHeight: 1.25, color: ACENTO },
+              }}>
+                <span>{paso}</span>
+              </Box>
+            ))}
+          </Box>
+
+          <Typography sx={{ fontSize: 14, lineHeight: 1.55, color: 'rgba(255,255,255,0.65)' }}>
+            ¿Quieres el certificado para desgravarlo? Escribe a Secretaría desde{' '}
+            <Box component={Link} to="/contacto" sx={{ color: ACENTO }}>Contacto</Box>{' '}
+            con tu nombre, tu DNI, el importe y el día del Bizum.
+          </Typography>
+        </>
+      ) : (
+        <Typography sx={texto}>
+          Puedes hacer tu donativo en Secretaría. Los horarios y cómo llegar, en{' '}
+          <Box component={Link} to="/contacto" sx={{ color: ACENTO }}>Contacto</Box>.
         </Typography>
       )}
     </Box>

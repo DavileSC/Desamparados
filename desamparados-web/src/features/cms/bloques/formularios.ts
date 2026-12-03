@@ -18,6 +18,8 @@ import type { Props } from './formularios/comunes'
 import { problemaDelMedio } from '../contenido/medios'
 import { esDestinoValido } from '../../../lib/destinos'
 import type { Bloque, ParadaRecorrido, RecorridoEnMapa } from '../../../lib/api/contenido'
+import type { DatosDeContacto } from '../../../lib/api/corporacion'
+import { bizumValido } from '../../../domain/bizum'
 
 /** Nombre visible de cada tipo. Es lo que lee quien edita; sale de la ficha de la galería. */
 export const NOMBRE_BLOQUE: Record<string, string> = Object.fromEntries(
@@ -153,10 +155,19 @@ function dentroDeUnMes(): string {
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T18:00`
 }
 
-/** Un bloque nuevo de ese tipo, listo para añadir: copia fresca, nunca el objeto de la tabla. */
-export function bloqueNuevo(tipo: string): Bloque {
+/**
+ * Un bloque nuevo de ese tipo, listo para añadir: copia fresca, nunca el objeto
+ * de la tabla. El donativo nace con el móvil de Secretaría como Bizum, si lo es:
+ * casi siempre es el de la cuenta, y así no se escribe el número en el código
+ * ni hay que buscarlo; se cambia en el bloque.
+ */
+export function bloqueNuevo(tipo: string, contacto?: DatosDeContacto | null): Bloque {
   const bloque = structuredClone(BLOQUE_NUEVO[tipo]) as Bloque
   if (bloque.tipo === 'cuentaAtras') bloque.fecha = dentroDeUnMes()
+  if (bloque.tipo === 'donativo') {
+    const movil = bizumValido(contacto?.secretaria.telefono)
+    if (movil && movil.length === 9) bloque.bizum = movil
+  }
   return bloque
 }
 

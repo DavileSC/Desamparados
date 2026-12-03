@@ -9,6 +9,8 @@ import {
   transaccionReintentable,
 } from './hermanos/comunes.js';
 import { encrypt } from '../utils/bcrypt.handle';
+import { comprobarPagoDelAlta } from './pago-del-alta.js';
+import { ModulosService } from './modulos.service.js';
 import { FichaPropiaDto, UpdateHermanoDto, EmancipateHermanoDto } from '../dtos/hermano.dto';
 import { comprobarBautismo, comprobarEsAdulto, comprobarEsMenor, diaDeHoy, instanteDeDia } from '../domain/fechas-hermano';
 import { diferenciasFicha, valorParaAuditoria } from '../domain/cambios-ficha';
@@ -188,15 +190,10 @@ export class MisFichasService {
     const bautismo = instanteDeDia(data.fechaBautismo, 'fechaBautismo');
     comprobarBautismo(nacimiento, bautismo);
     const pago = data.pago;
-    const domiciliada = pago?.forma === 'DOMICILIACION';
-    if (domiciliada) {
-      if (!pago.iban) throw new HttpError('Para domiciliar la cuota hace falta el IBAN de la cuenta.');
-      if (!pago.titularidad) throw new HttpError('Indica quién es el titular de la cuenta.');
-      if (pago.titularidad !== 'PROPIA' && !pago.titularCuenta?.trim()) throw new HttpError('Escribe el nombre del titular de la cuenta.');
-    }
+    const domiciliada = await comprobarPagoDelAlta(pago);
     // Como en el alta pública: vacío es «el propio hermano», y dar la cuenta es
     // autorizar el adeudo (la fecha del mandato SEPA).
-    const cuota = !domiciliada
+    const cuota = !domiciliada || !pago
       ? { formaPagoPref: 'EFECTIVO' as const }
       : {
         formaPagoPref: 'DOMICILIACION' as const,
@@ -266,6 +263,12 @@ export class MisFichasService {
     if (nacimientoNuevo) {
       if (hermano.esTitular) comprobarEsAdulto(nacimientoNuevo);
       else comprobarEsMenor(nacimientoNuevo, hermano.nombre);
+    }
+    // Sin remesas no se domicilia: la web ya no enseña la cuenta, pero la API
+    // no guarda un IBAN que nadie va a cargar. Quitarlo sí se deja.
+    const domicilia = dataToUpdate.formaPagoPref === 'DOMICILIACION' || (typeof dataToUpdate.iban === 'string' && dataToUpdate.iban !== '');
+    if (domicilia && !(await ModulosService.activo('remesas'))) {
+      throw new HttpError('La cuota se paga en Secretaría: aquí no se domicilia.');
     }
     // El bautismo, contra la fecha de nacimiento que quedará: la nueva o la
     // guardada. Solo si cambia alguna de las dos: una ficha antigua con datos

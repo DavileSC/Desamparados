@@ -831,6 +831,9 @@ const donativoSchema = type({
   texto: PARRAFO,
   importes: type(`${topes.donativoMinimoEuros} <= number.integer <= ${topes.donativoMaximoEuros}`).array().atLeastLength(1).atMostLength(topes.importesPorDonativo),
   destinos: ETIQUETA.array().atMostLength(topes.destinosPorDonativo),
+  // El Bizum del Grupo, para cuando no hay pasarela: el código de ONG (5 cifras)
+  // o el móvil (9). Sin espacios al guardar: es lo que se copia al banco.
+  'bizum?': type(/^(\d{5}|[67]\d{8})$/).describe('un código de ONG de 5 cifras o un móvil de 9 que empiece por 6 o 7'),
 }).narrow((datos, ctx) => {
   if (new Set(datos.importes).size !== datos.importes.length) return ctx.reject({ path: ['importes'], problem: 'tiene importes repetidos' });
   const vacio = datos.destinos.findIndex(enBlanco);

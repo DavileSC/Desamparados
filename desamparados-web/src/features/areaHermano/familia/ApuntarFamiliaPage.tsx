@@ -21,6 +21,7 @@ import { useAuthStore } from '../../altas/auth/store'
 import { GOLD, SERIF } from '../../inicio/estilos'
 import PasoFamilia from '../../altas/public/PasoFamilia'
 import PasoCuota from '../../altas/public/PasoCuota'
+import { useCuotaEnElAlta } from '../../altas/public/useCuotaEnElAlta'
 import { temaTarjeta, FILETE_TARJETA, TARJETA } from '../../altas/public/temaTarjeta'
 import {
   cuotaShape, familiaShape, revisarCuota, revisarFamilia, type CuotaFormData, type FamiliaFormData,
@@ -29,7 +30,7 @@ import { CLAVE_FICHAS } from '../perfil/fichasDeLaCuenta'
 
 const BOTON_PIE = { borderRadius: '3px', height: 48, py: 0, whiteSpace: 'nowrap' } as const
 
-const PASOS = ['Tu familia', 'La cuota', 'Revisar y enviar'] as const
+const TODOS_LOS_PASOS = ['Tu familia', 'La cuota', 'Revisar y enviar'] as const
 
 type ApuntarFormData = FamiliaFormData & CuotaFormData
 
@@ -76,10 +77,14 @@ export default function ApuntarFamiliaPage() {
   const bloqueo = useBlocker(({ currentLocation, nextLocation }) => empezada && currentLocation.pathname !== nextLocation.pathname)
   useAvisoAlCerrarLaPestana(empezada)
 
+  // Sin remesas, la cuota se paga en Secretaría y su paso no sale.
+  const conCuota = useCuotaEnElAlta(() => form.setValue('formaPago', 'EFECTIVO'))
+  const PASOS: readonly (typeof TODOS_LOS_PASOS)[number][] = conCuota ? TODOS_LOS_PASOS : TODOS_LOS_PASOS.filter((p) => p !== 'La cuota')
+  const enPaso = PASOS[paso]
   const mover = (indice: number) => flushSync(() => setPaso(indice))
 
   const avanzar = async () => {
-    const campos = paso === 0 ? (['menores', 'adultos'] as const) : (['formaPago', 'iban', 'titularidad', 'titularCuenta'] as const)
+    const campos = enPaso === 'Tu familia' ? (['menores', 'adultos'] as const) : (['formaPago', 'iban', 'titularidad', 'titularCuenta'] as const)
     if (await trigger([...campos], { shouldFocus: true })) mover(paso + 1)
   }
 
@@ -105,7 +110,7 @@ export default function ApuntarFamiliaPage() {
   // Un fallo de un paso anterior (tras corregir otro) lleva a ese paso.
   const alFallar = (fallos: Partial<Record<keyof ApuntarFormData, unknown>>) => {
     if ('menores' in fallos || 'adultos' in fallos) mover(0)
-    else mover(1)
+    else mover(PASOS.indexOf('La cuota'))
   }
 
   const alEnviar = (evento: FormEvent<HTMLFormElement>) => {
@@ -153,10 +158,10 @@ export default function ApuntarFamiliaPage() {
                 </Box>
 
                 <Box component="fieldset" aria-labelledby="paso-titulo" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
-                  {paso === 0 && (fichas.isPending ? <Skeleton variant="rectangular" height={160} /> : (
+                  {enPaso === 'Tu familia' && (fichas.isPending ? <Skeleton variant="rectangular" height={160} /> : (
                     <>
                       <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', mb: 1.5, maxWidth: '60ch' }}>
-                        {`Entras como ${nombrePropio}. Tu domicilio, tu contacto y tu acceso ya están: solo faltan los familiares, la cuota y enviar.`}
+                        {`Entras como ${nombrePropio}. Tu domicilio, tu contacto y tu acceso ya están: ${conCuota ? 'solo faltan los familiares, la cuota y enviar' : 'solo faltan los familiares y enviar'}.`}
                       </Typography>
                       <PasoFamilia
                         // Esta pieza solo ve `menores` y `adultos` del formulario.
@@ -169,7 +174,7 @@ export default function ApuntarFamiliaPage() {
                       />
                     </>
                   ))}
-                  {paso === 1 && (
+                  {enPaso === 'La cuota' && (
                     <Grid container spacing={{ xs: 1.5, md: 2 }}>
                       <PasoCuota
                         form={form as unknown as UseFormReturn<CuotaFormData>}
@@ -177,7 +182,7 @@ export default function ApuntarFamiliaPage() {
                       />
                     </Grid>
                   )}
-                  {paso === 2 && (
+                  {enPaso === 'Revisar y enviar' && (
                     <Box sx={{ display: 'grid', gap: 1.5 }}>
                       {nuevos.map((persona, i) => (
                         <Box key={i} sx={{ p: { xs: 1.5, md: 2 }, border: '1px solid', borderColor: FILETE_TARJETA, borderRadius: '3px' }}>

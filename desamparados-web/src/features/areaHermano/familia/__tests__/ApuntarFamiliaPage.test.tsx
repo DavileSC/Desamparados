@@ -67,6 +67,29 @@ describe('ApuntarFamiliaPage', () => {
     expect(cuerpo.pago).toEqual({ forma: 'EFECTIVO' })
   }, 30_000)
 
+  it('sin remesas, de la familia a revisar: la cuota va en Secretaría', async () => {
+    const llamadas = servidor()
+    renderWithProviders(<ApuntarFamiliaPage />, { ruta: '/area-hermano/familia/apuntar', routerDeDatos: true, modulos: ['area-hermanos'] })
+    const u = usuario()
+
+    expect(await screen.findByText(/solo faltan los familiares y enviar/)).toBeInTheDocument()
+    expect(screen.getByText('Paso 1 de 2')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Añadir un menor' }))
+    const menor = within(screen.getByRole('group', { name: /^Menor 1/ }))
+    await u.type(menor.getByLabelText('Nombre'), 'Carmen')
+    await u.type(menor.getByLabelText('Primer apellido'), 'Ruiz')
+    await u.click(menor.getByRole('combobox', { name: 'Es mi…' }))
+    await u.click(await screen.findByRole('option', { name: 'Hijo o hija' }))
+    await u.type(menor.getByLabelText('Fecha de nacimiento'), '2020-11-18')
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(await screen.findByText('Carmen Ruiz')).toBeInTheDocument()
+    expect(screen.getByText(/Cuota: en Secretaría/)).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+    await waitFor(() => expect(llamadas.some((l) => l.metodo === 'POST')).toBe(true))
+    expect(JSON.parse(llamadas.find((l) => l.metodo === 'POST')!.cuerpo!).pago).toEqual({ forma: 'EFECTIVO' })
+  }, 30_000)
+
   it('sin nadie apuntado no pasa del primer paso', async () => {
     servidor()
     renderWithProviders(<ApuntarFamiliaPage />, { ruta: '/area-hermano/familia/apuntar', routerDeDatos: true })

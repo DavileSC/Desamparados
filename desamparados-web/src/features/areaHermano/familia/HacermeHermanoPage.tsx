@@ -24,6 +24,7 @@ import { CLAVE_FICHAS } from '../perfil/fichasDeLaCuenta'
 import { GOLD, SERIF } from '../../inicio/estilos'
 import CampoDocumento from '../../altas/public/CampoDocumento'
 import PasoCuota from '../../altas/public/PasoCuota'
+import { useCuotaEnElAlta } from '../../altas/public/useCuotaEnElAlta'
 import { temaTarjeta, FILETE_TARJETA, TARJETA } from '../../altas/public/temaTarjeta'
 import {
   DOCUMENTOS_ALTA, ESTADOS_CIVILES, MAYORIA_DE_EDAD, SEXOS, aniosCumplidos, cuotaShape, documento, revisarCuota,
@@ -60,7 +61,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>
 type Campo = keyof FormData
 
-const PASOS: { titulo: string; campos: Campo[] }[] = [
+const TODOS_LOS_PASOS: { titulo: string; campos: Campo[] }[] = [
   { titulo: 'Tus datos', campos: ['nombre', 'primerApellido', 'segundoApellido', 'fechaNacimiento', 'sexo', 'estadoCivil'] },
   { titulo: 'Bautismo y foto', campos: ['fechaBautismo', 'lugarBautismo', 'parroquiaBautismo', 'certificadoBautismo', 'foto'] },
   { titulo: 'La cuota', campos: ['formaPago', 'iban', 'titularidad', 'titularCuenta'] },
@@ -112,6 +113,9 @@ export default function HacermeHermanoPage() {
   const bloqueo = useBlocker(({ currentLocation, nextLocation }) => empezada && currentLocation.pathname !== nextLocation.pathname)
   useAvisoAlCerrarLaPestana(empezada)
 
+  // Sin remesas, la cuota se paga en Secretaría y su paso no sale.
+  const conCuota = useCuotaEnElAlta(() => form.setValue('formaPago', 'EFECTIVO'))
+  const PASOS = conCuota ? TODOS_LOS_PASOS : TODOS_LOS_PASOS.filter((p) => !p.campos.includes('formaPago'))
   const esUltimo = paso === PASOS.length - 1
   const mover = (indice: number) => flushSync(() => setPaso(indice))
 
@@ -281,7 +285,7 @@ export default function HacermeHermanoPage() {
                           </>
                         )}
 
-                        {paso === 2 && (
+                        {PASOS[paso].campos.includes('formaPago') && (
                           <PasoCuota
                             // Esta pieza solo ve los cuatro campos de la cuota.
                             form={form as unknown as UseFormReturn<CuotaFormData>}
@@ -289,7 +293,7 @@ export default function HacermeHermanoPage() {
                           />
                         )}
 
-                        {paso === 3 && (
+                        {esUltimo && (
                           <>
                             <Grid size={{ xs: 12 }}>
                               <Box sx={{ p: { xs: 1.5, md: 2 }, borderLeft: `3px solid ${GOLD}`, backgroundColor: 'action.hover' }}>

@@ -24,10 +24,11 @@ pagoRoutes.post('/redsys/notificacion',
 // pasarela encendida.
 pagoRoutes.get('/metodos', conModulo('pago-en-linea'), PagoController.metodos);
 
-// El donativo desde la web pública, sin cuenta: su propio módulo (que requiere
-// la pasarela). Se comprueba contra el bloque «Donativo» de la página desde la
+// El donativo por la pasarela, desde la web pública y sin cuenta: su módulo y
+// la pasarela. Sin pasarela, el bloque enseña el Bizum del Grupo y aquí no se
+// llega. Se comprueba contra el bloque «Donativo» de la página desde la
 // que se hace (ver DonativoService).
-pagoRoutes.post('/donativo', conModulo('donativos'), limitadorDonativo, validate(donativoSchema), PagoController.donar);
-pagoRoutes.get('/donativo/:pedido', conModulo('donativos'), validate(estadoDeDonativoSchema), PagoController.estadoDelDonativo);
+pagoRoutes.post('/donativo', conModulo('donativos'), conModulo('pago-en-linea'), limitadorDonativo, validate(donativoSchema), PagoController.donar);
+pagoRoutes.get('/donativo/:pedido', conModulo('donativos'), conModulo('pago-en-linea'), validate(estadoDeDonativoSchema), PagoController.estadoDelDonativo);
 
 export { pagoRoutes };

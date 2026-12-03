@@ -16,12 +16,16 @@ import { ModulosService } from '../src/services/modulos.service.js';
 import { conModulo, nucleo } from '../src/middleware/modulos.js';
 import { CLAVES_MODULO } from '../src/domain/modulos.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
 
 let dbDisponible = false;
 let server: Server;
 let baseUrl: string;
 const usuarios: number[] = [];
 const META = { ip: '127.0.0.1', userAgent: 'prueba-api' };
+// Tienda en la web requiere el pago en línea: con él apagado en la base local,
+// encenderla pediría también ese y las pruebas dirían otra cosa.
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 before(async () => {
   server = app.listen(0);
@@ -29,12 +33,15 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 3000).unref());
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
+  if (dbDisponible) restaurarModulos = await encenderModulos(['loteria', 'tienda', 'tienda-web', 'pago-en-linea']);
 });
 
 after(async () => {
   if (dbDisponible) {
     // Todo lo que estas pruebas apagan se vuelve a encender.
     for (const clave of ['loteria', 'tienda', 'tienda-web'] as const) await ModulosService.cambiar(clave, true, { conRequisitos: true }, undefined, META);
+    // Y después, como estaban antes de empezar (también lo que se acaba de encender).
+    await restaurarModulos?.();
     await db.auditLog.deleteMany({ where: { userAgent: 'prueba-api' } });
     for (const id of usuarios) await borrarUsuarioPrueba(id);
   }

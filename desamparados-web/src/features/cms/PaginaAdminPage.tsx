@@ -31,6 +31,7 @@ import { ENCUADRE_POR_DEFECTO } from '../../components/bloques/cabecera'
 import { paginaPublica } from '../../app/cmsNavegacion'
 import { ErrorDeApi } from '../../lib/api/cliente'
 import { site } from '../../config/site'
+import { useContacto } from '../../hooks/useContacto'
 import {
   getContenido, guardarContenido, versionActualDePagina, PAGINA_CAMBIADA,
   type Bloque, type CabeceraPagina, type PaginaDeBloques, type SlugContenido,
@@ -114,6 +115,7 @@ export default function PaginaAdminPage() {
   const ficha = paginaPublica(slug)
   const ruta = ficha?.ruta ?? '/'
   const queryClient = useQueryClient()
+  const contacto = useContacto()
   const tema = useTheme()
   const enVentanaAparte = useMediaQuery(tema.breakpoints.up('md'))
   const { estado, fijar, deshacer, rehacer, reiniciar, puedeDeshacer, puedeRehacer } = useDeshacer<Estado>({ cabecera: null, filas: [] })
@@ -425,7 +427,7 @@ export default function PaginaAdminPage() {
         abierta={insertarEn !== null}
         hueco={huecoDe(filas, insertarEn ?? filas.length)}
         fotos={fotosDeEjemplo}
-        onElegir={(tipo) => insertar([conClave(bloqueNuevo(tipo))], insertarEn ?? filas.length)}
+        onElegir={(tipo) => insertar([conClave(bloqueNuevo(tipo, contacto))], insertarEn ?? filas.length)}
         onElegirSeccion={(bloques) => insertar(bloques.map((b) => conClave(structuredClone(b))), insertarEn ?? filas.length)}
         onCerrar={() => setInsertarEn(null)}
       />

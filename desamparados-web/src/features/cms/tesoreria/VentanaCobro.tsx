@@ -7,6 +7,7 @@ import {
   type AdminReceipt, type MetodoEnMano, type ReceiptBrother,
 } from '../../../lib/api/tesoreria'
 import { euros } from '../contabilidad/formato'
+import { useFormasDeCobro } from '../../../hooks/useFormasDeCobro'
 
 const METODOS: { valor: MetodoEnMano; etiqueta: string }[] = [
   { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
@@ -40,6 +41,7 @@ export default function VentanaCobro({ abierto, recibos, onCerrar, onCobrado }: 
   const [lista, setLista] = useState<AdminReceipt[]>([])
   const [elegidos, setElegidos] = useState<Set<number>>(new Set())
   const [metodo, setMetodo] = useState<MetodoEnMano>('EFECTIVO')
+  const formas = useFormasDeCobro().filtrar(METODOS)
   const [dia, setDia] = useState(hoy)
   const [nota, setNota] = useState('')
   const [hermano, setHermano] = useState<ReceiptBrother | null>(null)
@@ -198,13 +200,18 @@ export default function VentanaCobro({ abierto, recibos, onCerrar, onCobrado }: 
         </Box>
       )}
 
-      <Box>
-        <Typography component="span" id="forma-de-pago" sx={{ display: 'block', fontSize: 13, color: 'text.secondary', mb: 0.75 }}>Forma de pago</Typography>
-        <ToggleButtonGroup exclusive value={metodo} onChange={(_, valor: MetodoEnMano | null) => { if (valor) setMetodo(valor) }} aria-labelledby="forma-de-pago" fullWidth
-          sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: 14, height: 44 } }}>
-          {METODOS.map((m) => <ToggleButton key={m.valor} value={m.valor}>{m.etiqueta}</ToggleButton>)}
-        </ToggleButtonGroup>
-      </Box>
+      {/* Con una sola forma encendida (el efectivo) no hay nada que elegir: se dice. */}
+      {formas.length > 1 ? (
+        <Box>
+          <Typography component="span" id="forma-de-pago" sx={{ display: 'block', fontSize: 13, color: 'text.secondary', mb: 0.75 }}>Forma de pago</Typography>
+          <ToggleButtonGroup exclusive value={metodo} onChange={(_, valor: MetodoEnMano | null) => { if (valor) setMetodo(valor) }} aria-labelledby="forma-de-pago" fullWidth
+            sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontSize: 14, height: 44 } }}>
+            {formas.map((m) => <ToggleButton key={m.valor} value={m.valor}>{m.etiqueta}</ToggleButton>)}
+          </ToggleButtonGroup>
+        </Box>
+      ) : (
+        <Typography variant="body2" color="text.secondary">Se cobra en efectivo.</Typography>
+      )}
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '200px minmax(0, 1fr)' } }}>
         <TextField

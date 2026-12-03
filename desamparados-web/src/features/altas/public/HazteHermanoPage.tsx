@@ -32,6 +32,7 @@ import SolicitudRecibida from './SolicitudRecibida'
 import EleccionCamino from './EleccionCamino'
 import PasoFamilia from './PasoFamilia'
 import PasoCuota from './PasoCuota'
+import { useCuotaEnElAlta } from './useCuotaEnElAlta'
 import FondoDeSolicitud from './FondoDeSolicitud'
 
 import { CAMPOS_API, VALORES_INICIALES, pasosDe, type Campo } from './pasos'
@@ -81,7 +82,8 @@ export default function HazteHermanoPage() {
     formState: { errors, isSubmitting },
   } = form
 
-  const PASOS = pasosDe(camino)
+  const conCuota = useCuotaEnElAlta(() => setValue('formaPago', 'EFECTIVO'))
+  const PASOS = pasosDe(camino, conCuota)
   const esUltimo = paso === PASOS.length - 1
 
   /*
@@ -204,6 +206,7 @@ export default function HazteHermanoPage() {
         adultos: conMenores(data.camino) ? data.adultos.map((a) => a.nombre.trim()) : [],
       })
       reset()
+      if (!conCuota) setValue('formaPago', 'EFECTIVO')
       setCamino(null)
       setPaso(0)
       setAlcanzado(0)

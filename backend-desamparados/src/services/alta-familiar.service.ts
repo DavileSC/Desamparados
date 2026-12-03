@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import crypto from 'crypto';
 import { encrypt } from '../utils/bcrypt.handle';
 import { HttpError, NotFoundError } from '../utils/error.handle';
+import { comprobarPagoDelAlta } from './pago-del-alta.js';
 import { hashDelTestigoDeRecuperacion } from './auth.service';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service';
 import { RegistroService } from './registro.service';
@@ -199,12 +200,7 @@ export class AltaFamiliarService {
     if (!cuenta) throw new NotFoundError('No encontramos tu cuenta.');
     RegistroService.comprobarFamilia({ dni: cuenta.dni, email: cuenta.email }, menores, adultos);
 
-    const domiciliada = pago?.forma === 'DOMICILIACION';
-    if (domiciliada) {
-      if (!pago.iban) throw new HttpError('Para domiciliar la cuota hace falta el IBAN de la cuenta.');
-      if (!pago.titularidad) throw new HttpError('Indica quién es el titular de la cuenta.');
-      if (pago.titularidad !== 'PROPIA' && !pago.titularCuenta?.trim()) throw new HttpError('Escribe el nombre del titular de la cuenta.');
-    }
+    const domiciliada = await comprobarPagoDelAlta(pago);
 
     for (const dni of [...menores.map((m) => m.dni), ...adultos.map((a) => a.dni)].filter((d): d is string => Boolean(d))) {
       await contarIntentoDeDni(userId);
@@ -221,7 +217,7 @@ export class AltaFamiliarService {
     const nombreDeQuienApunta = `${cuenta.nombre} ${cuenta.apellidos}`.trim();
     const esHermano = Boolean(cuenta.hermanos[0]?.activo);
     // La cuota de los familiares: «propia» es la cuenta de quien los apunta.
-    const cuota = !domiciliada
+    const cuota = !domiciliada || !pago
       ? { formaPagoPref: 'EFECTIVO' as const }
       : {
         formaPagoPref: 'DOMICILIACION' as const,

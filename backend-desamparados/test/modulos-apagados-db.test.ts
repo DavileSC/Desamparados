@@ -49,6 +49,10 @@ const RUTAS: Record<ClaveModulo, { method?: string; ruta: string }[]> = {
   cabildos: [{ ruta: '/api/cabildos' }],
   'informe-anual': [{ ruta: '/api/datos/informe-anual/2025' }],
   'estadisticas-de-visitas': [{ ruta: '/api/estadisticas-de-visitas' }, { ruta: '/api/estadisticas-de-visitas/informe' }],
+  // No cierran rutas: quitan una forma de cobro (test/formas-de-cobro-db.test.ts).
+  'cobro-tarjeta': [],
+  'cobro-transferencia': [],
+  'cobro-bizum': [],
 };
 
 /** Rutas del núcleo que tienen que seguir aunque TODO esté apagado. */

@@ -9,6 +9,7 @@ import { leyenda } from './datosDeLaFicha'
 import { AvisoSituacion, type Aviso } from './piezas'
 import CancelarInscripcion from './CancelarInscripcion'
 import { METODOS, NOMBRE_METODO, euros } from './formato'
+import { useFormasDeCobro } from '../../../hooks/useFormasDeCobro'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
 
 interface Props {
@@ -59,6 +60,7 @@ export default function ZonaTesoreria({ ficha, salida, role, onHecho, onRecargar
   const [marcadas, setMarcadas] = useState<string[]>(() => lineas.filter((l) => l.quien === null).map((l) => l.clave))
   const [donativos, setDonativos] = useState<Record<string, string>>({})
   const [metodo, setMetodo] = useState<MetodoEnMesa>('EFECTIVO')
+  const formas = useFormasDeCobro().filtrar(METODOS)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [perdonando, setPerdonando] = useState(false)
@@ -162,9 +164,12 @@ export default function ZonaTesoreria({ ficha, salida, role, onHecho, onRecargar
         </Box>
       </Box>
 
-      <ToggleButtonGroup exclusive size="small" fullWidth value={metodo} onChange={(_e, v: MetodoEnMesa | null) => v && setMetodo(v)} aria-label="Forma de pago">
-        {METODOS.map((m) => <ToggleButton key={m.valor} value={m.valor}>{m.etiqueta}</ToggleButton>)}
-      </ToggleButtonGroup>
+      {/* Con una sola forma encendida (el efectivo) no hay nada que elegir. */}
+      {formas.length > 1 && (
+        <ToggleButtonGroup exclusive size="small" fullWidth value={metodo} onChange={(_e, v: MetodoEnMesa | null) => v && setMetodo(v)} aria-label="Forma de pago">
+          {formas.map((m) => <ToggleButton key={m.valor} value={m.valor}>{m.etiqueta}</ToggleButton>)}
+        </ToggleButtonGroup>
+      )}
 
       {error && <Alert severity="error">{error}</Alert>}
 

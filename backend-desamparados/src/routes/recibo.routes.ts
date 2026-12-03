@@ -5,7 +5,7 @@ import { certificadosQuerySchema } from '../schemas/modelo-182.schema.js';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js';
 import { ROLES_TESORERIA } from './roles.js';
-import { conModulo } from '../middleware/modulos.js';
+import { conFormaDeCobro, conModulo } from '../middleware/modulos.js';
 import { Role } from '@prisma/client';
 import { validate } from '../config/validate.js';
 import { type } from 'arktype';
@@ -71,7 +71,7 @@ reciboRoutes.get('/admin/resumen', checkRole(ROLES_TESORERIA), validate(adminRes
 reciboRoutes.get('/admin/panel', checkRole(ROLES_TESORERIA), validate(panelQuerySchema), ReciboController.panel);
 
 // Cobrar varios de una vez (o uno), con la forma de pago, el día y una nota.
-reciboRoutes.post('/admin/cobrar', checkRole(ROLES_TESORERIA), validate(cobrarVariosSchema), ReciboController.cobrarVarios);
+reciboRoutes.post('/admin/cobrar', checkRole(ROLES_TESORERIA), validate(cobrarVariosSchema), conFormaDeCobro('metodoPago'), ReciboController.cobrarVarios);
 
 // Quién debe cuotas. Lo consulta Tesorería, y también Secretaría, que es quien
 // da las bajas por impago y no entra en el resto de Tesorería.
@@ -121,6 +121,7 @@ reciboRoutes.post('/admin/:id/pagar',
   checkRole(ROLES_TESORERIA),
   validateId,
   validate(marcarPagadoSchema),
+  conFormaDeCobro('metodoPago'),
   ReciboController.marcarPagado
 );
 

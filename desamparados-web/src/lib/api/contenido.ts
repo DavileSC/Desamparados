@@ -275,7 +275,8 @@ export interface PiezaDeCarrusel {
 /** Una pieza cada vez, con la foto grande y su explicación al lado. */
 export interface BloqueCarrusel extends BloqueBase { tipo: 'carrusel'; piezas: PiezaDeCarrusel[] }
 /** Donativo: importes sugeridos en euros enteros y, si se quiere, destinos entre los que elegir. */
-export interface BloqueDonativo extends BloqueBase { tipo: 'donativo'; texto: string; importes: number[]; destinos: string[] }
+/** `bizum`: el código de ONG (5 cifras) o el móvil (9) del Grupo; es lo que se enseña sin pago en línea. */
+export interface BloqueDonativo extends BloqueBase { tipo: 'donativo'; texto: string; importes: number[]; destinos: string[]; bizum?: string }
 export interface BloqueDibujo extends BloqueBase { tipo: 'dibujo'; dibujo: NombreDeDibujo; html: string; foto?: { url: string; alt: string; ia?: boolean } }
 
 export type Bloque =

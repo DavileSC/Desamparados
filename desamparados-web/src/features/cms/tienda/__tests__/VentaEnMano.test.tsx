@@ -35,6 +35,15 @@ function servidor(estado: unknown) {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('VentaEnMano', () => {
+  it('sin Bizum ni tarjeta encendidos, solo se cobra en efectivo', async () => {
+    servidor(VACIO)
+    renderWithProviders(<VentaEnMano />, { modulos: ['tienda'] })
+    expect(await screen.findByRole('button', { name: 'Efectivo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bizum' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tarjeta' })).not.toBeInTheDocument()
+    expect(screen.getByText('El efectivo queda por ingresar en el banco hasta que lo apuntes abajo.')).toBeInTheDocument()
+  })
+
   it('sin caja que abrir: se pulsa lo que se lleva, se dice cómo pagó y queda apuntado', async () => {
     const user = userEvent.setup()
     const llamadas = servidor(VACIO)

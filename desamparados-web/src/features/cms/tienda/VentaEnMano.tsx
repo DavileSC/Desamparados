@@ -15,6 +15,7 @@ import VentanaFormulario from '../VentanaFormulario'
 import { euros, fechaCorta } from '../contabilidad/formato'
 import { nombreConTalla } from '../../tienda/cesta'
 import { existenciasEnTexto } from './formularioProducto'
+import { useFormasDeCobro } from '../../../hooks/useFormasDeCobro'
 
 const mensaje = (err: unknown, porDefecto: string) => (err instanceof Error ? err.message : porDefecto)
 const diaYHora = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -49,6 +50,7 @@ export default function VentaEnMano() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const { permitida } = useFormasDeCobro()
   const [venta, setVenta] = useState<Linea[]>([])
   const [suelto, setSuelto] = useState<{ nombre: string; precio: string } | null>(null)
   const [aAnular, setAAnular] = useState<Venta | null>(null)
@@ -188,13 +190,17 @@ export default function VentaEnMano() {
           </Stack>
           <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>¿Cómo ha pagado?</Typography>
           <Stack direction="row" spacing={1}>
-            {(['EFECTIVO', 'BIZUM', 'TARJETA'] as const).map((m, i) => (
+            {(['EFECTIVO', 'BIZUM', 'TARJETA'] as const).filter(permitida).map((m, i) => (
               <Button key={m} variant={i === 0 ? 'contained' : 'outlined'} fullWidth disabled={ocupado || venta.length === 0} onClick={() => void apuntar(m)}>
                 {METODO[m]}
               </Button>
             ))}
           </Stack>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>El Bizum y la tarjeta ya están en el banco; el efectivo queda por ingresar hasta que lo apuntes abajo.</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+            {permitida('BIZUM') || permitida('TARJETA')
+              ? 'El Bizum y la tarjeta ya están en el banco; el efectivo queda por ingresar hasta que lo apuntes abajo.'
+              : 'El efectivo queda por ingresar en el banco hasta que lo apuntes abajo.'}
+          </Typography>
         </Paper>
       </Box>
 

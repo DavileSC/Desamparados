@@ -68,6 +68,10 @@ const RECUENTOS: Record<ClaveModulo, () => Promise<RecuentoDeDatos[]>> = {
   'informe-anual': async () => [{ uno: 'informe', que: 'informes', total: await db.informeAnual.count() }],
   // El informe vive en el disco del servidor, no en la base.
   'estadisticas-de-visitas': async () => [],
+  // Apagarlos no toca lo ya cobrado: solo deja de ofrecerse esa forma.
+  'cobro-tarjeta': async () => [],
+  'cobro-transferencia': async () => [],
+  'cobro-bizum': async () => [],
 };
 
 /**

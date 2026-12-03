@@ -35,7 +35,7 @@ describe('el catálogo de módulos en la web', () => {
 describe('dependientesActivos', () => {
   it('los encendidos que lo requieren, también los que lo requieren a través de otro, en el orden del catálogo', () => {
     const todos = new Set<string>(CLAVES_MODULO)
-    expect(dependientesActivos('pago-en-linea', todos)).toEqual(['apadrinamientos', 'cuotas-en-linea', 'donativos', 'tienda-web'])
+    expect(dependientesActivos('pago-en-linea', todos)).toEqual(['apadrinamientos', 'cuotas-en-linea', 'tienda-web'])
     expect(dependientesActivos('agenda', todos)).toEqual(['procesion', 'puerta'])
   })
 

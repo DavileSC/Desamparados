@@ -71,6 +71,30 @@ describe('HacermeHermanoPage', () => {
     expect(cuerpo.parentesco).toBeUndefined()
   }, 30_000)
 
+  it('sin remesas son tres pasos y la cuota va en Secretaría', async () => {
+    const envios = servidor()
+    renderWithProviders(<HacermeHermanoPage />, { ruta: '/area-hermano/familia/hacerme-hermano', routerDeDatos: true, modulos: ['area-hermanos'] })
+    const u = usuario()
+
+    expect(await screen.findByDisplayValue('Javier')).toBeInTheDocument()
+    expect(screen.getByText('Paso 1 de 3')).toBeInTheDocument()
+    await u.type(screen.getByLabelText('Fecha de nacimiento'), '1986-11-03')
+    await u.click(screen.getByRole('combobox', { name: 'Sexo' }))
+    await u.click(await screen.findByRole('option', { name: 'Hombre' }))
+    await u.click(screen.getByRole('combobox', { name: 'Estado civil' }))
+    await u.click(await screen.findByRole('option', { name: 'Casado o casada' }))
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+    await u.type(await screen.findByLabelText('Fecha de bautismo'), '1987-01-10')
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(await screen.findByText('Revisar y enviar')).toBeInTheDocument()
+    await u.click(screen.getByRole('checkbox', { name: /Acepto la/ }))
+    await u.click(screen.getByRole('button', { name: 'Hacerme hermano' }))
+
+    await waitFor(() => expect(envios).toHaveLength(1))
+    expect(JSON.parse(String(envios[0].get('datos'))).pago).toMatchObject({ forma: 'EFECTIVO' })
+  }, 30_000)
+
   it('sin el bautismo no pasa del segundo paso', async () => {
     servidor()
     renderWithProviders(<HacermeHermanoPage />, { ruta: '/area-hermano/familia/hacerme-hermano', routerDeDatos: true })

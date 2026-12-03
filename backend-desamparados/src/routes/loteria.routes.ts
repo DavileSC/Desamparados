@@ -7,6 +7,7 @@ import {
   compraSchema, entregaSchema, liquidacionSchema, nuevosTalonariosSchema, premiosSchema, sorteoIdSchema, sorteoSchema, tramoSchema,
 } from '../schemas/loteria.schema.js';
 import { LoteriaController } from '../controllers/loteria.controller.js';
+import { conFormaDeCobro } from '../middleware/modulos.js';
 
 const loteriaRoutes = Router();
 
@@ -20,7 +21,7 @@ loteriaRoutes.get('/', LoteriaController.sorteos);
 loteriaRoutes.post('/', validate(sorteoSchema), LoteriaController.crear);
 // Los de un talonario, antes que los de /:id para que «talonarios» no se lea como un id.
 loteriaRoutes.delete('/talonarios/:id', conId, LoteriaController.borrarTalonario);
-loteriaRoutes.post('/talonarios/:id/liquidacion', conId, validate(liquidacionSchema), LoteriaController.liquidar);
+loteriaRoutes.post('/talonarios/:id/liquidacion', conId, validate(liquidacionSchema), conFormaDeCobro('metodoPago'), LoteriaController.liquidar);
 loteriaRoutes.delete('/talonarios/:id/liquidacion', conId, LoteriaController.deshacerLiquidacion);
 loteriaRoutes.get('/:id', conId, LoteriaController.sorteo);
 loteriaRoutes.put('/:id', conId, validate(sorteoSchema), LoteriaController.actualizar);

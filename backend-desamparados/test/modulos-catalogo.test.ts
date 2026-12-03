@@ -87,7 +87,8 @@ describe('el catálogo', () => {
     assert.deepEqual(fichaDe('puerta').requiere, ['procesion']);
     assert.deepEqual(fichaDe('tienda-web').requiere, ['tienda', 'pago-en-linea']);
     assert.deepEqual(fichaDe('cuotas-en-linea').requiere, ['pago-en-linea', 'area-hermanos']);
-    assert.deepEqual(fichaDe('donativos').requiere, ['pago-en-linea']);
+    // Sin pasarela, el bloque enseña el Bizum del Grupo: no la necesita.
+    assert.deepEqual(fichaDe('donativos').requiere, []);
     assert.deepEqual(fichaDe('apadrinamientos').requiere, ['pago-en-linea']);
   });
 });
@@ -112,7 +113,7 @@ describe('qué impide apagar', () => {
 
   test('los dependientes encendidos, también los transitivos', () => {
     const todos = new Set<string>(CLAVES_MODULO);
-    assert.deepEqual(dependientesActivos('pago-en-linea', todos).sort(), ['apadrinamientos', 'cuotas-en-linea', 'donativos', 'tienda-web']);
+    assert.deepEqual(dependientesActivos('pago-en-linea', todos).sort(), ['apadrinamientos', 'cuotas-en-linea', 'tienda-web']);
     assert.deepEqual(dependientesActivos('agenda', todos).sort(), ['procesion', 'puerta']);
     assert.deepEqual(dependientesActivos('area-hermanos', new Set(['area-hermanos', 'pago-en-linea'])), []);
   });

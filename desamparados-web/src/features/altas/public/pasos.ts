@@ -18,10 +18,13 @@ export type Campo = keyof MembershipFormData
  * quien solo apunta a un menor no da su fecha de nacimiento (no va a tener
  * ficha) y quien trae menores tiene un paso más para ellos. Su DNI sí se pide
  * siempre, porque es el de la cuenta, no el de la ficha.
+ *
+ * La cuota solo tiene paso si se puede domiciliar (`conCuota`, el módulo de
+ * remesas): sin eso se paga en Secretaría y no hay nada que elegir.
  */
 type Paso = { titulo: string; campos: Campo[] }
 
-export function pasosDe(camino: Camino | null): Paso[] {
+export function pasosDe(camino: Camino | null, conCuota = true): Paso[] {
   if (!camino) return [{ titulo: '¿Quién se apunta?', campos: ['camino'] }]
   const propia = conFichaPropia(camino)
   return [
@@ -38,7 +41,7 @@ export function pasosDe(camino: Camino | null): Paso[] {
       titulo: 'Contacto y domicilio',
       campos: ['email', 'telefono', 'direccion', 'codigoPostal', 'ciudad', 'provincia', 'comunidadAutonoma', 'pais'],
     },
-    { titulo: 'La cuota', campos: ['formaPago', 'iban', 'titularidad', 'titularCuenta'] },
+    ...(conCuota ? [{ titulo: 'La cuota', campos: ['formaPago', 'iban', 'titularidad', 'titularCuenta'] as Campo[] }] : []),
     {
       titulo: 'Acceso al área de hermanos',
       campos: propia ? ['foto', 'password', 'boletin', 'autorizaImagen', 'aceptarPolitica'] : ['password', 'boletin', 'autorizaImagen', 'aceptarPolitica'],

@@ -23,6 +23,11 @@ import { esperarInvitaciones } from '../src/services/alta-familiar/invitacion.js
 import type { AdultoAltaDto, RegisterDto } from '../src/dtos/auth.dto.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['remesas'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const dniValido = (n: number) => `${String(n).padStart(8, '0')}${LETRAS[n % 23]}`;
@@ -68,10 +73,12 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
   dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
+  if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
   ponerTransporte({ sendMail: async () => {} });
 });
 
 after(async () => {
+  await restaurarModulos?.();
   server.close();
   ponerTransporte(undefined);
   if (dbDisponible) {

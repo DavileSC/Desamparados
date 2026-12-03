@@ -12,7 +12,7 @@ export const CLAVES_MODULO = [
   'noticias', 'publicaciones', 'agenda', 'comunicados', 'alta-web', 'area-hermanos',
   'procesion', 'puerta', 'cortejo-directo', 'inventario', 'cartas', 'difuntos', 'apadrinamientos',
   'remesas', 'pago-en-linea', 'cuotas-en-linea', 'donativos', 'tienda', 'tienda-web', 'loteria', 'modelo-182', 'contabilidad',
-  'cabildos', 'informe-anual', 'estadisticas-de-visitas',
+  'cabildos', 'informe-anual', 'estadisticas-de-visitas', 'cobro-tarjeta', 'cobro-transferencia', 'cobro-bizum',
 ] as const;
 export type ClaveModulo = (typeof CLAVES_MODULO)[number];
 
@@ -59,6 +59,18 @@ export const esClaveEncendible = (valor: unknown): valor is ClaveEncendible =>
 
 interface FichaDeInstalacion { clave: ClaveDeInstalacion; nombre: string; descripcion: string }
 export const CATALOGO_DE_INSTALACION: readonly FichaDeInstalacion[] = catalogo.deInstalacion as FichaDeInstalacion[];
+
+/**
+ * De qué módulo depende cada forma de cobro de Secretaría, la mesa, la lotería
+ * y la caja. El efectivo no está: se cobra siempre. La domiciliación va con
+ * las remesas, que son las que la cargan en el banco.
+ */
+export const MODULO_DE_LA_FORMA_DE_COBRO = {
+  TARJETA: 'cobro-tarjeta',
+  TRANSFERENCIA: 'cobro-transferencia',
+  BIZUM: 'cobro-bizum',
+  DOMICILIACION: 'remesas',
+} as const satisfies Record<string, ClaveModulo>;
 
 /** El nombre que se enseña de cualquier módulo, también de los de instalación («El módulo «…» no está activado»). */
 export function nombreDeModulo(clave: ClaveEncendible): string {

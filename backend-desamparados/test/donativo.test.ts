@@ -19,6 +19,11 @@ import { DonativoService, bloqueDeDonativo, conceptoDelDonativo } from '../src/s
 import { TransaccionService } from '../src/services/transaccion.service.js';
 import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['donativos', 'pago-en-linea'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const CLAVE = configuracionRedsys({}).clave;
 const BLOQUE = { tipo: 'donativo', titulo: 'Colabora', texto: '', importes: [5, 10, 20], destinos: ['Caridad', 'Cultos'] };
@@ -42,9 +47,11 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 3000).unref());
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
+  if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
 });
 
 after(async () => {
+  await restaurarModulos?.();
   mock.restoreAll();
   ponerTransporte(undefined);
   for (const v of VARIABLES) {

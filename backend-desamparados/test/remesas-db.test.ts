@@ -30,6 +30,11 @@ import { inicioDiaMadrid } from '../src/domain/contabilidad.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
 import { colaTerminada, despertarCola } from '../src/services/correos/cola.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['remesas', 'cobro-tarjeta', 'cobro-transferencia', 'cobro-bizum'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const YEAR = 2097;
 const IBAN_VALIDO = 'ES9121000418450200051332';
@@ -54,9 +59,11 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 3000).unref());
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
+  if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
 });
 
 after(async () => {
+  await restaurarModulos?.();
   for (const [k, v] of Object.entries(entornoPrevio)) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;

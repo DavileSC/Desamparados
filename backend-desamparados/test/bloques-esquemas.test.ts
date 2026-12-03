@@ -585,6 +585,14 @@ describe('bloque de donativo', () => {
     assert.ok(falla('donativo', doc({ destinos: ['Caridad', 'caridad'] })));
     assert.ok(falla('donativo', doc({ destinos: ['<b>Caridad</b>'] })), 'sin HTML');
   });
+
+  test('el Bizum del Grupo: código de ONG de 5 cifras o móvil de 9', () => {
+    assert.ok(!falla('donativo', doc({ bizum: '01234' })));
+    assert.ok(!falla('donativo', doc({ bizum: '612345678' })));
+    for (const malo of ['1234', '512345678', '612 345 678', '+34612345678', '']) {
+      assert.ok(falla('donativo', doc({ bizum: malo })), malo);
+    }
+  });
 });
 
 describe('bloque de notas al margen', () => {

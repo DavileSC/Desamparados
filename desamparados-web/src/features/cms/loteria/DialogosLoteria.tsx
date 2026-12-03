@@ -3,6 +3,7 @@ import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuI
 import type { MetodoDeLoteria, Sorteo, Talonario } from '../../../lib/api/loteria'
 import { euros } from '../contabilidad/formato'
 import { aNumero } from './aNumero'
+import { useFormasDeCobro } from '../../../hooks/useFormasDeCobro'
 
 const METODOS_DE_LOTERIA: { valor: MetodoDeLoteria; etiqueta: string }[] = [
   { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
@@ -67,6 +68,8 @@ export function DialogoEntrega({ talonario, total, onEntregar, ...base }: Base &
 export function DialogoLiquidacion({ talonario, sorteo, onLiquidar, ...base }: Base & { talonario: Talonario | null; sorteo: Sorteo; onLiquidar: (vendidas: number, metodo: MetodoDeLoteria | null) => void }) {
   const [vendidas, setVendidas] = useState(String(sorteo.porTalonario))
   const [metodo, setMetodo] = useState<MetodoDeLoteria>('EFECTIVO')
+  // Lo que paga quien vende: solo las formas de cobro encendidas.
+  const formas = useFormasDeCobro().filtrar(METODOS_DE_LOTERIA)
   const n = entero(vendidas)
   const valida = n !== null && n <= sorteo.porTalonario
   return (
@@ -75,9 +78,11 @@ export function DialogoLiquidacion({ talonario, sorteo, onLiquidar, ...base }: B
       <TextField label="Vendidas" value={vendidas} onChange={(e) => setVendidas(e.target.value)} error={!valida}
         helperText={valida ? `${euros(n! * sorteo.precioParticipacion)}. Vuelven ${sorteo.porTalonario - n!} sin vender.` : `De 0 a ${sorteo.porTalonario}.`}
         slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
-      <TextField select label="Cómo lo ha pagado" value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoDeLoteria)} disabled={n === 0}>
-        {METODOS_DE_LOTERIA.map((m) => <MenuItem key={m.valor} value={m.valor}>{m.etiqueta}</MenuItem>)}
-      </TextField>
+      {formas.length > 1 && (
+        <TextField select label="Cómo lo ha pagado" value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoDeLoteria)} disabled={n === 0}>
+          {formas.map((m) => <MenuItem key={m.valor} value={m.valor}>{m.etiqueta}</MenuItem>)}
+        </TextField>
+      )}
       <Typography variant="body2" color="text.secondary">El ingreso se apunta en Contabilidad, en «Lotería y rifas».</Typography>
     </Dialogo>
   )

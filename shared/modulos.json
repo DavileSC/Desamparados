@@ -43,7 +43,7 @@
     { "clave": "remesas", "nombre": "Remesas SEPA y Norma 43", "grupo": "Cuentas", "descripcion": "El fichero de adeudos para el banco y la conciliación del extracto.", "requiere": [] },
     { "clave": "pago-en-linea", "nombre": "Pago en línea", "grupo": "Cuentas", "descripcion": "La pasarela del banco (Redsys) para cobrar con tarjeta o Bizum.", "requiere": [] },
     { "clave": "cuotas-en-linea", "nombre": "Cuotas en línea", "grupo": "Cuentas", "descripcion": "Que los hermanos paguen cuotas y papeletas desde su área.", "requiere": ["pago-en-linea", "area-hermanos"] },
-    { "clave": "donativos", "nombre": "Donativos en línea", "grupo": "Cuentas", "descripcion": "El bloque «Donativo» de la web pública, sin cuenta.", "requiere": ["pago-en-linea"] },
+    { "clave": "donativos", "nombre": "Donativos", "grupo": "Cuentas", "descripcion": "El bloque «Donativo» de la web pública, sin cuenta: con el pago en línea, por la pasarela; sin él, con el Bizum que se ponga en el bloque.", "requiere": [] },
     { "clave": "tienda", "nombre": "Tienda", "grupo": "Cuentas", "descripcion": "Los productos y la caja del CMS.", "requiere": [] },
     { "clave": "tienda-web", "nombre": "Tienda en la web", "grupo": "Cuentas", "descripcion": "Compra desde la web pública con pago en línea; la caja del CMS es el módulo «Tienda».", "requiere": ["tienda", "pago-en-linea"] },
     { "clave": "loteria", "nombre": "Lotería y talonarios", "grupo": "Cuentas", "descripcion": "Sorteos, talonarios y su contabilidad.", "requiere": [] },
@@ -51,7 +51,10 @@
     { "clave": "contabilidad", "nombre": "Contabilidad", "grupo": "Cuentas", "descripcion": "Las pantallas del libro de apuntes y la partida doble; los apuntes se registran siempre, esté o no encendida.", "requiere": [] },
     { "clave": "cabildos", "nombre": "Cabildos y actas", "grupo": "Junta", "descripcion": "Convocatorias, asistencia, votaciones y el libro de actas.", "requiere": [] },
     { "clave": "informe-anual", "nombre": "Informe anual", "grupo": "Junta", "descripcion": "La memoria del curso en PDF, con sus textos a mano.", "requiere": [] },
-    { "clave": "estadisticas-de-visitas", "nombre": "Estadísticas de visitas", "grupo": "Web", "descripcion": "Cuántas visitas tiene la web pública, qué páginas se ven y de dónde llegan, sin cookies. El informe lo prepara GoAccess en el servidor (docs/servidor.md).", "requiere": [] }
+    { "clave": "estadisticas-de-visitas", "nombre": "Estadísticas de visitas", "grupo": "Web", "descripcion": "Cuántas visitas tiene la web pública, qué páginas se ven y de dónde llegan, sin cookies. El informe lo prepara GoAccess en el servidor (docs/servidor.md).", "requiere": [] },
+    { "clave": "cobro-tarjeta", "nombre": "Cobro con tarjeta", "grupo": "Cuentas", "descripcion": "Que Secretaría, la mesa de procesión, la lotería y la caja apunten cobros con tarjeta (datáfono). El efectivo se cobra siempre.", "requiere": [] },
+    { "clave": "cobro-transferencia", "nombre": "Cobro por transferencia", "grupo": "Cuentas", "descripcion": "Que Secretaría, la mesa de procesión y la lotería apunten cobros por transferencia.", "requiere": [] },
+    { "clave": "cobro-bizum", "nombre": "Cobro por Bizum", "grupo": "Cuentas", "descripcion": "Que Secretaría, la mesa de procesión, la lotería y la caja apunten cobros por Bizum. Los donativos de la web van aparte.", "requiere": [] }
   ],
   "deInstalacion": [
     { "clave": "paginas-propias", "nombre": "Páginas propias", "descripcion": "Las páginas hechas a medida para una corporación concreta, con su diseño propio en vez de bloques. Solo las tiene la instalación para la que se hicieron." }

@@ -83,7 +83,7 @@ describe('ModulosAdminPage', () => {
     await user.click(await screen.findByRole('switch', { name: 'Pago en línea' }))
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).getByRole('heading')).toHaveTextContent('No se puede apagar «Pago en línea»')
-    expect(within(dialogo).getByText(/Lo necesitan/)).toHaveTextContent(`Lo necesitan ${nombres(['apadrinamientos', 'cuotas-en-linea', 'donativos', 'tienda-web'])}. Apaga antes esos módulos.`)
+    expect(within(dialogo).getByText(/Lo necesitan/)).toHaveTextContent(`Lo necesitan ${nombres(['apadrinamientos', 'cuotas-en-linea', 'tienda-web'])}. Apaga antes esos módulos.`)
     expect(within(dialogo).queryByRole('button', { name: /apagar/i })).not.toBeInTheDocument()
     await user.click(within(dialogo).getByRole('button', { name: 'Entendido' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

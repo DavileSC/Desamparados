@@ -9,6 +9,11 @@ import { MisFichasService } from '../src/services/mis-fichas.service.js';
 import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['remesas'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const IBAN_VIEJO = 'ES9121000418450200051332';
 const IBAN_NUEVO = 'ES7921000813610123456789';
@@ -19,10 +24,12 @@ const enviados: Parameters<TransporteDeCorreo['sendMail']>[0][] = [];
 before(async () => {
   const timeout = new Promise<false>((r) => setTimeout(() => r(false), 3000).unref());
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
+  if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
   ponerTransporte({ sendMail: async (c) => { enviados.push(c); return {}; } });
 });
 
 after(async () => {
+  await restaurarModulos?.();
   ponerTransporte(undefined);
   await db.$disconnect();
 });

@@ -16,6 +16,11 @@ import { SolicitudesService } from '../src/services/solicitudes.service.js';
 import { documentosPrivadosReferenciados } from '../src/utils/documentos-privados.js';
 import type { RegisterDto } from '../src/dtos/auth.dto.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['remesas'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const dniValido = (n: number) => `${String(n).padStart(8, '0')}${LETRAS[n % 23]}`;
@@ -44,10 +49,12 @@ let dbDisponible = false;
 before(async () => {
   const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
   dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
+  if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
   ponerTransporte({ sendMail: async () => {} });
 });
 
 after(async () => {
+  await restaurarModulos?.();
   ponerTransporte(undefined);
   if (dbDisponible) {
     const usuarios = await db.user.findMany({ where: { email: { in: correos } }, select: { id: true } });

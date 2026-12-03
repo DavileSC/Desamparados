@@ -5,7 +5,7 @@ import { CortejoController } from '../controllers/cortejo.controller.js';
 import { PuertaController } from '../controllers/puerta.controller.js';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js';
-import { conModulo } from '../middleware/modulos.js';
+import { conFormaDeCobro, conModulo } from '../middleware/modulos.js';
 import { Role } from '@prisma/client';
 import { validate } from '../config/validate.js';
 import { type } from 'arktype';
@@ -89,7 +89,7 @@ procesionRouter.get('/admin/mesa/colas', checkRole(rolesMesaReparto), validate(s
 procesionRouter.get('/admin/mesa/preparacion', checkRole(rolesMesaReparto), validate(mesaPreparacionSchema), MesaController.preparacion);
 procesionRouter.get('/admin/mesa/eventos', checkRole(rolesMesaReparto), MesaController.eventos);
 procesionRouter.post('/admin/mesa/inscribir', checkRole(rolesMesaReparto), validate(mesaInscribirSchema), MesaController.inscribir);
-procesionRouter.post('/admin/mesa/cobrar', checkRole(rolesMesaReparto), validate(mesaCobrarSchema), MesaController.cobrar);
+procesionRouter.post('/admin/mesa/cobrar', checkRole(rolesMesaReparto), validate(mesaCobrarSchema), conFormaDeCobro('metodoPago'), MesaController.cobrar);
 // Perdonar lo decide el Hermano Mayor y lo marca Tesorería.
 procesionRouter.post('/admin/mesa/perdonar', checkRole([Role.ADMIN, Role.TESORERIA, Role.HERMANO_MAYOR]), validate(mesaPerdonarSchema), MesaController.perdonar);
 procesionRouter.post('/admin/mesa/entregar', checkRole(rolesMesaReparto), validate(mesaEntregarSchema), MesaController.entregar);

@@ -20,6 +20,11 @@ import { RegistroService } from '../src/services/registro.service.js';
 import { HttpError } from '../src/utils/error.handle.js';
 import { privateStorageDir } from '../src/middleware/upload.middleware.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['remesas'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const PASSWORD = 'Trono-Alameda-84-Verde';
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
@@ -80,12 +85,14 @@ describe('el alta completa contra la base de datos', () => {
   before(async () => {
     const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
     dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
+    if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
     server = app.listen(0);
     await new Promise((r) => server.once('listening', r));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
   after(async () => {
+    await restaurarModulos?.();
     if (dbDisponible) {
       const usuarios = await db.user.findMany({ where: { email: { in: correos } }, select: { id: true } });
       const fichas = await db.hermano.findMany({ where: { userId: { in: usuarios.map((u) => u.id) } }, select: { foto: true, certificadoBautismo: true } });

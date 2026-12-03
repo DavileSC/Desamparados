@@ -104,11 +104,45 @@ describe('BloqueDonativo', () => {
     })
   })
 
-  it('sin pago en línea, lo dice y no ofrece pagar', async () => {
+  it('sin pago en línea ni Bizum, remite a Secretaría y no pide datos', async () => {
     servidor({ pago: null })
     renderWithProviders(<BloqueDonativo bloque={BLOQUE} />, { ruta: RUTA })
-    expect(await screen.findByText(/todavía no están disponibles/)).toBeInTheDocument()
+    expect(await screen.findByText(/Puedes hacer tu donativo en Secretaría/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Donar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('con la pasarela apagada (404 de módulo) enseña el Bizum de ONG para copiar y los pasos', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 'error', error: 'MODULO_NO_ACTIVADO', modulo: 'pago-en-linea', message: 'No' }, 404)))
+    const escribir = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: escribir }, configurable: true })
+    renderWithProviders(<BloqueDonativo bloque={{ ...BLOQUE, bizum: '01234' }} />, { ruta: RUTA })
+
+    expect(await screen.findByText('Código de ONG en Bizum')).toBeInTheDocument()
+    expect(screen.getByText('Elige «Donar» y escribe el código 01234.')).toBeInTheDocument()
+    expect(screen.getByText(/a qué lo destinas: Caridad o Cultos./)).toBeInTheDocument()
+    // Nada que rellenar: el donativo no pasa por la web.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^10s€$/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Copiar el código' }))
+    expect(escribir).toHaveBeenCalledWith('01234')
+    expect(await screen.findByText('Copiado')).toBeInTheDocument()
+  })
+
+  it('con un móvil, lo enseña en grupos de tres y copia las cifras juntas', async () => {
+    const user = userEvent.setup()
+    servidor({ pago: null })
+    const escribir = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: escribir }, configurable: true })
+    renderWithProviders(<BloqueDonativo bloque={{ ...BLOQUE, destinos: [], bizum: '612345678' }} />, { ruta: RUTA })
+
+    expect(await screen.findByText('612 345 678')).toBeInTheDocument()
+    expect(screen.getByText('Elige «Enviar dinero» y escribe el número 612 345 678.')).toBeInTheDocument()
+    expect(screen.getByText(/En el concepto, escribe «Donativo».$/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copiar el número' }))
+    expect(escribir).toHaveBeenCalledWith('612345678')
   })
 
   it('a la vuelta del banco da las gracias, y si no se pagó lo dice sin preguntar', async () => {

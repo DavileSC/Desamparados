@@ -7,7 +7,7 @@ import { authenticateToken } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js';
 import { validate } from '../config/validate.js';
 import { limitadorCompras } from '../config/limiter.js';
-import { conModulo } from '../middleware/modulos.js';
+import { conFormaDeCobro, conModulo } from '../middleware/modulos.js';
 import { categoriaSchema, compraSchema, ordenCategoriasSchema, pedidosQuerySchema, productoIdSchema, productoSchema, tokenPedidoSchema } from '../schemas/tienda.schema.js';
 
 const tiendaRoutes = Router();
@@ -40,7 +40,7 @@ admin.post('/pedidos/:id/anular', validate(productoIdSchema), TiendaController.a
 // La venta en mano: lo que se lleva alguien en Secretaría, y el efectivo
 // que después se ingresa en el banco. Sin caja que abrir ni cerrar.
 admin.get('/caja', CajaController.estado);
-admin.post('/caja/ventas', validate(venderSchema), CajaController.vender);
+admin.post('/caja/ventas', validate(venderSchema), conFormaDeCobro('metodo'), CajaController.vender);
 admin.post('/caja/ventas/:id/anular', validate(ventaIdSchema), CajaController.anular);
 admin.post('/caja/ingresos', validate(ingresoSchema), CajaController.ingresar);
 admin.delete('/caja/ingresos/:id', validate(ingresoIdSchema), CajaController.borrarIngreso);

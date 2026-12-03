@@ -5,6 +5,7 @@ import { RegisterDto, ReactivacionDto, type AdultoAltaDto, type MenorAltaDto } f
 import { comprobarEsAdulto, comprobarEsAdultoApuntado, comprobarEsMenor, diaDeHoy, instanteDeDia } from '../domain/fechas-hermano.js';
 import { EmailService } from './email.service';
 import { HttpError } from '../utils/error.handle';
+import { comprobarPagoDelAlta } from './pago-del-alta.js';
 import { enmascararEmail } from '../utils/log-privacidad.js';
 import { apellidosTrasCambio } from '../domain/apellidos.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service.js';
@@ -72,14 +73,7 @@ export class RegistroService {
     }
 
     // La cuota (anual): sin forma de pago, como las webs de antes, en Secretaría.
-    const domiciliada = pago?.forma === 'DOMICILIACION';
-    if (domiciliada) {
-      if (!pago.iban) throw new HttpError('Para domiciliar la cuota hace falta el IBAN de la cuenta.');
-      if (!pago.titularidad) throw new HttpError('Indica quién es el titular de la cuenta.');
-      if (pago.titularidad !== 'PROPIA' && !pago.titularCuenta?.trim()) {
-        throw new HttpError('Escribe el nombre del titular de la cuenta.');
-      }
-    }
+    await comprobarPagoDelAlta(pago);
 
     // Las edades, antes de tocar nada: quien va a tener ficha propia es mayor
     // de edad, y a quien se apunta como menor se le comprueba que de verdad lo

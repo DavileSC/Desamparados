@@ -14,6 +14,11 @@ import { HttpError } from '../src/utils/error.handle.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
+import { encenderModulos } from './fixtures/modulos.js';
+
+// Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
+const MODULOS = ['remesas'] as const;
+let restaurarModulos: (() => Promise<void>) | undefined;
 
 const enviados: Parameters<TransporteDeCorreo['sendMail']>[0][] = [];
 const BUZON = 'secretaria@grupoparroquial.test';
@@ -32,9 +37,11 @@ before(async () => {
   process.env.CONTACT_EMAIL_TO = BUZON;
   const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 3000).unref());
   dbDisponible = (await Promise.race([db.$queryRaw`SELECT 1`.then(() => 'ok' as const).catch(() => 'error' as const), timeout])) === 'ok';
+  if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
 });
 
 after(async () => {
+  await restaurarModulos?.();
   ponerTransporte(undefined);
   if (buzonAntes === undefined) delete process.env.CONTACT_EMAIL_TO; else process.env.CONTACT_EMAIL_TO = buzonAntes;
   for (const id of usuarios) {

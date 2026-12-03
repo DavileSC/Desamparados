@@ -62,8 +62,14 @@ test('una solicitud de alta llega a Secretaría', async ({ page }) => {
   await contacto.getByLabel('Localidad').fill('Málaga')
   await page.getByRole('button', { name: 'Continuar' }).click()
 
-  await escoger(page, 'Forma de pago', /^En Secretaría$/)
-  await page.getByRole('button', { name: 'Continuar' }).click()
+  // La cuota solo tiene paso con remesas: sin ellas se paga en Secretaría y se salta.
+  const acceso = pasoActivo(page).getByLabel('Contraseña', { exact: true })
+  const cuota = pasoActivo(page).getByRole('combobox', { name: 'Forma de pago' })
+  await expect(acceso.or(cuota)).toBeVisible()
+  if (await cuota.isVisible()) {
+    await escoger(page, 'Forma de pago', /^En Secretaría$/)
+    await page.getByRole('button', { name: 'Continuar' }).click()
+  }
 
   await pasoActivo(page).getByLabel('Fotografía').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: foto })
   await pasoActivo(page).getByLabel('Contraseña', { exact: true }).fill(password)

@@ -124,7 +124,10 @@
       "modelo-182",
       "contabilidad",
       "cabildos",
-      "informe-anual"
+      "informe-anual",
+      "cobro-tarjeta",
+      "cobro-transferencia",
+      "cobro-bizum"
     ]
   }
 }
