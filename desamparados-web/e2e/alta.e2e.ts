@@ -10,15 +10,11 @@ function dniValido(): string {
   return `${numero}${'TRWAGMYFPDXBNJZSQVHLCKE'[numero % 23]}`
 }
 
-/**
- * El paso que se está viendo. Todos los pasos están en la página a la vez y
- * los demás van `inert`: «Nombre» sale una vez por paso que lo pide.
- */
-const pasoActivo = (page: Page) => page.locator('fieldset:not([inert] fieldset):not([inert])').first()
-
+/** Los desplegables de MUI: abrir, elegir y esperar a que se cierre, que tapa lo de debajo. */
 async function escoger(page: Page, etiqueta: string, opcion: RegExp) {
-  await pasoActivo(page).getByRole('combobox', { name: etiqueta }).click()
+  await page.getByRole('combobox', { name: etiqueta }).click()
   await page.getByRole('option', { name: opcion }).click()
+  await expect(page.getByRole('listbox')).toBeHidden()
 }
 
 test('una solicitud de alta llega a Secretaría', async ({ page }) => {
@@ -37,43 +33,37 @@ test('una solicitud de alta llega a Secretaría', async ({ page }) => {
   await sinAvisoDeCookies(page)
   const foto = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 400 } })
 
-  await page.getByRole('radio', { name: 'Quiero ser hermano' }).click()
-  const paso = pasoActivo(page)
-  await paso.getByLabel('Nombre').fill('Alta')
-  await paso.getByLabel('Primer apellido').fill('Punta')
-  await paso.getByLabel('Segundo apellido').fill('Prueba')
-  await paso.getByLabel('DNI/NIE').fill(dni)
-  await paso.getByLabel('Fecha de nacimiento').fill('1990-04-12')
+  // Una pantalla cada vez: solo está en la página lo de la que se ve.
+  const continuar = () => page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('radio', { name: 'Solo yo' }).click()
+  await page.getByLabel('Nombre', { exact: true }).fill('Alta')
+  await page.getByLabel('Primer apellido', { exact: true }).fill('Punta')
+  await page.getByLabel(/^Segundo apellido/).fill('Prueba')
+  await page.getByLabel('Fecha de nacimiento', { exact: true }).fill('1990-04-12')
+  await page.getByLabel('Número', { exact: true }).fill(dni)
   await escoger(page, 'Sexo', /^Hombre$/)
   await escoger(page, 'Estado civil', /^Soltero/)
-  await page.getByRole('button', { name: 'Continuar' }).click()
+  await continuar()
 
-  await pasoActivo(page).getByLabel('Fecha de bautismo').fill('1990-06-10')
-  await pasoActivo(page).getByLabel('Certificado de bautismo').setInputFiles({
+  await page.getByLabel('Dirección', { exact: true }).fill('Calle Real 14')
+  await page.getByLabel('Código postal', { exact: true }).fill('29013')
+  await page.getByLabel('Población', { exact: true }).fill('Málaga')
+  await page.getByLabel('Teléfono', { exact: true }).fill('600123456')
+  await continuar()
+
+  await page.getByLabel(/^Fecha de bautismo/).fill('1990-06-10')
+  await continuar()
+
+  await page.getByLabel('Foto', { exact: true }).setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: foto })
+  await page.getByLabel('Partida de bautismo', { exact: true }).setInputFiles({
     name: 'certificado.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
   })
-  await page.getByRole('button', { name: 'Continuar' }).click()
+  await continuar()
 
-  const contacto = pasoActivo(page)
-  await contacto.getByLabel('Email').fill(email)
-  await contacto.getByLabel('Teléfono').fill('600123456')
-  await contacto.getByLabel('Dirección').fill('Calle Real 14')
-  await contacto.getByLabel('Código postal').fill('29013')
-  await contacto.getByLabel('Localidad').fill('Málaga')
-  await page.getByRole('button', { name: 'Continuar' }).click()
-
-  // La cuota solo tiene paso con remesas: sin ellas se paga en Secretaría y se salta.
-  const acceso = pasoActivo(page).getByLabel('Contraseña', { exact: true })
-  const cuota = pasoActivo(page).getByRole('combobox', { name: 'Forma de pago' })
-  await expect(acceso.or(cuota)).toBeVisible()
-  if (await cuota.isVisible()) {
-    await escoger(page, 'Forma de pago', /^En Secretaría$/)
-    await page.getByRole('button', { name: 'Continuar' }).click()
-  }
-
-  await pasoActivo(page).getByLabel('Fotografía').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: foto })
-  await pasoActivo(page).getByLabel('Contraseña', { exact: true }).fill(password)
-  await page.getByLabel('Acepto la política de privacidad').check()
+  await page.getByLabel('Correo', { exact: true }).fill(email)
+  await page.getByLabel('Contraseña', { exact: true }).fill(password)
+  await page.getByLabel('Repítela', { exact: true }).fill(password)
+  await page.getByRole('checkbox', { name: /acepto la política/i }).check()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
   await expect(page.getByRole('status').getByRole('heading', { name: /^Gracias, Alta\./ })).toBeVisible({ timeout: 20_000 })
 
