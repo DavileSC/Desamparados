@@ -377,6 +377,16 @@ Para volver a una versión anterior, se lanza el flujo sobre ese commit… solo 
 no trae migraciones de por medio: con la base ya migrada, el código viejo no la
 entiende (ver «Restaurar» en `despliegue.md`).
 
+**Un solo lanzamiento, y una sola vigilancia.** Dos vigilancias del mismo
+despliegue (dos `gh run watch`, o dos sesiones mirando) acabaron el 04-12-2026
+lanzando dos despliegues del mismo commit. El grupo `desplegar` hace esperar al
+segundo, pero no lo evita: si sale uno de más, se cancela mientras está en cola.
+
+**Consultas a mano en la base del servidor: tablas con mayúscula.** En Linux
+los nombres distinguen mayúsculas: `SELECT … FROM Hermano`, `User`, `Noticia`,
+tal como están en `schema.prisma`. En la MariaDB de Windows da igual, y por eso
+una consulta copiada del PC falla allí con «Table doesn't exist».
+
 ## Medir el consumo
 
 Lo que hay que averiguar es si el VPS-1 basta. `docker/servidor/medir.sh` anota

@@ -39,6 +39,10 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    # Suele tardar de 6 a 9 minutos. Sin tope, el 04-12-2026 se colgó en las
+    # pruebas 22 minutos y habría seguido hasta las 6 horas de GitHub,
+    # bloqueando el despliegue de ese commit.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend-desamparados
@@ -159,6 +163,8 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
+    # Suele tardar de 6 a 9 minutos; el tope, por lo mismo que el del backend.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: desamparados-web
@@ -223,6 +229,8 @@ jobs:
   e2e:
     name: Punta a punta
     runs-on: ubuntu-latest
+    # Suele tardar 2 minutos.
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: desamparados-web

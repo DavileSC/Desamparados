@@ -41,6 +41,7 @@ jobs:
   comprobar:
     name: Comprobar el commit
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Solo main, y con la verificación en verde
         env:
@@ -67,6 +68,7 @@ jobs:
     name: Construir ${{ matrix.imagen }}
     needs: comprobar
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         include:
@@ -105,6 +107,7 @@ jobs:
     name: Probar la configuración de nginx
     needs: construir
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -241,6 +244,9 @@ jobs:
     name: Desplegar en el VPS
     needs: probar-nginx
     runs-on: ubuntu-latest
+    # Sin tope a propósito: cortarlo a medias podría dejar el servidor entre
+    # dos versiones o una migración a medio aplicar. Si se cuelga, se mira en
+    # el servidor antes de cancelar.
     steps:
       - name: Desplegar ${{ github.sha }}
         env:
