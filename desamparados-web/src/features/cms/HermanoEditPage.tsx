@@ -9,6 +9,7 @@ import { useModulos } from '../../hooks/useModulos'
 import { MOTIVOS_BAJA, darDeBajaHermano, emanciparHermano, fichaDeHermano, reactivarHermano, actualizarHermano, type AdminBrother, type DatosDeFichaDeHermano, type FichaDelCenso, type MotivoBaja } from '../../lib/api/hermanos'
 import { PARENTESCOS } from '../../lib/api/auth'
 import { ESTADO_CIVIL, SEXO } from '../areaHermano/perfil/etiquetas'
+import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../lib/validacion/identidad'
 import { site } from '../../config/site'
 
 const PARENTESCO = Object.fromEntries(PARENTESCOS.map((p) => [p.value, p.label]))
@@ -64,7 +65,7 @@ const esCuentaSuprimida = (f: AdminBrother) => f.user?.email?.endsWith('@elimina
 // aprobarlas o dejaban a alguien de baja pero activo. Ahora hay botones para
 // dar de baja y reactivar, y la fecha de baja solo se corrige si ya la hay.
 type Formulario = {
-  nombre: string; primerApellido: string; segundoApellido: string; dni: string; fechaNacimiento: string
+  nombre: string; primerApellido: string; segundoApellido: string; tipoDocumento: TipoDocumento; dni: string; fechaNacimiento: string
   sexo: string; estadoCivil: string; profesion: string; lugarNacimiento: string; parentesco: string
   telefono: string; telefonoFijo: string; email: string; email2: string
   direccion: string; poblacion: string; codigoPostal: string; provincia: string; comunidadAutonoma: string; pais: string
@@ -86,7 +87,7 @@ const camposDeEstado = (f: AdminBrother) => ({
 
 const desdeFicha = (f: AdminBrother & { parentesco?: string | null }): Formulario => ({
   nombre: f.nombre, primerApellido: f.primerApellido ?? f.apellidos, segundoApellido: f.segundoApellido ?? '',
-  dni: f.dni ?? '', fechaNacimiento: aDia(f.fechaNacimiento),
+  tipoDocumento: f.tipoDocumento ?? 'DNI', dni: f.dni ?? '', fechaNacimiento: aDia(f.fechaNacimiento),
   sexo: f.sexo ?? '', estadoCivil: f.estadoCivil ?? '', profesion: f.profesion ?? '', lugarNacimiento: f.lugarNacimiento ?? '',
   parentesco: f.parentesco ?? '',
   telefono: f.telefono ?? '', telefonoFijo: f.telefonoFijo ?? '', email: f.email ?? '', email2: f.email2 ?? '',
@@ -127,6 +128,7 @@ export default function HermanoEditPage() {
   const [emancipando, setEmancipando] = useState(false)
   const [correoNuevo, setCorreoNuevo] = useState('')
   const [dniNuevo, setDniNuevo] = useState('')
+  const [tipoNuevo, setTipoNuevo] = useState<TipoDocumento>('DNI')
 
   useEffect(() => {
     fichaDeHermano(Number(id))
@@ -157,6 +159,14 @@ export default function HermanoEditPage() {
       setError('La fecha de baja no puede ser anterior a la de alta.')
       return
     }
+    // El documento solo viaja si cambia, con su tipo: reenviar sin tipo el
+    // número de un pasaporte lo comprobaba como DNI y tumbaba el guardado, y
+    // uno del censo con la letra mal impedía guardar cualquier otra cosa.
+    const documentoCambiado = form.dni.trim() !== (inicial?.dni ?? '').trim() || form.tipoDocumento !== inicial?.tipoDocumento
+    if (documentoCambiado && form.dni.trim() && !documentoValido(form.tipoDocumento, form.dni)) {
+      setError(`${ESPERADO_DOCUMENTO[form.tipoDocumento]}.`)
+      return
+    }
     setError(null)
     setGuardando(true)
     // Las fechas solo viajan si se han tocado. El formulario conoce el día, no la
@@ -170,7 +180,7 @@ export default function HermanoEditPage() {
         nombre: form.nombre,
         primerApellido: form.primerApellido.trim(),
         segundoApellido: opcional(form.segundoApellido),
-        ...(form.dni ? { dni: form.dni } : {}),
+        ...(documentoCambiado && form.dni.trim() ? { tipoDocumento: form.tipoDocumento, dni: form.dni.trim() } : {}),
         sexo: (form.sexo || null) as DatosDeFichaDeHermano['sexo'],
         estadoCivil: (form.estadoCivil || null) as DatosDeFichaDeHermano['estadoCivil'],
         profesion: opcional(form.profesion),
@@ -260,7 +270,7 @@ export default function HermanoEditPage() {
     try {
       const cuenta = await emanciparHermano(Number(id), {
         newEmail: correoNuevo,
-        ...(dniNuevo ? { newDni: dniNuevo } : {}),
+        ...(dniNuevo ? { newDni: dniNuevo, newTipoDocumento: tipoNuevo } : {}),
       })
       setEmancipando(false)
       setAviso(`Se ha creado la cuenta de ${cuenta.email} y se le ha enviado un enlace para que ponga su contraseña.`)
@@ -323,7 +333,10 @@ export default function HermanoEditPage() {
               {texto('nombre', 'Nombre')}
               {texto('primerApellido', 'Primer apellido')}
               {texto('segundoApellido', 'Segundo apellido')}
-              {texto('dni', 'DNI')}
+              <Stack direction="row" spacing={2}>
+                <Box sx={{ flex: '0 0 9rem' }}>{opciones('tipoDocumento', 'Documento', NOMBRE_DOCUMENTO, false)}</Box>
+                {texto('dni', 'Número')}
+              </Stack>
               {texto('fechaNacimiento', 'Fecha de nacimiento', 'date')}
               {opciones('sexo', 'Sexo', SEXO)}
               {opciones('estadoCivil', 'Estado civil', ESTADO_CIVIL)}
@@ -547,13 +560,24 @@ export default function HermanoEditPage() {
           </Typography>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField label="Correo del hermano" type="email" value={correoNuevo} onChange={(e) => setCorreoNuevo(e.target.value)} fullWidth autoFocus />
-            {/* El DNI solo hace falta si la ficha no lo tiene: la cuenta lo exige. */}
-            {!ficha.dni && <TextField label="DNI del hermano" value={dniNuevo} onChange={(e) => setDniNuevo(e.target.value)} fullWidth />}
+            {/* El documento solo hace falta si la ficha no lo tiene: la cuenta lo exige. */}
+            {!ficha.dni && (
+              <Stack direction="row" spacing={2}>
+                <TextField select label="Documento" value={tipoNuevo} onChange={(e) => setTipoNuevo(e.target.value as TipoDocumento)} sx={{ flex: '0 0 9rem' }}>
+                  {TIPOS_DOCUMENTO.map((t) => <MenuItem key={t} value={t}>{NOMBRE_DOCUMENTO[t]}</MenuItem>)}
+                </TextField>
+                <TextField
+                  label="Número" value={dniNuevo} onChange={(e) => setDniNuevo(e.target.value)} fullWidth
+                  error={!!dniNuevo.trim() && !documentoValido(tipoNuevo, dniNuevo)}
+                  helperText={dniNuevo.trim() && !documentoValido(tipoNuevo, dniNuevo) ? ESPERADO_DOCUMENTO[tipoNuevo] : ' '}
+                />
+              </Stack>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button disabled={trabajando} onClick={() => setEmancipando(false)}>Volver</Button>
-          <Button variant="contained" disabled={trabajando || !correoNuevo || (!ficha.dni && !dniNuevo)} onClick={() => void emancipar()}>
+          <Button variant="contained" disabled={trabajando || !correoNuevo || (!ficha.dni && !documentoValido(tipoNuevo, dniNuevo))} onClick={() => void emancipar()}>
             {trabajando ? 'Creando la cuenta…' : ficha.enCensoImportado ? 'Crear su cuenta' : 'Emancipar hermano'}
           </Button>
         </DialogActions>

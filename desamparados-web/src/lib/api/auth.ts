@@ -1,6 +1,8 @@
 import { llamarApi, traerArchivo } from './cliente'
 import type { AuthUser } from '../../features/altas/auth/store'
-import { normalizarDni, normalizarIban, normalizarTelefono } from '../validacion/identidad'
+import { normalizarDni, normalizarDocumento, normalizarIban, normalizarTelefono, type TipoDocumento } from '../validacion/identidad'
+
+export type { TipoDocumento }
 
 /**
  * Respuesta de POST /auth/login y POST /auth/login/2fa.
@@ -47,38 +49,68 @@ export const PARENTESCOS_ADULTO = [
 
 export type ParentescoAdulto = (typeof PARENTESCOS_ADULTO)[number]['value']
 
+export type Sexo = 'HOMBRE' | 'MUJER'
+export type EstadoCivil = 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'
+
+/** El bautismo de una persona: nada es obligatorio, lo que falte lo pide Secretaría. */
+interface BautismoAlta {
+  fechaBautismo?: string
+  lugarBautismo?: string
+  parroquiaBautismo?: string
+}
+
+/** La foto y la partida de una persona. Opcionales: se pueden traer a Secretaría. */
+interface DocumentosAlta {
+  foto?: File | null
+  certificadoBautismo?: File | null
+}
+
 /**
  * Otro adulto de la familia. Tendrá su propia cuenta, así que su correo y su
- * DNI son obligatorios; el bautismo, la foto y la contraseña los pone él.
+ * documento son obligatorios. Si está delante, pone su acceso (`acceso`): su
+ * contraseña y lo que acepta, que no puede aceptar otro por él. Si no, le
+ * llega una invitación para ponerlo.
  */
-export interface AdultoAlta {
+export interface AdultoAlta extends BautismoAlta, DocumentosAlta {
   nombre: string
   primerApellido: string
   segundoApellido: string
   fechaNacimiento: string
   parentesco: ParentescoAdulto
+  tipoDocumento: TipoDocumento
   dni: string
   email: string
+  sexo: Sexo
+  estadoCivil: EstadoCivil
+  /** Sin él, el de quien lo apunta. */
+  telefono?: string
+  /** Sin él, vive en el domicilio de quien lo apunta. */
+  domicilio?: { direccion: string; poblacion: string; codigoPostal: string; provincia?: string; pais?: string }
+  acceso?: { password: string; boletin: boolean; autorizaImagen: boolean }
 }
 
-/** Un menor a cargo de quien abre la cuenta. DNI y correo, solo si ya los tiene. */
-export interface MenorAlta {
+/** Un menor a cargo de quien abre la cuenta. Documento y correo, solo si ya los tiene. */
+export interface MenorAlta extends BautismoAlta, DocumentosAlta {
   nombre: string
   primerApellido: string
   segundoApellido: string
   fechaNacimiento: string
   parentesco: Parentesco
+  tipoDocumento?: TipoDocumento
   dni?: string
   email?: string
 }
 
-interface RegistroData {
+interface RegistroData extends DocumentosAlta {
   email: string
   password: string
+  tipoDocumento: TipoDocumento
   dni: string
   nombre: string
   primerApellido: string
   segundoApellido: string
+  /** Siempre, también la de quien solo apunta a un menor: tiene que ser mayor de edad. */
+  fechaNacimiento: string
   telefono: string
   direccion: string
   poblacion: string
@@ -88,39 +120,18 @@ interface RegistroData {
   pais?: string
   /** Quiere el boletín de noticias por correo. */
   boletin?: boolean
-  /** Autoriza publicar las fotos en que aparezca él y los menores que inscribe. */
+  /** Su permiso para publicar las fotos en que aparezca él. */
   autorizaImagen?: boolean
-  /** La suya, si se hace hermano. Sin ella, la cuenta es solo para gestionar. */
-  fechaNacimiento?: string
-  /** Lo que acompaña a la ficha propia: van solo si hay `fechaNacimiento`. */
-  ficha?: {
-    sexo: 'HOMBRE' | 'MUJER'
-    estadoCivil: 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'
-    fechaBautismo: string
-    lugarBautismo?: string
-    parroquiaBautismo?: string
-  }
-  /** La cuota anual: domiciliada (con su cuenta) o en Secretaría. */
-  pago?: {
-    forma: 'DOMICILIACION' | 'EFECTIVO'
-    iban?: string
-    titularidad?: 'PROPIA' | 'FAMILIAR_HERMANO' | 'OTRA_PERSONA'
-    titularCuenta?: string
-  }
-  foto?: File | null
-  certificadoBautismo?: File | null
+  /** El que da como tutor por los menores que apunta: es otro permiso. */
+  autorizaImagenMenores?: boolean
+  /** Lo que acompaña a la ficha propia. Sin ello, la cuenta es solo para llevar la de un menor. */
+  titular?: BautismoAlta & { sexo: Sexo; estadoCivil: EstadoCivil }
   menores?: MenorAlta[]
   adultos?: AdultoAlta[]
   /** Campo trampa: escondido en el formulario, solo lo rellena un robot. */
   comentarioAdicional?: string
 }
 
-/**
- * El alta, en sus tres caminos: `fechaNacimiento` sin menores es un adulto que
- * se hace hermano; las dos cosas, uno que además apunta a quien tiene a su
- * cargo; solo menores, uno que no entra en el censo y abre la cuenta para
- * gestionarlos.
- */
 /** Los dos apellidos, y los dos juntos: el servidor compone los suyos desde los sueltos. */
 function apellidos(primero: string, segundo: string) {
   const p = primero.trim()
@@ -132,40 +143,96 @@ function apellidos(primero: string, segundo: string) {
 const siHay = <K extends string>(clave: K, valor: string | undefined) =>
   (valor?.trim() ? { [clave]: valor.trim() } : {}) as Partial<Record<K, string>>
 
-/** Los menores y los adultos de un alta, como los quiere el servidor (también desde la cuenta). */
+const bautismoParaLaApi = (persona: BautismoAlta) => ({
+  ...siHay('fechaBautismo', persona.fechaBautismo),
+  ...siHay('lugarBautismo', persona.lugarBautismo),
+  ...siHay('parroquiaBautismo', persona.parroquiaBautismo),
+})
+
+const documentoParaLaApi = (tipo: TipoDocumento, numero: string) => ({ tipoDocumento: tipo, dni: normalizarDocumento(numero, tipo) })
+
+/** Cada fichero en el campo de su persona: `menores.1.foto`, `adultos.0.certificadoBautismo`… */
+type Ficheros = [campo: string, fichero: File][]
+function ficherosDe(prefijo: string, persona: DocumentosAlta): Ficheros {
+  const lista: Ficheros = []
+  if (persona.foto) lista.push([`${prefijo}foto`, persona.foto])
+  if (persona.certificadoBautismo) lista.push([`${prefijo}certificadoBautismo`, persona.certificadoBautismo])
+  return lista
+}
+
+/** Los menores y los adultos de un alta, como los quiere el servidor (también desde la cuenta), con sus ficheros. */
 function familiaParaLaApi(menores: MenorAlta[] = [], adultos: AdultoAlta[] = []) {
-  return {
+  const json = {
     ...(menores.length
       ? {
           menores: menores.map((menor) => ({
-            nombre: menor.nombre,
+            nombre: menor.nombre.trim(),
             ...apellidos(menor.primerApellido, menor.segundoApellido),
             fechaNacimiento: menor.fechaNacimiento,
             parentesco: menor.parentesco,
             // Vacíos se omiten: el servidor los quiere ausentes, no en blanco.
-            ...(menor.dni ? { dni: normalizarDni(menor.dni) } : {}),
-            ...(menor.email ? { email: menor.email.trim() } : {}),
+            ...(menor.tipoDocumento && menor.dni?.trim() ? documentoParaLaApi(menor.tipoDocumento, menor.dni) : {}),
+            ...siHay('email', menor.email),
+            ...bautismoParaLaApi(menor),
           })),
         }
       : {}),
     ...(adultos.length
       ? {
           adultos: adultos.map((adulto) => ({
-            nombre: adulto.nombre,
+            nombre: adulto.nombre.trim(),
             primerApellido: adulto.primerApellido.trim(),
             ...siHay('segundoApellido', adulto.segundoApellido),
             fechaNacimiento: adulto.fechaNacimiento,
             parentesco: adulto.parentesco,
-            dni: normalizarDni(adulto.dni),
+            ...documentoParaLaApi(adulto.tipoDocumento, adulto.dni),
             email: adulto.email.trim(),
+            sexo: adulto.sexo,
+            estadoCivil: adulto.estadoCivil,
+            ...(adulto.telefono?.trim() ? { telefono: normalizarTelefono(adulto.telefono) } : {}),
+            ...(adulto.domicilio
+              ? {
+                  domicilio: {
+                    direccion: adulto.domicilio.direccion.trim(),
+                    poblacion: adulto.domicilio.poblacion.trim(),
+                    codigoPostal: adulto.domicilio.codigoPostal.trim(),
+                    ...siHay('provincia', adulto.domicilio.provincia),
+                    ...siHay('pais', adulto.domicilio.pais),
+                  },
+                }
+              : {}),
+            ...bautismoParaLaApi(adulto),
+            ...(adulto.acceso ? { acceso: { ...adulto.acceso, aceptarPolitica: true } } : {}),
           })),
         }
       : {}),
   }
+  const ficheros: Ficheros = [
+    ...menores.flatMap((menor, i) => ficherosDe(`menores.${i}.`, menor)),
+    ...adultos.flatMap((adulto, i) => ficherosDe(`adultos.${i}.`, adulto)),
+  ]
+  return { json, ficheros }
+}
+
+/**
+ * Sin documentos, JSON como siempre. Con ellos, multipart: el alta va entera
+ * en `datos` y cada fichero en su campo, para que el servidor diga cuál falla.
+ */
+function enviarAlta<T>(ruta: string, datos: object, ficheros: Ficheros, auth: boolean) {
+  if (ficheros.length === 0) return llamarApi<T>(ruta, { method: 'POST', auth, json: datos })
+  const formulario = new FormData()
+  formulario.append('datos', JSON.stringify(datos))
+  for (const [campo, fichero] of ficheros) formulario.append(campo, fichero)
+  return llamarApi<T>(ruta, { method: 'POST', auth, formData: formulario })
 }
 
 /** La cuota, como la quiere el servidor: sin IBAN si se paga en Secretaría. */
-export type PagoAlta = NonNullable<RegistroData['pago']>
+export type PagoAlta = {
+  forma: 'DOMICILIACION' | 'EFECTIVO'
+  iban?: string
+  titularidad?: 'PROPIA' | 'FAMILIAR_HERMANO' | 'OTRA_PERSONA'
+  titularCuenta?: string
+}
 export function pagoParaLaApi(pago: PagoAlta) {
   return pago.forma === 'DOMICILIACION'
     ? {
@@ -183,68 +250,65 @@ export function pagoParaLaApi(pago: PagoAlta) {
  * «Hazte hermano» sin sus propios datos, que ya están. Va a Solicitudes.
  */
 export function altaDesdeLaCuenta(data: { menores: MenorAlta[]; adultos: AdultoAlta[]; pago?: PagoAlta }) {
-  return llamarApi<{ message: string; menores: number; adultos: number }>('/hermanos/mi-familia/alta', {
-    method: 'POST',
-    json: { ...familiaParaLaApi(data.menores, data.adultos), ...(data.pago ? { pago: pagoParaLaApi(data.pago) } : {}) },
-  })
+  const { json, ficheros } = familiaParaLaApi(data.menores, data.adultos)
+  return enviarAlta<{ message: string; menores: number; adultos: number }>(
+    '/hermanos/mi-familia/alta',
+    { ...json, ...(data.pago ? { pago: pagoParaLaApi(data.pago) } : {}) },
+    ficheros,
+    true,
+  )
 }
 
+/**
+ * El alta, en sus tres caminos: con `titular`, quien la manda se hace
+ * hermano; con menores o adultos, apunta además a su familia; sin `titular`,
+ * solo apunta a menores a su cargo, sin entrar él en el censo.
+ */
 export function register(data: RegistroData) {
+  const familia = familiaParaLaApi(data.menores, data.adultos)
   const alta = {
     usuario: {
-      email: data.email,
+      email: data.email.trim(),
       password: data.password,
       // Normalizados aquí y no en el formulario: el servidor guarda nueve
-      // dígitos pelados y el DNI en mayúsculas sin separadores, y quien
+      // dígitos pelados y el documento en mayúsculas sin separadores, y quien
       // escribe «+34 600 12 34 56» está dando un teléfono correcto.
-      dni: normalizarDni(data.dni),
-      nombre: data.nombre,
+      ...documentoParaLaApi(data.tipoDocumento, data.dni),
+      nombre: data.nombre.trim(),
       // Por separado, y juntos para los servidores de antes de separarlos.
       ...apellidos(data.primerApellido, data.segundoApellido),
+      fechaNacimiento: data.fechaNacimiento,
       telefono: normalizarTelefono(data.telefono),
-      direccion: data.direccion,
-      poblacion: data.poblacion,
-      codigoPostal: data.codigoPostal,
+      direccion: data.direccion.trim(),
+      poblacion: data.poblacion.trim(),
+      codigoPostal: data.codigoPostal.trim(),
       ...siHay('provincia', data.provincia),
       ...siHay('comunidadAutonoma', data.comunidadAutonoma),
       ...siHay('pais', data.pais),
       boletin: data.boletin ?? false,
       autorizaImagen: data.autorizaImagen ?? false,
+      ...(data.menores?.length ? { autorizaImagenMenores: data.autorizaImagenMenores ?? false } : {}),
+      aceptarPolitica: true,
     },
-    ...(data.fechaNacimiento && data.ficha
-      ? {
-          titular: {
-            fechaNacimiento: data.fechaNacimiento,
-            sexo: data.ficha.sexo,
-            estadoCivil: data.ficha.estadoCivil,
-            fechaBautismo: data.ficha.fechaBautismo,
-            ...siHay('lugarBautismo', data.ficha.lugarBautismo),
-            ...siHay('parroquiaBautismo', data.ficha.parroquiaBautismo),
-          },
-        }
+    ...(data.titular
+      ? { titular: { sexo: data.titular.sexo, estadoCivil: data.titular.estadoCivil, ...bautismoParaLaApi(data.titular) } }
       : {}),
-    ...(data.pago ? { pago: pagoParaLaApi(data.pago) } : {}),
-    ...familiaParaLaApi(data.menores, data.adultos),
+    ...familia.json,
     // Siempre presente, aunque vaya vacío: si solo se mandara cuando lleva
     // algo, su ausencia distinguiría a la persona del robot y la trampa
     // dejaría de estar escondida.
     comentarioAdicional: data.comentarioAdicional ?? '',
   }
 
-  // Lo mismo se haya creado el alta o no: si el correo o un DNI ya estaban
-  // registrados, el servidor responde igual y lo explica por correo, para que
-  // el formulario no sirva para averiguar quién está en el censo.
-  type Respuesta = { fichas: number; message: string }
-  // Sin documentos, JSON como siempre. Con ellos, multipart: el alta va entera
-  // en `datos` y cada fichero en su campo, para que el servidor diga cuál falla.
-  if (!data.foto && !data.certificadoBautismo) {
-    return llamarApi<Respuesta>('/auth/register', { method: 'POST', auth: false, json: alta })
-  }
-  const formulario = new FormData()
-  formulario.append('datos', JSON.stringify(alta))
-  if (data.foto) formulario.append('foto', data.foto)
-  if (data.certificadoBautismo) formulario.append('certificadoBautismo', data.certificadoBautismo)
-  return llamarApi<Respuesta>('/auth/register', { method: 'POST', auth: false, formData: formulario })
+  // Lo mismo se haya creado el alta o no: si el correo o un documento ya
+  // estaban registrados, el servidor responde igual y lo explica por correo,
+  // para que el formulario no sirva para averiguar quién está en el censo.
+  return enviarAlta<{ fichas: number; message: string }>(
+    '/auth/register',
+    alta,
+    [...(data.titular ? ficherosDe('', data) : []), ...familia.ficheros],
+    false,
+  )
 }
 
 /**
@@ -317,6 +381,15 @@ export interface DatosAltaInvitada {
   dni: string
   email: string
   fechaNacimiento: string | null
+  /** Lo que ya escribió quien le apuntó (desde el 03-12-2026 se pide en el alta). */
+  sexo?: Sexo | null
+  estadoCivil?: EstadoCivil | null
+  fechaBautismo?: string
+  lugarBautismo?: string
+  parroquiaBautismo?: string
+  /** Si su foto o su partida ya llegaron con el alta: entonces no hace falta volver a subirlas. */
+  conFoto?: boolean
+  conPartida?: boolean
   parentesco: ParentescoAdulto | null
   quien: string | null
 }
@@ -358,7 +431,7 @@ export function completarAltaInvitada({ foto, certificadoBautismo, ...datos }: C
     fechaNacimiento: datos.fechaNacimiento,
     sexo: datos.sexo,
     estadoCivil: datos.estadoCivil,
-    fechaBautismo: datos.fechaBautismo,
+    ...siHay('fechaBautismo', datos.fechaBautismo),
     ...siHay('lugarBautismo', datos.lugarBautismo),
     ...siHay('parroquiaBautismo', datos.parroquiaBautismo),
     password: datos.password,

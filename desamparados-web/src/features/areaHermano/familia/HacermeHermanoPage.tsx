@@ -1,3 +1,4 @@
+import { NOMBRE_DOCUMENTO } from '../../../lib/validacion/identidad'
 import { useEffect, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Controller, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
@@ -125,6 +126,7 @@ export default function HacermeHermanoPage() {
       await crearFichaPropia({
         ...formulario,
         dni: datos?.dni ?? '',
+        tipoDocumento: datos?.tipoDocumento,
         // El esquema ya no deja pasar «sin elegir».
         sexo: formulario.sexo as 'HOMBRE' | 'MUJER',
         estadoCivil: formulario.estadoCivil as Exclude<FormData['estadoCivil'], ''>,
@@ -225,7 +227,7 @@ export default function HacermeHermanoPage() {
                             <Grid size={{ xs: 12, sm: 6 }}><TextField label="Primer apellido" autoComplete="family-name" {...campo('primerApellido')} /></Grid>
                             <Grid size={{ xs: 12, sm: 6 }}><TextField label="Segundo apellido" autoComplete="off" {...campo('segundoApellido')} /></Grid>
                             <Grid size={{ xs: 12 }}>
-                              <TextField label="DNI/NIE" value={datos.dni ?? ''} fullWidth slotProps={{ input: { readOnly: true } }} helperText="El de tu cuenta. Si no es el tuyo, díselo a Secretaría." />
+                              <TextField label={NOMBRE_DOCUMENTO[datos.tipoDocumento ?? 'DNI']} value={datos.dni ?? ''} fullWidth slotProps={{ input: { readOnly: true } }} helperText="El de tu cuenta. Si no es el tuyo, díselo a Secretaría." />
                             </Grid>
                             <Grid size={{ xs: 12, sm: 6 }}>
                               <Controller control={control} name="sexo" render={({ field }) => (

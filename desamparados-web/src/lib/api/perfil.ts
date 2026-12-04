@@ -1,6 +1,6 @@
 import { llamarApi } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
-import { normalizarDni } from '../validacion/identidad'
+import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
 import { pagoParaLaApi, type PagoAlta, type Parentesco } from './auth'
 
 export type Sexo = 'HOMBRE' | 'MUJER'
@@ -16,8 +16,10 @@ export interface ApiProfile {
   apellidos: string
   primerApellido: string | null
   segundoApellido: string | null
-  /** Puede no tenerlo: un menor pequeño se apunta sin DNI. */
+  /** Puede no tenerlo: un menor pequeño se apunta sin documento. */
   dni: string | null
+  /** DNI, NIE o pasaporte; `null` en las fichas de antes de distinguirlos (eran DNI o NIE). */
+  tipoDocumento?: TipoDocumento | null
   email: string | null
   telefono: string | null
   direccion: string | null
@@ -117,6 +119,7 @@ export type CambiosDeFicha = Partial<{
   segundoApellido: string | null
   fechaNacimiento: string
   dni: string
+  tipoDocumento: TipoDocumento
   sexo: Sexo | null
   estadoCivil: EstadoCivil | null
   profesion: string | null
@@ -144,10 +147,11 @@ export type CambiosDeFicha = Partial<{
 }>
 
 export function actualizarFicha(id: number, cambios: CambiosDeFicha) {
-  const { dni, ...resto } = cambios
+  const { dni, tipoDocumento, ...resto } = cambios
+  // El número y su tipo viajan juntos: el servidor comprueba uno con el otro.
   return llamarApi<{ message: string; data: ApiProfile }>(`/hermanos/mis-perfiles/${id}`, {
     method: 'PUT',
-    json: { ...resto, ...(dni ? { dni: normalizarDni(dni) } : {}) },
+    json: { ...resto, ...(dni ? { tipoDocumento: tipoDocumento ?? 'DNI', dni: normalizarDocumento(dni, tipoDocumento ?? 'DNI') } : {}) },
   })
 }
 
@@ -158,6 +162,7 @@ export interface DatosDeLaCuenta {
   segundoApellido: string
   /** No se cambia: es como el servidor sabe que la ficha es la suya. */
   dni: string | null
+  tipoDocumento?: TipoDocumento | null
   telefono: string | null
   email: string
   yaTieneFicha: boolean
@@ -173,6 +178,8 @@ export interface DatosDeFichaPropia {
   segundoApellido: string
   fechaNacimiento: string
   dni: string
+  /** El de la cuenta, como el número. */
+  tipoDocumento?: TipoDocumento | null
   sexo: 'HOMBRE' | 'MUJER'
   estadoCivil: EstadoCivil
   fechaBautismo: string
@@ -201,7 +208,8 @@ export function crearFichaPropia({ certificadoBautismo, foto, pago, ...datos }: 
     primerApellido: datos.primerApellido.trim(),
     segundoApellido: texto(datos.segundoApellido),
     fechaNacimiento: datos.fechaNacimiento,
-    dni: normalizarDni(datos.dni),
+    ...(datos.tipoDocumento ? { tipoDocumento: datos.tipoDocumento } : {}),
+    dni: normalizarDocumento(datos.dni, datos.tipoDocumento ?? 'DNI'),
     sexo: datos.sexo,
     estadoCivil: datos.estadoCivil,
     fechaBautismo: datos.fechaBautismo,
@@ -225,13 +233,15 @@ export function crearFichaPropia({ certificadoBautismo, foto, pago, ...datos }: 
  * pasa a ser suya, con su correo y su contraseña. A partir de ahí, quien la
  * gestionaba deja de verla.
  */
-export function emanciparFicha(id: number, payload: { newEmail: string; newPassword: string; newDni?: string }) {
+export function emanciparFicha(id: number, payload: { newEmail: string; newPassword: string; newDni?: string; newTipoDocumento?: TipoDocumento }) {
   return llamarApi<{ message: string }>(`/hermanos/mis-perfiles/${id}/emancipar`, {
     method: 'POST',
     json: {
       newEmail: payload.newEmail,
       newPassword: payload.newPassword,
-      ...(payload.newDni ? { newDni: normalizarDni(payload.newDni) } : {}),
+      ...(payload.newDni
+        ? { newTipoDocumento: payload.newTipoDocumento ?? 'DNI', newDni: normalizarDocumento(payload.newDni, payload.newTipoDocumento ?? 'DNI') }
+        : {}),
     },
   })
 }

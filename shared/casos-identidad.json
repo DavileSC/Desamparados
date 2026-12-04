@@ -55,5 +55,19 @@
     { "valor": "   ", "valido": false },
     { "valor": "<script>", "valido": false },
     { "valor": "Juan > Pedro", "valido": false }
+  ],
+  "documento": [
+    { "tipo": "DNI", "valor": "12345678z", "valido": true, "normalizado": "12345678Z" },
+    { "tipo": "DNI", "valor": "123456S", "valido": true, "normalizado": "00123456S" },
+    { "tipo": "DNI", "valor": "12345678A", "valido": false, "normalizado": "12345678A" },
+    { "tipo": "DNI", "valor": "X1234567L", "valido": false, "normalizado": "X1234567L" },
+    { "tipo": "NIE", "valor": "x-1234567-l", "valido": true, "normalizado": "X1234567L" },
+    { "tipo": "NIE", "valor": "X01234567L", "valido": true, "normalizado": "X1234567L" },
+    { "tipo": "NIE", "valor": "X1234567A", "valido": false, "normalizado": "X1234567A" },
+    { "tipo": "NIE", "valor": "12345678Z", "valido": false, "normalizado": "12345678Z" },
+    { "tipo": "PASAPORTE", "valor": "pa-123 4567", "valido": true, "normalizado": "PA1234567" },
+    { "tipo": "PASAPORTE", "valor": "0012345", "valido": true, "normalizado": "0012345" },
+    { "tipo": "PASAPORTE", "valor": "AB1", "valido": false, "normalizado": "AB1" },
+    { "tipo": "PASAPORTE", "valor": "A123456789012345678901", "valido": false, "normalizado": "A123456789012345678901" }
   ]
 }

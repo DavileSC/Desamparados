@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Grid, TextField, Typography } from '@mui/material'
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography } from '@mui/material'
 import Boton from '../../../components/Boton'
 import CampoContrasena from '../../../components/CampoContrasena'
 import { LONGITUD_MINIMA } from '../../../lib/politicaDeContrasena'
 import { emanciparFicha, type ApiProfile } from '../../../lib/api/perfil'
 import { ErrorDeApi } from '../../../lib/api/cliente'
-import { esDniValido } from '../../../lib/validacion/identidad'
+import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../../lib/validacion/identidad'
 
 interface Props {
   ficha: ApiProfile | null
@@ -24,6 +24,7 @@ export default function DialogoEmancipar({ ficha, onCerrar, onHecho }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [dni, setDni] = useState('')
+  const [tipo, setTipo] = useState<TipoDocumento>('DNI')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
 
@@ -43,6 +44,7 @@ export default function DialogoEmancipar({ ficha, onCerrar, onHecho }: Props) {
       setEmail('')
       setPassword('')
       setDni(ficha.dni ?? '')
+      setTipo(ficha.tipoDocumento ?? 'DNI')
       setError(null)
     }
   }
@@ -52,11 +54,11 @@ export default function DialogoEmancipar({ ficha, onCerrar, onHecho }: Props) {
     setError(null)
     if (!email.trim()) { setError('Hace falta un correo suyo, distinto del tuyo.'); return }
     if (password.length < LONGITUD_MINIMA) { setError(`La contraseña necesita al menos ${LONGITUD_MINIMA} caracteres.`); return }
-    if (dni && !esDniValido(dni)) { setError('Revisa el DNI o NIE: la letra no corresponde con el número.'); return }
+    if (dni && !documentoValido(tipo, dni)) { setError(`${ESPERADO_DOCUMENTO[tipo]}.`); return }
 
     setGuardando(true)
     try {
-      await emanciparFicha(ficha.id, { newEmail: email.trim(), newPassword: password, ...(dni ? { newDni: dni } : {}) })
+      await emanciparFicha(ficha.id, { newEmail: email.trim(), newPassword: password, ...(dni ? { newDni: dni, newTipoDocumento: tipo } : {}) })
       onHecho(`${ficha.nombre} ya tiene su propia cuenta. A partir de ahora entra con su correo y gestiona sus datos.`)
     } catch (e) {
       setError(e instanceof ErrorDeApi ? e.message : 'No se ha podido crear la cuenta. Inténtalo de nuevo.')
@@ -80,16 +82,21 @@ export default function DialogoEmancipar({ ficha, onCerrar, onHecho }: Props) {
               helperText="Uno suyo: será con el que entre, y no puede ser el tuyo."
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 7 }}>
+          <Grid size={{ xs: 12 }}>
             <CampoContrasena
               fullWidth label="Su contraseña" value={password} onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
               helperText={`Al menos ${LONGITUD_MINIMA} caracteres. Podrá cambiarla al entrar.`}
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 5 }}>
+          <Grid size={{ xs: 5, sm: 4 }}>
+            <TextField select fullWidth label="Documento" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDocumento)}>
+              {TIPOS_DOCUMENTO.map((t) => <MenuItem key={t} value={t}>{NOMBRE_DOCUMENTO[t]}</MenuItem>)}
+            </TextField>
+          </Grid>
+          <Grid size={{ xs: 7, sm: 8 }}>
             <TextField
-              fullWidth label="Su DNI/NIE" value={dni} onChange={(e) => setDni(e.target.value)}
+              fullWidth label="Número" value={dni} onChange={(e) => setDni(e.target.value)}
               // La API lo exige si la ficha no lo trae: sin DNI no hay cuenta propia.
               helperText={ficha?.dni ? 'El de su ficha.' : 'Hace falta para su cuenta propia.'}
               slotProps={{ htmlInput: { autoCapitalize: 'characters', spellCheck: false } }}

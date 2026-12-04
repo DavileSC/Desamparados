@@ -19,7 +19,8 @@ import { hoy as hoyAqui } from '../../../lib/fechas'
 import { site } from '../../../config/site'
 import { useAuthStore } from '../../altas/auth/store'
 import { GOLD, SERIF } from '../../inicio/estilos'
-import PasoFamilia from '../../altas/public/PasoFamilia'
+import { ListaFamilia, PantallaFamiliar } from '../../altas/public/PasoFamilia'
+import { adultoParaLaApi, menorParaLaApi, nombreDe, useEditorFamilia } from '../../altas/public/familia'
 import PasoCuota from '../../altas/public/PasoCuota'
 import { useCuotaEnElAlta } from '../../altas/public/useCuotaEnElAlta'
 import { temaTarjeta, FILETE_TARJETA, TARJETA } from '../../altas/public/temaTarjeta'
@@ -72,6 +73,11 @@ export default function ApuntarFamiliaPage() {
     mode: 'onTouched',
   })
   const { handleSubmit, trigger, control, formState: { isSubmitting } } = form
+  // Desde la cuenta, el correo de cada adulto va con sus datos y le llega una
+  // invitación: quien la manda está solo delante de su pantalla.
+  const formFamilia = form as unknown as UseFormReturn<FamiliaFormData>
+  const editor = useEditorFamilia(formFamilia, false)
+  const { edicion } = editor
   const [menores, adultos, formaPago] = useWatch({ control, name: ['menores', 'adultos', 'formaPago'] })
   const empezada = !enviada && (menores.length > 0 || adultos.length > 0)
   const bloqueo = useBlocker(({ currentLocation, nextLocation }) => empezada && currentLocation.pathname !== nextLocation.pathname)
@@ -92,8 +98,8 @@ export default function ApuntarFamiliaPage() {
     setErrorEnvio(null)
     try {
       const { message } = await altaDesdeLaCuenta({
-        menores: datos.menores,
-        adultos: datos.adultos,
+        menores: datos.menores.map(menorParaLaApi),
+        adultos: datos.adultos.map(adultoParaLaApi),
         pago: datos.formaPago
           ? { forma: datos.formaPago, iban: datos.iban, titularidad: datos.titularidad, titularCuenta: datos.titularCuenta }
           : undefined,
@@ -114,6 +120,11 @@ export default function ApuntarFamiliaPage() {
   }
 
   const alEnviar = (evento: FormEvent<HTMLFormElement>) => {
+    if (edicion) {
+      evento.preventDefault()
+      void editor.adelante()
+      return
+    }
     if (paso === PASOS.length - 1) return handleSubmit(enviar, alFallar)(evento)
     evento.preventDefault()
     void avanzar()
@@ -125,8 +136,8 @@ export default function ApuntarFamiliaPage() {
     .map((f) => (f.activo ? `${f.nombre} ${f.apellidos}` : `${f.nombre} ${f.apellidos} (en Secretaría)`))
 
   const nuevos = [
-    ...menores.map((m) => ({ nombre: `${m.nombre} ${m.primerApellido} ${m.segundoApellido}`.trim(), es: `Menor · ${etiqueta(PARENTESCOS, m.parentesco)}` })),
-    ...adultos.map((a) => ({ nombre: `${a.nombre} ${a.primerApellido} ${a.segundoApellido}`.trim(), es: `Adulto · ${etiqueta(PARENTESCOS_ADULTO, a.parentesco)} · invitación a ${a.email.trim()}` })),
+    ...menores.map((m) => ({ nombre: nombreDe(m), es: `Menor · ${etiqueta(PARENTESCOS, m.parentesco)}` })),
+    ...adultos.map((a) => ({ nombre: nombreDe(a), es: `Adulto · ${etiqueta(PARENTESCOS_ADULTO, a.parentesco)} · invitación a ${a.email.trim()}` })),
   ]
 
   return (
@@ -148,7 +159,9 @@ export default function ApuntarFamiliaPage() {
                 <Box>
                   <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{`Paso ${paso + 1} de ${PASOS.length}`}</Typography>
                   <Typography id="paso-titulo" component="h2" sx={{ fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mt: 0.25 }}>
-                    {PASOS[paso]}
+                    {edicion
+                      ? `${nombreDe((edicion.lista === 'menores' ? menores : adultos)[edicion.indice]) || (edicion.lista === 'menores' ? 'Nuevo menor' : 'Nuevo adulto')} · ${edicion.pantalla === 0 ? 'sus datos' : 'bautismo y documentos'}`
+                      : PASOS[paso]}
                   </Typography>
                   <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: `repeat(${PASOS.length}, 1fr)`, gap: '6px', mt: 2 }}>
                     {PASOS.map((titulo, indice) => (
@@ -163,15 +176,27 @@ export default function ApuntarFamiliaPage() {
                       <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', mb: 1.5, maxWidth: '60ch' }}>
                         {`Entras como ${nombrePropio}. Tu domicilio, tu contacto y tu acceso ya están: ${conCuota ? 'solo faltan los familiares, la cuota y enviar' : 'solo faltan los familiares y enviar'}.`}
                       </Typography>
-                      <PasoFamilia
-                        // Esta pieza solo ve `menores` y `adultos` del formulario.
-                        form={form as unknown as UseFormReturn<FamiliaFormData>}
-                        titular={null}
-                        yaEnElGrupo={enElGrupo}
-                        titularCuenta={false}
-                        primerApellidoDelTitular={propia?.primerApellido ?? ''}
-                        hoy={hoy}
-                      />
+                      {edicion ? (
+                        <PantallaFamiliar
+                          // Una por persona y pantalla: si no, React aprovecha los <input> de la anterior y no vuelve lo escrito.
+                          key={`${edicion.lista}-${edicion.indice}-${edicion.pantalla}`}
+                          form={formFamilia}
+                          edicion={edicion}
+                          hoy={hoy}
+                          primerApellidoDelTitular={propia?.primerApellido ?? ''}
+                          segundoApellidoDelTitular={propia?.segundoApellido ?? ''}
+                          conAccesoAparte={false}
+                        />
+                      ) : (
+                        <ListaFamilia
+                          form={formFamilia}
+                          editor={editor}
+                          titular={null}
+                          yaEnElGrupo={enElGrupo}
+                          conAccesoAparte={false}
+                          explicacion="Añade a quien quieras apuntar. Los menores van a tu cargo; cada adulto tendrá su propia cuenta y le llegará una invitación."
+                        />
+                      )}
                     </>
                   ))}
                   {enPaso === 'La cuota' && (
@@ -201,13 +226,17 @@ export default function ApuntarFamiliaPage() {
                 {errorEnvio && <Alert severity="error" role="alert">{errorEnvio}</Alert>}
 
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, borderTop: `1px solid ${FILETE_TARJETA}`, pt: { xs: 2.5, md: 3 } }}>
-                  {paso > 0 ? (
+                  {edicion ? (
+                    <Boton type="button" appVariant="outline" onClick={editor.atras} sx={{ ...BOTON_PIE, px: { xs: 2, sm: 3 } }}>Atrás</Boton>
+                  ) : paso > 0 ? (
                     <Boton type="button" appVariant="outline" onClick={() => mover(paso - 1)} sx={{ ...BOTON_PIE, px: { xs: 2, sm: 3 } }}>Atrás</Boton>
                   ) : (
                     <Boton component={Link} to="/area-hermano/familia" appVariant="outline" sx={{ ...BOTON_PIE, px: { xs: 2, sm: 3 } }}>Volver a mi familia</Boton>
                   )}
                   <Boton type="submit" disabled={isSubmitting || fichas.isPending} sx={{ ...BOTON_PIE, px: { xs: 2.5, sm: 5 } }}>
-                    {paso === PASOS.length - 1 ? (isSubmitting ? 'Enviando…' : 'Enviar solicitud') : 'Continuar'}
+                    {edicion
+                      ? edicion.pantalla === 0 ? 'Continuar' : edicion.nueva ? 'Añadir a la solicitud' : 'Guardar'
+                      : paso === PASOS.length - 1 ? (isSubmitting ? 'Enviando…' : 'Enviar solicitud') : 'Continuar'}
                   </Boton>
                 </Box>
               </Box>

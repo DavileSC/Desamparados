@@ -29,8 +29,8 @@ afterEach(() => { vi.unstubAllGlobals() })
 async function rellenar(u: ReturnType<typeof usuario>) {
   // De partida, lo que ya sabe la cuenta; el DNI, fijo.
   expect(await screen.findByDisplayValue('Javier')).toBeInTheDocument()
-  expect(screen.getByLabelText('DNI/NIE')).toHaveValue('12345678Z')
-  expect(screen.getByLabelText('DNI/NIE')).toHaveAttribute('readonly')
+  expect(screen.getByLabelText('DNI')).toHaveValue('12345678Z')
+  expect(screen.getByLabelText('DNI')).toHaveAttribute('readonly')
 
   await u.type(screen.getByLabelText('Fecha de nacimiento'), '1986-11-03')
   await u.click(screen.getByRole('combobox', { name: 'Sexo' }))

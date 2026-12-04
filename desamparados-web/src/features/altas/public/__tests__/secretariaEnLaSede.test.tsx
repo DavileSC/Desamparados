@@ -23,18 +23,18 @@ describe('a dónde se va a formalizar el alta', () => {
   // Las pruebas siembran el contacto del ejemplo (test/queryClient.ts): la
   // sede sale de ahí y ya no se lee «casa parroquial», que solo vale para
   // una corporación con sede en una parroquia.
-  const esperada = `${secretariaEnLaSede(DATOS.sede)} con`
+  const enLaSede = secretariaEnLaSede(DATOS.sede)
 
   it('el lateral del alta lleva a Secretaría, en la sede', () => {
     const { container } = renderWithProviders(<ProcesoAlta />)
-    expect(container.textContent).toContain(`pásate por ${esperada} tu DNI`)
+    expect(container.textContent).toContain(`lo puedes traer a ${enLaSede}`)
     expect(container.textContent).not.toMatch(/casa parroquial/i)
   })
 
   it('la solicitud enviada lleva a Secretaría, en la sede', () => {
     const { container } = renderWithProviders(<SolicitudRecibida nombre="Ana" email="ana@example.com" />)
     expect(screen.getByText(/Qué toca ahora/)).toBeInTheDocument()
-    expect(container.textContent).toContain(`pasarse por ${esperada} el DNI`)
+    expect(container.textContent).toContain(`tráela a ${enLaSede}`)
     expect(container.textContent).not.toMatch(/casa parroquial/i)
   })
 })

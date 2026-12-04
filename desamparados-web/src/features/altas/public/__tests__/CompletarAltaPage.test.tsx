@@ -15,11 +15,11 @@ const DATOS = {
   fechaNacimiento: '1982-03-14', parentesco: 'CONYUGE', quien: 'Antonio Ruiz Gómez',
 }
 
-function servidor() {
+function servidor(datos: object = DATOS) {
   const llamadas: { url: string; init: RequestInit }[] = []
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init: RequestInit = {}) => {
     llamadas.push({ url: String(url), init })
-    if (String(url).endsWith('/alta-invitada/datos')) return json(DATOS)
+    if (String(url).endsWith('/alta-invitada/datos')) return json(datos)
     return json({ message: 'Listo. Tu parte del alta ya está.' })
   }))
   return llamadas
@@ -55,7 +55,7 @@ describe('CompletarAltaPage', () => {
     expect(screen.getByRole('button', { name: 'No quiero hacerme hermana' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Continuar' }))
 
-    await u.type(await screen.findByLabelText('Fecha de bautismo'), '1982-05-02')
+    await u.type(await screen.findByLabelText('Fecha de bautismo (opcional)'), '1982-05-02')
     await u.click(screen.getByRole('button', { name: 'Continuar' }))
 
     await u.type(await screen.findByLabelText('Contraseña'), 'Prueba-2026-Segura')
@@ -69,6 +69,31 @@ describe('CompletarAltaPage', () => {
     expect(datos).toMatchObject({
       token: TOKEN, nombre: 'María', primerApellido: 'Martín', fechaNacimiento: '1982-03-14',
       sexo: 'MUJER', fechaBautismo: '1982-05-02', aceptarPolitica: true,
+    })
+  }, 30_000)
+
+  it('lo que ya se escribió en el alta (sexo, estado civil, bautismo) viene puesto y no se pierde al completar', async () => {
+    const llamadas = servidor({
+      ...DATOS, sexo: 'MUJER', estadoCivil: 'CASADO', fechaBautismo: '1982-05-02', lugarBautismo: 'Ronda', parroquiaBautismo: '',
+      conFoto: true, conPartida: false,
+    })
+    renderWithProviders(<CompletarAltaPage />, { ruta: `/completar-alta?token=${TOKEN}` })
+    const u = usuario()
+
+    await screen.findByText('María Martín López')
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByLabelText('Fecha de bautismo (opcional)')).toHaveValue('1982-05-02')
+    expect(screen.getByText(/Ya llegó con la solicitud/)).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    await u.type(await screen.findByLabelText('Contraseña'), 'Prueba-2026-Segura')
+    await u.click(screen.getByLabelText('Acepto la política de privacidad'))
+    await u.click(screen.getByRole('button', { name: 'Completar mi alta' }))
+
+    await screen.findByText('Listo. Tu parte del alta ya está.')
+    const envio = llamadas.find((l) => l.url.endsWith('/auth/alta-invitada'))!
+    expect(JSON.parse(String((envio.init.body as FormData).get('datos')))).toMatchObject({
+      sexo: 'MUJER', estadoCivil: 'CASADO', fechaBautismo: '1982-05-02', lugarBautismo: 'Ronda',
     })
   }, 30_000)
 

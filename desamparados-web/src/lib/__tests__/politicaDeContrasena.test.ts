@@ -44,12 +44,13 @@ describe('política de contraseñas en los formularios', () => {
         ciudad: 'Málaga', codigoPostal: '29001', fechaNacimiento: '1990-01-01',
         sexo: 'MUJER' as const, estadoCivil: 'SOLTERO' as const, fechaBautismo: '1990-03-01',
         lugarBautismo: '', parroquiaBautismo: '', provincia: '', comunidadAutonoma: '', pais: '',
-        formaPago: 'EFECTIVO' as const, iban: '', titularidad: 'PROPIA' as const, titularCuenta: '',
+        tipoDocumento: 'DNI' as const, autorizaImagenMenores: false,
         foto: null, certificadoBautismo: null, boletin: false, autorizaImagen: false,
         aceptarPolitica: true,
       }
-      expect(membershipSchema.safeParse({ ...base, password: '12345678' }).success).toBe(false)
-      expect(membershipSchema.safeParse({ ...base, password: 'Nazareno-Local-2026' }).success).toBe(true)
+      const con = (password: string) => ({ ...base, password, repetir: password })
+      expect(membershipSchema.safeParse(con('12345678')).success).toBe(false)
+      expect(membershipSchema.safeParse(con('Nazareno-Local-2026')).success).toBe(true)
     })
   })
 

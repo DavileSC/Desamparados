@@ -239,7 +239,7 @@ describe('PerfilPage', () => {
 
     await screen.findByText('Ana Pérez Ruiz')
     await user.click(screen.getByRole('button', { name: /editar datos personales/i }))
-    const dni = screen.getByLabelText(/DNI o NIE/)
+    const dni = screen.getByRole('textbox', { name: /^Número/ })
     await user.clear(dni)
     await user.type(dni, '00000000T')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -274,8 +274,8 @@ describe('PerfilPage: lo que se arregló en la revisión de octubre', () => {
 
     await screen.findByText('Ana Pérez Ruiz')
     await user.click(screen.getByRole('button', { name: /editar datos personales/i }))
-    expect(screen.getByRole('textbox', { name: /DNI o NIE/ })).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText(/La letra no corresponde con el número/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Número/ })).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/Revisa el DNI.*Corrígelo cuando puedas/)).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Profesión' }), 'Maestra')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 

@@ -3,6 +3,7 @@ import { guardarEnDisco } from './datos'
 import type { ReceiptStatus } from './procesion'
 import type { MetodoPago } from './contabilidad'
 import { deLaSalida } from './procesion'
+import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
 
 /**
  * La mesa de la procesión por zonas: Inscripción apunta la solicitud,
@@ -335,14 +336,26 @@ export interface DatosDeAlta {
   sexo?: 'HOMBRE' | 'MUJER'
   telefono?: string
   email?: string
+  /** Con su tipo: el servidor comprueba el número según sea DNI, NIE o pasaporte. */
+  tipoDocumento?: TipoDocumento
   dni?: string
   parentesco?: 'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'
   tutorHermanoId?: number
-  tutorNuevo?: { nombre: string; primerApellido: string; segundoApellido?: string; dni: string; telefono: string; email: string }
+  tutorNuevo?: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string }
 }
 
-export function darDeAltaEnMesa(datos: DatosDeAlta) {
-  return llamarApi<{ id: number; numeroHermano: number; nombre: string; apellidos: string }>('/procesion/admin/mesa/personas', { method: 'POST', json: datos })
+/** El número, escrito como lo guarda el servidor, y siempre con su tipo. */
+const documento = (dni: string, tipo: TipoDocumento = 'DNI') => ({ tipoDocumento: tipo, dni: normalizarDocumento(dni, tipo) })
+
+export function darDeAltaEnMesa({ dni, tipoDocumento, tutorNuevo, ...datos }: DatosDeAlta) {
+  return llamarApi<{ id: number; numeroHermano: number; nombre: string; apellidos: string }>('/procesion/admin/mesa/personas', {
+    method: 'POST',
+    json: {
+      ...datos,
+      ...(dni ? documento(dni, tipoDocumento) : {}),
+      ...(tutorNuevo ? { tutorNuevo: { ...tutorNuevo, ...documento(tutorNuevo.dni, tutorNuevo.tipoDocumento) } } : {}),
+    },
+  })
 }
 
 export interface CorreccionDeFicha {

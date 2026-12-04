@@ -12,8 +12,9 @@ const enlaceLateral = { ...enlaceConFlecha, color: '#fff', fontSize: 14, '& svg'
 
 /**
  * Qué pasa cuando la solicitud ya ha entrado. Es lo que hace el servidor
- * (`AuthService.registerUser`): guarda la ficha inactiva, manda el acuse de
- * recibo y deja el alta en manos de Secretaría, que la formaliza en persona.
+ * (`RegistroService.registerUser`): crea la cuenta y las fichas sin activar,
+ * manda el acuse de recibo y deja el alta en manos de Secretaría, que la
+ * aprueba (desde el 03-12-2026 sin tener que ir en persona).
  * Sin numerar a propósito: los números son de los pasos del formulario.
  */
 export default function ProcesoAlta() {
@@ -30,12 +31,12 @@ export default function ProcesoAlta() {
       </Typography>
       <Box sx={{ display: 'grid', gap: 1.25, maxWidth: '46ch' }}>
         <Typography sx={{ fontSize: 15, lineHeight: 1.65, color: 'text.secondary' }}>
-          Te llega el acuse de recibo por correo y la solicitud queda en Secretaría.
+          Te llega el acuse de recibo por correo y la solicitud queda en Secretaría, que la revisa. Cuando la aprueba,
+          entras en el área de hermanos con tu correo y tu contraseña.
         </Typography>
         <Typography sx={{ fontSize: 15, lineHeight: 1.65, color: 'text.secondary' }}>
-          Para formalizar el alta, pásate por {secretariaEnLaSede(contacto?.sede)} con tu DNI y el certificado de
-          bautismo{secretaria?.horario ? ` (${secretaria.horario.toLowerCase()})` : ''}. Entonces se activa tu acceso al área
-          de hermanos.
+          Lo que no subas ahora (la foto, la partida de bautismo) lo puedes traer a {secretariaEnLaSede(contacto?.sede)}
+          {secretaria?.horario ? ` (${secretaria.horario.toLowerCase()})` : ''}.
         </Typography>
       </Box>
 

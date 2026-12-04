@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ArkErrors } from 'arktype';
 import { dni, iban, telefono, textoRequerido, codigoPostal } from '../src/config/common.js';
+import { documentoValido, normalizarDocumento, type TipoDocumento } from '../src/domain/documento-identidad.js';
 
 // La misma tabla que lee desamparados-web/src/lib/validacion/__tests__/identidad.test.ts.
 // Son dos paquetes sin código compartido: esta tabla es lo único que impide
@@ -16,6 +17,7 @@ const casos = JSON.parse(
   iban: { valor: string; valido: boolean; normalizado: string }[];
   codigoPostal: { valor: string; valido: boolean; normalizado: string }[];
   texto: { valor: string; valido: boolean }[];
+  documento: { tipo: TipoDocumento; valor: string; valido: boolean; normalizado: string }[];
 };
 
 // ArkType devuelve los datos si valen y una instancia de ArkErrors si no. El
@@ -82,5 +84,13 @@ test('el IBAN: el servidor acepta y normaliza lo mismo que el formulario', () =>
     const fueAceptado = !(resultado instanceof ArkErrors);
     assert.equal(fueAceptado, caso.valido, `IBAN ${JSON.stringify(caso.valor)}`);
     if (fueAceptado) assert.equal(resultado, caso.normalizado, `IBAN normalizado ${JSON.stringify(caso.valor)}`);
+  }
+});
+
+test('el documento según su tipo: el servidor acepta y normaliza lo mismo que el formulario', () => {
+  for (const caso of casos.documento) {
+    const numero = normalizarDocumento(caso.valor, caso.tipo);
+    assert.equal(numero, caso.normalizado, `${caso.tipo} ${JSON.stringify(caso.valor)} normalizado`);
+    assert.equal(documentoValido(caso.tipo, numero), caso.valido, `${caso.tipo} ${JSON.stringify(caso.valor)}`);
   }
 });

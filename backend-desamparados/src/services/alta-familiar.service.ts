@@ -66,14 +66,26 @@ const dia = (fecha: Date | null) => (fecha ? fecha.toISOString().slice(0, 10) : 
 export class AltaFamiliarService {
   // --- El invitado -----------------------------------------------------------
 
-  /** Lo que escribió quien le apuntó, para que lo revise antes de completar. */
+  /**
+   * Lo que escribió quien le apuntó, para que lo revise antes de completar.
+   * Con el bautismo, el sexo y el estado civil desde el 03-12-2026, que ya se
+   * piden en el alta: sin ellos, completar dejaba el bautismo en blanco
+   * encima del que se había escrito.
+   */
   static async datosDeLaInvitacion(token: string) {
     const cuenta = await db.user.findFirst({
       where: enlaceVigente(token),
       select: {
         email: true, dni: true, altaFamiliarParentesco: true,
         altaFamiliarDe: { select: { nombre: true, apellidos: true } },
-        hermanos: { where: { esTitular: true }, select: { nombre: true, primerApellido: true, segundoApellido: true, fechaNacimiento: true }, take: 1 },
+        hermanos: {
+          where: { esTitular: true },
+          select: {
+            nombre: true, primerApellido: true, segundoApellido: true, fechaNacimiento: true, sexo: true, estadoCivil: true,
+            fechaBautismo: true, lugarBautismo: true, parroquiaBautismo: true, foto: true, certificadoBautismo: true,
+          },
+          take: 1,
+        },
       },
     });
     const ficha = cuenta?.hermanos[0];
@@ -85,6 +97,14 @@ export class AltaFamiliarService {
       dni: cuenta.dni,
       email: cuenta.email,
       fechaNacimiento: dia(ficha.fechaNacimiento),
+      sexo: ficha.sexo,
+      estadoCivil: ficha.estadoCivil,
+      fechaBautismo: ficha.fechaBautismo ? dia(ficha.fechaBautismo) : '',
+      lugarBautismo: ficha.lugarBautismo ?? '',
+      parroquiaBautismo: ficha.parroquiaBautismo ?? '',
+      // Solo si ya los tiene: el nombre del fichero no sale de Secretaría.
+      conFoto: Boolean(ficha.foto),
+      conPartida: Boolean(ficha.certificadoBautismo),
       parentesco: cuenta.altaFamiliarParentesco,
       quien: cuenta.altaFamiliarDe ? `${cuenta.altaFamiliarDe.nombre} ${cuenta.altaFamiliarDe.apellidos}`.trim() : null,
     };

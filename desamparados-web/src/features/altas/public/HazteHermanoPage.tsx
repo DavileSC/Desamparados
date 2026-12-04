@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Controller, useForm, type FieldErrors, type UseFormReturn } from 'react-hook-form'
+import { Controller, useForm, useWatch, type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import {
-  Alert, Box, Checkbox, FormControl, FormControlLabel, FormHelperText, Grid, MenuItem, TextField, Typography,
-} from '@mui/material'
+import { Alert, Box, FormControl, FormHelperText, Grid, TextField, Typography } from '@mui/material'
 import { bajoLaBarra } from '../../../components/barra/estilos'
 import { ThemeProvider } from '@mui/material/styles'
 import MetaDePagina from '../../../components/MetaDePagina'
-import { Link, useBlocker, useSearchParams } from 'react-router-dom'
+import { useBlocker, useSearchParams } from 'react-router-dom'
 import ContenedorDePagina from '../../../components/ContenedorDePagina'
 import { Revela } from '../../../components/SeccionAnimada'
 import Boton from '../../../components/Boton'
@@ -18,24 +16,28 @@ import { useAvisoAlCerrarLaPestana } from '../../../hooks/useAvisoAlCerrarLaPest
 import { LONGITUD_MINIMA } from '../../../lib/politicaDeContrasena'
 import { register as apiRegister } from '../../../lib/api/auth'
 import { ErrorDeApi } from '../../../lib/api/cliente'
+import { MEGAS_POR_ENVIO, pesoDe } from '../../../lib/reducirFoto'
+import type { TipoDocumento } from '../../../lib/validacion/identidad'
 import { GOLD, SERIF, ceja } from '../../inicio/estilos'
 import {
-  DOCUMENTOS_ALTA, ESTADOS_CIVILES, SEXOS, conFichaPropia, conMenores, membershipSchema, menorVacio,
-  type Camino, type CuotaFormData, type FamiliaFormData, type MembershipFormData,
+  conFichaPropia, conMenores, membershipSchema,
+  type Camino, type FamiliaFormData, type MembershipFormData,
 } from './schema'
-import { ESTADO_CIVIL, SEXO } from '../../areaHermano/perfil/etiquetas'
 import { esDeLaTabla, provinciaDeCodigoPostal } from '../../../lib/provincias'
-import CampoDocumento from './CampoDocumento'
 import { temaTarjeta, FILETE_TARJETA, TARJETA } from './temaTarjeta'
 import ProcesoAlta from './ProcesoAlta'
 import SolicitudRecibida from './SolicitudRecibida'
 import EleccionCamino from './EleccionCamino'
-import PasoFamilia from './PasoFamilia'
-import PasoCuota from './PasoCuota'
-import { useCuotaEnElAlta } from './useCuotaEnElAlta'
+import {
+  AccesoDeFamiliar, Casilla, ListaFamilia, PantallaFamiliar, TextoPolitica,
+} from './PasoFamilia'
+import { adultoParaLaApi, camposDeFamiliar, menorParaLaApi, nombreDe, useEditorFamilia, type Lista } from './familia'
+import {
+  CamposBautismo, CamposDocumentos, Desplegable, NumeroDocumento, SelectorDocumento,
+} from './CamposDePersona'
+import { OPCIONES_ESTADO_CIVIL, OPCIONES_SEXO, campoDe } from './formularioDePersona'
 import FondoDeSolicitud from './FondoDeSolicitud'
-
-import { CAMPOS_API, VALORES_INICIALES, pasosDe, type Campo } from './pasos'
+import { CAMPOS_API, VALORES_INICIALES, campoDeFamiliar, pasosDe, type Campo } from './pasos'
 import { deLaCorporacion, laCorporacion } from '../../../domain/articulos'
 import { site } from '../../../config/site'
 import { hoy as hoyAqui } from '../../../lib/fechas'
@@ -46,7 +48,6 @@ import { useModulos } from '../../../hooks/useModulos'
 // pone encima de la página, así que la sección la deja pasar con su relleno.
 const ESCRITORIO = '@media (min-width:1024px)'
 
-
 /** Fuera de la pantalla pero en el árbol: un robot lo rellena, una persona no lo ve. */
 const TRAMPA_OCULTA = { position: 'absolute', left: '-10000px', top: 'auto', width: '1px', height: '1px', overflow: 'hidden' } as const
 
@@ -54,21 +55,25 @@ const TRAMPA_OCULTA = { position: 'absolute', left: '-10000px', top: 'auto', wid
 const BOTON_PIE = { borderRadius: '3px', height: 48, py: 0, whiteSpace: 'nowrap' } as const
 
 /** Campos que no son una casilla con foco: el cambio de paso no se lo pasa. */
-const SIN_FOCO: Campo[] = ['camino', 'menores', 'adultos', 'foto', 'certificadoBautismo', 'titularidad', 'formaPago', 'sexo', 'estadoCivil']
+const SIN_FOCO = new Set(['camino', 'menores', 'adultos', 'foto', 'certificadoBautismo', 'sexo', 'estadoCivil', 'tipoDocumento'])
 
-const ETIQUETA_DOMICILIO = { provincia: 'Provincia', comunidadAutonoma: 'Comunidad autónoma', pais: 'País' } as const
-const AUTOCOMPLETAR_DOMICILIO = { provincia: 'address-level1', comunidadAutonoma: 'off', pais: 'country-name' } as const
+/** Los campos de un adulto que van en su pantalla de acceso, no en «Tu familia». */
+const DEL_ACCESO_ADULTO = new Set(['email', 'presente', 'password', 'repetir', 'boletin', 'autorizaImagen', 'aceptarPolitica'])
+
+/** «Lucía», «Lucía y Pablo», «Lucía, Pablo y Ana». */
+const enumerar = (nombres: string[]) =>
+  nombres.length <= 1 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+
+type Enviada = { nombre: string; email: string; soloMenores: boolean; adultos: { nombre: string; conAcceso: boolean }[] }
 
 export default function HazteHermanoPage() {
   const [paso, setPaso] = useState(0)
   // Las salidas son de cada corporación (y sin Procesión no hay ninguna): la
   // frase de entrada las nombra en genérico, o no las nombra.
   const conSalidas = useModulos().activo('procesion')
-  // Como se llame en el menú: el título y la pestaña dicen lo mismo que él.
-  // Fijo desde el 26-11-2026, cuando la página cuelga de la puerta del alta en /acceso: ya no hay nombre del menú que seguir.
   const nombreEnMenu = 'Hazte hermano'
   const [camino, setCamino] = useState<Camino | null>(null)
-  const [enviada, setEnviada] = useState<{ nombre: string; email: string; fichas: number; soloMenores: boolean; adultos: string[] } | null>(null)
+  const [enviada, setEnviada] = useState<Enviada | null>(null)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
 
   const form = useForm<MembershipFormData>({
@@ -81,18 +86,24 @@ export default function HazteHermanoPage() {
     register, handleSubmit, setError, setFocus, trigger, reset, getValues, setValue, control,
     formState: { errors, isSubmitting },
   } = form
+  // Las piezas comunes ven el formulario por la parte que les toca.
+  const libre = form as unknown as UseFormReturn<FieldValues>
+  const formFamilia = form as unknown as UseFormReturn<FamiliaFormData>
+  const editor = useEditorFamilia(formFamilia, true)
+  const { edicion } = editor
 
-  const conCuota = useCuotaEnElAlta(() => setValue('formaPago', 'EFECTIVO'))
-  const PASOS = pasosDe(camino, conCuota)
+  const [adultos, menores, nombrePropio] = useWatch({ control, name: ['adultos', 'menores', 'nombre'] })
+  const PASOS = pasosDe(camino, camino === 'HERMANO_Y_MENORES' ? adultos.map((a) => a.nombre) : [])
   const esUltimo = paso === PASOS.length - 1
+  const pasoActual = PASOS[paso] ?? PASOS[0]
 
   /*
    * El paso va también en la dirección (`?paso=`): en el móvil, el gesto de
    * «atrás» para volver un paso salía de la página y se llevaba la solicitud
-   * entera (datos, IBAN, foto y certificado). Ahora «atrás» vuelve al paso
-   * anterior. El paso manda en el estado (para poder enfocar el campo en el
-   * acto); la dirección lo sigue, y un cambio que venga de ella (atrás,
-   * adelante) se aplica si es un paso al que ya se llegó.
+   * entera (datos, foto y partida). Ahora «atrás» vuelve al paso anterior. El
+   * paso manda en el estado (para poder enfocar el campo en el acto); la
+   * dirección lo sigue, y un cambio que venga de ella (atrás, adelante) se
+   * aplica si es un paso al que ya se llegó.
    */
   const [params, setParams] = useSearchParams()
   const pasoEnLaDireccion = Number(params.get('paso') ?? 0)
@@ -110,8 +121,11 @@ export default function HazteHermanoPage() {
   useEffect(() => {
     if (ultimaDireccion.current === pasoEnLaDireccion) return
     ultimaDireccion.current = pasoEnLaDireccion
-    if (Number.isInteger(pasoEnLaDireccion) && pasoEnLaDireccion >= 0 && pasoEnLaDireccion <= alcanzado && (pasoEnLaDireccion === 0 || camino)) setPaso(pasoEnLaDireccion)
-    else dirigir(paso, true)
+    if (Number.isInteger(pasoEnLaDireccion) && pasoEnLaDireccion >= 0 && pasoEnLaDireccion <= alcanzado && (pasoEnLaDireccion === 0 || camino)) {
+      // Volver con el gesto del móvil desde la pantalla de un familiar lo deja en la lista.
+      if (edicion) editor.atras()
+      setPaso(pasoEnLaDireccion)
+    } else dirigir(paso, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia la dirección: lo demás se lee tal como está en ese momento
   }, [pasoEnLaDireccion])
   // Al llegar con un `?paso=` (una recarga, un enlace) no hay nada rellenado: se empieza por el principio.
@@ -124,14 +138,11 @@ export default function HazteHermanoPage() {
   const empezada = camino !== null && enviada === null
   const bloqueo = useBlocker(({ currentLocation, nextLocation }) => empezada && currentLocation.pathname !== nextLocation.pathname)
   useAvisoAlCerrarLaPestana(empezada)
-  // Los pasos de la familia y de la cuota son piezas aparte, que también usa
-  // el alta desde la cuenta: cada una ve solo sus campos del formulario.
-  const formFamilia = form as unknown as UseFormReturn<FamiliaFormData>
-  const formCuota = form as unknown as UseFormReturn<CuotaFormData>
 
   /**
    * El código postal dice la provincia y la comunidad: se rellenan solas, salvo
-   * que la persona haya escrito otra cosa a mano (entonces se respeta).
+   * que la persona haya escrito otra cosa a mano (entonces se respeta). La
+   * comunidad no se pregunta: sale siempre del código postal.
    */
   const alCambiarCodigoPostal = (valor: string) => {
     const hallada = provinciaDeCodigoPostal(valor)
@@ -140,73 +151,140 @@ export default function HazteHermanoPage() {
     if (esDeLaTabla(getValues('comunidadAutonoma'))) setValue('comunidadAutonoma', hallada.comunidad)
   }
 
-  const pasoDe = (campo: Campo) => PASOS.findIndex((p) => p.campos.includes(campo))
-  /** El primer campo en orden de pasos, para llevar allí a la persona cuando algo falla. */
-  const primeroEnOrden = (campos: Campo[]) => [...campos].sort((a, b) => pasoDe(a) - pasoDe(b))[0]
-
-  /** Cambia al paso del campo y le pasa el foco: el paso se pinta ya, para que el campo se pueda enfocar. */
-  const irA = (campo: Campo) => {
-    const destino = pasoDe(campo)
-    mover(destino === -1 ? 0 : destino)
-    if (!SIN_FOCO.includes(campo)) setFocus(campo)
-  }
+  const indiceDe = (clave: string) => PASOS.findIndex((p) => p.clave === clave)
 
   const irAlPaso = (indice: number) => {
     mover(indice)
-    const primero = PASOS[indice].campos[0]
-    if (!SIN_FOCO.includes(primero)) setFocus(primero)
+    const primero = PASOS[indice]?.campos[0]
+    if (primero && !SIN_FOCO.has(primero) && !primero.includes('.')) setFocus(primero)
+    else if (primero?.startsWith('adultos.')) setFocus(primero)
+  }
+
+  /**
+   * Lleva a donde está un campo que falla: su paso o, si es de un familiar,
+   * la pantalla de ese familiar (sus datos o su bautismo) o la de su acceso.
+   */
+  const irA = (campo: string) => {
+    const familiar = /^(menores|adultos)\.(\d+)\.(\w+)/.exec(campo)
+    if (familiar) {
+      const [, lista, posicion, suyo] = familiar
+      const indice = Number(posicion)
+      if (lista === 'adultos' && DEL_ACCESO_ADULTO.has(suyo)) {
+        irAlPaso(indiceDe(`acceso-${indice}`))
+        return
+      }
+      mover(indiceDe('familia'))
+      editor.editar(lista as Lista, indice, ['fechaBautismo', 'lugarBautismo', 'parroquiaBautismo', 'foto', 'certificadoBautismo'].includes(suyo) ? 1 : 0)
+      return
+    }
+    const destino = PASOS.findIndex((p) => p.campos.includes(campo as Campo))
+    mover(destino === -1 ? 0 : destino)
+    if (!SIN_FOCO.has(campo)) setFocus(campo as Campo)
+  }
+
+  /** El primer campo que falla, en el orden de las pantallas. */
+  const primeroQueFalla = (fallos: FieldErrors<MembershipFormData>): string | null => {
+    // Los de un familiar, por su ruta entera: para llevar a su pantalla.
+    const rutas = Object.entries(fallos).flatMap(([clave, fallo]) =>
+      Array.isArray(fallo)
+        ? fallo.flatMap((suyo, i) => (suyo ? Object.keys(suyo).map((campo) => `${clave}.${i}.${campo}`) : []))
+        : [clave])
+    const orden = (ruta: string) => {
+      const familiar = /^adultos\.(\d+)\.(\w+)/.exec(ruta)
+      if (familiar && DEL_ACCESO_ADULTO.has(familiar[2])) return indiceDe(`acceso-${familiar[1]}`)
+      if (/^(menores|adultos)\./.test(ruta)) return indiceDe('familia')
+      return PASOS.findIndex((p) => p.campos.includes(ruta as Campo))
+    }
+    return rutas.filter((r) => orden(r) !== -1).sort((a, b) => orden(a) - orden(b))[0] ?? null
   }
 
   const avanzar = async () => {
-    const valido = await trigger(PASOS[paso].campos, { shouldFocus: true })
-    if (valido) irAlPaso(paso + 1)
+    // En «Tu familia», cada adulto se revisa sin su acceso: lo pone él en su
+    // pantalla, más adelante.
+    const campos = pasoActual.clave === 'familia'
+      ? (['menores', ...adultos.flatMap((_, i) => camposDeFamiliar('adultos', i))] as Campo[])
+      : pasoActual.campos
+    if (!(await trigger(campos, { shouldFocus: true }))) return
+    irAlPaso(paso + 1)
   }
 
   const retroceder = () => irAlPaso(paso - 1)
 
-  /** Elegir camino es, además, el «Continuar» de ese paso: no hay nada más que rellenar ahí. */
+  /** Elegir camino es, además, el «Continuar» de esa pantalla: no hay nada más que rellenar ahí. */
   const elegirCamino = (elegido: Camino) => {
     setCamino(elegido)
     setValue('camino', elegido)
-    // El primer menor aparece ya puesto: nadie elige «apunto a un menor» para
-    // luego tener que pulsar «añadir».
-    if (conMenores(elegido) && getValues('menores').length === 0) {
-      setValue('menores', [{ ...menorVacio }])
-    }
+    // Quien solo apunta a menores no trae adultos (el servidor no lo admite
+    // sin hacerse hermano): si los había de antes de cambiar de idea, fuera.
+    if (elegido === 'SOLO_MENORES') setValue('adultos', [])
     mover(1)
-    setFocus('nombre')
+    // Se viene a apuntar a un menor: su primera pantalla sale ya, sin pulsar «Añadir».
+    if (elegido === 'SOLO_MENORES' && getValues('menores').length === 0) editor.anadir('menores')
+    else if (elegido !== 'SOLO_MENORES') setFocus('nombre')
+  }
+
+  /** «Atrás» en la pantalla de un familiar; sin nadie en «Un menor a mi cargo», vuelve a la entrada. */
+  const atrasEnFamiliar = () => {
+    editor.atras()
+    if (camino === 'SOLO_MENORES' && getValues('menores').length === 0) mover(0)
   }
 
   const onSubmit = async (data: MembershipFormData) => {
     setErrorEnvio(null)
+    const propia = conFichaPropia(data.camino)
+    const familia = conMenores(data.camino)
+    const menoresDelAlta = familia ? data.menores : []
+    const adultosDelAlta = data.camino === 'HERMANO_Y_MENORES' ? data.adultos : []
+
+    // Lo que no cabe en un envío se dice antes de mandarlo, no con un error del servidor.
+    const ficheros = [
+      ...(propia ? [data.foto, data.certificadoBautismo] : []),
+      ...[...menoresDelAlta, ...adultosDelAlta].flatMap((p) => [p.foto, p.certificadoBautismo]),
+    ]
+    if (pesoDe(ficheros) > MEGAS_POR_ENVIO * 1024 * 1024) {
+      setErrorEnvio(`Entre todos los documentos pasan de ${MEGAS_POR_ENVIO} MB y no caben en un envío. Quita alguno y tráelo a Secretaría, o súbelo después desde tu perfil.`)
+      return
+    }
+
     try {
-      const propia = conFichaPropia(data.camino)
-      const respuesta = await apiRegister({
-        ...data,
+      await apiRegister({
+        email: data.email,
+        password: data.password,
+        tipoDocumento: data.tipoDocumento as TipoDocumento,
+        dni: data.dni,
+        nombre: data.nombre,
+        primerApellido: data.primerApellido,
+        segundoApellido: data.segundoApellido,
+        fechaNacimiento: data.fechaNacimiento,
+        telefono: data.telefono,
+        direccion: data.direccion,
         poblacion: data.ciudad,
-        // Sin ficha propia no se manda fecha de nacimiento: el servidor la usa
-        // justo para saber si hay que crearla. Ni lo que va con ella.
-        fechaNacimiento: propia ? data.fechaNacimiento : undefined,
-        ficha: propia && data.sexo && data.estadoCivil
+        codigoPostal: data.codigoPostal,
+        provincia: data.provincia,
+        comunidadAutonoma: data.comunidadAutonoma,
+        pais: data.pais,
+        boletin: data.boletin,
+        autorizaImagen: propia ? data.autorizaImagen : false,
+        autorizaImagenMenores: data.autorizaImagenMenores,
+        titular: propia && data.sexo && data.estadoCivil
           ? {
-              sexo: data.sexo, estadoCivil: data.estadoCivil, fechaBautismo: data.fechaBautismo,
-              lugarBautismo: data.lugarBautismo, parroquiaBautismo: data.parroquiaBautismo,
+              sexo: data.sexo, estadoCivil: data.estadoCivil,
+              fechaBautismo: data.fechaBautismo, lugarBautismo: data.lugarBautismo, parroquiaBautismo: data.parroquiaBautismo,
             }
-          : undefined,
-        pago: data.formaPago
-          ? { forma: data.formaPago, iban: data.iban, titularidad: data.titularidad, titularCuenta: data.titularCuenta }
           : undefined,
         foto: propia ? data.foto : null,
         certificadoBautismo: propia ? data.certificadoBautismo : null,
-        menores: conMenores(data.camino) ? data.menores : undefined,
-        adultos: conMenores(data.camino) ? data.adultos : undefined,
+        menores: menoresDelAlta.length ? menoresDelAlta.map(menorParaLaApi) : undefined,
+        adultos: adultosDelAlta.length ? adultosDelAlta.map(adultoParaLaApi) : undefined,
+        comentarioAdicional: data.comentarioAdicional,
       })
       setEnviada({
-        nombre: data.nombre.trim(), email: data.email.trim(), fichas: respuesta.fichas, soloMenores: !conFichaPropia(data.camino),
-        adultos: conMenores(data.camino) ? data.adultos.map((a) => a.nombre.trim()) : [],
+        nombre: data.nombre.trim(),
+        email: data.email.trim(),
+        soloMenores: !propia,
+        adultos: adultosDelAlta.map((a) => ({ nombre: a.nombre.trim(), conAcceso: a.presente })),
       })
       reset()
-      if (!conCuota) setValue('formaPago', 'EFECTIVO')
       setCamino(null)
       setPaso(0)
       setAlcanzado(0)
@@ -214,48 +292,288 @@ export default function HazteHermanoPage() {
     } catch (error) {
       if (error instanceof ErrorDeApi && Object.keys(error.fields).length > 0) {
         // El servidor dice qué campo falla; enseñarlo bajo su casilla, en su
-        // paso, en vez de un «Error de validación» suelto que no dice qué corregir.
-        const rechazados: Campo[] = []
+        // pantalla, en vez de un «Error de validación» suelto que no dice qué corregir.
+        const rechazados: string[] = []
         for (const [campoApi, mensaje] of Object.entries(error.fields)) {
-          const campo = CAMPOS_API[campoApi]
+          const campo = CAMPOS_API[campoApi] ?? campoDeFamiliar(campoApi)
           if (!campo) continue
           setError(campo, { type: 'server', message: mensaje })
           rechazados.push(campo)
         }
-        if (rechazados.length > 0) { irA(primeroEnOrden(rechazados)); return }
+        if (rechazados.length > 0) {
+          const primero = primeroQueFalla(form.formState.errors) ?? rechazados[0]
+          irA(primero)
+          return
+        }
       }
       setErrorEnvio(error instanceof ErrorDeApi ? error.message : 'No se ha podido enviar la solicitud. Inténtalo de nuevo en unos minutos.')
     }
   }
 
-  // Un campo de un paso anterior puede fallar al validar todo el conjunto
+  // Un campo de una pantalla anterior puede fallar al validar todo el conjunto
   // (por ejemplo, tras un error del servidor corregido a medias): se vuelve a él.
   const onInvalido = (fallos: FieldErrors<MembershipFormData>) => {
-    const campos = Object.keys(fallos) as Campo[]
-    if (campos.length > 0) irA(primeroEnOrden(campos))
+    const primero = primeroQueFalla(fallos)
+    if (primero) irA(primero)
   }
 
-  // Intro en un campo = «Continuar» en los pasos intermedios, no enviar.
+  // Intro en un campo = «Continuar» en las pantallas intermedias, no enviar.
   const alEnviar = (evento: FormEvent<HTMLFormElement>) => {
+    if (edicion) {
+      evento.preventDefault()
+      void editor.adelante()
+      return
+    }
     if (esUltimo) return handleSubmit(onSubmit, onInvalido)(evento)
     evento.preventDefault()
     void avanzar()
   }
 
-  const campo = (nombre: Campo, ayuda?: string) => ({
-    fullWidth: true,
-    error: !!errors[nombre],
-    helperText: errors[nombre]?.message ?? ayuda,
-    ...register(nombre),
-  })
-
   const hoy = hoyAqui()
+  const propia = camino !== null && conFichaPropia(camino)
+  const nombresMenores = menores.map((m) => m.nombre.trim()).filter(Boolean)
+
+  // La cabecera de la tarjeta: en la pantalla de un familiar, quién es y cuál de sus dos pantallas.
+  const enFamiliar = pasoActual.clave === 'familia' && edicion
+  const familiarEditado = enFamiliar ? (edicion.lista === 'menores' ? menores : adultos)[edicion.indice] : null
+  const titulo = enFamiliar
+    ? edicion.pantalla === 1 ? 'Bautismo y documentos' : edicion.lista === 'menores' ? 'Datos del menor' : 'Sus datos'
+    : pasoActual.titulo
+  const quien = enFamiliar
+    ? `${camino === 'SOLO_MENORES' ? '' : 'Tu familia · '}${familiarEditado?.nombre.trim() || (edicion.lista === 'menores' ? 'Nuevo menor' : 'Nuevo adulto')}, ${edicion.pantalla + 1} de 2`
+    : pasoActual.clave.startsWith('acceso-') ? `Lo rellena ${adultos[Number(pasoActual.clave.slice(7))]?.nombre.trim() || 'esa persona'}` : null
+  const despues = !enFamiliar && !esUltimo && paso > 0 ? PASOS[paso + 1]?.titulo : null
+  const total = PASOS.length - 1
+
+  const textoAcceso = camino === 'SOLO_MENORES'
+    ? `Con este correo entrarás para llevar ${nombresMenores.length === 1 ? 'la ficha' : 'las fichas'} de ${enumerar(nombresMenores) || 'los menores'}: sus datos, sus papeletas y los avisos.`
+    : camino === 'HERMANO_Y_MENORES' && nombresMenores.length > 0
+      ? `Con este correo entrarás tú, y desde tu cuenta llevarás ${nombresMenores.length === 1 ? 'la ficha' : 'las fichas'} de ${enumerar(nombresMenores)}.`
+      : 'Con este correo y esta contraseña entrarás en el área de hermanos.'
+  const fotoMenores = nombresMenores.length === 1 ? `aparezca ${nombresMenores[0]}` : `aparezcan ${enumerar(nombresMenores)}`
+
+  /** El botón principal del pie, según la pantalla. */
+  const textoSigue = (() => {
+    if (enFamiliar) {
+      if (edicion.pantalla === 0) return 'Continuar'
+      if (!edicion.nueva) return 'Guardar'
+      return camino === 'SOLO_MENORES' ? `Guardar a ${familiarEditado?.nombre.trim() || 'este menor'}` : 'Añadir a la familia'
+    }
+    if (esUltimo) return isSubmitting ? 'Enviando…' : 'Enviar solicitud'
+    return 'Continuar'
+  })()
+
+  const adultoDelAcceso = pasoActual.clave.startsWith('acceso-') ? Number(pasoActual.clave.slice(7)) : null
+  const presenteDelAcceso = adultoDelAcceso !== null ? adultos[adultoDelAcceso]?.presente : false
+
+  const politicaFallo = errors.aceptarPolitica
+
+  const contenido = () => {
+    switch (pasoActual.clave) {
+      case 'camino':
+        return <EleccionCamino valor={camino} onElegir={elegirCamino} />
+
+      case 'datos':
+        return (
+          <Grid container spacing={{ xs: 1.5, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Nombre" autoComplete="given-name" {...campoDe(libre, 'nombre')} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Primer apellido" autoComplete="family-name" {...campoDe(libre, 'primerApellido')} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Segundo apellido (opcional)" autoComplete="off" {...campoDe(libre, 'segundoApellido')} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                label="Fecha de nacimiento"
+                type="date"
+                autoComplete="bday"
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }}
+                {...campoDe(libre, 'fechaNacimiento')}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <SelectorDocumento form={libre} prefijo="" />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <NumeroDocumento form={libre} prefijo="" />
+            </Grid>
+            {propia && (
+              <>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Desplegable form={libre} ruta="sexo" etiqueta="Sexo" opciones={OPCIONES_SEXO} />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <Desplegable form={libre} ruta="estadoCivil" etiqueta="Estado civil" opciones={OPCIONES_ESTADO_CIVIL} />
+                </Grid>
+              </>
+            )}
+          </Grid>
+        )
+
+      case 'domicilio':
+        return (
+          <Grid container spacing={{ xs: 1.5, md: 2 }}>
+            <Grid size={{ xs: 12 }}>
+              <TextField label="Dirección" autoComplete="street-address" {...campoDe(libre, 'direccion')} />
+            </Grid>
+            <Grid size={{ xs: 5, sm: 6 }}>
+              <TextField
+                label="Código postal"
+                autoComplete="postal-code"
+                slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 5 } }}
+                {...campoDe(libre, 'codigoPostal', undefined, { onChange: (e: { target: { value: string } }) => alCambiarCodigoPostal(e.target.value) })}
+              />
+            </Grid>
+            <Grid size={{ xs: 7, sm: 6 }}>
+              <TextField label="Población" autoComplete="address-level2" {...campoDe(libre, 'ciudad')} />
+            </Grid>
+            {/* Controlados: la provincia se rellena sola desde el código postal, y
+                un campo sin controlar no subiría la etiqueta al llenarse. */}
+            {(['provincia', 'pais'] as const).map((nombre) => (
+              <Grid key={nombre} size={{ xs: 12, sm: 6 }}>
+                <Controller
+                  control={control}
+                  name={nombre}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label={nombre === 'provincia' ? 'Provincia (opcional)' : 'País (opcional)'}
+                      autoComplete={nombre === 'provincia' ? 'address-level1' : 'country-name'}
+                      fullWidth
+                      error={!!errors[nombre]}
+                      helperText={errors[nombre]?.message}
+                    />
+                  )}
+                />
+              </Grid>
+            ))}
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                label="Teléfono"
+                type="tel"
+                autoComplete="tel"
+                {...campoDe(libre, 'telefono', camino === 'SOLO_MENORES' ? 'Para avisarte del alta de los menores. No se publica.' : 'Para avisarte de tu alta. No se publica.')}
+              />
+            </Grid>
+          </Grid>
+        )
+
+      case 'bautismo':
+        return (
+          <Grid container spacing={{ xs: 1.5, md: 2 }}>
+            <Grid size={{ xs: 12 }}>
+              <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary' }}>
+                Nada es obligatorio. Si no tienes los datos a mano, déjalo en blanco: Secretaría te los pedirá.
+              </Typography>
+            </Grid>
+            <CamposBautismo form={libre} prefijo="" hoy={hoy} />
+          </Grid>
+        )
+
+      case 'documentos':
+        return (
+          <Grid container spacing={{ xs: 1.5, md: 2 }}>
+            <Grid size={{ xs: 12 }}>
+              <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary' }}>
+                {`Los pedimos siempre, pero no son obligatorios: si ahora no los tienes, los puedes traer a Secretaría. Solo los ve la Secretaría ${deLaCorporacion()}.`}
+              </Typography>
+            </Grid>
+            <CamposDocumentos form={libre} prefijo="" />
+          </Grid>
+        )
+
+      case 'familia':
+        return edicion ? (
+          <PantallaFamiliar
+            form={formFamilia}
+            edicion={edicion}
+            hoy={hoy}
+            primerApellidoDelTitular={getValues('primerApellido')}
+            segundoApellidoDelTitular={getValues('segundoApellido')}
+            conAccesoAparte
+          />
+        ) : (
+          <ListaFamilia
+            form={formFamilia}
+            editor={editor}
+            conAccesoAparte
+            soloMenores={camino === 'SOLO_MENORES'}
+            titular={camino === 'SOLO_MENORES' ? null : { nombre: nombreDe(getValues()), detalle: 'Tú · ya están tus datos' }}
+            explicacion={camino === 'SOLO_MENORES'
+              ? 'Tú no entras en el censo: llevarás sus fichas desde tu cuenta. Puedes apuntar a varios en la misma solicitud.'
+              : 'Añade a quien se apunta contigo. Cada adulto tendrá su propia cuenta; los menores van en la tuya.'}
+          />
+        )
+
+      case 'acceso':
+        return (
+          <Grid container spacing={{ xs: 1.5, md: 2 }}>
+            <Grid size={{ xs: 12 }}>
+              <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', maxWidth: '60ch' }}>
+                {`${textoAcceso} Podrás entrar cuando Secretaría apruebe el alta.`}
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <TextField label="Correo" type="email" autoComplete="email" {...campoDe(libre, 'email')} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <CampoContrasena
+                label="Contraseña"
+                autoComplete="new-password"
+                {...campoDe(libre, 'password', `Al menos ${LONGITUD_MINIMA} caracteres. Evita palabras evidentes y secuencias.`)}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <CampoContrasena label="Repítela" autoComplete="new-password" {...campoDe(libre, 'repetir')} />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <Casilla form={libre} ruta="boletin" texto="Quiero recibir el boletín de noticias por correo" />
+              {/* Aparte de la política, y uno por persona: publicar la cara de alguien pide
+                  su permiso, y el de quien lleva su ficha por los menores. */}
+              {propia && (
+                <Casilla
+                  form={libre}
+                  ruta="autorizaImagen"
+                  texto={`Autorizo que se publiquen en la web y en las redes ${deLaCorporacion()} las fotos de cultos y salidas en que aparezca${camino === 'HERMANO_Y_MENORES' && nombresMenores.length ? ' yo' : ''}`}
+                />
+              )}
+              {camino !== 'HERMANO' && nombresMenores.length > 0 && (
+                <Casilla
+                  form={libre}
+                  ruta="autorizaImagenMenores"
+                  texto={`En nombre de ${enumerar(nombresMenores)}, autorizo que se publiquen en la web y en las redes ${deLaCorporacion()} las fotos de cultos y salidas en que ${fotoMenores}`}
+                />
+              )}
+              <FormControl error={!!politicaFallo} sx={{ mt: 0.5, display: 'flex' }}>
+                <Casilla form={libre} ruta="aceptarPolitica" texto={<TextoPolitica />} />
+                <FormHelperText sx={{ ml: '33px', mt: 0, fontSize: 13 }}>
+                  {politicaFallo?.message ?? `Usamos tus datos solo para tramitar el alta y tu relación con ${laCorporacion()}.`}
+                </FormHelperText>
+              </FormControl>
+            </Grid>
+          </Grid>
+        )
+
+      default:
+        return adultoDelAcceso !== null ? (
+          <AccesoDeFamiliar
+            form={formFamilia}
+            indice={adultoDelAcceso}
+            quienManda={nombrePropio.trim() || 'quien manda la solicitud'}
+            politica={<TextoPolitica />}
+          />
+        ) : null
+    }
+  }
 
   return (
     <>
       <MetaDePagina
         titulo={nombreEnMenu}
-        descripcion={`Solicita tu alta como hermano ${deLaCorporacion()} de ${site.titular}. Rellena la solicitud y formaliza el alta en Secretaría.`}
+        descripcion={`Solicita tu alta como hermano ${deLaCorporacion()} de ${site.titular}. Rellena la solicitud y Secretaría la revisa.`}
       />
 
       <Box
@@ -297,11 +615,11 @@ export default function HazteHermanoPage() {
               <Typography sx={{ display: { xs: 'none', md: 'block' }, fontSize: 17, lineHeight: 1.7, color: 'text.secondary', maxWidth: '44ch' }}>
                 Ser hermano es acompañar a {site.titular} todo el año: en los
                 cultos{conSalidas ? ', en sus salidas procesionales' : ''} y en la labor de caridad y
-                formación {deLaCorporacion()}. La solicitud se rellena aquí y se formaliza después en
-                Secretaría.
+                formación {deLaCorporacion()}. Unos minutos y pocas preguntas en cada pantalla; el alta te la
+                da Secretaría cuando la revise.
               </Typography>
               <Typography sx={{ display: { xs: 'block', md: 'none' }, fontSize: 15, lineHeight: 1.6, color: 'text.secondary' }}>
-                Unos minutos. El alta se formaliza después en Secretaría.
+                Unos minutos y pocas preguntas en cada pantalla.
               </Typography>
             </Revela>
 
@@ -312,7 +630,6 @@ export default function HazteHermanoPage() {
                     <SolicitudRecibida
                       nombre={enviada.nombre}
                       email={enviada.email}
-                      fichas={enviada.fichas}
                       soloMenores={enviada.soloMenores}
                       adultos={enviada.adultos}
                     />
@@ -339,320 +656,37 @@ export default function HazteHermanoPage() {
                         />
                       </Box>
                       <Box>
-                        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                          {camino ? `Paso ${paso + 1} de ${PASOS.length}` : 'Solicitud de alta'}
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, fontSize: 13, color: 'text.secondary' }}>
+                          <Typography component="span" sx={{ fontSize: 13 }}>
+                            {quien && <Box component="span" sx={{ color: GOLD }}>{quien} · </Box>}
+                            {paso === 0 ? 'Antes de empezar' : `Paso ${paso} de ${total}`}
+                          </Typography>
+                          {despues && <Typography component="span" sx={{ fontSize: 13, display: { xs: 'none', sm: 'inline' } }}>{`Después: ${despues}`}</Typography>}
+                        </Box>
+                        <Typography id="paso-titulo" component="h2" sx={{ fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mt: 0.5 }}>
+                          {titulo}
                         </Typography>
-                        {/* Los tres títulos apilados en la misma celda, como los campos:
-                            en móvil el del último paso ocupa dos líneas y, si solo
-                            estuviera el actual, la tarjeta crecería al llegar a él. */}
-                        <Box sx={{ display: 'grid', mt: 0.25 }}>
-                          {PASOS.map((p, indice) => (
-                            <Typography
-                              key={p.titulo}
-                              id={indice === paso ? 'paso-titulo' : undefined}
-                              component="h2"
-                              aria-hidden={indice !== paso || undefined}
-                              sx={{ gridArea: '1 / 1', visibility: indice === paso ? 'visible' : 'hidden', fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2 }}
-                            >
-                              {p.titulo}
-                            </Typography>
-                          ))}
-                        </Box>
                         {/* Barra de pasos: un tramo por paso, hechos y actual en dorado. */}
-                        <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: `repeat(${PASOS.length}, 1fr)`, gap: '6px', mt: 2 }}>
-                          {PASOS.map((p, indice) => (
-                            <Box key={p.titulo} sx={{ height: 3, backgroundColor: indice <= paso ? GOLD : FILETE_TARJETA, transition: 'background-color .3s ease' }} />
-                          ))}
-                        </Box>
+                        {paso > 0 && (
+                          <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: `repeat(${total}, 1fr)`, gap: '6px', mt: 1.5 }}>
+                            {PASOS.slice(1).map((p, indice) => (
+                              <Box key={p.clave} sx={{ height: 3, backgroundColor: indice < paso ? GOLD : FILETE_TARJETA, transition: 'background-color .3s ease' }} />
+                            ))}
+                          </Box>
+                        )}
                       </Box>
 
-                      {/* Los tres pasos van apilados en la misma celda: la tarjeta
-                          mide siempre lo que el más alto y no cambia de altura al
-                          pasar de uno a otro. Los que no tocan quedan invisibles e
-                          inertes: ni se ven, ni se tabulan, ni los lee un lector. */}
-                      <Box sx={{ display: 'grid' }}>
-                        {PASOS.map((p, indice) => {
-                          const activo = indice === paso
-                          return (
-                            <Box
-                              key={p.titulo}
-                              component="fieldset"
-                              aria-labelledby={activo ? 'paso-titulo' : undefined}
-                              inert={!activo}
-                              sx={{ gridArea: '1 / 1', visibility: activo ? 'visible' : 'hidden', border: 0, m: 0, p: 0, minWidth: 0 }}
-                            >
-                              <Grid container spacing={{ xs: 1.5, md: 2 }}>
-                                {p.campos[0] === 'camino' && (
-                                  <Grid size={{ xs: 12 }}>
-                                    <EleccionCamino valor={camino} onElegir={elegirCamino} />
-                                  </Grid>
-                                )}
-
-                                {p.campos[0] === 'nombre' && (
-                                  <>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField label="Nombre" autoComplete="given-name" {...campo('nombre')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField label="Primer apellido" autoComplete="family-name" {...campo('primerApellido')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField label="Segundo apellido" autoComplete="off" {...campo('segundoApellido')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField
-                                        label="DNI/NIE"
-                                        slotProps={{ htmlInput: { autoCapitalize: 'characters', spellCheck: false } }}
-                                        {...campo('dni', camino === 'SOLO_MENORES' ? 'El tuyo: es el de la cuenta.' : 'Con la letra final.')}
-                                      />
-                                    </Grid>
-                                    {/* Sin ficha propia no hace falta: no va a entrar en el censo. */}
-                                    {camino !== null && conFichaPropia(camino) && (
-                                      <Grid size={{ xs: 12, sm: 6 }}>
-                                        <TextField
-                                          label="Fecha de nacimiento"
-                                          type="date"
-                                          autoComplete="bday"
-                                          slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }}
-                                          {...campo('fechaNacimiento')}
-                                        />
-                                      </Grid>
-                                    )}
-                                    {camino !== null && conFichaPropia(camino) && (
-                                      <>
-                                        <Grid size={{ xs: 12, sm: 6 }}>
-                                          <Controller
-                                            control={control}
-                                            name="sexo"
-                                            render={({ field }) => (
-                                              <TextField select label="Sexo" fullWidth {...field} error={!!errors.sexo} helperText={errors.sexo?.message}>
-                                                {SEXOS.map((valor) => <MenuItem key={valor} value={valor}>{SEXO[valor]}</MenuItem>)}
-                                              </TextField>
-                                            )}
-                                          />
-                                        </Grid>
-                                        <Grid size={{ xs: 12, sm: 6 }}>
-                                          <Controller
-                                            control={control}
-                                            name="estadoCivil"
-                                            render={({ field }) => (
-                                              <TextField select label="Estado civil" fullWidth {...field} error={!!errors.estadoCivil} helperText={errors.estadoCivil?.message}>
-                                                {ESTADOS_CIVILES.map((valor) => <MenuItem key={valor} value={valor}>{ESTADO_CIVIL[valor]}</MenuItem>)}
-                                              </TextField>
-                                            )}
-                                          />
-                                        </Grid>
-                                      </>
-                                    )}
-                                  </>
-                                )}
-
-                                {p.campos[0] === 'fechaBautismo' && (
-                                  <>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField
-                                        label="Fecha de bautismo"
-                                        type="date"
-                                        slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }}
-                                        {...campo('fechaBautismo')}
-                                      />
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField label="Bautizado/a en" autoComplete="off" {...campo('lugarBautismo', 'La localidad. Opcional.')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <TextField label="Parroquia" autoComplete="off" {...campo('parroquiaBautismo', 'Opcional.')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <Controller
-                                        control={control}
-                                        name="certificadoBautismo"
-                                        render={({ field }) => (
-                                          <CampoDocumento
-                                            etiqueta="Certificado de bautismo"
-                                            ayuda={`Opcional: si no lo tienes a mano, lo puedes entregar en Secretaría. ${DOCUMENTOS_ALTA.certificadoBautismo.tipos}, hasta ${DOCUMENTOS_ALTA.certificadoBautismo.megas} MB.`}
-                                            aceptar={DOCUMENTOS_ALTA.certificadoBautismo.extensiones}
-                                            valor={field.value}
-                                            onCambiar={(fichero) => { field.onChange(fichero); void trigger('certificadoBautismo') }}
-                                            error={errors.certificadoBautismo?.message}
-                                          />
-                                        )}
-                                      />
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                                        Solo los ve la Secretaría {deLaCorporacion()}.
-                                      </Typography>
-                                    </Grid>
-                                  </>
-                                )}
-
-                                {p.campos[0] === 'menores' && (
-                                  <Grid size={{ xs: 12 }}>
-                                    <PasoFamilia
-                                      form={formFamilia}
-                                      titular={{
-                                        nombre: [getValues('nombre'), getValues('primerApellido'), getValues('segundoApellido')].map((t) => t.trim()).filter(Boolean).join(' '),
-                                        detalle: camino === 'SOLO_MENORES' ? 'Tú · abres la solicitud, sin hacerte hermano' : 'Tú · titular de la solicitud',
-                                      }}
-                                      titularCuenta={camino !== null && conFichaPropia(camino)}
-                                      primerApellidoDelTitular={getValues('primerApellido')}
-                                      hoy={hoy}
-                                    />
-                                  </Grid>
-                                )}
-
-                                {p.campos[0] === 'email' && (
-                                  <>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField label="Email" type="email" autoComplete="email" {...campo('email')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12, sm: 6 }}>
-                                      <TextField label="Teléfono" type="tel" autoComplete="tel" {...campo('telefono', 'Nueve dígitos.')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <TextField label="Dirección" autoComplete="street-address" {...campo('direccion')} />
-                                    </Grid>
-                                    <Grid size={{ xs: 5, sm: 4 }}>
-                                      <TextField
-                                        label="Código postal"
-                                        autoComplete="postal-code"
-                                        slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 5 } }}
-                                        {...campo('codigoPostal')}
-                                        {...register('codigoPostal', { onChange: (e: { target: { value: string } }) => alCambiarCodigoPostal(e.target.value) })}
-                                      />
-                                    </Grid>
-                                    <Grid size={{ xs: 7, sm: 8 }}>
-                                      <TextField label="Localidad" autoComplete="address-level2" {...campo('ciudad')} />
-                                    </Grid>
-                                    {/* Controlados: se rellenan solos desde el código postal, y
-                                        un campo sin controlar no subiría la etiqueta al llenarse. */}
-                                    {(['provincia', 'comunidadAutonoma', 'pais'] as const).map((nombre) => (
-                                      <Grid key={nombre} size={{ xs: 12, sm: nombre === 'pais' ? 12 : 6 }}>
-                                        <Controller
-                                          control={control}
-                                          name={nombre}
-                                          render={({ field }) => (
-                                            <TextField
-                                              {...field}
-                                              label={ETIQUETA_DOMICILIO[nombre]}
-                                              autoComplete={AUTOCOMPLETAR_DOMICILIO[nombre]}
-                                              fullWidth
-                                              error={!!errors[nombre]}
-                                              helperText={errors[nombre]?.message}
-                                            />
-                                          )}
-                                        />
-                                      </Grid>
-                                    ))}
-                                  </>
-                                )}
-
-                                {p.campos[0] === 'formaPago' && (
-                                  <PasoCuota
-                                    form={formCuota}
-                                    explicacion="La cuota de hermano es anual. Puedes domiciliarla en tu banco o pagarla en Secretaría."
-                                  />
-                                )}
-
-                                {p.campos.includes('password') && (
-                                  <>
-                                    <Grid size={{ xs: 12 }}>
-                                      <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', maxWidth: '60ch' }}>
-                                        {camino === 'SOLO_MENORES'
-                                          ? 'Con tu email y esta contraseña entrarás al área de hermanos para gestionar sus fichas cuando Secretaría active el alta.'
-                                          : 'Con tu email y esta contraseña entrarás al área de hermanos cuando Secretaría active tu alta.'}
-                                      </Typography>
-                                    </Grid>
-                                    {/* El email se escribió en el paso anterior y ahí sigue, pero
-                                        oculto e inerte: sin este campo junto a la contraseña, el
-                                        gestor de contraseñas no sabe de qué usuario es. */}
-                                    <input
-                                      type="email"
-                                      name="usuario"
-                                      autoComplete="username"
-                                      value={getValues('email')}
-                                      readOnly
-                                      tabIndex={-1}
-                                      aria-hidden="true"
-                                      style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', opacity: 0 }}
-                                    />
-                                    {camino !== null && conFichaPropia(camino) && (
-                                      <Grid size={{ xs: 12 }}>
-                                        <Controller
-                                          control={control}
-                                          name="foto"
-                                          render={({ field }) => (
-                                            <CampoDocumento
-                                              etiqueta="Fotografía"
-                                              ayuda={`Para tu ficha. Opcional. ${DOCUMENTOS_ALTA.foto.tipos}, hasta ${DOCUMENTOS_ALTA.foto.megas} MB.`}
-                                              aceptar={DOCUMENTOS_ALTA.foto.extensiones}
-                                              valor={field.value}
-                                              onCambiar={(fichero) => { field.onChange(fichero); void trigger('foto') }}
-                                              error={errors.foto?.message}
-                                            />
-                                          )}
-                                        />
-                                      </Grid>
-                                    )}
-                                    <Grid size={{ xs: 12, sm: 8 }}>
-                                      <CampoContrasena
-                                        label="Contraseña"
-                                        autoComplete="new-password"
-                                        {...campo('password', `Al menos ${LONGITUD_MINIMA} caracteres. Evita palabras evidentes y secuencias.`)}
-                                      />
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <FormControlLabel
-                                        control={<Checkbox {...register('boletin')} sx={{ mt: '-6px' }} />}
-                                        label="Quiero recibir el boletín de noticias por correo"
-                                        slotProps={{ typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }}
-                                        sx={{ alignItems: 'flex-start' }}
-                                      />
-                                    </Grid>
-                                    {/* Aparte de la política: publicar la cara de alguien pide su permiso, y el de quien inscribe por los menores. */}
-                                    <Grid size={{ xs: 12 }}>
-                                      <FormControlLabel
-                                        control={<Checkbox {...register('autorizaImagen')} sx={{ mt: '-6px' }} />}
-                                        label={`Autorizo que se publiquen en la web y en las redes ${deLaCorporacion()} las fotos de cultos y salidas en que ${
-                                          camino === null || camino === 'HERMANO' ? 'aparezca' : conFichaPropia(camino) ? 'aparezcamos yo o los menores que inscribo' : 'aparezcan los menores que inscribo'
-                                        }`}
-                                        slotProps={{ typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }}
-                                        sx={{ alignItems: 'flex-start' }}
-                                      />
-                                    </Grid>
-                                    <Grid size={{ xs: 12 }}>
-                                      <FormControl error={!!errors.aceptarPolitica} sx={{ mt: 0.5 }}>
-                                        <FormControlLabel
-                                          control={<Checkbox {...register('aceptarPolitica')} sx={{ mt: '-6px' }} />}
-                                          label={
-                                            <>
-                                              Acepto la{' '}
-                                              <Box
-                                                component={Link}
-                                                to="/politica-privacidad"
-                                                target="_blank"
-                                                rel="noopener"
-                                                sx={{ color: 'secondary.main', textDecoration: 'underline', textUnderlineOffset: 3 }}
-                                              >
-                                                política de privacidad
-                                              </Box>
-                                            </>
-                                          }
-                                          slotProps={{ typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }}
-                                        />
-                                        <FormHelperText sx={{ ml: '33px', mt: 0.25, fontSize: 13 }}>
-                                          {errors.aceptarPolitica?.message
-                                            ?? `Usamos tus datos solo para tramitar el alta y tu relación con ${laCorporacion()}.`}
-                                        </FormHelperText>
-                                      </FormControl>
-                                    </Grid>
-                                  </>
-                                )}
-                              </Grid>
-                            </Box>
-                          )
-                        })}
+                      {/* Una clave por pantalla: sin ella React aprovecha el <input>
+                          que cae en el mismo sitio («Nombre» pasaba a ser «Dirección»),
+                          el formulario lo da por el mismo campo y, al volver, no le
+                          devuelve lo escrito. */}
+                      <Box
+                        key={edicion ? `${pasoActual.clave}-${edicion.lista}-${edicion.indice}-${edicion.pantalla}` : pasoActual.clave}
+                        component="fieldset"
+                        aria-labelledby="paso-titulo"
+                        sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}
+                      >
+                        {contenido()}
                       </Box>
 
                       {errorEnvio && <Alert severity="error" role="alert">{errorEnvio}</Alert>}
@@ -661,18 +695,32 @@ export default function HazteHermanoPage() {
                         {/* Altura fija en los dos botones: el de contorno lleva 1 px de
                             borde y, sin esto, la fila crecía 2 px al aparecer «Atrás». */}
                         {paso > 0 ? (
-                          <Boton type="button" appVariant="outline" onClick={retroceder} sx={{ ...BOTON_PIE, px: { xs: 2, sm: 3 } }}>
+                          <Boton type="button" appVariant="outline" onClick={enFamiliar ? atrasEnFamiliar : retroceder} sx={{ ...BOTON_PIE, px: { xs: 2, sm: 3 } }}>
                             Atrás
                           </Boton>
                         ) : (
                           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{`Da el primer paso para seguir tu camino con ${site.titular}.`}</Typography>
                         )}
-                        {/* En el primer paso se avanza eligiendo: un «Continuar» ahí
+                        {/* En la entrada se avanza eligiendo: un «Continuar» ahí
                             solo serviría para pasar sin haber elegido nada. */}
                         {paso > 0 && (
-                          <Boton type="submit" disabled={isSubmitting} sx={{ ...BOTON_PIE, px: { xs: 2.5, sm: 5 } }}>
-                            {esUltimo ? (isSubmitting ? 'Enviando…' : 'Enviar solicitud') : 'Continuar'}
-                          </Boton>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            {adultoDelAcceso !== null && (
+                              <Box
+                                component="button"
+                                type="button"
+                                onClick={() => setValue(`adultos.${adultoDelAcceso}.presente`, !presenteDelAcceso)}
+                                sx={{ appearance: 'none', border: 0, background: 'none', font: 'inherit', fontSize: 14, color: GOLD, textDecoration: 'underline', textUnderlineOffset: 3, minHeight: 44, cursor: 'pointer' }}
+                              >
+                                {presenteDelAcceso
+                                  ? `${adultos[adultoDelAcceso]?.nombre.trim() || 'Esta persona'} no está ahora`
+                                  : `${adultos[adultoDelAcceso]?.nombre.trim() || 'Esta persona'} está aquí`}
+                              </Box>
+                            )}
+                            <Boton type="submit" disabled={isSubmitting} sx={{ ...BOTON_PIE, px: { xs: 2.5, sm: 4 } }}>
+                              {textoSigue}
+                            </Boton>
+                          </Box>
                         )}
                       </Box>
                     </Box>

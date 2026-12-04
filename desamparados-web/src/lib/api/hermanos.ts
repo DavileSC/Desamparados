@@ -4,6 +4,7 @@ import type { Parentesco, ParentescoAdulto } from './auth'
 import type { EstadoCivil, Sexo } from './perfil'
 import type { Prenda } from './inventario'
 import type { ReceiptStatus } from './recibos'
+import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
 
 /** Por qué salió del censo. Null en las bajas de antes de guardarlo. */
 export type MotivoBaja = 'VOLUNTARIA' | 'IMPAGO' | 'FALLECIMIENTO' | 'OTRO'
@@ -20,6 +21,8 @@ export interface AdminBrother {
   nombre: string
   apellidos: string
   dni: string | null
+  /** DNI, NIE o pasaporte; `null` en las fichas de antes de distinguirlos (eran DNI o NIE). */
+  tipoDocumento?: TipoDocumento | null
   fechaNacimiento: string
   email: string | null
   telefono: string | null
@@ -240,7 +243,9 @@ export interface DatosDeFichaDeHermano {
   fechaMedalla?: string | null
   tratamiento?: string | null
   parentesco?: Parentesco
+  /** Con su tipo: el servidor comprueba el número según sea DNI, NIE o pasaporte. */
   dni?: string
+  tipoDocumento?: TipoDocumento
   fechaNacimiento?: string
   telefono?: string
   email?: string
@@ -310,7 +315,11 @@ export function fichaDeHermano(id: number) {
 }
 
 export function actualizarHermano(id: number, payload: DatosDeFichaDeHermano) {
-  return llamarApi<AdminBrother>(`/hermanos/admin/${id}`, { method: 'PUT', json: payload })
+  const { dni, tipoDocumento, ...resto } = payload
+  return llamarApi<AdminBrother>(`/hermanos/admin/${id}`, {
+    method: 'PUT',
+    json: { ...resto, ...(dni ? { tipoDocumento: tipoDocumento ?? 'DNI', dni: normalizarDocumento(dni, tipoDocumento ?? 'DNI') } : {}) },
+  })
 }
 
 /**
@@ -333,8 +342,15 @@ export function reactivarHermano(id: number) {
  * Secretaría emancipa a un dependiente. No lleva contraseña: al hermano le
  * llega un enlace para ponérsela él.
  */
-export function emanciparHermano(id: number, payload: { newEmail: string; newDni?: string }) {
-  return llamarApi<{ id: number; email: string; nombre: string }>(`/hermanos/admin/${id}/emancipar`, { method: 'POST', json: payload })
+export function emanciparHermano(id: number, payload: { newEmail: string; newDni?: string; newTipoDocumento?: TipoDocumento }) {
+  const { newDni, newTipoDocumento, newEmail } = payload
+  return llamarApi<{ id: number; email: string; nombre: string }>(`/hermanos/admin/${id}/emancipar`, {
+    method: 'POST',
+    json: {
+      newEmail,
+      ...(newDni ? { newTipoDocumento: newTipoDocumento ?? 'DNI', newDni: normalizarDocumento(newDni, newTipoDocumento ?? 'DNI') } : {}),
+    },
+  })
 }
 
 interface CierreDeHuecos {

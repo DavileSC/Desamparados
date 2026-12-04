@@ -10,6 +10,7 @@ import {
   normalizarTelefono, esTelefonoValido, telefonoInternacional,
   esCodigoPostalValido, esTextoValido,
   normalizarIban, esIbanValido,
+  normalizarDocumento, documentoValido, type TipoDocumento,
 } from '../identidad'
 
 // La misma tabla que lee backend-desamparados/test/identidad-paridad.test.ts.
@@ -29,12 +30,18 @@ const casos = JSON.parse(
   iban: { valor: string; valido: boolean; normalizado: string }[]
   codigoPostal: { valor: string; valido: boolean }[]
   texto: { valor: string; valido: boolean }[]
+  documento: { tipo: TipoDocumento; valor: string; valido: boolean; normalizado: string }[]
 }
 
 describe('reglas de identidad', () => {
   it.each(casos.dni)('DNI $valor', ({ valor, valido, normalizado }) => {
     expect(normalizarDni(valor)).toBe(normalizado)
     expect(esDniValido(valor)).toBe(valido)
+  })
+
+  it.each(casos.documento)('$tipo $valor', ({ tipo, valor, valido, normalizado }) => {
+    expect(normalizarDocumento(valor, tipo)).toBe(normalizado)
+    expect(documentoValido(tipo, valor)).toBe(valido)
   })
 
   it.each(casos.iban)('IBAN $valor', ({ valor, valido, normalizado }) => {

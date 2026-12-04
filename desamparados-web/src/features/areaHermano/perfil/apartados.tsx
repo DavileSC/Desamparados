@@ -4,8 +4,8 @@ import { actualizarFicha, type ApiProfile, type CambiosDeFicha, type EstadoCivil
 import { PARENTESCOS, type Parentesco } from '../../../lib/api/auth'
 import { ErrorDeApi } from '../../../lib/api/cliente'
 import {
-  esCodigoPostalValido, esDniValido, esIbanValido, esTelefonoValido,
-  normalizarIban, normalizarTelefono,
+  ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, documentoValido, esCodigoPostalValido, esIbanValido, esTelefonoValido,
+  normalizarIban, normalizarTelefono, type TipoDocumento,
 } from '../../../lib/validacion/identidad'
 import { aniosCumplidos } from '../../altas/public/schema'
 import { useAuthStore } from '../../altas/auth/store'
@@ -179,11 +179,13 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
   // A un menor no se le pregunta por su estado civil ni por su profesión.
   const menor = edad !== null && edad < 18
   const dniGuardado = (ficha.dni ?? '').trim()
+  const tipoGuardado: TipoDocumento = ficha.tipoDocumento ?? 'DNI'
+  const documentoCambiado = (v: { tipoDocumento: TipoDocumento; dni: string }) => v.dni.trim() !== dniGuardado || v.tipoDocumento !== tipoGuardado
   const a = useApartado(
     ficha,
     (f) => ({
       nombre: f.nombre, primerApellido: f.primerApellido ?? f.apellidos, segundoApellido: f.segundoApellido ?? '',
-      dni: f.dni ?? '', fechaNacimiento: aDia(f.fechaNacimiento), sexo: (f.sexo ?? '') as Sexo | '',
+      tipoDocumento: (f.tipoDocumento ?? 'DNI') as TipoDocumento, dni: f.dni ?? '', fechaNacimiento: aDia(f.fechaNacimiento), sexo: (f.sexo ?? '') as Sexo | '',
       estadoCivil: (f.estadoCivil ?? '') as EstadoCivil | '', profesion: f.profesion ?? '', lugarNacimiento: f.lugarNacimiento ?? '',
       parentesco: (f.parentesco ?? '') as Parentesco | '',
     }),
@@ -193,10 +195,10 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
       const apellido = textoObligatorio(v.primerApellido, 'Escribe el primer apellido.', 'El apellido')
       if (apellido) return ['primerApellido', apellido]
       // El titular entró con su DNI y no puede quedarse sin él; un menor pequeño no tiene.
-      if (!aCargo && !v.dni.trim()) return ['dni', 'Tu ficha necesita el DNI.']
+      if (!aCargo && !v.dni.trim()) return ['dni', 'Tu ficha necesita el número de tu documento.']
       // Solo si lo ha cambiado: uno del censo con la letra mal no debe impedir
       // guardar lo demás (se le marca en rojo para que lo corrija cuando pueda).
-      if (v.dni.trim() !== dniGuardado && v.dni.trim() && !esDniValido(v.dni)) return ['dni', 'La letra no corresponde con el número.']
+      if (documentoCambiado(v) && v.dni.trim() && !documentoValido(v.tipoDocumento, v.dni)) return ['dni', ESPERADO_DOCUMENTO[v.tipoDocumento]]
       if (!v.fechaNacimiento) return ['fechaNacimiento', 'Falta la fecha de nacimiento.']
       // Lo mismo que rechaza el servidor, pero solo si la cambia: una fecha del
       // censo que ya estaba no debe impedir guardar lo demás.
@@ -210,8 +212,8 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
     (v) => ({
       nombre: v.nombre.trim(), primerApellido: v.primerApellido.trim(), segundoApellido: opcional(v.segundoApellido),
       fechaNacimiento: v.fechaNacimiento,
-      // El DNI solo viaja si cambia: así uno guardado con la letra mal no se reenvía y no tumba el guardado.
-      ...(v.dni.trim() && v.dni.trim() !== dniGuardado ? { dni: v.dni.trim() } : {}),
+      // El documento solo viaja si cambia: así uno guardado con la letra mal no se reenvía y no tumba el guardado.
+      ...(v.dni.trim() && documentoCambiado(v) ? { tipoDocumento: v.tipoDocumento, dni: v.dni.trim() } : {}),
       sexo: v.sexo || null, lugarNacimiento: opcional(v.lugarNacimiento),
       ...(menor ? {} : { estadoCivil: v.estadoCivil || null, profesion: opcional(v.profesion) }),
       ...(aCargo && v.parentesco ? { parentesco: v.parentesco } : {}),
@@ -221,7 +223,7 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
     onSucio,
   )
   const v = a.valores
-  const dniGuardadoMal = dniGuardado !== '' && v.dni.trim() === dniGuardado && !esDniValido(dniGuardado)
+  const dniGuardadoMal = dniGuardado !== '' && !documentoCambiado(v) && !documentoValido(tipoGuardado, dniGuardado)
 
   return (
     <Apartado
@@ -234,7 +236,7 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
           <Dato etiqueta="Nombre" valor={ficha.nombre} />
           <Dato etiqueta="Primer apellido" valor={ficha.primerApellido ?? ficha.apellidos} />
           <Dato etiqueta="Segundo apellido" valor={ficha.segundoApellido} />
-          <Dato etiqueta="DNI" valor={ficha.dni} />
+          <Dato etiqueta={NOMBRE_DOCUMENTO[tipoGuardado]} valor={ficha.dni} />
           <Dato etiqueta="Fecha de nacimiento" valor={ficha.fechaNacimiento ? `${diaLegible(ficha.fechaNacimiento)}${edad !== null ? ` · ${edad} años` : ''}` : null} />
           <Dato etiqueta="Natural de" valor={ficha.lugarNacimiento} />
           <Dato etiqueta="Sexo" valor={ficha.sexo ? SEXO[ficha.sexo] : null} />
@@ -248,9 +250,10 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
           <Campo nombre="nombre" etiqueta="Nombre" valor={v.nombre} onCambiar={a.campo('nombre')} error={a.errorDe('nombre')} obligatorio completo autoComplete={aCargo ? 'off' : 'given-name'} />
           <Campo nombre="primerApellido" etiqueta="Primer apellido" valor={v.primerApellido} onCambiar={a.campo('primerApellido')} error={a.errorDe('primerApellido')} obligatorio />
           <Campo nombre="segundoApellido" etiqueta="Segundo apellido" valor={v.segundoApellido} onCambiar={a.campo('segundoApellido')} error={a.errorDe('segundoApellido')} />
+          <Opciones nombre="tipoDocumento" etiqueta="Documento" valor={v.tipoDocumento} onCambiar={(t) => a.campo('tipoDocumento')((t || 'DNI') as TipoDocumento)} opciones={NOMBRE_DOCUMENTO} />
           <Campo
-            nombre="dni" etiqueta="DNI o NIE" valor={v.dni} onCambiar={a.campo('dni')} obligatorio={!aCargo}
-            error={a.errorDe('dni') ?? (dniGuardadoMal ? 'La letra no corresponde con el número: corrígelo cuando puedas.' : undefined)}
+            nombre="dni" etiqueta="Número" valor={v.dni} onCambiar={a.campo('dni')} obligatorio={!aCargo}
+            error={a.errorDe('dni') ?? (dniGuardadoMal ? `${ESPERADO_DOCUMENTO[tipoGuardado]}. Corrígelo cuando puedas.` : undefined)}
             ayuda={aCargo ? 'Si ya lo tiene' : undefined}
           />
           {/* La de una ficha a cargo ya aprobada la corrige Secretaría: cambiándola, un menor pasaba por adulto. */}

@@ -44,6 +44,46 @@ export function esDniValido(valor: string): boolean {
 }
 
 /**
+ * El documento de identidad: DNI, NIE o pasaporte, como en el servidor
+ * (`domain/documento-identidad.ts`). El número se escribe en el mismo campo
+ * para los tres; el tipo dice cómo se comprueba. El pasaporte no lleva letra
+ * de control y cada país lo numera a su manera: de 5 a 20 letras y cifras, y
+ * sus ceros de delante cuentan (no se rellena como un DNI).
+ */
+export const TIPOS_DOCUMENTO = ['DNI', 'NIE', 'PASAPORTE'] as const
+export type TipoDocumento = (typeof TIPOS_DOCUMENTO)[number]
+
+export const NOMBRE_DOCUMENTO: Record<TipoDocumento, string> = { DNI: 'DNI', NIE: 'NIE', PASAPORTE: 'Pasaporte' }
+
+/** Cómo se escribe cada uno, para la ayuda bajo el número. */
+export const AYUDA_DOCUMENTO: Record<TipoDocumento, string> = {
+  DNI: 'Ocho números y la letra.',
+  NIE: 'X, Y o Z, siete números y la letra.',
+  PASAPORTE: 'Tal como viene en el pasaporte.',
+}
+
+/** Lo que se dice cuando no vale: lo mismo que el servidor. */
+export const ESPERADO_DOCUMENTO: Record<TipoDocumento, string> = {
+  DNI: 'Revisa el DNI: ocho números y su letra, y la letra tiene que corresponder',
+  NIE: 'Revisa el NIE: X, Y o Z, siete números y su letra, y la letra tiene que corresponder',
+  PASAPORTE: 'Revisa el pasaporte: de 5 a 20 letras y números',
+}
+
+export function normalizarDocumento(valor: string, tipo: TipoDocumento): string {
+  if (tipo === 'PASAPORTE') return valor.replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+  return normalizarDni(valor)
+}
+
+export function documentoValido(tipo: TipoDocumento, valor: string): boolean {
+  const numero = normalizarDocumento(valor, tipo)
+  switch (tipo) {
+    case 'DNI': return /^[0-9]{8}[A-Z]$/.test(numero) && esDniValido(numero)
+    case 'NIE': return /^[XYZ][0-9]{7}[A-Z]$/.test(numero) && esDniValido(numero)
+    case 'PASAPORTE': return /^[A-Z0-9]{5,20}$/.test(numero)
+  }
+}
+
+/**
  * Fuera espacios, puntos y guiones, y el prefijo de España. El servidor guarda
  * nueve dígitos pelados, así que el formulario tiene que mandarlos así: quien
  * escribe «+34 600 12 34 56» está dando un teléfono válido.

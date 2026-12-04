@@ -18,20 +18,20 @@ import { MARCA, alfa } from '../../../theme/marca'
 const OPCIONES: { camino: Camino; titulo: string; descripcion: string; icono: typeof PersonOutlineIcon }[] = [
   {
     camino: 'HERMANO',
-    titulo: 'Quiero ser hermano',
-    descripcion: 'Tu alta, con tu DNI y tu correo',
+    titulo: 'Solo yo',
+    descripcion: 'Tu alta, con tu documento y tu correo.',
     icono: PersonOutlineIcon,
   },
   {
     camino: 'HERMANO_Y_MENORES',
-    titulo: 'Queremos ser hermanos',
-    descripcion: 'Tu alta y la de tu familia: los menores a tu cargo y los adultos de casa, en la misma solicitud',
+    titulo: 'Yo y mi familia',
+    descripcion: 'Tu alta y la de los tuyos en un solo envío: los menores a tu cargo y los adultos de casa, cada uno con su cuenta.',
     icono: FamilyRestroomIcon,
   },
   {
     camino: 'SOLO_MENORES',
-    titulo: 'Apunto a un familiar',
-    descripcion: 'El alta de un menor a tu cargo, sin entrar tú en el censo; si quieres, también la de otros adultos de casa',
+    titulo: 'Un menor a mi cargo',
+    descripcion: 'Su alta, sin hacerte tú hermano. Llevarás su ficha desde tu cuenta.',
     icono: EscalatorWarningIcon,
   },
 ]

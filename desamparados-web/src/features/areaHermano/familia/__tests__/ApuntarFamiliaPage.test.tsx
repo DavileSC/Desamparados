@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import { useAuthStore } from '../../../altas/auth/store'
@@ -40,15 +40,19 @@ describe('ApuntarFamiliaPage', () => {
     expect(await screen.findByText(/Entras como Antonio Ruiz Gómez/)).toBeInTheDocument()
     expect(screen.getByText('Ya en tu cuenta')).toBeInTheDocument()
 
+    // Cada familiar en sus dos pantallas: sus datos, y su bautismo con los documentos.
     await u.click(screen.getByRole('button', { name: 'Añadir un menor' }))
-    const menor = within(screen.getByRole('group', { name: /^Menor 1/ }))
-    await u.type(menor.getByLabelText('Nombre'), 'Carmen')
+    await u.type(screen.getByLabelText('Nombre'), 'Carmen')
     // Hijo o hija: se propone el apellido de quien la apunta.
-    await u.click(menor.getByRole('combobox', { name: 'Es mi…' }))
+    await u.click(screen.getByRole('combobox', { name: 'Es tu…' }))
     await u.click(await screen.findByRole('option', { name: 'Sobrino o sobrina' }))
-    await u.click(menor.getByRole('combobox', { name: 'Es mi…' }))
+    await u.click(screen.getByRole('combobox', { name: 'Es tu…' }))
     await u.click(await screen.findByRole('option', { name: 'Hijo o hija' }))
-    await u.type(menor.getByLabelText('Fecha de nacimiento'), '2020-11-18')
+    await u.type(screen.getByLabelText('Fecha de nacimiento'), '2020-11-18')
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByText(/bautismo y documentos/)).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Añadir a la solicitud' }))
+    expect(await screen.findByRole('button', { name: 'Editar a Carmen Ruiz' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Continuar' }))
 
     await u.click(await screen.findByRole('combobox', { name: 'Forma de pago' }))
@@ -75,12 +79,11 @@ describe('ApuntarFamiliaPage', () => {
     expect(await screen.findByText(/solo faltan los familiares y enviar/)).toBeInTheDocument()
     expect(screen.getByText('Paso 1 de 2')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Añadir un menor' }))
-    const menor = within(screen.getByRole('group', { name: /^Menor 1/ }))
-    await u.type(menor.getByLabelText('Nombre'), 'Carmen')
-    await u.type(menor.getByLabelText('Primer apellido'), 'Ruiz')
-    await u.click(menor.getByRole('combobox', { name: 'Es mi…' }))
-    await u.click(await screen.findByRole('option', { name: 'Hijo o hija' }))
-    await u.type(menor.getByLabelText('Fecha de nacimiento'), '2020-11-18')
+    await u.type(screen.getByLabelText('Nombre'), 'Carmen')
+    await u.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
+    await u.type(screen.getByLabelText('Fecha de nacimiento'), '2020-11-18')
+    await u.click(screen.getByRole('button', { name: 'Continuar' }))
+    await u.click(await screen.findByRole('button', { name: 'Añadir a la solicitud' }))
     await u.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByText('Carmen Ruiz')).toBeInTheDocument()
@@ -107,9 +110,9 @@ describe('ApuntarFamiliaPage', () => {
 
     await screen.findByText(/Entras como/)
     await u.click(screen.getByRole('button', { name: 'Añadir un adulto' }))
-    const adulto = within(screen.getByRole('group', { name: /^Adulto 1/ }))
-    await u.type(adulto.getByLabelText('Su correo (el suyo, no el tuyo)'), 'antonio@ejemplo.es')
+    // Desde la cuenta, el correo va con sus datos: le llega una invitación.
+    await u.type(screen.getByLabelText('Su correo'), 'antonio@ejemplo.es')
     await u.click(screen.getByRole('button', { name: 'Continuar' }))
-    expect(await adulto.findByText(/Es tu correo/)).toBeInTheDocument()
+    expect(await screen.findByText(/Es tu correo/)).toBeInTheDocument()
   })
 })

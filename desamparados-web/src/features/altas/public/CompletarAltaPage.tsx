@@ -24,6 +24,7 @@ import { ESTADO_CIVIL, SEXO } from '../../areaHermano/perfil/etiquetas'
 import { GOLD, SERIF } from '../../inicio/estilos'
 import FondoDeSolicitud from './FondoDeSolicitud'
 import CampoDocumento from './CampoDocumento'
+import { reducirFoto } from '../../../lib/reducirFoto'
 import { temaTarjeta, FILETE_TARJETA, TARJETA } from './temaTarjeta'
 import {
   DOCUMENTOS_ALTA, ESTADOS_CIVILES, MAYORIA_DE_EDAD, SEXOS, aniosCumplidos, documento, textoLibre, textoOpcional,
@@ -46,7 +47,8 @@ const completarSchema = z.object({
     .refine((valor) => aniosCumplidos(valor) >= MAYORIA_DE_EDAD, `Para hacerte hermano por tu cuenta hacen falta ${MAYORIA_DE_EDAD} años`),
   sexo: z.enum(SEXOS).or(z.literal('')).refine(Boolean, 'Elige una opción'),
   estadoCivil: z.enum(ESTADOS_CIVILES).or(z.literal('')).refine(Boolean, 'Elige una opción'),
-  fechaBautismo: z.string().min(1, 'La fecha de bautismo es obligatoria'),
+  // Sin ella también se completa: Secretaría la pide al revisar (desde el 03-12-2026).
+  fechaBautismo: z.string(),
   lugarBautismo: textoOpcional('El lugar de bautismo'),
   parroquiaBautismo: textoOpcional('La parroquia'),
   certificadoBautismo: documento('certificadoBautismo', 'El certificado'),
@@ -126,6 +128,12 @@ export default function CompletarAltaPage() {
       primerApellido: datos.primerApellido,
       segundoApellido: datos.segundoApellido,
       fechaNacimiento: datos.fechaNacimiento ?? '',
+      // Lo demás que ya se escribió en el alta, para no pisarlo al completar.
+      sexo: datos.sexo ?? '',
+      estadoCivil: datos.estadoCivil ?? '',
+      fechaBautismo: datos.fechaBautismo ?? '',
+      lugarBautismo: datos.lugarBautismo ?? '',
+      parroquiaBautismo: datos.parroquiaBautismo ?? '',
     }))
   }, [datos, reset])
   // Sin fecha de nacimiento no hay nada que confirmar: se abre para escribirla.
@@ -318,7 +326,7 @@ export default function CompletarAltaPage() {
                   {indice === 1 && (
                     <>
                       <Grid size={{ xs: 12, sm: 6 }}>
-                        <TextField label="Fecha de bautismo" type="date" slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }} {...campo('fechaBautismo')} />
+                        <TextField label="Fecha de bautismo (opcional)" type="date" slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }} {...campo('fechaBautismo')} />
                       </Grid>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField label="Bautizado/a en" autoComplete="off" {...campo('lugarBautismo', 'La localidad. Opcional.')} />
@@ -329,11 +337,13 @@ export default function CompletarAltaPage() {
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <Controller control={control} name="certificadoBautismo" render={({ field }) => (
                           <CampoDocumento
-                            etiqueta="Certificado de bautismo"
-                            ayuda={`Opcional: lo puedes entregar en Secretaría. ${DOCUMENTOS_ALTA.certificadoBautismo.tipos}, hasta ${DOCUMENTOS_ALTA.certificadoBautismo.megas} MB.`}
+                            etiqueta="Partida de bautismo"
+                            ayuda={datos?.conPartida
+                              ? 'Ya llegó con la solicitud. Sube otra solo si quieres cambiarla.'
+                              : `Opcional: la puedes entregar en Secretaría. ${DOCUMENTOS_ALTA.certificadoBautismo.ayuda} Hasta ${DOCUMENTOS_ALTA.certificadoBautismo.megas} MB.`}
                             aceptar={DOCUMENTOS_ALTA.certificadoBautismo.extensiones}
                             valor={field.value}
-                            onCambiar={(fichero) => { field.onChange(fichero); void trigger('certificadoBautismo') }}
+                            onCambiar={async (fichero) => { field.onChange(fichero ? await reducirFoto(fichero) : null); void trigger('certificadoBautismo') }}
                             error={errors.certificadoBautismo?.message}
                           />
                         )} />
@@ -342,10 +352,12 @@ export default function CompletarAltaPage() {
                         <Controller control={control} name="foto" render={({ field }) => (
                           <CampoDocumento
                             etiqueta="Tu foto"
-                            ayuda={`Para la credencial. Opcional. ${DOCUMENTOS_ALTA.foto.tipos}, hasta ${DOCUMENTOS_ALTA.foto.megas} MB.`}
+                            ayuda={datos?.conFoto
+                              ? 'Ya llegó con la solicitud. Sube otra solo si quieres cambiarla.'
+                              : `Para la credencial. Opcional. ${DOCUMENTOS_ALTA.foto.ayuda} Hasta ${DOCUMENTOS_ALTA.foto.megas} MB.`}
                             aceptar={DOCUMENTOS_ALTA.foto.extensiones}
                             valor={field.value}
-                            onCambiar={(fichero) => { field.onChange(fichero); void trigger('foto') }}
+                            onCambiar={async (fichero) => { field.onChange(fichero ? await reducirFoto(fichero) : null); void trigger('foto') }}
                             error={errors.foto?.message}
                           />
                         )} />

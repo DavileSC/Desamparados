@@ -1,260 +1,136 @@
-import { useState } from 'react'
-import { Alert, Box, Grid, MenuItem, TextField, Typography } from '@mui/material'
-import { useWatch, type FieldError, type UseFormReturn } from 'react-hook-form'
+import { Alert, Box, Checkbox, FormControl, FormControlLabel, FormHelperText, Grid, TextField, Typography } from '@mui/material'
+import { Controller, useWatch, type FieldValues, type UseFormReturn } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import Boton from '../../../components/Boton'
 import AvisoSuave from '../../../components/AvisoSuave'
+import CampoContrasena from '../../../components/CampoContrasena'
 import { PARENTESCOS, PARENTESCOS_ADULTO } from '../../../lib/api/auth'
-import { GOLD, SERIF } from '../../inicio/estilos'
-import { FILETE_TARJETA } from './temaTarjeta'
+import { LONGITUD_MINIMA } from '../../../lib/politicaDeContrasena'
+import { deLaCorporacion } from '../../../domain/articulos'
+import { GOLD } from '../../inicio/estilos'
 import {
-  MAXIMO_ADULTOS, MAXIMO_MENORES, adultoVacio, aniosCumplidos, menorVacio, type FamiliaFormData,
-} from './schema'
+  CamposBautismo, CamposDocumentos, Desplegable, NumeroDocumento, SelectorDocumento,
+} from './CamposDePersona'
+import { OPCIONES_ESTADO_CIVIL, OPCIONES_SEXO, campoDe, falloDe } from './formularioDePersona'
+import { MAXIMO_ADULTOS, MAXIMO_MENORES, aniosCumplidos, type FamiliaFormData } from './schema'
+import { nombreDe, type Edicion, type EditorFamilia, type Lista } from './familia'
 
-type Lista = 'menores' | 'adultos'
-type CampoPersona = 'nombre' | 'primerApellido' | 'segundoApellido' | 'fechaNacimiento' | 'dni' | 'email' | 'parentesco'
-
-interface Props {
-  /**
-   * El formulario que lleva a la familia. Es el de «Hazte hermano» o el del
-   * alta desde la cuenta: los dos tienen `menores` y `adultos`, y es lo único
-   * que este paso toca.
-   */
-  form: UseFormReturn<FamiliaFormData>
-  /** Quien manda la solicitud, encabezando la lista. */
-  titular: { nombre: string; detalle: string } | null
-  /** Quienes ya están en la cuenta (desde el área de hermanos): se ven, pero no se tocan aquí. */
-  yaEnElGrupo?: string[]
-  /** Los del titular: se proponen como respaldo, solo cuando es hijo o hija. */
-  primerApellidoDelTitular: string
-  hoy: string
-  /** Si quien manda la solicitud cuenta como una persona más (se hace hermano). */
-  titularCuenta: boolean
-}
+/**
+ * La familia de una solicitud: los menores a cargo de quien la manda y los
+ * otros adultos de casa. Lo usan «Hazte hermano» y el alta desde la cuenta.
+ *
+ * Desde el 03-12-2026 cada familiar se rellena en dos pantallas propias (sus
+ * datos; bautismo y documentos) en vez de en una ficha desplegada en la
+ * lista: con el bautismo y los documentos de cada uno, la ficha era una pared
+ * de campos. La lista solo dice quién va y deja editarlo o quitarlo.
+ *
+ * Dice «menor», nunca «hijo»: quien apunta puede ser un tío, un abuelo o un
+ * padrino que ejerce de tutor, y sus apellidos no tienen por qué ser los del
+ * niño. La lógica (quién se edita, qué campos, cómo va a la API) está en `familia.ts`.
+ */
+type Formulario = UseFormReturn<FamiliaFormData>
+const suelto = (form: Formulario) => form as unknown as UseFormReturn<FieldValues>
 
 const etiqueta = (lista: readonly { value: string; label: string }[], valor: string) =>
   (lista.find((p) => p.value === valor)?.label ?? '').toLowerCase()
 
-/**
- * El paso de la familia: los menores a cargo de quien manda la solicitud y los
- * otros adultos de casa, en una sola lista.
- *
- * Cada persona se rellena en su ficha y, con «Listo», se pliega en una línea
- * que dice quién es: así una familia de cinco no es una pared de campos. Una
- * ficha con algo mal no se pliega, para que se vea qué corregir.
- *
- * Dice «menor», nunca «hijo»: quien apunta puede ser un tío, un abuelo o un
- * padrino que ejerce de tutor, y sus apellidos no tienen por qué ser los del
- * niño. Los adultos traen su DNI y su correo porque tendrán su propia cuenta,
- * y lo que es suyo (bautismo, foto, consentimiento, contraseña) lo pone cada
- * uno desde la invitación que le llega.
- */
-export default function PasoFamilia({ form, titular, yaEnElGrupo, primerApellidoDelTitular, hoy, titularCuenta }: Props) {
-  const { control, register, setValue, getValues, trigger, formState: { errors } } = form
+interface ListaProps {
+  form: Formulario
+  editor: EditorFamilia
+  /** Quien manda la solicitud, encabezando la lista. */
+  titular: { nombre: string; detalle: string } | null
+  /** Quienes ya están en la cuenta (desde el área de hermanos): se ven, pero no se tocan aquí. */
+  yaEnElGrupo?: string[]
+  /** Solo menores: quien no se hace hermano no puede apuntar a adultos. */
+  soloMenores?: boolean
+  conAccesoAparte: boolean
+  explicacion: string
+}
+
+/** La lista de quien va en la solicitud, con «Añadir». */
+export function ListaFamilia({ form, editor, titular, yaEnElGrupo, soloMenores = false, conAccesoAparte, explicacion }: ListaProps) {
+  const { control, formState: { errors } } = form
   const menores = useWatch({ control, name: 'menores' })
   const adultos = useWatch({ control, name: 'adultos' })
-  // Las plegadas, por lista y posición. Al quitar a alguien, las de detrás se corren.
-  const [plegadas, setPlegadas] = useState<Record<Lista, number[]>>({ menores: [], adultos: [] })
 
-  const fallosDe = (lista: Lista, indice: number) => {
+  const conFallo = (lista: Lista, indice: number) => {
     const fallos = errors[lista]
-    return Array.isArray(fallos) ? (fallos[indice] as Partial<Record<CampoPersona, FieldError>> | undefined) : undefined
+    return Array.isArray(fallos) && !!fallos[indice]
   }
 
-  const anadir = (lista: Lista) => {
-    if (lista === 'menores') setValue('menores', [...getValues('menores'), { ...menorVacio }], { shouldValidate: false })
-    else setValue('adultos', [...getValues('adultos'), { ...adultoVacio }], { shouldValidate: false })
-  }
-
-  const quitar = (lista: Lista, indice: number) => {
-    if (lista === 'menores') setValue('menores', getValues('menores').filter((_, i) => i !== indice), { shouldValidate: false })
-    else setValue('adultos', getValues('adultos').filter((_, i) => i !== indice), { shouldValidate: false })
-    setPlegadas((antes) => ({ ...antes, [lista]: antes[lista].filter((i) => i !== indice).map((i) => (i > indice ? i - 1 : i)) }))
-  }
-
-  const plegar = async (lista: Lista, indice: number) => {
-    if (await trigger(`${lista}.${indice}`, { shouldFocus: true })) {
-      setPlegadas((antes) => ({ ...antes, [lista]: [...antes[lista], indice] }))
-    }
-  }
-
-  const desplegar = (lista: Lista, indice: number) =>
-    setPlegadas((antes) => ({ ...antes, [lista]: antes[lista].filter((i) => i !== indice) }))
-
-  // Al pasar a hijo/a se propone el primer apellido del titular, si aún no se
-  // ha escrito otro; al dejar de serlo se retira, que es justo el error que se
-  // colaba con un sobrino.
-  const cambiarParentesco = (indice: number, valor: string) => {
-    const actual = getValues(`menores.${indice}.primerApellido`)
-    if (valor === 'HIJO' && !actual) {
-      setValue(`menores.${indice}.primerApellido`, primerApellidoDelTitular)
-    } else if (valor !== 'HIJO' && actual === primerApellidoDelTitular) {
-      setValue(`menores.${indice}.primerApellido`, '')
-    }
-  }
-
-  const resumen = (lista: Lista, indice: number) => {
+  const detalle = (lista: Lista, indice: number) => {
     if (lista === 'menores') {
       const menor = menores[indice]
       const edad = menor.fechaNacimiento ? aniosCumplidos(menor.fechaNacimiento) : null
-      return [
-        'Menor',
-        etiqueta(PARENTESCOS, menor.parentesco),
-        edad !== null ? `${edad} ${edad === 1 ? 'año' : 'años'}` : null,
-        menor.dni.trim() ? menor.dni.trim().toUpperCase() : 'sin DNI',
-      ].filter(Boolean).join(' · ')
+      return ['Menor', etiqueta(PARENTESCOS, menor.parentesco), edad !== null ? `${edad} ${edad === 1 ? 'año' : 'años'}` : null].filter(Boolean).join(' · ')
     }
     const adulto = adultos[indice]
-    return ['Adulto', etiqueta(PARENTESCOS_ADULTO, adulto.parentesco), `invitación a ${adulto.email.trim()}`].join(' · ')
+    return [
+      'Adulto',
+      etiqueta(PARENTESCOS_ADULTO, adulto.parentesco),
+      conAccesoAparte ? 'pondrá su acceso al final' : `invitación a ${adulto.email.trim()}`,
+    ].join(' · ')
   }
 
-  const personas = menores.length + adultos.length + (titularCuenta ? 1 : 0)
+  const fila = (lista: Lista, indice: number) => {
+    const persona = lista === 'menores' ? menores[indice] : adultos[indice]
+    const nombre = nombreDe(persona)
+    const mal = conFallo(lista, indice)
+    return (
+      <Box
+        key={`${lista}-${indice}`}
+        sx={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap',
+          py: 0.75, pl: 2.25, pr: 0.75, backgroundColor: 'action.hover', borderLeft: '3px solid', borderLeftColor: mal ? 'error.main' : 'transparent',
+        }}
+      >
+        <Box sx={{ minWidth: 0, py: 0.5 }}>
+          <Typography sx={{ fontSize: 16, lineHeight: 1.35 }}>{nombre}</Typography>
+          <Typography sx={{ fontSize: 13, color: mal ? 'error.main' : 'text.secondary', overflowWrap: 'anywhere' }}>
+            {mal ? 'Hay algo que corregir: pulsa «Editar»' : detalle(lista, indice)}
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex' }}>
+          <Box component="button" type="button" onClick={() => editor.editar(lista, indice)} aria-label={`Editar a ${nombre}`} sx={BOTON_TEXTO(GOLD)}>
+            Editar
+          </Box>
+          <Box component="button" type="button" onClick={() => editor.quitar(lista, indice)} aria-label={`Quitar a ${nombre}`} sx={BOTON_TEXTO('text.secondary')}>
+            Quitar
+          </Box>
+        </Box>
+      </Box>
+    )
+  }
+
   const hayAjeno = menores.some((menor) => menor.parentesco !== 'HIJO')
   const falloGeneral = errors.menores?.message ?? errors.adultos?.message
-
-  const fichaAbierta = (lista: Lista, indice: number) => {
-    const fallo = fallosDe(lista, indice)
-    const numero = indice + 1
-    const nombre = lista === 'menores' ? `Menor ${numero}` : `Adulto ${numero}`
-    const campo = (nombreCampo: Exclude<CampoPersona, 'parentesco'>, ayuda?: string) => ({
-      fullWidth: true,
-      error: !!fallo?.[nombreCampo],
-      helperText: fallo?.[nombreCampo]?.message ?? ayuda,
-      ...register(`${lista}.${indice}.${nombreCampo}`),
-    })
-    const persona = lista === 'menores' ? menores[indice] : adultos[indice]
-
-    return (
-      <Box
-        key={`${lista}-${indice}`}
-        component="fieldset"
-        sx={{ border: '1px solid', borderColor: GOLD, borderRadius: '3px', p: { xs: 1.5, md: 2 }, m: 0, minWidth: 0 }}
-      >
-        <Box component="legend" sx={{ px: 0.75, fontSize: 13, color: 'text.secondary' }}>{nombre}</Box>
-        <Grid container spacing={{ xs: 1.5, md: 2 }}>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              select
-              label="Es mi…"
-              fullWidth
-              value={persona.parentesco}
-              error={!!fallo?.parentesco}
-              helperText={fallo?.parentesco?.message}
-              {...register(`${lista}.${indice}.parentesco`, lista === 'menores'
-                ? { onChange: (e: { target: { value: string } }) => cambiarParentesco(indice, e.target.value) }
-                : {})}
-            >
-              {(lista === 'menores' ? PARENTESCOS : PARENTESCOS_ADULTO).map((p) => <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>)}
-            </TextField>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              label="Fecha de nacimiento"
-              type="date"
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }}
-              {...campo('fechaNacimiento')}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField label="Nombre" {...campo('nombre')} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField label="Primer apellido" {...campo('primerApellido')} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField label="Segundo apellido" {...campo('segundoApellido')} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              label={lista === 'menores' ? 'DNI/NIE (si ya tiene)' : 'DNI/NIE'}
-              slotProps={{ htmlInput: { autoCapitalize: 'characters', spellCheck: false } }}
-              {...campo('dni', lista === 'menores' ? 'Desde los 14 años suelen tenerlo.' : 'Con la letra final.')}
-            />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <TextField
-              label={lista === 'menores' ? 'Su email (si tiene)' : 'Su correo (el suyo, no el tuyo)'}
-              type="email"
-              {...campo('email', lista === 'menores' ? 'Si no, se usa el tuyo.' : undefined)}
-            />
-          </Grid>
-          {lista === 'adultos' && (
-            <Grid size={{ xs: 12 }}>
-              <Typography sx={{ fontSize: 14, lineHeight: 1.55, color: 'text.secondary' }}>
-                {`A ${persona.nombre.trim() || 'esta persona'} le llegará un correo para completar su alta: bautismo, foto, su consentimiento y su contraseña. Eso lo pone y lo acepta cada uno.`}
-              </Typography>
-            </Grid>
-          )}
-        </Grid>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
-          <Boton type="button" appVariant="outline" onClick={() => quitar(lista, indice)} sx={{ borderRadius: '3px', height: 40 }} aria-label={`Quitar a ${nombre.toLowerCase()}`}>
-            Quitar
-          </Boton>
-          <Boton type="button" onClick={() => void plegar(lista, indice)} sx={{ borderRadius: '3px', height: 40, px: 3 }}>
-            Listo
-          </Boton>
-        </Box>
-      </Box>
-    )
-  }
-
-  const lineaPlegada = (lista: Lista, indice: number) => {
-    const persona = lista === 'menores' ? menores[indice] : adultos[indice]
-    const nombre = [persona.nombre, persona.primerApellido, persona.segundoApellido].map((t) => t.trim()).filter(Boolean).join(' ')
-    return (
-      <Box
-        key={`${lista}-${indice}`}
-        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', p: { xs: 1.5, md: 2 }, border: '1px solid', borderColor: FILETE_TARJETA, borderRadius: '3px' }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontFamily: SERIF, fontSize: 17, lineHeight: 1.3 }}>{nombre}</Typography>
-          <Typography sx={{ fontSize: 13.5, color: 'text.secondary', overflowWrap: 'anywhere' }}>{resumen(lista, indice)}</Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Boton type="button" appVariant="outline" onClick={() => desplegar(lista, indice)} sx={{ borderRadius: '3px', height: 36 }} aria-label={`Editar a ${nombre}`}>
-            Editar
-          </Boton>
-          <Boton type="button" appVariant="outline" onClick={() => quitar(lista, indice)} sx={{ borderRadius: '3px', height: 36 }} aria-label={`Quitar a ${nombre}`}>
-            Quitar
-          </Boton>
-        </Box>
-      </Box>
-    )
-  }
-
-  const persona = (lista: Lista, indice: number) =>
-    plegadas[lista].includes(indice) && !fallosDe(lista, indice) ? lineaPlegada(lista, indice) : fichaAbierta(lista, indice)
+  const verAdultos = !soloMenores
 
   return (
     <Box sx={{ display: 'grid', gap: 1.5 }}>
-      <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', maxWidth: '60ch' }}>
-        Añade a quien quieras apuntar contigo. Los menores van a tu cargo; cada adulto tendrá su propia cuenta.
-      </Typography>
+      <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary', maxWidth: '60ch' }}>{explicacion}</Typography>
 
-      {titular && (
-        <Box sx={{ p: { xs: 1.5, md: 2 }, borderLeft: `3px solid ${GOLD}`, backgroundColor: 'action.hover' }}>
-          <Typography sx={{ fontFamily: SERIF, fontSize: 17, lineHeight: 1.3 }}>{titular.nombre}</Typography>
-          <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>{titular.detalle}</Typography>
-        </Box>
-      )}
-
-      {yaEnElGrupo && yaEnElGrupo.length > 0 && (
-        <Box>
-          <Typography sx={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>Ya en tu cuenta</Typography>
-          <Typography sx={{ fontSize: 15 }}>{yaEnElGrupo.join(' · ')}</Typography>
-        </Box>
-      )}
-
-      {yaEnElGrupo && (menores.length > 0 || adultos.length > 0) && (
-        <Typography sx={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary', mt: 1 }}>Nuevos en esta solicitud</Typography>
-      )}
-
-      {menores.map((_, indice) => persona('menores', indice))}
-      {adultos.map((_, indice) => persona('adultos', indice))}
+      <Box sx={{ display: 'grid', gap: 1 }}>
+        {titular && (
+          <Box sx={{ py: 1.75, px: 2.25, backgroundColor: 'action.hover' }}>
+            <Typography sx={{ fontSize: 16, lineHeight: 1.35 }}>{titular.nombre}</Typography>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{titular.detalle}</Typography>
+          </Box>
+        )}
+        {yaEnElGrupo && yaEnElGrupo.length > 0 && (
+          <Box sx={{ py: 1 }}>
+            <Typography sx={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'text.secondary' }}>Ya en tu cuenta</Typography>
+            <Typography sx={{ fontSize: 15 }}>{yaEnElGrupo.join(' · ')}</Typography>
+          </Box>
+        )}
+        {verAdultos && adultos.map((_, indice) => fila('adultos', indice))}
+        {menores.map((_, indice) => fila('menores', indice))}
+      </Box>
 
       {hayAjeno && (
         <AvisoSuave sx={{ fontSize: 14 }}>
           Para un menor que no es hijo o hija tuya, Secretaría te pedirá la autorización firmada de sus padres o tutores
-          legales cuando pases a formalizar el alta.
+          legales antes de aprobar el alta.
         </AvisoSuave>
       )}
 
@@ -262,21 +138,266 @@ export default function PasoFamilia({ form, titular, yaEnElGrupo, primerApellido
         <Alert severity="error" role="alert" sx={{ fontSize: 14 }}>{falloGeneral}</Alert>
       )}
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mt: 0.5 }}>
-        {menores.length < MAXIMO_MENORES && (
-          <Boton type="button" appVariant="outline" onClick={() => anadir('menores')} sx={{ borderRadius: '3px', height: 44 }}>
-            Añadir un menor
-          </Boton>
-        )}
-        {adultos.length < MAXIMO_ADULTOS && (
-          <Boton type="button" appVariant="outline" onClick={() => anadir('adultos')} sx={{ borderRadius: '3px', height: 44 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', mt: 0.5 }}>
+        {verAdultos && adultos.length < MAXIMO_ADULTOS && (
+          <Boton type="button" appVariant="claro" onClick={() => editor.anadir('adultos')} sx={{ borderRadius: '3px', height: 44 }}>
             Añadir un adulto
           </Boton>
         )}
-        <Typography aria-live="polite" sx={{ fontSize: 13, color: 'text.secondary', ml: 'auto' }}>
-          {`${personas} ${personas === 1 ? 'persona' : 'personas'}`}
-        </Typography>
+        {menores.length < MAXIMO_MENORES && (
+          <Boton type="button" appVariant="claro" onClick={() => editor.anadir('menores')} sx={{ borderRadius: '3px', height: 44 }}>
+            {soloMenores && menores.length > 0 ? 'Añadir otro menor' : 'Añadir un menor'}
+          </Boton>
+        )}
       </Box>
     </Box>
   )
 }
+
+const BOTON_TEXTO = (color: string) => ({
+  appearance: 'none', border: 0, background: 'none', font: 'inherit', fontSize: 14, color, px: 1.5, minHeight: 44, cursor: 'pointer',
+  '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: -2 },
+}) as const
+
+interface PantallaProps {
+  form: Formulario
+  edicion: Edicion
+  hoy: string
+  /** Los del titular: se proponen al menor que es hijo o hija. */
+  primerApellidoDelTitular: string
+  segundoApellidoDelTitular?: string
+  conAccesoAparte: boolean
+}
+
+/** Las dos pantallas de un familiar: sus datos, y su bautismo con sus documentos. */
+export function PantallaFamiliar({ form, edicion, hoy, primerApellidoDelTitular, segundoApellidoDelTitular = '', conAccesoAparte }: PantallaProps) {
+  const libre = suelto(form)
+  const { lista, indice, pantalla } = edicion
+  const prefijo = `${lista}.${indice}.`
+  const mismoDomicilio = useWatch({ control: form.control, name: `adultos.${indice}.mismoDomicilio` as const })
+
+  if (pantalla === 1) {
+    return (
+      <Grid container spacing={{ xs: 1.5, md: 2 }}>
+        <Grid size={{ xs: 12 }}>
+          <Typography sx={{ fontSize: 15, lineHeight: 1.6, color: 'text.secondary' }}>Nada es obligatorio: lo que falte lo pide Secretaría.</Typography>
+        </Grid>
+        <CamposBautismo form={libre} prefijo={prefijo} hoy={hoy} />
+        <CamposDocumentos form={libre} prefijo={prefijo} />
+      </Grid>
+    )
+  }
+
+  // Al pasar a hijo o hija se proponen los apellidos del titular, si aún no se
+  // ha escrito otro; al dejar de serlo se retiran, que es justo el error que se
+  // colaba con un sobrino.
+  const cambiarParentesco = (valor: string) => {
+    const actual = form.getValues(`menores.${indice}.primerApellido`)
+    if (valor === 'HIJO' && !actual) {
+      form.setValue(`menores.${indice}.primerApellido`, primerApellidoDelTitular)
+    } else if (valor !== 'HIJO' && actual === primerApellidoDelTitular) {
+      form.setValue(`menores.${indice}.primerApellido`, '')
+      if (form.getValues(`menores.${indice}.segundoApellido`) === segundoApellidoDelTitular) form.setValue(`menores.${indice}.segundoApellido`, '')
+    }
+  }
+
+  const comunes = (
+    <>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField label="Nombre" {...campoDe(libre, `${prefijo}nombre`)} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField label="Primer apellido" {...campoDe(libre, `${prefijo}primerApellido`)} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField label="Segundo apellido (opcional)" {...campoDe(libre, `${prefijo}segundoApellido`)} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField
+          label="Fecha de nacimiento"
+          type="date"
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hoy } }}
+          {...campoDe(libre, `${prefijo}fechaNacimiento`)}
+        />
+      </Grid>
+    </>
+  )
+
+  if (lista === 'menores') {
+    return (
+      <Grid container spacing={{ xs: 1.5, md: 2 }}>
+        {comunes}
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <Desplegable form={libre} ruta={`${prefijo}parentesco`} etiqueta="Es tu…" opciones={PARENTESCOS} alCambiar={cambiarParentesco} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField label="Su correo (opcional)" type="email" {...campoDe(libre, `${prefijo}email`, 'Si tiene. Si no, se usa el tuyo.')} />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <SelectorDocumento form={libre} prefijo={prefijo} opcionalSi="si tiene" />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <NumeroDocumento form={libre} prefijo={prefijo} opcionalSi="si tiene" />
+        </Grid>
+      </Grid>
+    )
+  }
+
+  return (
+    <Grid container spacing={{ xs: 1.5, md: 2 }}>
+      {comunes}
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <SelectorDocumento form={libre} prefijo={prefijo} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <NumeroDocumento form={libre} prefijo={prefijo} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <Desplegable form={libre} ruta={`${prefijo}sexo`} etiqueta="Sexo" opciones={OPCIONES_SEXO} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <Desplegable form={libre} ruta={`${prefijo}estadoCivil`} etiqueta="Estado civil" opciones={OPCIONES_ESTADO_CIVIL} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <Desplegable form={libre} ruta={`${prefijo}parentesco`} etiqueta="Es tu…" opciones={PARENTESCOS_ADULTO} />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField label="Su teléfono (opcional)" type="tel" {...campoDe(libre, `${prefijo}telefono`, 'Si es otro que el tuyo.')} />
+      </Grid>
+      {!conAccesoAparte && (
+        <Grid size={{ xs: 12 }}>
+          <TextField label="Su correo" type="email" {...campoDe(libre, `${prefijo}email`, 'El suyo, no el tuyo: le llegará la invitación para entrar.')} />
+        </Grid>
+      )}
+      <Grid size={{ xs: 12 }}>
+        <Controller
+          control={form.control}
+          name={`adultos.${indice}.mismoDomicilio`}
+          render={({ field }) => (
+            <FormControlLabel
+              control={<Checkbox checked={field.value} onChange={(e) => field.onChange(e.target.checked)} sx={{ mt: '-6px' }} />}
+              label="Vive en tu mismo domicilio"
+              slotProps={{ typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }}
+              sx={{ alignItems: 'flex-start' }}
+            />
+          )}
+        />
+      </Grid>
+      {!mismoDomicilio && (
+        <>
+          <Grid size={{ xs: 12 }}>
+            <TextField label="Dirección" {...campoDe(libre, `${prefijo}direccion`)} />
+          </Grid>
+          <Grid size={{ xs: 5, sm: 4 }}>
+            <TextField label="Código postal" slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 5 } }} {...campoDe(libre, `${prefijo}codigoPostal`)} />
+          </Grid>
+          <Grid size={{ xs: 7, sm: 8 }}>
+            <TextField label="Población" {...campoDe(libre, `${prefijo}poblacion`)} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField label="Provincia (opcional)" {...campoDe(libre, `${prefijo}provincia`)} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField label="País (opcional)" {...campoDe(libre, `${prefijo}pais`)} />
+          </Grid>
+        </>
+      )}
+    </Grid>
+  )
+}
+
+interface AccesoProps {
+  form: Formulario
+  indice: number
+  /** Quien manda la solicitud: su nombre para el aviso. */
+  quienManda: string
+  politica: React.ReactNode
+}
+
+/**
+ * La pantalla de acceso de otro adulto, que rellena él: su correo, su
+ * contraseña y lo que acepta, que no puede aceptar otro por él. Si no está
+ * delante («no está ahora»), basta su correo: le llega una invitación.
+ */
+export function AccesoDeFamiliar({ form, indice, quienManda, politica }: AccesoProps) {
+  const libre = suelto(form)
+  const prefijo = `adultos.${indice}.`
+  const [nombre, presente] = useWatch({ control: form.control, name: [`adultos.${indice}.nombre`, `adultos.${indice}.presente`] })
+  const suNombre = nombre.trim() || 'Esta persona'
+  const politicaFallo = falloDe(libre, `${prefijo}aceptarPolitica`)
+
+  return (
+    <Grid container spacing={{ xs: 1.5, md: 2 }}>
+      <Grid size={{ xs: 12 }}>
+        <Typography sx={{ fontSize: 14, lineHeight: 1.6, p: '12px 14px', backgroundColor: 'action.hover', borderLeft: `3px solid ${GOLD}` }}>
+          {presente
+            ? `${suNombre}, esta pantalla es tuya: tu correo, tu contraseña y lo que aceptas. ${quienManda} no puede aceptarlo por ti.`
+            : `${suNombre} no está ahora: escribe su correo y le llegará una invitación para poner su contraseña y aceptar lo suyo.`}
+        </Typography>
+      </Grid>
+      <Grid size={{ xs: 12 }}>
+        <TextField
+          label={presente ? 'Tu correo' : 'Su correo'}
+          type="email"
+          autoComplete="off"
+          {...campoDe(libre, `${prefijo}email`, `Distinto del de ${quienManda}: cada adulto entra con el suyo.`)}
+        />
+      </Grid>
+      {presente && (
+        <>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <CampoContrasena
+              label="Contraseña"
+              autoComplete="new-password"
+              {...campoDe(libre, `${prefijo}password`, `Al menos ${LONGITUD_MINIMA} caracteres.`)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <CampoContrasena label="Repítela" autoComplete="new-password" {...campoDe(libre, `${prefijo}repetir`)} />
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <Casilla form={libre} ruta={`${prefijo}boletin`} texto="Quiero recibir el boletín de noticias por correo" />
+            <Casilla form={libre} ruta={`${prefijo}autorizaImagen`} texto={`Autorizo que se publiquen en la web y en las redes ${deLaCorporacion()} las fotos de cultos y salidas en que aparezca`} />
+            <FormControl error={!!politicaFallo} sx={{ mt: 0.5, display: 'flex' }}>
+              <Casilla form={libre} ruta={`${prefijo}aceptarPolitica`} texto={politica} />
+              {politicaFallo && <FormHelperText sx={{ ml: '33px', mt: 0, fontSize: 13 }}>{politicaFallo.message}</FormHelperText>}
+            </FormControl>
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <Typography sx={{ fontSize: 14, lineHeight: 1.6, color: 'text.secondary' }}>
+              Al enviar se crean las cuentas. A tu correo llegará un aviso: «Se ha creado tu cuenta; si no has sido tú, avísanos».
+            </Typography>
+          </Grid>
+        </>
+      )}
+    </Grid>
+  )
+}
+
+/** Una casilla registrada en el formulario, con su texto a la altura de la marca. */
+export function Casilla({ form, ruta, texto }: { form: UseFormReturn<FieldValues>; ruta: string; texto: React.ReactNode }) {
+  return (
+    <Controller
+      control={form.control}
+      name={ruta}
+      render={({ field }) => (
+        <FormControlLabel
+          control={<Checkbox checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} onBlur={field.onBlur} slotProps={{ input: { ref: field.ref } }} sx={{ mt: '-6px' }} />}
+          label={texto}
+          slotProps={{ typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }}
+          sx={{ alignItems: 'flex-start', display: 'flex', mb: 1 }}
+        />
+      )}
+    />
+  )
+}
+
+/** El enlace a la política, para el texto de «Acepto…». */
+export const TextoPolitica = () => (
+  <>
+    He leído y acepto la{' '}
+    <Box component={Link} to="/politica-privacidad" target="_blank" rel="noopener" sx={{ color: 'secondary.main', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+      política de privacidad
+    </Box>
+  </>
+)

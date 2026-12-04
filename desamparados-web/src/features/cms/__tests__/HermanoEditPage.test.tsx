@@ -120,9 +120,9 @@ describe('HermanoEditPage', () => {
     const user = userEvent.setup()
     responder(ficha)
     montar()
-    const dni = await screen.findByLabelText('DNI')
+    const dni = await screen.findByLabelText('Número')
     await user.clear(dni)
-    await user.type(dni, '20000001X')
+    await user.type(dni, '20000001Y')
 
     const enviar = vi.fn().mockResolvedValue(new Response(JSON.stringify(ficha), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     vi.stubGlobal('fetch', enviar)
@@ -135,7 +135,8 @@ describe('HermanoEditPage', () => {
       return enviar.mock.calls[0]
     })
     const cuerpo = JSON.parse(opciones.body as string)
-    expect(cuerpo.dni).toBe('20000001X')
+    // El número viaja con su tipo: el servidor comprueba uno con el otro.
+    expect(cuerpo).toMatchObject({ tipoDocumento: 'DNI', dni: '20000001Y' })
     // Los apellidos van por separado: los dos juntos los compone el servidor.
     expect(cuerpo).toMatchObject({ primerApellido: 'Gómez Marín' })
     expect(cuerpo).not.toHaveProperty('apellidos')
@@ -371,15 +372,91 @@ describe('HermanoEditPage', () => {
     expect(opciones.body as string).not.toMatch(/password/i)
   })
 
+  it('sin tocar el documento no lo manda: uno del censo con la letra mal no impide guardar', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor(() => ficha)
+    montar()
+    const nombre = await screen.findByDisplayValue('Rocío')
+    await user.type(nombre, 'a')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    const guardado = await vi.waitFor(() => {
+      const put = llamadas.find((l) => l.metodo === 'PUT')
+      expect(put).toBeDefined()
+      return put!.cuerpo
+    })
+    expect(guardado).not.toHaveProperty('dni')
+    expect(guardado).not.toHaveProperty('tipoDocumento')
+  })
+
+  it('guarda un pasaporte con su tipo', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor(() => ficha)
+    montar()
+    await user.click(await screen.findByRole('combobox', { name: 'Documento' }))
+    await user.click(screen.getByRole('option', { name: 'Pasaporte' }))
+    const numero = screen.getByLabelText('Número')
+    await user.clear(numero)
+    await user.type(numero, 'ab 123456')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    const guardado = await vi.waitFor(() => {
+      const put = llamadas.find((l) => l.metodo === 'PUT')
+      expect(put).toBeDefined()
+      return put!.cuerpo
+    })
+    expect(guardado).toMatchObject({ tipoDocumento: 'PASAPORTE', dni: 'AB123456' })
+  })
+
+  it('un número que no vale para su tipo no se manda y se dice por qué', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor(() => ficha)
+    montar()
+    const numero = await screen.findByLabelText('Número')
+    await user.clear(numero)
+    await user.type(numero, '20000001X')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText(/revisa el dni/i)).toBeInTheDocument()
+    expect(llamadas.filter((l) => l.metodo === 'PUT')).toHaveLength(0)
+  })
+
+  it('al emancipar a quien no tiene documento, lo pide con su tipo', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor((_url, metodo) => (metodo === 'POST' ? { id: 99, email: 'pablo@ejemplo.invalido', nombre: 'Pablo' } : { ...dependiente, dni: null }))
+    montar(43)
+    await user.click(await screen.findByRole('button', { name: /emancipar/i }))
+    await user.type(screen.getByLabelText(/correo del hermano/i), 'pablo@ejemplo.invalido')
+    const boton = screen.getByRole('button', { name: 'Emancipar hermano' })
+    expect(boton).toBeDisabled()
+
+    const dialogo = screen.getByRole('dialog')
+    await user.click(within(dialogo).getByRole('combobox', { name: 'Documento' }))
+    await user.click(screen.getByRole('option', { name: 'NIE' }))
+    await user.type(within(dialogo).getByLabelText('Número'), 'X1234567L')
+    expect(boton).toBeEnabled()
+    await user.click(boton)
+
+    const post = await vi.waitFor(() => {
+      const p = llamadas.find((l) => l.metodo === 'POST')
+      expect(p).toBeDefined()
+      return p!.cuerpo
+    })
+    expect(post).toEqual({ newEmail: 'pablo@ejemplo.invalido', newTipoDocumento: 'NIE', newDni: 'X1234567L' })
+  })
+
   it('al guardar vuelve al listado sin preguntar por los cambios', async () => {
     // Los cambios se acaban de guardar: preguntar si se van a perder, justo
     // después de guardarlos, es el aviso más confuso posible.
     const user = userEvent.setup()
     responder(ficha)
     montar()
-    const dni = await screen.findByLabelText('DNI')
+    const dni = await screen.findByLabelText('Número')
     await user.clear(dni)
-    await user.type(dni, '20000001X')
+    await user.type(dni, '20000001Y')
 
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
