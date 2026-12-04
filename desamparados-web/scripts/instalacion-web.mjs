@@ -68,8 +68,9 @@ export const robots = ({ identidad }) => [
   'Disallow: /area-hermano',
   'Disallow: /acceso',
   'Disallow: /reset-password',
-  // Llevan en la dirección la clave de un pedido o de un pago: son de quien
-  // pagó, no de un buscador.
+  // Llevan en la dirección el token de una invitación, la clave de un pedido
+  // o la de un pago: son de quien los recibió, no de un buscador.
+  'Disallow: /completar-alta',
   'Disallow: /tienda/pedido/',
   'Disallow: /apadrina/gracias/',
   `Sitemap: https://${identidad.dominio}/sitemap.xml`,

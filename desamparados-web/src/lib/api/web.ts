@@ -12,7 +12,7 @@ export interface EstadoDeLaWeb {
   fecha: string | null
   /**
    * Solo en la respuesta: si por este nombre se ve siempre entera, cerrada o
-   * no (la web de pruebas, `WEB_SIEMPRE_ABIERTA_EN` de la API).
+   * no (una web de pruebas, `WEB_SIEMPRE_ABIERTA_EN` de la API).
    */
   siempreAbiertaAqui?: boolean
 }

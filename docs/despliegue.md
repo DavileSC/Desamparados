@@ -7,8 +7,8 @@
 > **El VPS del Grupo no es una máquina vacía**: tiene su propio nginx con la
 > página de mantenimiento y los puertos 80 y 443. Allí se usa además
 > `compose.servidor.yaml` (nginx del contenedor detrás del del sistema,
-> imágenes construidas en GitHub). Cómo está ese servidor y cómo se monta la
-> web de pruebas: [`servidor.md`](servidor.md).
+> imágenes construidas en GitHub). Cómo está ese servidor:
+> [`servidor.md`](servidor.md).
 
 Todo el montaje va en contenedores, con un único `docker compose`. Los ficheros
 viven en el repositorio y se despliegan con él:
@@ -342,7 +342,7 @@ Tres cosas que no se ven:
 - **Probarlo antes de cobrar:** con `REDSYS_ENTORNO=pruebas` todo el camino
   funciona sin mover dinero (tarjeta 4548 8100 0000 0003, 12/49, CVV 123). En
   producción, pruebas o simulado **impiden arrancar** salvo que el `.env`
-  diga `PAGO_DE_PRUEBA_EN_PRODUCCION=si` (lo lleva la web de pruebas, y
+  diga `PAGO_DE_PRUEBA_EN_PRODUCCION=si` (solo para una web de pruebas, y
   entonces solo se avisa en el registro): un olvido así daría recibos por
   pagados sin cobrar.
 - **Probarlo en local con el banco de verdad** (su entorno de pruebas): el
@@ -381,10 +381,9 @@ filtros → Correo → Que rebota» las saca todas, la cola no gasta cupo en ell
 y el boletín cuenta ese envío como «rebotó») y se aparta a la carpeta
 «Rebotes» del buzón. Lo demás se marca como leído y se queda en la bandeja.
 
-- **Solo una instalación lee cada buzón.** Si `pruebas` y la web real leen
-  el mismo `noreply@`, cada rebote lo apunta la que llegue antes, en su base.
-  Hasta el día de la presentación lo lee `pruebas`; ese día, quitar
-  `EMAIL_IMAP_HOST` de su `.env` y ponerlo en el de la web real.
+- **Solo una instalación lee cada buzón.** Si dos instalaciones (una web de
+  pruebas y la real) leen el mismo `noreply@`, cada rebote lo apunta la que
+  llegue antes, en su base. En Desamparados solo hay una desde el 04-12-2026.
 - **Probarlo:** un boletín a una sola ficha de prueba con un correo de Gmail
   que no exista. En menos de media hora la ficha avisa de que el buzón no
   existe, el boletín cuenta «1 correo rebotó» y el informe está en la carpeta
@@ -448,8 +447,8 @@ número de la cuenta de Instagram. Lo que se aprendió montándolo (01-12-2026):
 
 Instagram se descarga la foto de `https://DOMINIO/storage/public/instagram/`
 (un JPEG con nombre al azar que se borra al terminar), así que tiene que
-llegar sin contraseña: en la web de pruebas lo deja pasar un bloque de
-`docker/servidor/nginx-pruebas.conf`. Desde el equipo de casa no se puede
+llegar sin contraseña: si el sitio pide usuario y contraseña (una web de
+pruebas), esa carpeta tiene que quedar fuera de la puerta. Desde el equipo de casa no se puede
 probar de verdad, porque Instagram no llega a `localhost`.
 
 Al rotar `TOTP_ENC_KEY` (más abajo), el token se pasa a la clave nueva en la
@@ -483,8 +482,8 @@ van cifradas en la base (tabla `CuentaX`) con `TOTP_ENC_KEY`. No caducan.
 La foto la sube la API a X (en JPEG, entera, 2048 px de lado como mucho): X no
 tiene que llegar al servidor, así que no hace falta tocar nginx y se puede
 probar desde el equipo de casa. El enlace del post es siempre el de la web
-pública (`dominio` de `instalacion/datos-entidad.json`), también desde la web
-de pruebas, que pide contraseña.
+pública (`dominio` de `instalacion/datos-entidad.json`), también desde una web
+de pruebas.
 
 Cada post gasta saldo de la cuenta de desarrollador. Si se acaba, X contesta
 402 y el CMS pide recargarla.
@@ -806,7 +805,7 @@ de Desamparados: `/desamparados`, `/rosario` y `/sabado-de-pasion` con su
 recorrido, trono y enseres). No están en la tabla ni en la pantalla de
 Módulos: cuentan si su clave está en `modulos.activos` **en cada arranque**.
 Quitarla y reiniciar la API los apaga; ponerla los enciende. El fichero de
-Desamparados (también el de la web de pruebas) tiene que llevar
+Desamparados tiene que llevar
 `"paginas-propias"`, o esas seis páginas desaparecen del menú, la web, la API,
 el CMS y el sitemap.
 
@@ -1159,7 +1158,7 @@ despliegue, el `grep -i marca` de arriba no tiene que decir ningún «Falta …�
 **Con la identidad y la marca en el CMS (octubre de 2026), basta con que esto
 esté hecho antes del primer arranque de esa versión**: la API copia entonces
 `instalacion/marca/` a `storage/marca/` y la identidad y los colores del
-fichero a la base. En el VPS de pruebas ya lo está; en una instalación nueva,
+fichero a la base. En el VPS de Desamparados ya lo está; en una instalación nueva,
 se hace antes de `instalar.sh`.
 
 ### Las fotos de la corporación
@@ -1233,8 +1232,8 @@ petición), pero el `location /images/` nuevo llega con la imagen nueva: hasta
 el despliegue, la web vieja las sigue sirviendo de dentro. Comprobarlo después:
 
 ```bash
-curl -sI https://pruebas.desamparadosmalaga.com/images/hero-1920.webp | head -3   # 200, image/webp
-curl -sI https://pruebas.desamparadosmalaga.com/images/no-esta.webp | head -1     # 404
+curl -sI https://www.desamparadosmalaga.com/images/hero-1920.webp | head -3   # 200, image/webp
+curl -sI https://www.desamparadosmalaga.com/images/no-esta.webp | head -1     # 404
 ```
 
 Un 403 es de permisos (ver arriba).
@@ -1281,7 +1280,7 @@ sudo install -d -o desamparados -g desamparados -m 755 /srv/desamparados/instala
 sudo install -o desamparados -g desamparados -m 644 /tmp/barrio.json /srv/desamparados/instalacion/mapas/barrio.json
 cd /srv/desamparados/instalacion/mapas && sudo -u desamparados gzip -k -9 -f barrio.json && sudo chmod 644 barrio.json.gz
 rm /tmp/barrio.json
-curl -sI https://pruebas.desamparadosmalaga.com/mapas/barrio.json | head -1   # 200 (tras el despliegue)
+curl -sI https://www.desamparadosmalaga.com/mapas/barrio.json | head -1   # 200 (tras el despliegue)
 ```
 
 #### El barrio de otra corporación
@@ -1355,7 +1354,7 @@ Lo propio de una corporación puede traerse escrito en
 con su contenido de siempre, y el arranque no las toca. La de Desamparados
 (el contenido de partida tal como era antes de la etapa 6) está guardada en
 `instalacion/contenido-inicial.json` del PC A; sirve para montar una base
-nueva de Desamparados (otra web de pruebas, una restauración sin copia) con su
+nueva de Desamparados (una web de pruebas, una restauración sin copia) con su
 contenido. Para eso se sube como `contenido-inicial.json`, en `644`, **antes del
 primer arranque** contra esa base.
 
@@ -1765,7 +1764,7 @@ docker compose -f compose.yaml -f compose.local.yaml down -v
       (`172.x.0.1`). Si fuera la de Docker, los limitadores de intentos
       tratarían a todos los visitantes como uno solo.
 - [ ] El correo por OVH con `EMAIL_IMAP_HOST` puesto **solo en esta
-      instalación** (quitarlo de `pruebas`) y probado un rebote («Correo (OVH)
+      instalación** y probado un rebote («Correo (OVH)
       y rebotes»). Sin él, un correo que rebota sigue saliendo como enviado y
       la ficha no avisa.
 - [ ] Rellenar los datos legales en `desamparados-web/src/config/site.ts`: hasta

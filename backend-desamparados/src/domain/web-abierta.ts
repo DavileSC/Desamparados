@@ -23,10 +23,10 @@ export const TOPE_MENSAJE_PROXIMAMENTE = 280;
 
 /**
  * Si quien entra por `nombre` ve siempre la web entera, cerrada o no.
- * `lista` es `WEB_SIEMPRE_ABIERTA_EN`, nombres separados por comas: la web de
- * pruebas es el mismo montaje y la misma base que el dominio principal, y con
- * el principal cerrado hasta la presentación se sigue probando en ella (ya
- * pide usuario y contraseña en el nginx). Sin la variable, ninguno.
+ * `lista` es `WEB_SIEMPRE_ABIERTA_EN`, nombres separados por comas: una web de
+ * pruebas con el mismo montaje y la misma base que el dominio principal, para
+ * seguir probando en ella con el principal cerrado (la puerta con usuario y
+ * contraseña la pone su nginx). Sin la variable, ninguno.
  */
 export function siempreAbiertaEn(nombre: string, lista: string | undefined): boolean {
   if (!lista) return false;

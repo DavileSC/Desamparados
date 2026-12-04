@@ -1,6 +1,6 @@
 # El servidor (VPS de OVH)
 
-Cómo está el servidor de verdad y cómo se monta en él la web de pruebas. La
+Cómo está el servidor de verdad y cómo va montada en él la web. La
 guía general del despliegue, pensada para una máquina vacía, es
 [`despliegue.md`](despliegue.md); este documento dice qué cambia en esta.
 
@@ -28,13 +28,12 @@ Comprobado el 05-10-2026.
 | Certificados | certbot del sistema. `desamparadosmalaga.com` y `www`, renovación automática probada |
 | Página de mantenimiento | `/var/www/desamparadosmalaga/`, ya sin servir: desde el 19-10-2026 el dominio principal lleva a la web (cerrada, «Próximamente»). Su sitio del nginx, guardado en `~/desamparadosmalaga.com.mantenimiento` |
 
-El dominio está en **IONOS** (registro y DNS) y el servidor en OVH: los
-registros se cambian en el panel de IONOS. `@` es un A a la IP; `www`, un CNAME
-a `@`; `pruebas`, un A a la IP. **Ninguno debe tener AAAA**: el servidor no
-tiene IPv6 pública, e IONOS, al crear un subdominio, puede contestar con la
-IPv6 de su página de aparcamiento, que hace fallar el certificado. Al crear
-`pruebas`, IONOS le añadió también registros de correo (MX, SPF, DKIM): no
-afectan a la web.
+`@` es un A a la IP y `www`, un CNAME a `@`. **Ninguno debe tener AAAA**: el
+servidor no tiene IPv6 pública, y un AAAA que apunte a otro sitio (IONOS ponía
+el de su página de aparcamiento al crear un subdominio) hace fallar el
+certificado. Hasta el 04-12-2026 hubo además `pruebas`, un A a la IP con la
+web de pruebas: se retiró al abrir la web, y la base que compartían es la de
+producción.
 
 ### Reglas para tocarlo
 
@@ -51,16 +50,16 @@ afectan a la web.
 ## Cómo va montada la web
 
 ```
-visitante ──https──▶ nginx del sistema ──┬─ desamparadosmalaga.com, www: página de mantenimiento
-                     (80, 443, certbot)  └─ pruebas.…: usuario y contraseña ──▶ 127.0.0.1:8080
+visitante ──https──▶ nginx del sistema ── www.desamparadosmalaga.com ──▶ 127.0.0.1:8080
+                     (80, 443, certbot)    (sin www: 301 a www)
                                                                                  │
                                     docker compose (compose.yaml + compose.servidor.yaml)
                                     nginx del contenedor ─▶ api ─▶ db (MariaDB 11.8)
                                                             └────▶ clamav
 ```
 
-- El nginx del sistema sigue mandando: tiene los puertos, los certificados y la
-  página de mantenimiento, que no se toca hasta la presentación.
+- El nginx del sistema manda: tiene los puertos y los certificados. La página
+  de mantenimiento ya no se sirve (ver «Lo que hay»).
 - Nuestro montaje es el de siempre con dos cambios (`compose.servidor.yaml`): el
   nginx del contenedor escucha solo en `127.0.0.1:8080`, por http, y las
   imágenes no se construyen aquí, se descargan del registro de GitHub.
@@ -71,7 +70,11 @@ visitante ──https──▶ nginx del sistema ──┬─ desamparadosmalaga
   **`despliegue`**, por el que entra GitHub, que solo puede lanzar el guion de
   despliegue como `desamparados`.
 
-## Puesta en marcha de la web de pruebas (una vez)
+## Puesta en marcha (una vez)
+
+Hecha el 05-10-2026, entonces para una web de pruebas en `pruebas.`; desde el
+04-12-2026 el mismo montaje es la web de verdad. Se deja para rehacerlo en
+una máquina nueva.
 
 Desde la sesión de `ubuntu`, en este orden. Cada bloque se puede comprobar
 antes de pasar al siguiente.
@@ -95,7 +98,7 @@ El repositorio es privado. El servidor lo lee con una clave propia que solo
 sirve para leer este repositorio (una *deploy key* de GitHub):
 
 ```bash
-sudo -u desamparados ssh-keygen -t ed25519 -N "" -C "vps pruebas, solo lectura" -f /etc/desamparados/clave-github
+sudo -u desamparados ssh-keygen -t ed25519 -N "" -C "vps, solo lectura" -f /etc/desamparados/clave-github
 sudo cat /etc/desamparados/clave-github.pub
 ```
 
@@ -138,8 +141,8 @@ sudo sed -i \
   -e "s|^DATABASE_ROOT_PASSWORD=.*|DATABASE_ROOT_PASSWORD=$(clave)|" \
   -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 64)|" \
   -e "s|^TOTP_ENC_KEY=.*|TOTP_ENC_KEY=$(openssl rand -hex 32)|" \
-  -e "s|^FRONTEND_URL=.*|FRONTEND_URL=https://pruebas.desamparadosmalaga.com|" \
-  -e "s|^API_URL=.*|API_URL=https://pruebas.desamparadosmalaga.com|" \
+  -e "s|^FRONTEND_URL=.*|FRONTEND_URL=https://www.desamparadosmalaga.com|" \
+  -e "s|^API_URL=.*|API_URL=https://www.desamparadosmalaga.com|" \
   -e "s|^EMAIL_USER=.*|EMAIL_USER=davile17x@gmail.com|" \
   -e "s|^SEED_ADMIN_EMAIL=.*|SEED_ADMIN_EMAIL=davile17x@gmail.com|" \
   .env
@@ -147,9 +150,9 @@ sudo sed -i \
 
 El `.env` del servidor es este, `/srv/desamparados/.env`, y es el único que
 lee la API en Docker; el `backend-desamparados/.env` del equipo de desarrollo
-no se usa aquí. `TOTP_ENC_KEY` se genera nueva: la base de pruebas no tiene
-ninguna cuenta con el doble factor activado (en desarrollo, sin esa variable,
-la clave sale de `JWT_SECRET`), así que no hay secretos que conservar.
+no se usa aquí. `TOTP_ENC_KEY` se genera nueva en una máquina con la base
+vacía; con cuentas que ya tengan el doble factor, se conserva la que había
+(sin ella, sus secretos no se pueden leer).
 
 Quedan a mano, con `sudo nano /srv/desamparados/.env`:
 
@@ -157,13 +160,9 @@ Quedan a mano, con `sudo nano /srv/desamparados/.env`:
   (Cuenta de Google → Seguridad → Verificación en dos pasos → Contraseñas de
   aplicación), no la contraseña normal. Gmail deja enviar unos 500 correos al
   día.
-- Si se quiere probar el pago, las `REDSYS_*` del entorno de **pruebas** (las
-  del `.env` de desarrollo), con `PAGO_EN_LINEA=redsys` y
-  `REDSYS_ENTORNO=pruebas`, **y además `PAGO_DE_PRUEBA_EN_PRODUCCION=si`**.
-  La API corre aquí con `NODE_ENV=production`, y en producción un pago que no
-  cobra de verdad (simulado, o Redsys sin `REDSYS_ENTORNO=real`) impide
-  arrancar si no se consiente así por escrito. Esa línea es solo de la web de
-  pruebas: en la de verdad no debe estar nunca.
+- **Nunca `PAGO_DE_PRUEBA_EN_PRODUCCION`** ni un `REDSYS_ENTORNO` que no sea
+  `real`: es la web de verdad. Hoy no hay pago en línea (solo efectivo y el
+  Bizum directo de los donativos), así que no lleva ninguna `REDSYS_*`.
 
 Comprobar sin enseñar los valores:
 
@@ -270,34 +269,25 @@ arrancar. (Hasta octubre de 2026 la web los compilaba dentro y había una
 variable `DATOS_ENTIDAD` en la pestaña **Variables**; si sigue ahí, sobra y se
 borra tras el primer despliegue bueno sin ella.)
 
-### 7. El subdominio en el nginx del sistema
+### 7. El sitio del nginx del sistema
+
+El del repositorio, solo en http; certbot le vuelve a poner el https con el
+certificado que ya existe («reinstall this existing certificate»). Antes, una
+copia del que hay, para volver a él:
 
 ```bash
-sudo cp /srv/desamparados/docker/servidor/nginx-pruebas.conf /etc/nginx/sites-available/pruebas.desamparadosmalaga.com
-sudo ln -s /etc/nginx/sites-available/pruebas.desamparadosmalaga.com /etc/nginx/sites-enabled/
-# La contraseña de la puerta (el usuario, el que se quiera). En tres pasos:
-# con `openssl … | sudo tee` en una línea, los dos leen el teclado a la vez y
-# se reparten las teclas («Verify failure»).
-sudo -v
-H=$(openssl passwd -apr1)
-echo "grupo:$H" | sudo tee /etc/nginx/pruebas.htpasswd >/dev/null
-sudo chown root:www-data /etc/nginx/pruebas.htpasswd && sudo chmod 640 /etc/nginx/pruebas.htpasswd
+sudo cp /etc/nginx/sites-available/desamparadosmalaga.com ~/desamparadosmalaga.com.antes
+sudo cp /srv/desamparados/docker/servidor/nginx-principal.conf /etc/nginx/sites-available/desamparadosmalaga.com
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d pruebas.desamparadosmalaga.com
+sudo certbot --nginx -d desamparadosmalaga.com -d www.desamparadosmalaga.com
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-`certbot --nginx` añade el bloque https y la redirección, como hizo con el
-dominio principal, y lo renueva con el mismo temporizador. El sitio de
-mantenimiento no se toca.
-
-**Al volver a copiar el fichero** (un cambio en `nginx-pruebas.conf`, como el
-`sw.js` sin contraseña), el bloque https que añadió certbot se pierde: el
-fichero del repositorio es solo http, y nginx pasa a dar el certificado del
-dominio principal (`ERR_CERT_COMMON_NAME_INVALID`). Después de cada copia,
-`sudo certbot --nginx -d pruebas.desamparadosmalaga.com` y «reinstall this
-existing certificate»; luego `sudo nginx -t && sudo systemctl reload nginx`.
-(Pasó el 14-10-2026.)
+**Al volver a copiar el fichero**, el bloque https que añadió certbot se
+pierde: el del repositorio es solo http. Después de cada copia, el `certbot`
+de arriba. (Con el sitio de pruebas pasó el 14-10-2026: daba el certificado
+de otro nombre, `ERR_CERT_COMMON_NAME_INVALID`.) Un cambio pequeño, como el
+tope de subida, mejor con `sed` sobre el del servidor, que no pierde el 443.
 
 ### 8. El primer despliegue
 
@@ -314,50 +304,11 @@ sudo docker compose -f compose.yaml -f compose.servidor.yaml ps
 curl -fsS http://127.0.0.1:8080/api/health
 ```
 
-La base queda vacía, con las tablas creadas por las migraciones. Para tener
-datos, el paso 9.
-
-### 9. Cargar la base de pruebas del equipo de desarrollo
-
-En el **equipo de desarrollo** (Git Bash, desde la raíz del repositorio). El
-guion saca solo los datos, devuelve a las tablas su nombre con mayúsculas (la
-MariaDB de Windows los guarda en minúsculas) y pasa a `@ejemplo.invalido` todo
-correo que no sea de ejemplo ni esté en la lista (la cuenta de pruebas y la de
-redes del Grupo, las dos legítimas):
-
-```bash
-cd backend-desamparados
-node --env-file=.env scripts/exportar-base-pruebas.mjs ../base-pruebas.sql davile17x@gmail.com rrsspasdesampa@gmail.com
-cd ..
-tar -czf storage-pruebas.tgz -C backend-desamparados --exclude=storage/correos storage/public storage/private
-scp base-pruebas.sql storage-pruebas.tgz ubuntu@51.255.45.220:/tmp/
-rm base-pruebas.sql storage-pruebas.tgz
-```
-
-En el **servidor**:
-
-```bash
-cd /srv/desamparados
-dc() { sudo docker compose -f compose.yaml -f compose.servidor.yaml "$@"; }
-dc stop api web
-dc exec -T db sh -c 'mariadb -u root -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' < /tmp/base-pruebas.sql
-sudo tar -xzf /tmp/storage-pruebas.tgz -C /srv/desamparados/backend-desamparados
-sudo chown -R desamparados:desamparados /srv/desamparados/backend-desamparados/storage
-sudo chmod 755 /srv/desamparados/backend-desamparados/storage/public
-dc start api web
-sudo shred -u /tmp/base-pruebas.sql /tmp/storage-pruebas.tgz
-```
-
-La contraseña de root de la base no se teclea: la lee el propio contenedor de
-su entorno. Las cuentas quedan con las mismas contraseñas que en desarrollo.
-
-**Antes del `dc start`, mirar lo que escribe la carga.** Tiene que terminar
-sin ningún `ERROR` y con `correos_de_verdad_que_quedan` a `0`. El cliente se
-para en el primer error, y lo que quede detrás no se ejecuta: si fuera uno de
-los `UPDATE` de los correos, la web de pruebas, que manda correo de verdad,
-escribiría a hermanos y donantes reales (avisos, invitaciones, los
-certificados del 182). Con un error o con otra cifra, no se arranca la API:
-se corrige y se vuelve a cargar.
+La base queda vacía, con las tablas creadas por las migraciones. **Nunca
+`npm run seed` en este servidor**: rellena con los ejemplos las tablas vacías
+(noticias, agenda, publicaciones, enseres). Ni el arranque ni el despliegue
+siembran. La base no se carga desde el PC: los datos los meten los hermanos
+y la Junta.
 
 ## Desplegar
 
@@ -389,7 +340,7 @@ una consulta copiada del PC falla allí con «Table doesn't exist».
 
 ## Medir el consumo
 
-Lo que hay que averiguar es si el VPS-1 basta. `docker/servidor/medir.sh` anota
+Lo que había que averiguar era si el VPS-1 basta (basta: «Pruebas de carga»). `docker/servidor/medir.sh` anota
 cada minuto la CPU y la memoria de cada contenedor y de la máquina en
 `/var/log/desamparados/recursos.csv`.
 
@@ -429,7 +380,8 @@ Para pararlo: `sudo systemctl disable --now desamparados-medir.timer`.
 
 ## Pruebas de carga
 
-Hechas el 05-10-2026 con `backend-desamparados/scripts/carga.mjs`, lanzado
+Hechas el 05-10-2026 contra la web de pruebas (ya retirada), con
+`backend-desamparados/scripts/carga.mjs`, lanzado
 desde el equipo de desarrollo (nunca desde el VPS: se comería la CPU que se
 quiere medir). **El VPS-1 basta, con mucho margen**:
 
@@ -476,21 +428,14 @@ visitantes, con y sin fotos, `--parar-si 5,3000`):
   para la API pública sin sesión, dos procesos de la API (un núcleo cada uno)
   y, solo después, un VPS mayor.
 
-Para repetirlas:
+Para repetirlas: **ahora es la web de verdad**, con hermanos dentro. Solo con
+la web cerrada (CMS → Sistema) y avisando a la Junta, o de madrugada; las
+subidas de la carga quedan en la base y hay que limpiarlas.
 
-1. En el servidor, el límite de la API (todo sale de una IP) y un usuario de
-   la puerta solo para la carga. Se borra antes de crearlo porque el `tee -a`
-   añade una línea cada vez y nginx solo mira la primera. La contraseña se
-   pide aparte (`sudo -v` y luego `openssl`): en una sola línea con la tubería,
-   `openssl` y `sudo` leen el teclado a la vez y da «Verify failure».
+1. En el servidor, el límite de la API (todo sale de una IP):
    ```bash
    echo 'LIMITE_GLOBAL_POR_IP=1000000' | sudo tee -a /srv/desamparados/.env
    cd /srv/desamparados && sudo docker compose -f compose.yaml -f compose.servidor.yaml up -d api
-   sudo sed -i '/^carga:/d' /etc/nginx/pruebas.htpasswd
-   sudo -v
-   H=$(openssl passwd -apr1)
-   echo "carga:$H" | sudo tee -a /etc/nginx/pruebas.htpasswd >/dev/null
-   sudo grep -c '^carga:' /etc/nginx/pruebas.htpasswd   # tiene que dar 1
    while true; do sudo /usr/local/sbin/medir-desamparados /var/log/desamparados/carga.csv; sleep 5; done
    ```
 2. En el equipo de desarrollo, las credenciales en `%USERPROFILE%\carga.env`
@@ -502,12 +447,12 @@ Para repetirlas:
    Mientras dure, nadie debe cerrar la sesión del CMS de esa cuenta: corta la
    del guion (vuelve a entrar solo, hasta cinco veces).
 3. Al acabar, deshacerlo y limpiar las subidas de prueba (son de hoy, de ahí
-   `--horas=0`; sin `--borrar` solo las lista):
+   `--horas=0`; sin `--borrar` solo las lista: mirar la lista antes, que en
+   la base hay subidas de verdad):
    ```bash
    sudo sed -i '/^LIMITE_GLOBAL_POR_IP=/d' /srv/desamparados/.env
    sudo docker compose -f compose.yaml -f compose.servidor.yaml up -d api
-   sudo sed -i '/^carga:/d' /etc/nginx/pruebas.htpasswd
-   sudo docker compose -f compose.yaml -f compose.servidor.yaml run --rm herramientas npm run limpiar:huerfanos -- --horas=0 --borrar
+   sudo docker compose -f compose.yaml -f compose.servidor.yaml run --rm herramientas npm run limpiar:huerfanos -- --horas=0
    ```
 
 ## Copias de seguridad
@@ -863,7 +808,7 @@ captura de la zona entera, por si hay que volver.
 Los cambios tardan de minutos a unas horas. Mientras, el correo puede llegar
 aún a IONOS.
 
-**3. En la web** (`.env` de `pruebas`), las variables de «Correo (OVH) y
+**3. En la web** (`/srv/desamparados/.env`), las variables de «Correo (OVH) y
 rebotes» en `docs/despliegue.md`, y recrear la API.
 
 **4. Comprobarlo:**
@@ -876,111 +821,51 @@ rebotes» en `docs/despliegue.md`, y recrear la API.
 - Después, borrar las cuentas de Brevo y Mailjet; los Gmail de `info` y
   `secretaria` quedan sin uso.
 
-## El día de la presentación
+## Abrir y cerrar la web
 
-Se prepara **antes**, con la web cerrada, para que ese día baste con pulsar
-«Abrir la web» en el CMS. Web de pruebas y dominio principal son el mismo
-montaje y la misma base: lo que se edita en el CMS de uno sale en el otro, y
-el interruptor es uno solo. Para que `pruebas` se siga viendo entera con el
-principal cerrado, su nombre va en el `.env` del servidor:
+Un solo interruptor: CMS → Sistema → «Abrir la web». Cerrada, quien entra sin
+sesión del CMS ve «Próximamente» (con `noindex`) y siguen abiertos los textos
+legales y la baja del boletín; la Junta con sesión la ve entera, con un aviso
+abajo a la izquierda. El sitemap sale vacío mientras está cerrada y se llena
+solo al abrirla. El día de la presentación se cierra esa mañana y se reabre
+en directo.
 
-```bash
-echo 'WEB_SIEMPRE_ABIERTA_EN=pruebas.desamparadosmalaga.com' | sudo tee -a /srv/desamparados/.env >/dev/null
-sudo grep -c '^WEB_SIEMPRE_ABIERTA_EN=' /srv/desamparados/.env   # tiene que dar 1
-```
+Quien la vio cerrada puede seguir viendo «Próximamente» guardada en su
+navegador: Ctrl+F5 o una ventana privada.
 
-y entra en vigor al recrear la API (el siguiente despliegue). El CMS de
-`pruebas` sigue diciendo si la web está cerrada de verdad, con un aviso de que
-ese nombre se ve entero: **pulsar «Abrir la web» ahí abre el dominio
-principal**. Cuando la web real esté abierta, la variable sobra.
-
-Queda aparte, también antes: la base buena con su propia `TOTP_ENC_KEY`, las
-copias de seguridad configuradas antes de cargar datos reales, el correo del
-Grupo en lugar del personal y las claves de Redsys del banco.
-
-**Hecho el 19-10-2026: pasos 1 a 3 y comprobación (5).** El dominio principal
-enseña «Próximamente». El 4 y el 6 se dejan para cuando se cargue la base
-buena: con `FRONTEND_URL` en `www`, los enlaces de los correos mandados desde
-`pruebas` llevarían al dominio principal, donde un hermano de prueba sin
-sesión del CMS vería «Próximamente», y si las dos instalaciones leyeran el
-buzón `noreply@`, cada rebote lo apuntaría solo una de ellas.
-
-Quien abrió el dominio antes del cambio puede seguir viendo la página de
-mantenimiento guardada en su navegador: se va recargando sin caché
-(Ctrl+F5) o en una ventana privada.
-
-**1. Cerrar la web** en CMS → Sistema → «Abrir la web». Comprobar desde una
-ventana privada, en `pruebas`, que sale «Próximamente».
-
-**2. Mirar el DNS y el certificado.** Sin AAAA en ninguno de los dos nombres
-(ver «Lo que hay»), y el nombre del certificado que ya cubre los dos:
+**Las direcciones de la API**, `FRONTEND_URL` y `API_URL`, van a
+`https://www.desamparadosmalaga.com` (desde el 04-12-2026). Con ellas salen
+los enlaces de los correos (invitaciones, `/completar-alta`, recuperar la
+contraseña), la baja del boletín y el aviso del banco. Comprobarlo:
 
 ```bash
-dig +short A desamparadosmalaga.com www.desamparadosmalaga.com
-dig +short AAAA desamparadosmalaga.com www.desamparadosmalaga.com
-sudo certbot certificates
+sudo grep -E '^(FRONTEND_URL|API_URL)=' /srv/desamparados/.env
 ```
 
-**3. Cambiar el sitio del nginx del sistema.** Primero una copia del de
-mantenimiento, para volver a él; luego el del repositorio, solo en http, y
-certbot le vuelve a poner el https con el certificado que ya existe
-(«reinstall this existing certificate»):
+Si se cambian, recrear la API (`up -d api`; reiniciarla no relee el `.env`).
 
-```bash
-sudo cp /etc/nginx/sites-available/desamparadosmalaga.com ~/desamparadosmalaga.com.mantenimiento
-sudo cp /srv/desamparados/docker/servidor/nginx-principal.conf /etc/nginx/sites-available/desamparadosmalaga.com
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d desamparadosmalaga.com -d www.desamparadosmalaga.com
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-Para volver al mantenimiento: copiar de vuelta
-`~/desamparadosmalaga.com.mantenimiento` y `sudo nginx -t && sudo systemctl
-reload nginx`.
-
-**4. Las direcciones de la API al dominio.** Con ellas salen los enlaces de
-los correos, la baja del boletín y el aviso del banco. Las fotos no cambian:
-se guardan con la ruta, sin el dominio. Recrear la API (`up -d api`; reiniciarla
-no relee el `.env`):
-
-```bash
-cd /srv/desamparados
-sudo sed -i   -e "s|^FRONTEND_URL=.*|FRONTEND_URL=https://www.desamparadosmalaga.com|"   -e "s|^API_URL=.*|API_URL=https://www.desamparadosmalaga.com|"   .env
-sudo grep -E '^(FRONTEND_URL|API_URL)=' .env
-sudo docker compose -f compose.yaml -f compose.servidor.yaml up -d api
-sudo docker compose -f compose.yaml -f compose.servidor.yaml ps
-```
-
-**5. Comprobar.** Los `curl`, desde el servidor o el PC:
+Comprobar desde fuera:
 
 ```bash
 curl -sI http://desamparadosmalaga.com | head -3        # 301 a https
 curl -sI https://desamparadosmalaga.com | head -3       # 301 a https://www…
 curl -sI https://www.desamparadosmalaga.com | grep -i -E '^HTTP|x-robots'   # 200 y sin x-robots
-curl -s https://www.desamparadosmalaga.com/api/web; echo                  # "abierta":false
-curl -s https://www.desamparadosmalaga.com/sitemap.xml | grep -c '<url>'  # 0 mientras esté cerrada
+curl -s https://www.desamparadosmalaga.com/api/web; echo                  # "abierta":true
+curl -s https://www.desamparadosmalaga.com/sitemap.xml | grep -c '<url>'  # más de 0 si está abierta
+curl -s https://www.desamparadosmalaga.com/robots.txt                     # con Disallow: /completar-alta
 ```
 
-- En el móvil, sin sesión: «Próximamente» y los textos legales abiertos.
-- Entrando al CMS en `www.desamparadosmalaga.com/cms`: la web entera con el
-  aviso abajo a la izquierda.
+En Google Search Console, la propiedad de dominio (TXT en la zona DNS) y el
+sitemap, `https://www.desamparadosmalaga.com/sitemap.xml`.
 
-**6. Los rebotes, a la web real:** quitar `EMAIL_IMAP_HOST` del `.env` de
-`pruebas`, ponerlo en el de la web real y recrear las dos API («Correo (OVH) y
-rebotes» en `docs/despliegue.md`).
-
-**El día:** CMS → Sistema → «Abrir la web» → «Abrir la web». El sitemap se
-llena solo; en Google Search Console se puede mandar
-`https://www.desamparadosmalaga.com/sitemap.xml` para que la recorra antes.
-
-Ese sitio del dominio principal lleva `access_log off`, como el de
-`pruebas`. Hoy hereda el registro de `/etc/nginx/nginx.conf`
-(`/var/log/nginx/access.log`, formato `combined`), que guarda la URL entera
-con su consulta, el Referer y la IP completa: quedarían en disco los enlaces
-de recuperación de contraseña con su token y las búsquedas del censo. El
-registro que vale es el del contenedor, que ya los quita. Comprobado el
-17-10-2026 con `sudo nginx -T`: en ninguno de los dos nginx hay `sub_filter`,
-`mirror` ni `$request_body`, ni nada que grabe sesiones o pulsaciones.
+El sitio del nginx del sistema lleva `access_log off`. Sin él heredaría el
+registro de `/etc/nginx/nginx.conf` (`/var/log/nginx/access.log`, formato
+`combined`), que guarda la URL entera con su consulta, el Referer y la IP
+completa: quedarían en disco los enlaces de recuperación de contraseña con su
+token y las búsquedas del censo. El registro que vale es el del contenedor,
+que ya los quita. Comprobado el 17-10-2026 con `sudo nginx -T`: en ninguno de
+los dos nginx hay `sub_filter`, `mirror` ni `$request_body`, ni nada que grabe
+sesiones o pulsaciones.
 
 ## La aplicación, para quien venga de otro documento
 

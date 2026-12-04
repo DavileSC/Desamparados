@@ -1,5 +1,5 @@
-// Pruebas de carga contra la web de pruebas (docs/servidor.md, traspaso del
-// 05-10-2026). En Node y sin dependencias nuevas porque en el PC no hay k6;
+// Pruebas de carga contra el servidor (docs/servidor.md, traspaso del
+// 05-10-2026; entonces, contra la web de pruebas, ya retirada). En Node y sin dependencias nuevas porque en el PC no hay k6;
 // sharp ya está en el backend y genera fotos que de verdad cuestan de procesar.
 //
 // Uso, desde backend-desamparados:
@@ -7,8 +7,8 @@
 //
 // El fichero de credenciales lo escribe el usuario y nunca entra en el
 // repositorio ni en el chat:
-//   CARGA_BASE=https://pruebas.desamparadosmalaga.com
-//   CARGA_PUERTA_USUARIO=carga
+//   CARGA_BASE=https://www.desamparadosmalaga.com
+//   CARGA_PUERTA_USUARIO=...  (solo si el sitio pide usuario y contraseña)
 //   CARGA_PUERTA_CLAVE=...
 //   CARGA_CMS_EMAIL=...
 //   CARGA_CMS_CLAVE=...

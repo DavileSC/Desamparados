@@ -82,11 +82,11 @@ describe('depurarEstado', () => {
   });
 
   test('siempre abierta solo en los nombres de la lista, sin mirar mayúsculas', () => {
-    const lista = ' pruebas.desamparadosmalaga.com , otra.ejemplo.es';
-    assert.equal(siempreAbiertaEn('pruebas.desamparadosmalaga.com', lista), true);
-    assert.equal(siempreAbiertaEn('PRUEBAS.desamparadosmalaga.com', lista), true);
-    assert.equal(siempreAbiertaEn('www.desamparadosmalaga.com', lista), false);
-    assert.equal(siempreAbiertaEn('pruebas.desamparadosmalaga.com', undefined), false);
+    const lista = ' pruebas.ejemplo.es , otra.ejemplo.es';
+    assert.equal(siempreAbiertaEn('pruebas.ejemplo.es', lista), true);
+    assert.equal(siempreAbiertaEn('PRUEBAS.Ejemplo.es', lista), true);
+    assert.equal(siempreAbiertaEn('www.ejemplo.es', lista), false);
+    assert.equal(siempreAbiertaEn('pruebas.ejemplo.es', undefined), false);
     assert.equal(siempreAbiertaEn('', 'a.es,,b.es'), false);
   });
 
