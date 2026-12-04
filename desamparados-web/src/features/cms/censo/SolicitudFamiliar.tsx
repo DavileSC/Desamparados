@@ -3,6 +3,7 @@ import { PARENTESCOS, PARENTESCOS_ADULTO } from '../../../lib/api/auth'
 import { urlDocumentoPrivado } from '../../../lib/api/cliente'
 import type { AdminBrother, EstadoDelInvitado, FamiliarInvitado, PendingRequest } from '../../../lib/api/hermanos'
 import { NOMBRE_CARGO } from '../../../app/cmsNavegacion'
+import { NOMBRE_DOCUMENTO } from '../../../lib/validacion/identidad'
 
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES') : '—')
 
@@ -116,7 +117,8 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
             <TableRow>
               <TableCell>Persona</TableCell>
               <TableCell>Es</TableCell>
-              <TableCell>DNI</TableCell>
+              {/* «Identidad» y no «Documento»: al lado van «Documentos» (foto y partida). */}
+              <TableCell>Identidad</TableCell>
               <TableCell>Nacimiento</TableCell>
               <TableCell>Documentos</TableCell>
               <TableCell>Estado</TableCell>
@@ -134,7 +136,8 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
                     {invitado && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{correoPartible(invitado.email)}</Typography>}
                   </TableCell>
                   <TableCell>{persona.es}</TableCell>
-                  <TableCell>{ficha.dni ?? 'Sin DNI'}</TableCell>
+                  {/* Con su tipo: un pasaporte se comprueba distinto que un DNI, y Secretaría lo coteja con el papel. */}
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{ficha.dni ? `${NOMBRE_DOCUMENTO[ficha.tipoDocumento ?? 'DNI']} ${ficha.dni}` : 'Sin documento'}</TableCell>
                   <TableCell>{fecha(ficha.fechaNacimiento)}</TableCell>
                   <TableCell>
                     {ficha.certificadoBautismo || ficha.foto ? (

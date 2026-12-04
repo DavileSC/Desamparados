@@ -17,6 +17,8 @@ interface SolicitudRecibidaProps {
    * tiene cuenta; a quien no estaba le llega una invitación para ponerlo.
    */
   adultos?: { nombre: string; conAcceso: boolean }[]
+  /** Si a alguien le faltó la foto o la partida: si no, recordarlo sobra. */
+  faltanDocumentos?: boolean
 }
 
 /** «María», «María y Juan», «María, Juan y Ana». */
@@ -34,7 +36,7 @@ const enumerar = (nombres: string[]) =>
  * Se lleva el foco al título para que quien usa teclado o lector de pantalla
  * sepa que la página ha cambiado y no se quede sobre un botón que ya no está.
  */
-export default function SolicitudRecibida({ nombre, email, soloMenores = false, adultos = [] }: SolicitudRecibidaProps) {
+export default function SolicitudRecibida({ nombre, email, soloMenores = false, adultos = [], faltanDocumentos = true }: SolicitudRecibidaProps) {
   const titulo = useRef<HTMLHeadingElement>(null)
   const contacto = useContacto()
   const horario = contacto?.secretaria.horario
@@ -68,10 +70,12 @@ export default function SolicitudRecibida({ nombre, email, soloMenores = false, 
         <Typography component="h3" sx={{ fontFamily: SERIF, fontSize: 21, lineHeight: 1.25 }}>
           Qué toca ahora
         </Typography>
-        <Typography sx={{ fontSize: 15, lineHeight: 1.7, maxWidth: '58ch', color: 'text.secondary' }}>
-          Si no subiste alguna foto o partida de bautismo, tráela a {secretariaEnLaSede(contacto?.sede)}
-          {horario ? ` (${horario.toLowerCase()})` : ''}.
-        </Typography>
+        {faltanDocumentos && (
+          <Typography sx={{ fontSize: 15, lineHeight: 1.7, maxWidth: '58ch', color: 'text.secondary' }}>
+            Si no subiste alguna foto o partida de bautismo, tráela a {secretariaEnLaSede(contacto?.sede)}
+            {horario ? ` (${horario.toLowerCase()})` : ''}.
+          </Typography>
+        )}
         {conAcceso.length > 0 && (
           <Typography sx={{ fontSize: 15, lineHeight: 1.7, maxWidth: '58ch', color: 'text.secondary' }}>
             {`${enumerar(conAcceso)} también ${conAcceso.length === 1 ? 'podrá' : 'podrán'} entrar con su correo y su contraseña cuando se apruebe, y ${conAcceso.length === 1 ? 'le llega' : 'les llega'} un aviso de que se ha creado su cuenta.`}

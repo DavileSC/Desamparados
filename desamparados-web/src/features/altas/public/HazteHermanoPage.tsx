@@ -58,13 +58,19 @@ const BOTON_PIE = { borderRadius: '3px', height: 48, py: 0, whiteSpace: 'nowrap'
 const SIN_FOCO = new Set(['camino', 'menores', 'adultos', 'foto', 'certificadoBautismo', 'sexo', 'estadoCivil', 'tipoDocumento'])
 
 /** Los campos de un adulto que van en su pantalla de acceso, no en «Tu familia». */
+/** Quién rellena el acceso de otro adulto: él, o quien manda si «no está ahora». */
+const cabeceraDelAcceso = (adulto?: { nombre: string; presente: boolean }) => {
+  const nombre = adulto?.nombre.trim() || 'esa persona'
+  return adulto && !adulto.presente ? `Lo rellenas tú por ${nombre}` : `Lo rellena ${nombre}`
+}
+
 const DEL_ACCESO_ADULTO = new Set(['email', 'presente', 'password', 'repetir', 'boletin', 'autorizaImagen', 'aceptarPolitica'])
 
 /** «Lucía», «Lucía y Pablo», «Lucía, Pablo y Ana». */
 const enumerar = (nombres: string[]) =>
   nombres.length <= 1 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 
-type Enviada = { nombre: string; email: string; soloMenores: boolean; adultos: { nombre: string; conAcceso: boolean }[] }
+type Enviada = { nombre: string; email: string; soloMenores: boolean; adultos: { nombre: string; conAcceso: boolean }[]; faltanDocumentos: boolean }
 
 export default function HazteHermanoPage() {
   const [paso, setPaso] = useState(0)
@@ -283,6 +289,9 @@ export default function HazteHermanoPage() {
         email: data.email.trim(),
         soloMenores: !propia,
         adultos: adultosDelAlta.map((a) => ({ nombre: a.nombre.trim(), conAcceso: a.presente })),
+        // Los de quien no está los sube él al completar su alta: no cuentan aquí.
+        faltanDocumentos: [...(propia ? [data] : []), ...menoresDelAlta, ...adultosDelAlta.filter((a) => a.presente)]
+          .some((p) => !p.foto || !p.certificadoBautismo),
       })
       reset()
       setCamino(null)
@@ -341,7 +350,7 @@ export default function HazteHermanoPage() {
     : pasoActual.titulo
   const quien = enFamiliar
     ? `${camino === 'SOLO_MENORES' ? '' : 'Tu familia · '}${familiarEditado?.nombre.trim() || (edicion.lista === 'menores' ? 'Nuevo menor' : 'Nuevo adulto')}, ${edicion.pantalla + 1} de 2`
-    : pasoActual.clave.startsWith('acceso-') ? `Lo rellena ${adultos[Number(pasoActual.clave.slice(7))]?.nombre.trim() || 'esa persona'}` : null
+    : pasoActual.clave.startsWith('acceso-') ? cabeceraDelAcceso(adultos[Number(pasoActual.clave.slice(7))]) : null
   const despues = !enFamiliar && !esUltimo && paso > 0 ? PASOS[paso + 1]?.titulo : null
   const total = PASOS.length - 1
 
@@ -364,7 +373,6 @@ export default function HazteHermanoPage() {
   })()
 
   const adultoDelAcceso = pasoActual.clave.startsWith('acceso-') ? Number(pasoActual.clave.slice(7)) : null
-  const presenteDelAcceso = adultoDelAcceso !== null ? adultos[adultoDelAcceso]?.presente : false
 
   const politicaFallo = errors.aceptarPolitica
 
@@ -632,6 +640,7 @@ export default function HazteHermanoPage() {
                       email={enviada.email}
                       soloMenores={enviada.soloMenores}
                       adultos={enviada.adultos}
+                      faltanDocumentos={enviada.faltanDocumentos}
                     />
                   ) : (
                     <Box component="form" noValidate onSubmit={alEnviar} sx={{ display: 'grid', gap: { xs: 2.5, md: 3 } }}>
@@ -663,7 +672,7 @@ export default function HazteHermanoPage() {
                           </Typography>
                           {despues && <Typography component="span" sx={{ fontSize: 13, display: { xs: 'none', sm: 'inline' } }}>{`Después: ${despues}`}</Typography>}
                         </Box>
-                        <Typography id="paso-titulo" component="h2" sx={{ fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mt: 0.5 }}>
+                        <Typography id="paso-titulo" component="h2" sx={{ scrollMarginTop: 96, fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mt: 0.5 }}>
                           {titulo}
                         </Typography>
                         {/* Barra de pasos: un tramo por paso, hechos y actual en dorado. */}
@@ -704,23 +713,9 @@ export default function HazteHermanoPage() {
                         {/* En la entrada se avanza eligiendo: un «Continuar» ahí
                             solo serviría para pasar sin haber elegido nada. */}
                         {paso > 0 && (
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                            {adultoDelAcceso !== null && (
-                              <Box
-                                component="button"
-                                type="button"
-                                onClick={() => setValue(`adultos.${adultoDelAcceso}.presente`, !presenteDelAcceso)}
-                                sx={{ appearance: 'none', border: 0, background: 'none', font: 'inherit', fontSize: 14, color: GOLD, textDecoration: 'underline', textUnderlineOffset: 3, minHeight: 44, cursor: 'pointer' }}
-                              >
-                                {presenteDelAcceso
-                                  ? `${adultos[adultoDelAcceso]?.nombre.trim() || 'Esta persona'} no está ahora`
-                                  : `${adultos[adultoDelAcceso]?.nombre.trim() || 'Esta persona'} está aquí`}
-                              </Box>
-                            )}
-                            <Boton type="submit" disabled={isSubmitting} sx={{ ...BOTON_PIE, px: { xs: 2.5, sm: 4 } }}>
-                              {textoSigue}
-                            </Boton>
-                          </Box>
+                          <Boton type="submit" disabled={isSubmitting} sx={{ ...BOTON_PIE, px: { xs: 2.5, sm: 4 } }}>
+                            {textoSigue}
+                          </Boton>
                         )}
                       </Box>
                     </Box>

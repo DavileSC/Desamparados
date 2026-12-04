@@ -158,7 +158,7 @@ export default function ApuntarFamiliaPage() {
               <Box component="form" noValidate onSubmit={alEnviar} sx={{ display: 'grid', gap: { xs: 2.5, md: 3 } }}>
                 <Box>
                   <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{`Paso ${paso + 1} de ${PASOS.length}`}</Typography>
-                  <Typography id="paso-titulo" component="h2" sx={{ fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mt: 0.25 }}>
+                  <Typography id="paso-titulo" component="h2" sx={{ scrollMarginTop: 96, fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mt: 0.25 }}>
                     {edicion
                       ? `${nombreDe((edicion.lista === 'menores' ? menores : adultos)[edicion.indice]) || (edicion.lista === 'menores' ? 'Nuevo menor' : 'Nuevo adulto')} · ${edicion.pantalla === 0 ? 'sus datos' : 'bautismo y documentos'}`
                       : PASOS[paso]}

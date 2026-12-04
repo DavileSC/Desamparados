@@ -284,6 +284,8 @@ describe('HazteHermanoPage', () => {
     // El servidor responde igual aunque el correo ya estuviera: no se promete que esté tramitada.
     expect(screen.queryByText(/está en Secretaría/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument()
+    // No subió la foto ni la partida: se le recuerda traerlas.
+    expect(screen.getByText(/Si no subiste alguna foto o partida/)).toBeInTheDocument()
   }, 30_000)
 
   it('con foto o partida, el alta va en multipart con cada documento en su campo', async () => {
@@ -316,6 +318,9 @@ describe('HazteHermanoPage', () => {
     expect(JSON.parse(String(cuerpo.get('datos'))).titular).toMatchObject({ sexo: 'HOMBRE' })
     expect((cuerpo.get('foto') as File).name).toBe('foto.jpg')
     expect((cuerpo.get('certificadoBautismo') as File).name).toBe('partida.pdf')
+    // Lo subió todo: recordarle que traiga la foto o la partida sobra.
+    await screen.findByRole('heading', { name: /Solicitud enviada/ })
+    expect(screen.queryByText(/Si no subiste alguna foto o partida/)).not.toBeInTheDocument()
   }, 30_000)
 
   it('el código postal rellena la provincia, sin pisar lo escrito a mano', async () => {
@@ -388,6 +393,20 @@ describe('HazteHermanoPage', () => {
     expect(cuerpo.usuario.autorizaImagenMenores).toBe(true)
   }, 60_000)
 
+  it('el aviso de la lista vacía se va al añadir a alguien', async () => {
+    renderWithProviders(<HazteHermanoPage />, { routerDeDatos: true })
+    const u = usuario()
+    await hastaLaFamilia(u)
+    await continuar(u)
+    expect(await screen.findByText('Añade al menos a un familiar')).toBeInTheDocument()
+
+    await anadirMenor(u, { Nombre: 'Lucía', 'Primer apellido': 'Pérez', 'Fecha de nacimiento': '2017-04-12' })
+    await pulsar(u, 'Añadir a la familia')
+    expect(titulo()).toHaveTextContent('Tu familia')
+    // Seguía ahí con Lucía ya en la lista (recorrido del 04-12).
+    expect(screen.queryByText('Añade al menos a un familiar')).not.toBeInTheDocument()
+  }, 30_000)
+
   it('«Atrás» desde los datos de un menor recién añadido lo quita de la lista', async () => {
     renderWithProviders(<HazteHermanoPage />, { routerDeDatos: true })
     const u = usuario()
@@ -424,7 +443,12 @@ describe('HazteHermanoPage', () => {
 
     expect(titulo()).toHaveTextContent('Acceso de María')
     expect(screen.getByText(/María, esta pantalla es tuya/)).toBeInTheDocument()
+    expect(screen.getByText(/Lo rellena María/)).toBeInTheDocument()
     await pulsar(u, 'María no está ahora')
+    // El correo tenía el foco: pulsar el enlace lo dejaba en rojo sin haber escrito nada.
+    expect(screen.getByLabelText('Su correo')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Su correo')).toHaveFocus()
+    expect(screen.getByText(/Lo rellenas tú por María/)).toBeInTheDocument()
     await rellenar(u, ['Su correo'], { 'Su correo': 'maria@ejemplo.es' })
     await enviar(u)
 

@@ -60,14 +60,23 @@ export const adultoParaLaApi = (a: AdultoFormData): AdultoAlta => ({
  */
 export function useEditorFamilia(form: Formulario, conAccesoAparte: boolean) {
   const [edicion, setEdicion] = useState<Edicion | null>(null)
-  const { getValues, setValue, setFocus, trigger } = form
+  const { getValues, setValue, setFocus, trigger, clearErrors } = form
 
   const mostrar = (e: Edicion | null) => {
     flushSync(() => setEdicion(e))
     if (e) setFocus(`${e.lista}.${e.indice}.${e.pantalla === 0 ? 'nombre' : 'fechaBautismo'}` as never)
+    // De vuelta a la lista no hay campo al que llevar el foco, y la pantalla
+    // del familiar era más larga: sin esto, la lista se veía desde la mitad.
+    else document.getElementById('paso-titulo')?.scrollIntoView?.({ block: 'start' })
   }
 
   const anadir = (lista: Lista) => {
+    // «Añade al menos a un familiar» lo puso «Continuar» con la lista vacía y
+    // nadie lo quitaba: seguía ahí con el familiar ya en la lista. Solo se
+    // borra ese aviso general (con la lista vacía no hay fallos de nadie).
+    for (const l of ['menores', 'adultos'] as const) {
+      if (typeof form.formState.errors[l]?.message === 'string') clearErrors(l)
+    }
     const indice = getValues(lista).length
     if (lista === 'menores') setValue('menores', [...getValues('menores'), { ...menorVacio }])
     else setValue('adultos', [...getValues('adultos'), { ...adultoVacio, presente: conAccesoAparte }])

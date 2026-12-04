@@ -154,6 +154,9 @@ export function ListaFamilia({ form, editor, titular, yaEnElGrupo, soloMenores =
   )
 }
 
+/** Lo que pone el adulto en su pantalla de acceso (para borrar sus fallos al cambiar quién la rellena). */
+const CAMPOS_DEL_ACCESO = ['email', 'password', 'repetir', 'aceptarPolitica'] as const
+
 const BOTON_TEXTO = (color: string) => ({
   appearance: 'none', border: 0, background: 'none', font: 'inherit', fontSize: 14, color, px: 1.5, minHeight: 44, cursor: 'pointer',
   '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: -2 },
@@ -326,6 +329,19 @@ export function AccesoDeFamiliar({ form, indice, quienManda, politica }: AccesoP
   const suNombre = nombre.trim() || 'Esta persona'
   const politicaFallo = falloDe(libre, `${prefijo}aceptarPolitica`)
 
+  /**
+   * «No está ahora» / «está aquí». El correo tiene el foco al abrir la
+   * pantalla y el formulario valida al perderlo: pulsar el enlace lo dejaba
+   * en rojo («falta el correo») antes de escribir nada. El enlace no se lleva
+   * el foco (mousedown), se borran los fallos de este acceso y el foco vuelve
+   * al correo, que además deja la pantalla a su altura (el formulario encoge).
+   */
+  const cambiarPresencia = () => {
+    form.setValue(`adultos.${indice}.presente`, !presente)
+    form.clearErrors(CAMPOS_DEL_ACCESO.map((c) => `adultos.${indice}.${c}`) as never)
+    form.setFocus(`adultos.${indice}.email`)
+  }
+
   return (
     <Grid container spacing={{ xs: 1.5, md: 2 }}>
       <Grid size={{ xs: 12 }}>
@@ -334,6 +350,15 @@ export function AccesoDeFamiliar({ form, indice, quienManda, politica }: AccesoP
             ? `${suNombre}, esta pantalla es tuya: tu correo, tu contraseña y lo que aceptas. ${quienManda} no puede aceptarlo por ti.`
             : `${suNombre} no está ahora: escribe su correo y le llegará una invitación para poner su contraseña y aceptar lo suyo.`}
         </Typography>
+        <Box
+          component="button"
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={cambiarPresencia}
+          sx={{ ...BOTON_TEXTO(GOLD), px: 0, textDecoration: 'underline', textUnderlineOffset: 3 }}
+        >
+          {presente ? `${suNombre} no está ahora` : `${suNombre} está aquí`}
+        </Box>
       </Grid>
       <Grid size={{ xs: 12 }}>
         <TextField
