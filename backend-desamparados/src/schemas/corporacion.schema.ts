@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { nifValido, normalizarNif } from '../domain/nif.js';
 
 // Vacío es «pendiente»: se guarda null y la web y los correos omiten el dato
 // en vez de inventarlo. Por eso todos admiten null.
@@ -41,6 +42,11 @@ const obligatorio = (max: number) => type('string').pipe((v) => v.trim()).to(`0 
 const enlaceObligatorio = type('string').pipe((v) => v.trim())
   .narrow((v, ctx) => /^https:\/\/\S+$/.test(v) || ctx.mustBe('una dirección que empiece por https://'))
   .to('string <= 300');
+// Con su letra o dígito de control: un NIF mal escrito saldría publicado en el
+// aviso legal y, por el Modelo 182, en lo que se presenta a Hacienda.
+const nif = type('string').pipe((v) => normalizarNif(v.trim()))
+  .narrow((v, ctx) => v === '' || nifValido(v) || ctx.mustBe('un NIF válido: revisa la letra o la cifra de control'))
+  .pipe((v) => v || null).or('null');
 const color = type('string').pipe((v) => v.trim().toLowerCase())
   .narrow((v, ctx) => v === '' || /^#[0-9a-f]{6}$/.test(v) || ctx.mustBe('un color #rrggbb, como #6e1822'))
   .pipe((v) => v || null).or('null');
@@ -60,6 +66,8 @@ export const identidadSchema = type({
       denominacion: texto(240),
       domicilio: texto(200),
       normas: type({ titulo: obligatorio(160), url: enlaceObligatorio }).or('null'),
+      nif,
+      inscripcion: texto(300),
     },
     colores: { colorPrincipal: color, colorAcento: color },
   },

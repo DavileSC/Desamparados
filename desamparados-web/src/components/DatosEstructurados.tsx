@@ -43,6 +43,7 @@ function datosDe({ secretaria, sede, redes }: DatosDeContacto) {
     '@type': 'ReligiousOrganization',
     name: site.nombre,
     ...(site.entidad.denominacion && { legalName: site.entidad.denominacion }),
+    ...(site.entidad.nif && { taxID: site.entidad.nif }),
     url: `${site.url}/`,
     ...(secretaria.email && { email: secretaria.email }),
     ...(secretaria.telefono && { telephone: telefonoInternacional(secretaria.telefono) }),

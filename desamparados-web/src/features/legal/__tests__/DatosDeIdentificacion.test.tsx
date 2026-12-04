@@ -22,11 +22,15 @@ describe('DatosDeIdentificacion', () => {
     }
   })
 
-  it('no publica el NIF: el Grupo no quiere', () => {
+  it('el NIF siempre tiene su línea; la inscripción, solo quien está inscrito', () => {
     renderWithProviders(<DatosDeIdentificacion />)
-    expect(screen.queryByText(/NIF/)).not.toBeInTheDocument()
-    // Ni una cifra con forma de NIF de entidad (letra, siete cifras y control).
-    expect(document.body).not.toHaveTextContent(/\b[A-Z]\d{7}[A-Z0-9]\b/)
+    // La LSSI lo pide a todos: sin él, «pendiente», nunca una línea que falta.
+    expect(screen.getByText('NIF:').nextElementSibling).toHaveTextContent(site.entidad.nif ?? DATO_PENDIENTE)
+    if (site.entidad.inscripcion) {
+      expect(screen.getByText('Inscripción:').nextElementSibling).toHaveTextContent(site.entidad.inscripcion)
+    } else {
+      expect(screen.queryByText('Inscripción:')).not.toBeInTheDocument()
+    }
   })
 
   it('no publica datos identificativos inventados', () => {

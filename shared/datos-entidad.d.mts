@@ -23,6 +23,14 @@ export interface Identidad {
   domicilio: string | null
   /** Las normas o estatutos por los que se rige, enlazados desde el aviso legal. */
   normas: { titulo: string; url: string } | null
+  /** El NIF de la corporación, en mayúsculas y sin separadores, para el aviso legal. */
+  nif: string | null
+  /**
+   * Los datos de su inscripción en un registro público (el de Entidades
+   * Religiosas, con su número), como los dice el aviso legal. Null si no
+   * está inscrita: el aviso omite la línea.
+   */
+  inscripcion: string | null
 }
 
 export interface Marca {

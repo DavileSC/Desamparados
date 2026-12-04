@@ -36,6 +36,8 @@ interface Formulario {
   domicilio: string
   normasTitulo: string
   normasUrl: string
+  nif: string
+  inscripcion: string
   colorPrincipal: string
   colorAcento: string
 }
@@ -51,6 +53,7 @@ function aFormulario({ identidad: i, colores }: EstadoDeLaMarca): Formulario {
     titulares: [...i.titulares], localidad: i.localidad, descripcion: i.descripcion,
     denominacion: i.denominacion ?? '', domicilio: i.domicilio ?? '',
     normasTitulo: i.normas?.titulo ?? '', normasUrl: i.normas?.url ?? '',
+    nif: i.nif ?? '', inscripcion: i.inscripcion ?? '',
     colorPrincipal: colores.colorPrincipal ?? '', colorAcento: colores.colorAcento ?? '',
   }
 }
@@ -67,6 +70,7 @@ function aDatos(f: Formulario) {
       articulo: f.articulo, titulares: f.titulares.map((t) => t.trim()), localidad: f.localidad.trim(), descripcion: f.descripcion.trim(),
       denominacion: nulo(f.denominacion), domicilio: nulo(f.domicilio),
       normas: titulo && url ? { titulo, url } : null,
+      nif: nulo(f.nif)?.replace(/[^0-9a-z]/gi, '').toUpperCase() ?? null, inscripcion: nulo(f.inscripcion),
     },
     colores: { colorPrincipal: nulo(f.colorPrincipal)?.toLowerCase() ?? null, colorAcento: nulo(f.colorAcento)?.toLowerCase() ?? null },
   }
@@ -407,6 +411,8 @@ export default function IdentidadYMarca({ fichas = TODAS, enAsistente = false, m
             {campo('domicilio', 'Domicilio social', { max: 200, ancho: true })}
             {campo('normasTitulo', 'Se rige por', { max: 160, ejemplo: 'los estatutos de…' })}
             {campo('normasUrl', 'Enlace a las normas', { max: 300, ejemplo: 'https://…' })}
+            {campo('nif', 'NIF', { max: 15, ayuda: 'Sale en el aviso legal.' })}
+            {campo('inscripcion', 'Inscripción en un registro', { max: 300, ejemplo: 'Registro de Entidades Religiosas, n.º…', ayuda: 'Vacía si no está inscrita: la línea no sale.' })}
           </Box>
         </Ficha>
       )}

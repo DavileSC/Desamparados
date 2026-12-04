@@ -97,6 +97,9 @@ const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DOMINIO = /^www\.[a-z0-9-]+(\.[a-z0-9-]+)+$/
 const URL_HTTPS = /^https:\/\/\S+$/
 const COLOR = /^#[0-9a-f]{6}$/i
+// Solo la forma: nueve letras o cifras, ya sin espacios, puntos ni guiones. La
+// letra o el dígito de control los comprueba la API al guardarlo desde el CMS.
+const NIF = /^[A-Z0-9]{9}$/
 const GRUPOS = ['identidad', 'marca', 'secretaria', 'sede', 'redes', 'privacidad', 'modulos']
 
 const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -149,7 +152,7 @@ export function validarDatosEntidad(crudo) {
 
   const i = grupo('identidad', crudo.identidad, [
     'nombre', 'nombreCorto', 'tipo', 'tipoCorto', 'articulo', 'titular', 'titulares', 'localidad', 'dominio', 'descripcion',
-    'denominacion', 'domicilio', 'normas',
+    'denominacion', 'domicilio', 'normas', 'nif', 'inscripcion',
   ])
   // Uno («titular», como el fichero de siempre) o varios («titulares», una
   // lista en orden, el principal primero); no los dos, que no se sabría cuál vale.
@@ -191,6 +194,9 @@ export function validarDatosEntidad(crudo) {
     denominacion: opcional('identidad.denominacion', i.denominacion),
     domicilio: opcional('identidad.domicilio', i.domicilio),
     normas,
+    nif: opcional('identidad.nif', typeof i.nif === 'string' ? i.nif.replace(/[\s.-]/g, '').toUpperCase() : i.nif,
+      NIF, 'tiene que tener nueve letras y cifras, sin contar espacios ni guiones'),
+    inscripcion: opcional('identidad.inscripcion', i.inscripcion),
   }
 
   const m = grupo('marca', crudo.marca, ['colorPrincipal', 'colorAcento'], { puedeFaltar: true })

@@ -105,12 +105,12 @@ describe('la orden instalacion-web.mjs', () => {
   })
 
   it('instalacionPublica copia los campos uno a uno: un dato nuevo del fichero no se publica solo', () => {
-    const conDeMas = { ...datos, identidad: { ...identidad, nif: 'G00000000' } } as unknown as DatosEntidad
+    const conDeMas = { ...datos, identidad: { ...identidad, iban: 'ES0000000000000000000000' } } as unknown as DatosEntidad
     const publica = instalacionPublica(conDeMas, partida)
     expect(Object.keys(publica)).toEqual(['identidad', 'marca'])
     expect(Object.keys(publica.identidad)).toEqual([
       'nombre', 'nombreCorto', 'tipo', 'tipoCorto', 'articulo', 'titulares', 'titular', 'localidad', 'dominio', 'descripcion',
-      'denominacion', 'domicilio', 'normas',
+      'denominacion', 'domicilio', 'normas', 'nif', 'inscripcion',
     ])
     expect(Object.keys(publica.marca)).toEqual(['colorPrincipal', 'colorAcento', 'imagenes'])
     // Solo las URL de lo que pinta la web: ni la ruta del disco ni los iconos.

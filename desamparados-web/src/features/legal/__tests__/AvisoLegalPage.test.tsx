@@ -22,6 +22,8 @@ vi.mock('../../../config/instalacion', () => ({
       denominacion: 'Hermandad de Ejemplo, inscrita',
       domicilio: null,
       normas: { titulo: 'las normas diocesanas', url: 'https://normas.ejemplo/normas.pdf' },
+      nif: 'G00000000',
+      inscripcion: 'Registro de Entidades Religiosas, n.º 0000',
     },
     marca: { colorPrincipal: null, colorAcento: null },
   },
@@ -43,5 +45,8 @@ describe('AvisoLegalPage con otra instalación', () => {
     // está ya escrita en el código: sale de los datos de la instalación, como el
     // legalName de index.html, y cambia con la instalación.
     expect(screen.getByText('Hermandad de Ejemplo, inscrita')).toBeInTheDocument()
+    // El NIF y la inscripción, de la instalación, en su línea.
+    expect(screen.getByText('NIF:').nextElementSibling).toHaveTextContent('G00000000')
+    expect(screen.getByText('Inscripción:').nextElementSibling).toHaveTextContent('Registro de Entidades Religiosas, n.º 0000')
   })
 })

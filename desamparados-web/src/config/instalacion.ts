@@ -27,6 +27,8 @@ const INSTALACION_VACIA: Instalacion = {
     denominacion: null,
     domicilio: null,
     normas: null,
+    nif: null,
+    inscripcion: null,
   },
   // Sin imágenes: con la instalación vacía la web no se monta (main.tsx), y
   // un módulo que lea aquí la URL del escudo al importarse no debe lanzar.

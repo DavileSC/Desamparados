@@ -13,8 +13,12 @@ export default function DatosDeIdentificacion() {
   const filas: Array<[string, string]> = [
     ['Denominación', legal(site.entidad.denominacion)],
     ['Domicilio', site.entidad.domicilio ?? `${DATO_PENDIENTE} (${site.entidad.localidad})`],
-    ['Correo de contacto', secretaria?.email ?? ''],
+    ['NIF', legal(site.entidad.nif)],
   ]
+  if (site.entidad.inscripcion) {
+    filas.push(['Inscripción', site.entidad.inscripcion])
+  }
+  filas.push(['Correo de contacto', secretaria?.email ?? ''])
 
   if (secretaria?.telefono) {
     filas.push(['Teléfono', secretaria.telefono])

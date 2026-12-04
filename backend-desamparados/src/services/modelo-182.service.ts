@@ -16,8 +16,9 @@
  * como representante, como pide Hacienda.
  *
  * Los datos del declarante (el NIF del Grupo, quién firma) viven en la
- * `Configuracion` y se rellenan desde Tesorería: el NIF no va en el
- * repositorio ni se publica en la web.
+ * `Configuracion` y se rellenan desde Tesorería. El NIF, si Tesorería no
+ * pone otro, es el de los datos legales de la corporación, que publica el
+ * aviso legal.
  */
 import { EstadoEnvio, EstadoPago, EstadoPagoEnLinea, EstadoPedido, TipoPagoEnLinea, TipoRecibo, type Prisma } from '@prisma/client';
 import db from '../config/db.js';
@@ -46,7 +47,7 @@ function correoDelCertificado(nombre: string, ejercicio: number, centimos: numbe
 const CLAVE = 'modelo_182';
 
 export interface ConfiguracionModelo182 {
-  /** El NIF del Grupo. Null hasta que Tesorería lo ponga. */
+  /** El NIF del Grupo: el de Tesorería o, sin él, el de los datos legales. Null si no hay ninguno. */
   nif: string | null;
   /** Nueve cifras: el teléfono de quien responde a Hacienda. */
   telefono: string;
@@ -62,7 +63,7 @@ export interface ConfiguracionModelo182 {
 // Funciones y no constantes: los datos de Secretaría se cambian en el CMS, y
 // leídos al cargar el módulo se quedaban con los del arranque.
 const porDefecto = (): ConfiguracionModelo182 => ({
-  nif: null,
+  nif: identidad.nif,
   telefono: (secretaria.telefono ?? '').replace(/\D/g, '').slice(-9),
   contacto: '',
   firmanteNombre: '',
@@ -107,7 +108,11 @@ const centimosDe = (d: Prisma.Decimal | number) => Math.round(Number(d) * 100);
 async function leerConfiguracion(): Promise<ConfiguracionModelo182> {
   const fila = await db.configuracion.findUnique({ where: { key: CLAVE } });
   if (!fila) return porDefecto();
-  try { return { ...porDefecto(), ...(JSON.parse(fila.value) as Partial<ConfiguracionModelo182>) }; }
+  try {
+    const guardada = { ...porDefecto(), ...(JSON.parse(fila.value) as Partial<ConfiguracionModelo182>) };
+    // Sin uno propio, el de los datos legales (Sistema → Datos de la corporación): es el mismo NIF.
+    return { ...guardada, nif: guardada.nif ?? identidad.nif };
+  }
   catch { return porDefecto(); }
 }
 

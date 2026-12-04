@@ -12,10 +12,9 @@
  * confirmar» en su lugar, de modo que al rellenarlos el aviso desaparece solo
  * y no queda ningún dato inventado publicado. Obligatorios antes de publicar
  * (art. 10 LSSI-CE y art. 13 RGPD): `denominacion`, `domicilio` y un canal de
- * contacto del responsable.
- *
- * El NIF no está aquí a propósito: el Grupo Parroquial no quiere publicarlo
- * (28-09-2026), y todo lo de este fichero acaba en el código de la web.
+ * contacto del responsable, y el NIF. La inscripción en un registro solo la
+ * tiene quien está inscrito: sin ella, su línea no sale y no cuenta como
+ * pendiente.
  */
 import { instalacion } from './instalacion'
 
@@ -52,6 +51,9 @@ export const site = {
     domicilio: identidad.domicilio,
     /** Localidad conocida, usable mientras no haya domicilio completo. */
     localidad: identidad.localidad,
+    nif: identidad.nif,
+    /** Su inscripción en un registro público, como la dice el aviso legal; null si no está inscrita. */
+    inscripcion: identidad.inscripcion,
   },
 
   /** Las normas o estatutos por los que se rige, que enlaza el aviso legal ({ titulo, url }), o null. */
@@ -78,4 +80,5 @@ export function legal(valor: string | null): string {
 /** `true` si falta algún dato identificativo exigido por la LSSI/RGPD. */
 export const faltanDatosIdentificativos =
   site.entidad.denominacion === null ||
-  site.entidad.domicilio === null
+  site.entidad.domicilio === null ||
+  site.entidad.nif === null

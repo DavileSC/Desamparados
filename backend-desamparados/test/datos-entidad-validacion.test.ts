@@ -105,3 +105,16 @@ test('uno o varios titulares: «titular» suelto o la lista «titulares», unido
   vacia.identidad.titulares = [];
   assert.ok(validarDatosEntidad(vacia).errores.some((e) => e.startsWith('identidad.titulares:')));
 });
+
+test('el NIF se guarda en mayúsculas y sin separadores; la inscripción es opcional', () => {
+  const con = copia();
+  con.identidad.nif = ' g-2900000.7 ';
+  const { datos, errores } = validarDatosEntidad(con);
+  assert.deepEqual(errores, []);
+  assert.equal(datos?.identidad.nif, 'G29000007');
+  assert.equal(datos?.identidad.inscripcion, null);
+
+  const mal = copia();
+  mal.identidad.nif = 'G290';
+  assert.match(validarDatosEntidad(mal).errores.join('\n'), /identidad\.nif: tiene que tener nueve letras y cifras/);
+});

@@ -61,6 +61,10 @@ export interface Identidad {
   denominacion: string | null;
   domicilio: string | null;
   normas: { titulo: string; url: string } | null;
+  /** El NIF, para el aviso legal; null mientras no esté confirmado. */
+  nif: string | null;
+  /** Su inscripción en un registro público, como la dice el aviso legal; null si no está inscrita. */
+  inscripcion: string | null;
 }
 
 /**

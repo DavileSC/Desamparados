@@ -87,6 +87,8 @@ const NUEVA = {
     nombreCorto: 'La Prueba',
     denominacion: '  ',
     normas: null,
+    nif: ' g-2900000-7 ',
+    inscripcion: '',
   },
   colores: { colorPrincipal: '#1F3A6B', colorAcento: '' },
 };
@@ -122,6 +124,14 @@ describe('la identidad y la marca', () => {
     assert.equal((await pedir('/cms/corporacion', { rol: 'SECRETARIA' })).status, 200);
   });
 
+  test('un NIF con la cifra de control mal no se guarda: saldría en el aviso legal y en el Modelo 182', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const res = await pedir('/cms/corporacion/identidad', {
+      rol: 'ADMIN', metodo: 'PUT', cuerpo: { ...NUEVA, identidad: { ...NUEVA.identidad, nif: 'G29000008' } },
+    });
+    assert.equal(res.status, 400, JSON.stringify(res.cuerpo));
+  });
+
   test('guardar cambia los correos, los PDF y la web sin reiniciar', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const burdeosAntes = BURDEOS;
@@ -129,6 +139,8 @@ describe('la identidad y la marca', () => {
     assert.equal(res.status, 200, JSON.stringify(res.cuerpo));
     assert.equal(res.cuerpo.identidad.nombre, 'Hermandad de la Prueba de Villaprueba');
     assert.equal(res.cuerpo.identidad.denominacion, null, 'vacío es pendiente');
+    assert.equal(res.cuerpo.identidad.nif, 'G29000007', 'el NIF, en mayúsculas y sin separadores');
+    assert.equal(res.cuerpo.identidad.inscripcion, null);
     assert.deepEqual(res.cuerpo.colores, { colorPrincipal: '#1f3a6b', colorAcento: null });
 
     assert.equal(identidad.nombre, 'Hermandad de la Prueba de Villaprueba');

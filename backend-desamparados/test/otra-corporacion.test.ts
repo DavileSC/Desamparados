@@ -37,7 +37,7 @@ const HERMANDAD: Identidad = {
   tipo: 'Hermandad', tipoCorto: 'Hermandad', articulo: 'la',
   titulares: ['Nuestro Padre Jesús de la Vera Cruz'], titular: 'Nuestro Padre Jesús de la Vera Cruz', localidad: 'Sevilla',
   dominio: 'www.veracruz.ejemplo', descripcion: 'Hermandad de ejemplo, para las pruebas.',
-  denominacion: null, domicilio: null, normas: null,
+  denominacion: null, domicilio: null, normas: null, nif: null, inscripcion: null,
 };
 
 /** Ninguno de los textos que nombran la corporación puede decir «Grupo». */
@@ -147,7 +147,7 @@ const COFRADIAS: Identidad = {
   tipo: 'Cofradías Fusionadas', tipoCorto: 'Cofradías', articulo: 'las',
   titulares: ['Santísimo Cristo de la Columna'], titular: 'Santísimo Cristo de la Columna', localidad: 'Málaga',
   dominio: 'www.fusionadas.ejemplo', descripcion: 'Cofradías de ejemplo, para las pruebas.',
-  denominacion: null, domicilio: null, normas: null,
+  denominacion: null, domicilio: null, normas: null, nif: null, inscripcion: null,
 };
 
 describe('una corporación en plural', () => {

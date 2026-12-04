@@ -69,6 +69,8 @@ export function instalacionPublica({ identidad: i, marca: m }, ficheros) {
       denominacion: i.denominacion,
       domicilio: i.domicilio,
       normas: i.normas ? { titulo: i.normas.titulo, url: i.normas.url } : null,
+      nif: i.nif,
+      inscripcion: i.inscripcion,
     },
     marca: { colorPrincipal: m.colorPrincipal, colorAcento: m.colorAcento, imagenes: imagenesDeMarca(ficheros) },
   }
@@ -92,6 +94,7 @@ export function rellenarIndex(plantilla, { identidad }, ficheros) {
     descripcion: identidad.descripcion,
     url,
     denominacion: identidad.denominacion,
+    nif: identidad.nif,
     favicon: urlDeMarca(ficheros.favicon32),
     appleTouch: urlDeMarca(ficheros.appleTouchIcon),
     // Absoluta: los robots que leen og:image no la resuelven contra la página.

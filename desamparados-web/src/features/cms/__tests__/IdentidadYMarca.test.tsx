@@ -15,7 +15,7 @@ const ESTADO: EstadoDeLaMarca = {
   identidad: {
     nombre: 'Hermandad de la Prueba', nombreCorto: 'La Prueba', tipo: 'Hermandad', tipoCorto: 'Hermandad', articulo: 'la',
     titulares: ['Nuestra Señora de la Prueba'], localidad: 'Villaprueba', descripcion: 'Una hermandad de prueba.',
-    denominacion: null, domicilio: 'Plaza Mayor, 1', normas: null,
+    denominacion: null, domicilio: 'Plaza Mayor, 1', normas: null, nif: null, inscripcion: null,
   },
   colores: { colorPrincipal: null, colorAcento: null },
   dominio: 'www.prueba.example',

@@ -24,6 +24,8 @@ vi.mock('../../../config/instalacion', () => ({
       denominacion: null,
       domicilio: null,
       normas: { titulo: 'las normas diocesanas', url: 'https://normas.ejemplo/normas.pdf' },
+      nif: null,
+      inscripcion: null,
     },
     marca: { colorPrincipal: null, colorAcento: null },
   },
