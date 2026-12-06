@@ -366,9 +366,10 @@ export function problemaDeBloque(bloque: Bloque): string | null {
     case 'carrusel': {
       const sinNombre = bloque.piezas.findIndex((p) => p.titulo.trim() === '')
       if (sinNombre !== -1) return `tiene la pieza ${sinNombre + 1} sin nombre`
-      const sinFoto = bloque.piezas.findIndex((p) => p.foto.url === '')
+      // En catálogo la foto es opcional; en el pase, no (la misma regla que el servidor).
+      const sinFoto = valorDe(bloque, 'disposicion') === 'catalogo' ? -1 : bloque.piezas.findIndex((p) => p.foto.url === '')
       if (sinFoto !== -1) return `tiene la pieza ${sinFoto + 1} sin foto`
-      const sinAlt = bloque.piezas.findIndex((p) => p.foto.alt.trim() === '')
+      const sinAlt = bloque.piezas.findIndex((p) => p.foto.url !== '' && p.foto.alt.trim() === '')
       if (sinAlt !== -1) return `tiene la foto de la pieza ${sinAlt + 1} sin descripción`
       const coja = bloque.piezas.findIndex((p) => p.datos.some((d) => (d.etiqueta.trim() === '') !== (d.valor.trim() === '')))
       return coja === -1 ? null : `tiene un dato de la pieza ${coja + 1} sin nombre o sin valor`

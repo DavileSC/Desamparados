@@ -167,7 +167,8 @@ function sanearBloque(bloque: unknown): unknown {
   const { tipo, html, medios, url } = bloque as { tipo?: unknown; html?: unknown; medios?: unknown; url?: unknown };
 
   // La foto con texto, el dibujo y las notas al margen llevan el mismo HTML con formato que el bloque de texto.
-  if ((tipo === 'texto' || tipo === 'fotoTexto' || tipo === 'dibujo' || tipo === 'notasAlMargen') && typeof html === 'string') {
+  // También el texto al lado del «papel» del bloque de datos, que es opcional.
+  if ((tipo === 'texto' || tipo === 'fotoTexto' || tipo === 'dibujo' || tipo === 'notasAlMargen' || tipo === 'datos') && typeof html === 'string') {
     return { ...bloque, html: sanearContenidoCms(html) };
   }
   if (tipo === 'galeria' && Array.isArray(medios)) {

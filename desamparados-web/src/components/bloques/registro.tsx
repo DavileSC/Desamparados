@@ -187,3 +187,5 @@ export const pintaSuTitulo = (bloque: Bloque) =>
   || (bloque.tipo === 'llamada' && valorDe(bloque, 'estilo') === 'nota')
   // La ficha lo lleva a la izquierda de los datos.
   || (bloque.tipo === 'datos' && valorDe(bloque, 'disposicion') === 'ficha')
+  // El papel lo lleva dentro de la hoja, con su tinta.
+  || (bloque.tipo === 'datos' && valorDe(bloque, 'disposicion') === 'papel')

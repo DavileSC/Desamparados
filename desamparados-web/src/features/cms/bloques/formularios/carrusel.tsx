@@ -8,17 +8,20 @@ import CloseIcon from '@mui/icons-material/Close'
 import topes from '../../../../../../shared/topes-contenido.json'
 import CampoImagen from '../../CampoImagen'
 import ListaEditable from './ListaEditable'
+import { valorDe } from '../../../../components/bloques/presentacion'
 import type { Props } from './comunes'
 import type { BloqueCarrusel, DatoDePieza, PiezaDeCarrusel } from '../../../../lib/api/contenido'
 
 const PIEZA_NUEVA: PiezaDeCarrusel = { familia: '', titulo: '', texto: '', foto: { url: '', alt: '', pie: '' }, datos: [] }
 
 export function FormularioCarrusel({ bloque, onCambio }: Props<BloqueCarrusel>) {
+  const catalogo = valorDe(bloque, 'disposicion') === 'catalogo'
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Se ve una pieza cada vez: la foto grande y, al lado, su nombre, su historia y su cartela.
-        Se pasa con dos flechas. Van en el orden de esta lista.
+        {catalogo
+          ? 'Todas las piezas a la vista, una por fila: el nombre con su foto, la historia entera y la cartela. La foto es opcional. Van en el orden de esta lista.'
+          : 'Se ve una pieza cada vez: la foto grande y, al lado, su nombre, su historia y su cartela. Se pasa con dos flechas. Van en el orden de esta lista.'}
       </Typography>
 
       <ListaEditable
@@ -39,7 +42,7 @@ export function FormularioCarrusel({ bloque, onCambio }: Props<BloqueCarrusel>) 
           return (
           <>
             <CampoImagen
-              etiqueta={`Foto de la pieza ${n}`}
+              etiqueta={`Foto de la pieza ${n}${catalogo ? ' (opcional)' : ''}`}
               ayuda="JPG, PNG o WebP de hasta 5 MB. Se recorta para llenar su hueco: mejor con la pieza en el centro y sobre fondo liso."
               valor={pieza.foto.url}
               onCambio={(url) => cambiarFoto({ url })}
@@ -56,7 +59,7 @@ export function FormularioCarrusel({ bloque, onCambio }: Props<BloqueCarrusel>) 
                 <TextField
                   label={`Pie de la foto de la pieza ${n}`} value={pieza.foto.pie}
                   onChange={(e) => cambiarFoto({ pie: e.target.value })}
-                  helperText="Línea pequeña sobre la foto, para el autor de la foto. Puede quedar vacía."
+                  helperText={catalogo ? 'Línea pequeña bajo la foto, para el autor de la foto. Puede quedar vacía.' : 'Línea pequeña sobre la foto, para el autor de la foto. Puede quedar vacía.'}
                   slotProps={{ htmlInput: { maxLength: topes.etiqueta } }}
                   size="small" fullWidth
                 />
@@ -78,8 +81,11 @@ export function FormularioCarrusel({ bloque, onCambio }: Props<BloqueCarrusel>) 
             <TextField
               label="Su historia" value={pieza.texto}
               onChange={(e) => cambiar({ texto: e.target.value })}
-              helperText="Dos o tres líneas: qué es, de qué está hecha, qué tiene de particular."
-              slotProps={{ htmlInput: { maxLength: topes.textoTarjeta } }}
+              helperText={catalogo
+                ? 'Entera: qué es, de qué está hecha, quién la hizo y qué tiene de particular.'
+                // En el pase cabe poco al lado de la foto: el resto queda en la hoja del móvil.
+                : 'Dos o tres líneas: qué es, de qué está hecha, qué tiene de particular.'}
+              slotProps={{ htmlInput: { maxLength: topes.textoPieza } }}
               multiline minRows={3} size="small" fullWidth
             />
 

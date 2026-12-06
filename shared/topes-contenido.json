@@ -38,5 +38,6 @@
   "notasPorBloque": 6,
   "turnosPorConversacion": 12,
   "etiquetasPorTurno": 8,
-  "detallesPorBloque": 8
+  "detallesPorBloque": 8,
+  "textoPieza": 1200
 }

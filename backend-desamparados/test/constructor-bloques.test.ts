@@ -123,6 +123,16 @@ describe('los bloques nuevos', () => {
     vale([{ ...base, boton: 'Ver más', enlace: '/historia#fundacion' }]);
   });
 
+  test('datos en papel: el texto de al lado se sanea como el del texto', () => {
+    const { error, bloques } = guardar([{
+      tipo: 'datos', titulo: 'Orden de salida', presentacion: { disposicion: 'papel' },
+      antetitulo: 'Sábado de Pasión', html: '<p>Abre el cortejo</p><img src=x onerror=alert(1)>',
+      lineas: [{ etiqueta: 'Cruz de guía', valor: '' }],
+    }]);
+    assert.equal(error, null);
+    assert.ok(!String(bloques[0].html).includes('onerror'));
+  });
+
   test('cita: el texto es obligatorio', () => {
     vale([{ tipo: 'cita', titulo: '', texto: 'Madre de los desamparados', autor: '', fuente: '' }]);
     falla([{ tipo: 'cita', titulo: '', texto: '  ', autor: 'Anónimo', fuente: '' }], /texto/);

@@ -16,6 +16,7 @@ import { valorDe } from '../../../../components/bloques/presentacion'
 import DialogoConfirmacion from '../../../../components/DialogoConfirmacion'
 import { varianteEnUso } from '../../../../components/bloques/recorrido'
 import EditorDeLineas from './EditorDeLineas'
+import EditorTexto from '../../EditorTexto'
 import ListaEditable from './ListaEditable'
 import { intercambiar, type Props } from './comunes'
 import type { BloqueTarjetas, BloqueDatos, BloqueItinerario, Coordenada, TarjetaEnlace, IconoTarjeta, VarianteDelRecorrido } from '../../../../lib/api/contenido'
@@ -89,8 +90,33 @@ export function FormularioTarjetas({ bloque, onCambio }: Props<BloqueTarjetas>) 
   )
 }
 
+/** Las disposiciones que pintan la aclaración bajo el valor. */
+const CON_NOTA = new Set(['ficha', 'franja', 'horas'])
+
+/**
+ * Los campos que solo pinta una disposición (la aclaración, el color, el
+ * antetítulo y el texto de al lado) solo se piden en ella: pedirlos siempre
+ * haría creer que salen en cualquiera. Lo escrito no se borra al cambiar de
+ * disposición: vuelve a verse si se vuelve a ella.
+ */
 export function FormularioDatos({ bloque, onCambio }: Props<BloqueDatos>) {
-  return <EditorDeLineas lineas={bloque.lineas} onCambio={(lineas) => onCambio({ lineas })} minimo={1} conNota={valorDe(bloque, 'disposicion') === 'ficha'} />
+  const disposicion = valorDe(bloque, 'disposicion')
+  const lineas = (
+    <EditorDeLineas lineas={bloque.lineas} onCambio={(lineas) => onCambio({ lineas })} minimo={1}
+      conNota={CON_NOTA.has(disposicion)} conColor={disposicion === 'muestras'}
+      ayudaNota={disposicion === 'franja' ? 'Opcional. Con aclaración, el valor sale como cifra grande («120») y la aclaración debajo.' : undefined} />
+  )
+  if (disposicion !== 'papel') return lineas
+  return (
+    <Stack spacing={2.5}>
+      <TextField label="Línea sobre el título" value={bloque.antetitulo ?? ''}
+        onChange={(e) => onCambio({ antetitulo: e.target.value })}
+        helperText="Opcional, en pequeño y en mayúsculas dentro del papel, como «Sábado de Pasión»."
+        slotProps={{ htmlInput: { maxLength: topes.etiqueta } }} size="small" fullWidth />
+      {lineas}
+      <EditorTexto valor={bloque.html ?? ''} onCambio={(html) => onCambio({ html })} etiqueta="Texto al lado del papel (opcional)" />
+    </Stack>
+  )
 }
 
 /** Una parada recién añadida, sin hora: hasta que se sepa, la web dice «por confirmar». */

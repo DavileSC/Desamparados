@@ -2,7 +2,9 @@ import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from '
 import { Box, ButtonBase, Drawer, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import { SERIF, ceja } from '../../features/inicio/estilos'
-import { anchoMaximo } from './presentacion'
+import { anchoMaximo, valorDe } from './presentacion'
+import { etiquetaDorada } from './datos'
+import FotoAmpliable from './FotoAmpliable'
 import type { BloqueCarrusel as Datos, PiezaDeCarrusel } from '../../lib/api/contenido'
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { MARCA } from '../../theme/marca'
@@ -33,6 +35,12 @@ const BARRA_MOVIL = { xs: 56, sm: 64 }
  * que sube con «Ver cartela».
  */
 export default function BloqueCarrusel({ bloque }: { bloque: Datos }) {
+  if (valorDe(bloque, 'disposicion') === 'catalogo') return <Catalogo bloque={bloque} />
+  return <Pase bloque={bloque} />
+}
+
+/** El pase de siempre: una pieza cada vez. */
+function Pase({ bloque }: { bloque: Datos }) {
   const theme = useTheme()
   const movil = useMediaQuery(theme.breakpoints.down('md'), { noSsr: true })
   const reducir = useReducedMotion()
@@ -339,5 +347,67 @@ function Flecha({ etiqueta, onClick, claro = false, children }: { etiqueta: stri
     >
       <span aria-hidden="true">{children}</span>
     </ButtonBase>
+  )
+}
+
+/**
+ * El catálogo (Enseres e insignias, 06-12-2026): todas las piezas a la vista,
+ * una por fila y entre filetes. A la izquierda el nombre, con la foto debajo si
+ * la tiene; en medio la historia entera, y a la derecha la cartela. Para
+ * piezas con mucho que contar y pocas fotos: el pase esconde el texto y pide
+ * una foto por pieza.
+ *
+ * Por debajo de la tableta apaisada, todo en una columna y en el orden de
+ * lectura: nombre, foto, historia y cartela.
+ */
+function Catalogo({ bloque }: { bloque: Datos }) {
+  return (
+    <Box component="ul" aria-label={bloque.titulo || 'Piezas'} sx={{ listStyle: 'none', m: 0, p: 0, maxWidth: anchoMaximo(bloque, '1200px'), mx: 'auto' }}>
+      {bloque.piezas.map((pieza, i) => (
+        // Clave posicional: una pieza no tiene identificador.
+        <Box component="li" key={i} sx={{
+          display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '220px minmax(0, 1fr) 220px', lg: '260px minmax(0, 1fr) 260px' },
+          gap: { xs: 2.5, md: 5, lg: 6 }, py: { xs: 4, md: 5 },
+          borderTop: '1px solid rgba(204, 196, 201, 0.2)',
+          '&:first-of-type': { pt: { xs: 3, md: 4 } }, '&:last-of-type': { pb: 0 },
+        }}>
+          <Box>
+            {pieza.familia !== '' && (
+              <Typography component="span" sx={{ display: 'block', mb: 1, fontSize: 11, letterSpacing: '0.22em', textTransform: 'uppercase', color: ORO_SUAVE }}>
+                {pieza.familia}
+              </Typography>
+            )}
+            <Typography component="h3" sx={{ fontFamily: SERIF, fontWeight: 300, fontSize: { xs: 26, md: 28 }, lineHeight: 1.2, m: 0, textWrap: 'balance' }}>
+              {pieza.titulo}
+            </Typography>
+            {pieza.foto.url !== '' && (
+              <Box component="figure" sx={{ m: 0, mt: 2.5, maxWidth: { xs: 420, md: 'none' } }}>
+                <FotoAmpliable url={pieza.foto.url} alt={pieza.foto.alt} pie={pieza.foto.pie}>
+                  <Box component="img" {...propsDeFoto(pieza.foto.url, '(min-width: 900px) 260px, 100vw')} alt={pieza.foto.alt} loading="lazy" decoding="async"
+                    sx={{ display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', borderRadius: '6px' }} />
+                </FotoAmpliable>
+                {pieza.foto.pie !== '' && (
+                  <Box component="figcaption" sx={{ mt: 1, fontSize: 12, color: 'text.secondary' }}>{pieza.foto.pie}</Box>
+                )}
+              </Box>
+            )}
+          </Box>
+          {pieza.texto !== '' ? (
+            <Typography sx={{ fontSize: 16, lineHeight: 1.75, color: 'text.secondary', whiteSpace: 'pre-line' }}>{pieza.texto}</Typography>
+            // Sin historia, el hueco de en medio sigue ahí en el ordenador para que la cartela no salte de columna.
+          ) : <Box sx={{ display: { xs: 'none', md: 'block' } }} />}
+          {pieza.datos.length > 0 && (
+            <Box component="dl" sx={{ m: 0, pt: { md: 0.75 } }}>
+              {pieza.datos.map((dato, d) => (
+                <Box key={d} sx={{ mb: 2.25, '&:last-of-type': { mb: 0 } }}>
+                  <Typography component="dt" sx={etiquetaDorada}>{dato.etiqueta}</Typography>
+                  <Typography component="dd" sx={{ m: 0, mt: 0.75, fontSize: 14.5, lineHeight: 1.5, color: 'text.primary' }}>{dato.valor}</Typography>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </Box>
+      ))}
+    </Box>
   )
 }

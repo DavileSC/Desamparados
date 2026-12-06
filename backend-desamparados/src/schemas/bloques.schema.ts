@@ -167,12 +167,23 @@ const lineaDatosSchema = type({
   // («Juan Vega Ortega» y debajo «Su primera imagen mariana para Málaga»). Las
   // líneas guardadas antes no la llevan y siguen valiendo.
   'nota?': DESCRIPCION,
+  // Opcional: la muestra de color que pintan las «muestras» (el hábito:
+  // túnica negra, cíngulo burdeos). Lista cerrada: un color libre acabaría en
+  // uno que no se lee sobre el fondo de la web.
+  'color?': type.enumerated('', ...presentacion.coloresDeMuestra),
 });
 
 const datosSchema = type({
   ...comunes,
   tipo: "'datos'",
   lineas: lineaDatosSchema.array().atLeastLength(1).atMostLength(topes.lineasPorBloque),
+  // Los dos, opcionales, solo los pinta el «papel» (la orden de salida, como
+  // un programa de mano): la línea pequeña sobre el título («Sábado de
+  // Pasión») y el texto que va a su lado. El texto al lado es lo que hace de
+  // este un bloque combinado, como la foto con texto: la web no anida
+  // columnas. El HTML llega saneado, como el del bloque de texto.
+  'antetitulo?': ETIQUETA,
+  'html?': type(`string <= ${topes.html}`),
 }).narrow((datos, ctx) => {
   // Una línea sin etiqueta deja un valor suelto sin decir de qué es. Misma
   // regla que la tarjeta sin título y la foto sin descripción: en cuanto hay
@@ -793,14 +804,19 @@ const relacionSchema = type({
  * datos (autor, año, materiales). Para Enseres y Ajuar. El pie de la foto es
  * para el crédito del fotógrafo. Un dato va entero o no va: sin nombre, el
  * valor no se sabría de qué es.
+ *
+ * En «catálogo» (Patrimonio, 06-12-2026) las piezas van todas a la vista, una
+ * por fila, y la foto pasa a ser opcional: del quitasangre o del cojín puede no
+ * haber foto todavía, y el texto entero de la pieza ya dice lo que es. El pase
+ * sigue exigiéndola, porque sin ella su mitad grande quedaría vacía.
  */
 const datoDePiezaSchema = type({ etiqueta: ETIQUETA, valor: TITULO });
 
 const piezaSchema = type({
   familia: ETIQUETA,
   titulo: TITULO,
-  texto: texto(topes.textoTarjeta),
-  foto: { url: rutaImagenPublica, alt: DESCRIPCION, pie: ETIQUETA },
+  texto: texto(topes.textoPieza),
+  foto: { url: sinFoto.or(rutaImagenPublica), alt: DESCRIPCION, pie: ETIQUETA },
   datos: datoDePiezaSchema.array().atMostLength(topes.datosPorPieza),
 });
 
@@ -809,9 +825,11 @@ const carruselSchema = type({
   tipo: "'carrusel'",
   piezas: piezaSchema.array().atLeastLength(1).atMostLength(topes.piezasPorCarrusel),
 }).narrow((datos, ctx) => {
+  const catalogo = (datos as { presentacion?: { disposicion?: unknown } }).presentacion?.disposicion === 'catalogo';
   for (const [indice, pieza] of datos.piezas.entries()) {
     if (enBlanco(pieza.titulo)) return ctx.reject({ path: ['piezas', indice, 'titulo'], problem: 'no puede quedar en blanco' });
-    if (enBlanco(pieza.foto.alt)) return ctx.reject({ path: ['piezas', indice, 'foto', 'alt'], problem: 'es obligatoria: describe lo que se ve' });
+    if (pieza.foto.url === '' && !catalogo) return ctx.reject({ path: ['piezas', indice, 'foto', 'url'], problem: 'falta: en el pase cada pieza lleva su foto' });
+    if (pieza.foto.url !== '' && enBlanco(pieza.foto.alt)) return ctx.reject({ path: ['piezas', indice, 'foto', 'alt'], problem: 'es obligatoria: describe lo que se ve' });
     const cojo = pieza.datos.findIndex((dato) => enBlanco(dato.etiqueta) !== enBlanco(dato.valor));
     if (cojo !== -1) return ctx.reject({ path: ['piezas', indice, 'datos', cojo], problem: 'necesita nombre y valor' });
   }

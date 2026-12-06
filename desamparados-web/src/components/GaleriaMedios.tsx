@@ -14,7 +14,7 @@ import { soloVideos } from './bloques/presentacion'
 import { propsDeFoto } from '../lib/fotoSubida'
 import { MARCA } from '../theme/marca'
 
-export type FormatoGaleria = 'pase' | 'cuadricula' | 'mosaico' | 'tiras' | 'estampas' | 'carteles'
+export type FormatoGaleria = 'pase' | 'cuadricula' | 'mosaico' | 'tiras' | 'estampas' | 'carteles' | 'diptico'
 
 interface Props {
   medios: MedioGaleria[]
@@ -23,7 +23,8 @@ interface Props {
   /**
    * Cómo se enseñan: en pase (el de siempre), en una cuadrícula de recortes
    * iguales, en mosaico (cada foto con su forma), en tiras que se abren, en un
-   * montón de estampas o en carteles que se inclinan. Todas menos el pase
+   * montón de estampas, en carteles que se inclinan o en díptico (dos a dos,
+   * grandes y con su pie). Todas menos el pase
    * abren el mismo visor a pantalla completa al pulsar.
    */
   formato?: FormatoGaleria
@@ -91,6 +92,8 @@ export default function GaleriaMedios({ medios, disposicion, formato = 'pase', c
         ? <Estampas medios={medios} onAbrir={abrir} />
         : formato === 'carteles'
         ? <Carteles medios={medios} columnas={columnas} onAbrir={abrir} />
+        : formato === 'diptico'
+        ? <Diptico medios={medios} onAbrir={abrir} />
         : formato !== 'pase'
         ? <Rejilla medios={medios} mosaico={formato === 'mosaico'} columnas={columnas} onAbrir={abrir} />
         : escritorio
@@ -154,6 +157,54 @@ function Rejilla({ medios, mosaico, columnas, onAbrir }: {
                 </Box>
               )}
             </ButtonBase>
+          </Box>
+        )
+      })}
+    </Box>
+  )
+}
+
+/**
+ * El díptico (el trono, 06-12-2026): las fotos de dos en dos, grandes, cada
+ * una con su pie debajo. Para pocas fotos que se leen como una pareja (el trono
+ * entre la candelería y sus hombres de trono), no para un álbum: ahí están la
+ * cuadrícula y el mosaico. En el móvil, una debajo de otra.
+ *
+ * El pie va fuera del botón, en un `<figcaption>`: es parte de la foto para el
+ * lector de pantalla, no del nombre de lo que se pulsa.
+ */
+function Diptico({ medios, onAbrir }: { medios: MedioGaleria[]; onAbrir: (indice: number, reproducir: boolean) => void }) {
+  return (
+    <Box component="ul" sx={{
+      listStyle: 'none', m: 0, p: 0,
+      display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: { xs: 3, sm: 2 },
+    }}>
+      {medios.map((medio, i) => {
+        const video = medio.tipo === 'video'
+        return (
+          <Box component="li" key={`${medio.url}-${i}`}>
+            <Box component="figure" sx={{ m: 0 }}>
+              <ButtonBase
+                onClick={() => onAbrir(i, video)}
+                aria-label={`${video ? 'Ver el vídeo' : 'Ampliar la foto'}: ${medio.alt}`}
+                sx={{
+                  display: 'block', width: '100%', position: 'relative', overflow: 'hidden', borderRadius: '6px',
+                  '& img': { transition: 'transform .5s ease' }, '&:hover img, &.Mui-focusVisible img': { transform: 'scale(1.03)' },
+                  '&.Mui-focusVisible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 2 },
+                }}
+              >
+                <Box component="img" {...propsDeFoto(imagenDe(medio), '(min-width: 600px) 50vw, 100vw')} alt="" loading="lazy" decoding="async"
+                  sx={{ display: 'block', width: '100%', aspectRatio: '5 / 4', objectFit: 'cover', objectPosition: '50% 35%' }} />
+                {video && (
+                  <Box aria-hidden sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', backgroundColor: 'rgba(0,0,0,0.25)' }}>
+                    <PlayArrowRoundedIcon sx={{ fontSize: 56, color: '#fff' }} />
+                  </Box>
+                )}
+              </ButtonBase>
+              {medio.pie && (
+                <Box component="figcaption" sx={{ mt: 1.5, fontSize: 13, lineHeight: 1.5, color: 'text.secondary' }}>{medio.pie}</Box>
+              )}
+            </Box>
           </Box>
         )
       })}

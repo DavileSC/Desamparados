@@ -154,9 +154,17 @@ export interface BloqueTarjetas extends BloqueBase { tipo: 'tarjetas'; tarjetas:
  *  servidor los valida con el esquema compartido `medios.schema.ts`. */
 export interface BloqueGaleria extends BloqueBase { tipo: 'galeria'; medios: MedioGaleria[] }
 export interface BloqueLlamada extends BloqueBase { tipo: 'llamada'; texto: string; boton: string; enlace: string }
-/** `nota`, opcional: la aclaración bajo el valor que pinta la ficha. */
-export interface LineaDatos { etiqueta: string; valor: string; nota?: string }
-export interface BloqueDatos extends BloqueBase { tipo: 'datos'; lineas: LineaDatos[] }
+/** Un color de las «muestras» (el hábito): lista cerrada, la misma que valida el servidor. */
+export type ColorDeMuestra =
+  | 'negro' | 'blanco' | 'marfil' | 'crema' | 'burdeos' | 'granate' | 'rojo' | 'morado'
+  | 'azul' | 'celeste' | 'verde' | 'oro' | 'plata' | 'marron' | 'gris'
+/**
+ * `nota`, opcional: la aclaración bajo el valor que pintan la ficha, la franja
+ * y las horas. `color`, opcional: la muestra que pintan las «muestras».
+ */
+export interface LineaDatos { etiqueta: string; valor: string; nota?: string; color?: ColorDeMuestra | '' }
+/** `antetitulo` y `html` (el texto al lado), opcionales, solo los pinta el «papel». */
+export interface BloqueDatos extends BloqueBase { tipo: 'datos'; lineas: LineaDatos[]; antetitulo?: string; html?: string }
 /** El recorrido de siempre o el alternativo. */
 export type VarianteDelRecorrido = 'habitual' | 'alternativo'
 

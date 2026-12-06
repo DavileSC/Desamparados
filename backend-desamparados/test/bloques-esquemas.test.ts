@@ -483,6 +483,19 @@ describe('bloque de carrusel', () => {
     assert.ok(falla('carrusel', { ...CARRUSEL, piezas: [{ ...PIEZA, datos: Array(5).fill(PIEZA.datos[0]) }] }));
     assert.ok(falla('carrusel', { ...CARRUSEL, piezas: Array(21).fill(PIEZA) }));
   });
+
+  test('en catálogo la foto es opcional; en el pase, no', () => {
+    const sinFoto = { ...PIEZA, foto: { url: '', alt: '', pie: '' } };
+    assert.ok(!falla('carrusel', { ...CARRUSEL, presentacion: { disposicion: 'catalogo' }, piezas: [PIEZA, sinFoto] }));
+    assert.ok(falla('carrusel', { ...CARRUSEL, piezas: [sinFoto] }));
+    // Con foto, la descripción sigue siendo obligatoria también en catálogo.
+    assert.ok(falla('carrusel', { ...CARRUSEL, presentacion: { disposicion: 'catalogo' }, piezas: [{ ...PIEZA, foto: { ...PIEZA.foto, alt: '' } }] }));
+  });
+
+  test('el texto de una pieza llega hasta su tope, no al de una tarjeta', () => {
+    assert.ok(!falla('carrusel', { ...CARRUSEL, piezas: [{ ...PIEZA, texto: 'a'.repeat(topes.textoPieza) }] }));
+    assert.ok(falla('carrusel', { ...CARRUSEL, piezas: [{ ...PIEZA, texto: 'a'.repeat(topes.textoPieza + 1) }] }));
+  });
 });
 
 describe('bloque de mapa', () => {
@@ -695,5 +708,20 @@ describe('bloque de datos en ficha', () => {
   test('la aclaración bajo el valor es opcional', () => {
     assert.ok(!falla('datos', { tipo: 'datos', titulo: 'La imagen', lineas: [{ etiqueta: 'Autor', valor: 'Juan Vega Ortega', nota: 'Su primera imagen mariana para Málaga.' }] }));
     assert.ok(!falla('datos', { tipo: 'datos', titulo: '', presentacion: { disposicion: 'ficha' }, lineas: [{ etiqueta: 'Material', valor: 'Cedro real' }] }));
+  });
+});
+
+describe('bloque de datos en muestras y en papel', () => {
+  test('el color de una línea sale de la lista cerrada', () => {
+    const linea = { etiqueta: 'Cíngulo', valor: 'Burdeos', color: 'burdeos' };
+    assert.ok(!falla('datos', { tipo: 'datos', titulo: 'Hábito', lineas: [linea, { ...linea, color: '' }] }));
+    assert.ok(falla('datos', { tipo: 'datos', titulo: 'Hábito', lineas: [{ ...linea, color: '#6e1822' }] }));
+  });
+
+  test('el antetítulo y el texto al lado son opcionales', () => {
+    const PAPEL = { tipo: 'datos', titulo: 'Orden de salida', presentacion: { disposicion: 'papel' }, lineas: [{ etiqueta: 'Cruz de guía', valor: '' }] };
+    assert.ok(!falla('datos', PAPEL));
+    assert.ok(!falla('datos', { ...PAPEL, antetitulo: 'Sábado de Pasión', html: '<p>Abre el cortejo la cruz de guía.</p>' }));
+    assert.ok(falla('datos', { ...PAPEL, antetitulo: '<b>Sábado</b>' }));
   });
 });

@@ -16,7 +16,11 @@
     "",
     "`iconosDeTarjeta` es la lista cerrada de iconos que puede llevar una",
     "tarjeta (contenido, no presentación, pero es igual de cerrado): cada nombre",
-    "es un icono que la web sabe pintar."
+    "es un icono que la web sabe pintar.",
+    "",
+    "`coloresDeMuestra` es la lista cerrada de colores que puede llevar una",
+    "línea de datos en la disposición «muestras» (el hábito: negro, burdeos,",
+    "marfil…). Cada nombre es un color que la web sabe pintar."
   ],
   "comunes": {
     "fondo": {
@@ -91,7 +95,8 @@
           "grande",
           "pequena",
           "mediana",
-          "completa"
+          "completa",
+          "ancha"
         ]
       },
       "proporcion": {
@@ -100,7 +105,8 @@
           "16:9",
           "4:3",
           "1:1",
-          "3:4"
+          "3:4",
+          "3:1"
         ]
       },
       "marco": {
@@ -123,7 +129,8 @@
           "mosaico",
           "tiras",
           "estampas",
-          "carteles"
+          "carteles",
+          "diptico"
         ]
       },
       "columnas": {
@@ -200,7 +207,11 @@
           "lista",
           "cuadricula",
           "tabla",
-          "ficha"
+          "ficha",
+          "franja",
+          "horas",
+          "muestras",
+          "papel"
         ]
       }
     },
@@ -433,6 +444,14 @@
       "capitular": {
         "siNo": true
       }
+    },
+    "carrusel": {
+      "disposicion": {
+        "valores": [
+          "pase",
+          "catalogo"
+        ]
+      }
     }
   },
   "iconosDeTarjeta": [
@@ -452,5 +471,22 @@
     "correo",
     "telefono",
     "info"
+  ],
+  "coloresDeMuestra": [
+    "negro",
+    "blanco",
+    "marfil",
+    "crema",
+    "burdeos",
+    "granate",
+    "rojo",
+    "morado",
+    "azul",
+    "celeste",
+    "verde",
+    "oro",
+    "plata",
+    "marron",
+    "gris"
   ]
 }

@@ -1,11 +1,18 @@
-import { Button, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import topes from '../../../../../../shared/topes-contenido.json'
+import presentacion from '../../../../../../shared/presentacion-de-bloques.json'
+import { COLORES_DE_MUESTRA } from '../../../../components/bloques/datos'
 import { intercambiar } from './comunes'
-import type { LineaDatos } from '../../../../lib/api/contenido'
+import type { ColorDeMuestra, LineaDatos } from '../../../../lib/api/contenido'
+
+const COLORES = presentacion.coloresDeMuestra as ColorDeMuestra[]
+/** El nombre de cada color en la lista: «marron» se guarda sin tilde, pero se lee con ella. */
+const NOMBRE_DE_COLOR: Partial<Record<ColorDeMuestra, string>> = { marron: 'Marrón' }
+const nombreDeColor = (c: ColorDeMuestra) => NOMBRE_DE_COLOR[c] ?? c.charAt(0).toUpperCase() + c.slice(1)
 
 const LINEA_NUEVA = { etiqueta: '', valor: '' }
 
@@ -15,14 +22,18 @@ const LINEA_NUEVA = { etiqueta: '', valor: '' }
  * de datos sin líneas no pinta nada, pero la tarjeta de contacto sin líneas
  * simplemente no sale y el formulario ocupa todo el ancho.
  */
-export default function EditorDeLineas({ lineas, onCambio, minimo, conNota = false }: {
+export default function EditorDeLineas({ lineas, onCambio, minimo, conNota = false, conColor = false, ayudaNota }: {
   lineas: LineaDatos[]
   onCambio: (lineas: LineaDatos[]) => void
   minimo: 0 | 1
-  /** La aclaración bajo el valor: solo la pinta la ficha, así que solo se pide ahí. */
+  /** La aclaración bajo el valor: solo la pintan la ficha, la franja y las horas, así que solo se pide ahí. */
   conNota?: boolean
+  /** El color de la muestra: solo lo pintan las «muestras». */
+  conColor?: boolean
+  /** La ayuda bajo la aclaración, si en esa disposición hace algo más que aclarar. */
+  ayudaNota?: string
 }) {
-  const cambiar = (indice: number, campo: 'etiqueta' | 'valor' | 'nota', texto: string) =>
+  const cambiar = (indice: number, campo: 'etiqueta' | 'valor' | 'nota' | 'color', texto: string) =>
     onCambio(lineas.map((l, i) => (i === indice ? { ...l, [campo]: texto } : l)))
 
   const anadir = () => onCambio([...lineas, { ...LINEA_NUEVA }])
@@ -43,9 +54,21 @@ export default function EditorDeLineas({ lineas, onCambio, minimo, conNota = fal
             onChange={(e) => cambiar(indice, 'valor', e.target.value)} size="small" fullWidth
             slotProps={{ htmlInput: { maxLength: topes.lugar } }} />
           {conNota && (
-            <TextField label="Aclaración" value={linea.nota ?? ''} helperText="Opcional, en pequeño bajo el valor."
+            <TextField label="Aclaración" value={linea.nota ?? ''} helperText={ayudaNota ?? 'Opcional, en pequeño bajo el valor.'}
               onChange={(e) => cambiar(indice, 'nota', e.target.value)} size="small" fullWidth
               slotProps={{ htmlInput: { maxLength: topes.descripcion } }} />
+          )}
+          {conColor && (
+            <TextField select label="Color" value={linea.color ?? ''} size="small" sx={{ minWidth: { md: 150 } }}
+              onChange={(e) => cambiar(indice, 'color', e.target.value)}>
+              <MenuItem value="">Sin color</MenuItem>
+              {COLORES.map((c) => (
+                <MenuItem key={c} value={c}>
+                  <Box component="span" aria-hidden sx={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', mr: 1, verticalAlign: '-2px', backgroundColor: COLORES_DE_MUESTRA[c], border: '1px solid rgba(128,128,128,.5)' }} />
+                  {nombreDeColor(c)}
+                </MenuItem>
+              ))}
+            </TextField>
           )}
           {/* Los tres botones juntos; en el móvil, debajo de los campos y a la derecha. */}
           <Stack direction="row" sx={{ alignSelf: { xs: 'flex-end', md: 'flex-start' } }}>

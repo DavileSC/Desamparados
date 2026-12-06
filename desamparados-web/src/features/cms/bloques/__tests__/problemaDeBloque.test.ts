@@ -23,6 +23,13 @@ describe('lo que se avisa antes de guardar un bloque', () => {
     const relacion = { ...bloqueNuevo('relacion'), filas: [{ cargo: 'Secretaría', nombre: '', texto: 'Las actas', enlace: '/no-existe' }] } as Bloque
     expect(problemaDeBloque(relacion)).toBe('lleva la fila 1 a una página que no existe (/no-existe)')
   })
+
+  it('una pieza sin foto vale en catálogo, no en el pase', () => {
+    const pieza = { familia: '', titulo: 'Quitasangre', texto: 'Dos, en sarga negra.', foto: { url: '', alt: '', pie: '' }, datos: [] }
+    const pase = { ...bloqueNuevo('carrusel'), piezas: [pieza] } as Bloque
+    expect(problemaDeBloque(pase)).toBe('tiene la pieza 1 sin foto')
+    expect(problemaDeBloque({ ...pase, presentacion: { disposicion: 'catalogo' } } as Bloque)).toBeNull()
+  })
 })
 
 describe('el ancho estrecho', () => {

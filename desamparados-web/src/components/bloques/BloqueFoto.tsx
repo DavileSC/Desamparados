@@ -8,7 +8,9 @@ import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { MARCA, alfa } from '../../theme/marca'
 
 /** Ancho de la foto según su tamaño. `grande` es el de siempre. */
-const TAMANOS = { pequena: '480px', mediana: '720px', grande: '1000px', completa: 'none' } as const
+// «Ancha» (06-12-2026) mide lo que el resto de bloques, 1200: la foto del cortejo,
+// entre las horas y la orden de salida, quedaba más estrecha que ellos.
+const TAMANOS = { pequena: '480px', mediana: '720px', grande: '1000px', completa: 'none', ancha: '1200px' } as const
 
 /**
  * Los marcos: ninguno (el de siempre), un filete fino o un paspartú dorado.
@@ -69,7 +71,11 @@ export default function BloqueFoto({ bloque }: { bloque: Datos }) {
     <Box component="img" {...propsDeFoto(bloque.url, completa ? '100vw' : '(min-width: 1000px) 1000px, 100vw', alFallar)} alt={bloque.alt} loading="lazy" decoding="async"
       sx={{
         width: '100%', height: 'auto', display: 'block', borderRadius: completa ? 0 : 2,
-        ...(proporcion !== 'original' && { aspectRatio: proporcion.replace(':', ' / '), objectFit: 'cover' }),
+        ...(proporcion !== 'original' && {
+          // La franja 3:1 en un móvil se queda en una tira de 120 px: allí va a 16:9.
+          aspectRatio: proporcion === '3:1' ? { xs: '16 / 9', md: '3 / 1' } : proporcion.replace(':', ' / '),
+          objectFit: 'cover',
+        }),
       }} />
   )
 

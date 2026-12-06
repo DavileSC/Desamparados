@@ -54,7 +54,7 @@ describe('las opciones que no harían nada', () => {
     pintar({ tipo: 'foto', titulo: '', url: '', alt: '', pie: '', presentacion: { tamano: 'completa' } } as unknown as Bloque)
     expect(screen.queryByText('Marco')).not.toBeInTheDocument()
     const tamanos = screen.getByRole('group', { name: 'Tamaño' })
-    expect([...tamanos.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Pequeña', 'Mediana', 'Grande', 'De lado a lado'])
+    expect([...tamanos.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Pequeña', 'Mediana', 'Grande', 'Ancha, como los demás bloques', 'De lado a lado'])
   })
 
   // Sus colores oscuros son fijos: sobre papel el texto se oscurecía y no se leía.
