@@ -32,7 +32,6 @@ export default function MarcoAcceso({ aPantalla = false }: { aPantalla?: boolean
         '@supports (height: 100dvh)': { minHeight: '100dvh' },
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: 'background.default',
       }}
     >
       <Box

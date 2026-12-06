@@ -261,7 +261,6 @@ export default function MarcoAreaHermano() {
           pt: { xs: 10, md: 'clamp(16px, 5vh, 40px)' },
           pb: { md: 'clamp(12px, calc(10vh - 40px), 40px)' },
           width: { md: `calc(100% - ${ANCHO_CAJON}px)` },
-          backgroundColor: 'background.default',
         }}
       >
         <TransicionDePagina>

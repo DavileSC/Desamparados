@@ -16,6 +16,9 @@ body {
 
 #root {
   min-height: 100vh;
+  /* Contexto de apilado propio: la vidriera del body (theme/index.ts)
+     queda detrás de todo, también de lo que lleva zIndex negativo. */
+  isolation: isolate;
 }
 
 a {

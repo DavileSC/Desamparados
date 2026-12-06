@@ -15,7 +15,7 @@ import CintaDestacada from './CintaDestacada'
 import EnCarga from '../../components/esqueleto/EnCarga'
 import { estadoDeConsulta } from '../../components/esqueleto/esperaDeCarga'
 import Hueso, { Lineas } from '../../components/esqueleto/Hueso'
-import { GOLD, GRANATE, HUECO, SERIF, TINTA, aPantalla, ceja, contenedorDePortada, k } from './estilos'
+import { GOLD, GRANATE, HUECO, SERIF, TINTA, VELO_DE_SECCION, aPantalla, ceja, contenedorDePortada, k } from './estilos'
 import { useModulos } from '../../hooks/useModulos'
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { alfa } from '../../theme/marca'
@@ -272,7 +272,7 @@ export default function PublicacionesDestacadas() {
         overflow: 'hidden',
         '@supports (overflow: clip)': { overflow: 'clip' },
         ...aPantalla,
-        backgroundColor: TINTA,
+        backgroundColor: VELO_DE_SECCION,
       }}
     >
       <Box

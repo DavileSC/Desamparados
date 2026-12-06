@@ -47,7 +47,11 @@ export default function BandaDeFondo({ fondo, foto, children }: { fondo: Fondo; 
 
   // Vino: un negro con un punto de rojo, el de Vida. Puesto en todos los
   // bloques de una página, las franjas se juntan y la página entera toma el tono.
-  const color = { papel: PAPEL, granate: GRANATE, oscuro: '#0a090b', foto: '#0a090b', vino: FONDO_VINO }[fondo]
+  //
+  // Oscuro y vino van translúcidos: sobre el fondo de página dan el mismo
+  // color que antes opacos (#0a090b casi y #170e11 exacto), pero dejan pasar
+  // la luz del fondo (theme/index.ts). Opacos, cada franja cortaba el fondo.
+  const color = { papel: PAPEL, granate: GRANATE, oscuro: 'rgba(5, 4, 6, 0.6)', foto: '#0a090b', vino: 'rgba(28, 11, 15, 0.5)' }[fondo]
   const banda = (
     <Box
       data-fondo={fondo}

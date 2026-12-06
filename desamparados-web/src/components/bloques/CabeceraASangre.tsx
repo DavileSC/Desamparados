@@ -12,8 +12,14 @@ import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { bajoLaBarra } from '../barra/estilos'
 import { useFotoBajoLaBarra } from '../barra/fotoBajoLaBarra'
 
-/** Fondo de la página: la foto se funde a él por abajo. */
+/** El velo oscurece hasta el negro del fondo; lo que queda lo funde FUNDIDO. */
 const FONDO = '#121113'
+/**
+ * Solo el borde de abajo, donde el velo ya es negro del todo: la foto no se
+ * toca (la luz del fondo no debe teñirla), pero el paso a la página no
+ * deja un corte.
+ */
+const FUNDIDO = 'linear-gradient(to bottom, #000 94%, transparent 100%)'
 /** En escritorio la barra es fija (`ALTO_BARRA_ESCRITORIO`) y va encima de la foto. */
 const ESCRITORIO = '@media (min-width:1024px)'
 
@@ -127,80 +133,94 @@ export default function CabeceraASangre({ titulo, subtitulo, foto, fotoAlt, encu
         // overflow hidden, la banda sería el desplazador de la foto y view()
         // no avanzaría nunca.
         viewTimelineName: '--cabecera',
-        // Sin foto (mientras carga o si se quita), granate casi negro: nunca un hueco gris.
-        backgroundColor: MARCA.principalNoche,
       }}
     >
-      {conFoto && (
-        <Box
-          aria-hidden={fotoAlt.trim() === '' ? true : undefined}
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: -2,
-            // La foto baja un 30 % de su alto mientras la banda sale por arriba
-            // (del borde de arriba de la banda en lo alto de la ventana a su
-            // borde de abajo): un tercio de lo que sube, así que se queda
-            // atrás. Solo baja, y por abajo la recorta la banda.
-            ...(quieta
-              ? {}
-              : {
-                  '@supports (view-timeline-name: --cabecera)': {
-                    '@media (prefers-reduced-motion: no-preference)': {
-                      '@keyframes quedarseAtras': { from: { transform: 'translateY(0)' }, to: { transform: 'translateY(30%)' } },
-                      animation: 'quedarseAtras linear both',
-                      animationTimeline: '--cabecera',
-                      animationRange: 'exit 0% exit 100%',
-                    },
-                  },
-                }),
-          }}
-        >
-          <Box
-            component="img"
-            src={foto}
-            srcSet={srcSetDeCabecera(foto) ?? srcsetDeSubida(foto)}
-            onError={(e) => { if (!caerALaOriginal(e.currentTarget)) alFallar() }}
-            sizes="100vw"
-            alt={fotoAlt}
-            decoding="async"
-            fetchPriority="high"
-            sx={{
-              display: 'block',
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              objectPosition: `50% ${encuadreY}`,
-              // Se asienta al entrar: de un poco cerca a su sitio, despacio.
-              '@keyframes asentarse': { from: { transform: 'scale(1.06)' }, to: { transform: 'scale(1)' } },
-              ...(quieta
-                ? {}
-                : { '@media (prefers-reduced-motion: no-preference)': { animation: 'asentarse 1.8s cubic-bezier(.2,.7,.1,1) both' } }),
-            }}
-          />
-        </Box>
-      )}
-
-      {/* Velo: oscuro arriba para la barra, limpio en medio y fundido al fondo
-          abajo, donde va el texto. En escritorio, además, una sombra desde la
-          izquierda: un título de dos líneas sube hasta media foto, y ahí la
-          plata o el cielo claro se comerían la ceja. No depende de que la
-          foto sea oscura. */}
+      {/* El velo acaba en el negro del fondo y los últimos píxeles se funden con
+          una máscara: el fondo de página lleva luz (theme/index.ts) y el
+          negro fijo dejaría un corte. La máscara va en esta caja quieta y no en
+          la foto, que con la paralaje se mueve y se llevaría el fundido con ella. */}
       <Box
-        aria-hidden="true"
         sx={{
           position: 'absolute',
           inset: 0,
           zIndex: -1,
-          background: `linear-gradient(180deg, rgba(18,17,19,0.55) 0%, rgba(18,17,19,0) 22%, rgba(18,17,19,0.2) 40%, rgba(18,17,19,0.85) 72%, ${FONDO} 100%)`,
-          [ESCRITORIO]: {
-            background: [
-              `linear-gradient(180deg, rgba(18,17,19,0.55) 0%, rgba(18,17,19,0) 22%, rgba(18,17,19,0.1) 40%, rgba(18,17,19,0.8) 76%, ${FONDO} 100%)`,
-              'linear-gradient(90deg, rgba(18,17,19,0.72) 0%, rgba(18,17,19,0.45) 38%, rgba(18,17,19,0) 66%)',
-            ].join(', '),
-          },
+          // Sin foto (mientras carga o si se quita), granate casi negro: nunca un hueco gris.
+          backgroundColor: MARCA.principalNoche,
+          maskImage: FUNDIDO,
+          WebkitMaskImage: FUNDIDO,
         }}
-      />
+      >
+        {conFoto && (
+          <Box
+            aria-hidden={fotoAlt.trim() === '' ? true : undefined}
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: -2,
+              // La foto baja un 30 % de su alto mientras la banda sale por arriba
+              // (del borde de arriba de la banda en lo alto de la ventana a su
+              // borde de abajo): un tercio de lo que sube, así que se queda
+              // atrás. Solo baja, y por abajo la recorta la banda.
+              ...(quieta
+                ? {}
+                : {
+                    '@supports (view-timeline-name: --cabecera)': {
+                      '@media (prefers-reduced-motion: no-preference)': {
+                        '@keyframes quedarseAtras': { from: { transform: 'translateY(0)' }, to: { transform: 'translateY(30%)' } },
+                        animation: 'quedarseAtras linear both',
+                        animationTimeline: '--cabecera',
+                        animationRange: 'exit 0% exit 100%',
+                      },
+                    },
+                  }),
+            }}
+          >
+            <Box
+              component="img"
+              src={foto}
+              srcSet={srcSetDeCabecera(foto) ?? srcsetDeSubida(foto)}
+              onError={(e) => { if (!caerALaOriginal(e.currentTarget)) alFallar() }}
+              sizes="100vw"
+              alt={fotoAlt}
+              decoding="async"
+              fetchPriority="high"
+              sx={{
+                display: 'block',
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: `50% ${encuadreY}`,
+                // Se asienta al entrar: de un poco cerca a su sitio, despacio.
+                '@keyframes asentarse': { from: { transform: 'scale(1.06)' }, to: { transform: 'scale(1)' } },
+                ...(quieta
+                  ? {}
+                  : { '@media (prefers-reduced-motion: no-preference)': { animation: 'asentarse 1.8s cubic-bezier(.2,.7,.1,1) both' } }),
+              }}
+            />
+          </Box>
+        )}
+
+        {/* Velo: oscuro arriba para la barra, limpio en medio y fundido al fondo
+            abajo, donde va el texto. En escritorio, además, una sombra desde la
+            izquierda: un título de dos líneas sube hasta media foto, y ahí la
+            plata o el cielo claro se comerían la ceja. No depende de que la
+            foto sea oscura. */}
+        <Box
+          aria-hidden="true"
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: -1,
+            background: `linear-gradient(180deg, rgba(18,17,19,0.55) 0%, rgba(18,17,19,0) 22%, rgba(18,17,19,0.2) 40%, rgba(18,17,19,0.85) 72%, ${FONDO} 100%)`,
+            [ESCRITORIO]: {
+              background: [
+                `linear-gradient(180deg, rgba(18,17,19,0.55) 0%, rgba(18,17,19,0) 22%, rgba(18,17,19,0.1) 40%, rgba(18,17,19,0.8) 76%, ${FONDO} 100%)`,
+                'linear-gradient(90deg, rgba(18,17,19,0.72) 0%, rgba(18,17,19,0.45) 38%, rgba(18,17,19,0) 66%)',
+              ].join(', '),
+            },
+          }}
+        />
+      </Box>
 
       <ContenedorDePagina className="sobre-la-foto" sx={textoSx}>
         <ConLado lado={lado}>

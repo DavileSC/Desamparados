@@ -84,7 +84,7 @@ export default function NoticiasDestacadas() {
   if (apagado) return null
 
   return (
-    <SeccionAnimada cascada id="actualidad" aria-labelledby="actualidad-titulo" sx={{ ...aPantalla, backgroundColor: '#121113' }}>
+    <SeccionAnimada cascada id="actualidad" aria-labelledby="actualidad-titulo" sx={aPantalla}>
       <ContenedorDePagina sx={contenedorDePortada}>
         {/* Sin título a la vista: las noticias hablan por sí solas y el alto que
             ocupaba es para ellas. Queda para el lector de pantalla, que nombra

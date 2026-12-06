@@ -8,7 +8,7 @@ import { BOTON, VELO_SOBRE_GRANATE } from '../../components/estiloDeBoton'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import NorthEastIcon from '@mui/icons-material/NorthEast'
 import { useContacto } from '../../hooks/useContacto'
-import { GOLD, GRANATE, SERIF, TINTA, aPantalla, contenedorDePortada, k } from './estilos'
+import { GOLD, GRANATE, SERIF, VELO_DE_SECCION, aPantalla, contenedorDePortada, k } from './estilos'
 import { desktopMq } from '../../components/barra/estilos'
 import { useTextosPortada, TEXTOS_POR_DEFECTO } from './useContenidoPortada'
 import TextoDePortada from './TextoDePortada'
@@ -50,7 +50,9 @@ const ACCESOS: Acceso[] = [
 
 const CONTACTO: Acceso = { clave: 'contacto', icon: <IconoContacto />, href: '/contacto' }
 
-const FONDO_TESELA = '#121113'
+// Un punto más clara que la sección, como antes (#121113 sobre #0c0b0d), pero
+// translúcida: el fondo de página se ve a través.
+const FONDO_TESELA = 'rgba(255, 255, 255, 0.025)'
 
 function PlacaHazteHermano({ placa }: { placa: TextosPortada['accesos']['placa'] }) {
   const id = useId()
@@ -275,7 +277,7 @@ export default function AccesosRapidos() {
     <SeccionAnimada
       cascada
       aria-labelledby="quick-access-title"
-      sx={{ ...aPantalla, backgroundColor: TINTA }}
+      sx={{ ...aPantalla, backgroundColor: VELO_DE_SECCION }}
     >
       <ContenedorDePagina sx={contenedorDePortada}>
         <Typography id="quick-access-title" component="h2" className="home-visually-hidden">

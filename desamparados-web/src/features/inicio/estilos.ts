@@ -11,6 +11,13 @@ export const GOLD = MARCA.acento
 /** Fuente de los títulos de la web pública. Sale del tema: ver designTokens.fonts. */
 export const SERIF = designTokens.fonts.heading
 export const TINTA = '#0c0b0d'
+/**
+ * La tinta de una sección de la portada sin foto, translúcida: sobre el fondo
+ * de página da casi el mismo #0c0b0d, pero deja ver la luz del fondo
+ * (theme/index.ts). Con la tinta opaca, cada sección era una losa
+ * que las cortaba.
+ */
+export const VELO_DE_SECCION = 'rgba(7, 6, 8, 0.45)'
 export const PAPEL = '#f7f3ec'
 export const GRANATE = MARCA.principal
 

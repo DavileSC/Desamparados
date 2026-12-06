@@ -576,8 +576,9 @@ un fichero sin validar sería descargable durante esos segundos.
 
 ## 11. El contraste de la web pública
 
-El tema público es oscuro (`#262326` de fondo) y los pares que se usan de
-verdad cumplen WCAG AA:
+El tema público es oscuro (hoy `#121113` de fondo; la tabla se midió con el
+`#262326` de antes, más claro, así que con el de ahora las cifras suben) y los
+pares que se usan de verdad cumplen WCAG AA:
 
 | Sobre el fondo | Contraste | |
 |---|---|---|
@@ -594,6 +595,27 @@ verdad cumplen WCAG AA:
 - **Blanco sobre el dorado: 2,3:1.** No hay ningún `color="secondary"` relleno
   en la web, y no debe haberlo: el dorado es para escribir sobre el fondo
   oscuro, no para rellenar con texto blanco encima.
+
+**El fondo lleva una «vidriera» (06-12-2026).** Encima del negro, una capa
+fija a la ventana (`VIDRIERA` en `theme/index.ts`, el `::after` del `body`):
+una franja de luz oro y granate que entra en diagonal desde arriba y respira
+cada 10 s (solo se anima la opacidad; quieta con «reducir movimiento»). Los
+números los eligió el usuario a ojo. El centro de la franja es el punto más
+claro del fondo y lo que se escribe encima tiene que cumplir también ahí: lo
+fija `theme/__tests__/contraste.test.ts`. Trampas:
+
+- **Nada de fondo opaco de página.** Un marco, una sección o una franja con
+  `background.default`, `#121113` o `#0c0b0d` tapa la luz y deja una losa
+  con el borde marcado. Va sin fondo, o translúcido (`VELO_DE_SECCION` en la
+  portada; las franjas «oscuro» y «vino» de `BandaDeFondo`).
+- **Las cabeceras con foto (`CabeceraASangre`, el `Hero` de la portada) no
+  dejan pasar la luz**: lo pidió el usuario, para que no tiña la foto. Su
+  velo sigue acabando en `#121113` y solo el último 5 % se funde con
+  `mask-image`, para que no quede un corte con la página. Si la foto se mueve
+  (paralaje), la máscara va en una caja quieta que la envuelve.
+  `FondoDeSolicitud`, que es decorado, sí se funde entero con máscaras.
+- **`#root` lleva `isolation: isolate`** (`index.css`): sin eso, los `zIndex`
+  negativos de las fotos se irían por debajo de la capa de luz.
 
 Antes de meter un color nuevo, calcular el contraste. El cálculo es el de WCAG
 sobre la luminancia relativa; cualquier comprobador en línea vale.

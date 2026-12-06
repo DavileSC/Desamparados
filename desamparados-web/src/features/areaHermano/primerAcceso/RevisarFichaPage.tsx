@@ -312,7 +312,7 @@ export default function RevisarFichaPage() {
         onConfirmar={() => { if (porDevolver) void devolver(porDevolver) }}
         onCancelar={() => setPorDevolver(null)}
       />
-      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'background.default' }}>
+      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Box component="header" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, px: { xs: 2, md: 4 }, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
             <EscudoDelGrupo alto={34} />

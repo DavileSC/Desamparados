@@ -31,7 +31,7 @@ export default function MarcoPublico() {
   // nada: un instante de la web de verdad ya la enseñaría. Si la API no
   // contesta, abierta, que es como estaría sin esto.
   if ((!estado && !fallo) || (cerrada && sesion === 'cargando')) {
-    return <Box sx={{ minHeight: '100vh', bgcolor: designTokens.colors.primaryContainer }} />
+    return <Box sx={{ minHeight: '100vh' }} />
   }
   if (cerrada && !junta) return <ProximamentePage estado={estado} />
   return <MarcoAbierto avisoDeCerrada={cerrada} puedeAbrirla={Boolean(junta && rolesPorRutaCms.web.includes(junta.role))} />

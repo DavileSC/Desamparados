@@ -1,6 +1,6 @@
 import { createTheme, type ThemeOptions } from '@mui/material/styles'
 import { esES } from '@mui/material/locale'
-import { MARCA, VARIABLES_MARCA } from './marca'
+import { MARCA, VARIABLES_MARCA, alfa } from './marca'
 
 // Los tokens que son de marca (los del burdeos y el oro) se leen de MARCA, que
 // los deriva de los dos colores de la instalación (theme/marca.ts); el resto
@@ -105,6 +105,29 @@ export const ERROR_SOBRE_OSCURO = {
   dark: '#d9655e',
   light: '#f7b1ac',
   contrastText: '#0c0b0d',
+}
+
+/**
+ * El fondo de la web pública y del área de hermanos, la «vidriera»: el negro
+ * de siempre y una franja de luz oro y granate que entra en diagonal desde
+ * arriba, como por una ventana de la iglesia, y respira despacio. Lo pidieron
+ * porque la web, toda negra, se veía apagada; el negro se queda porque es el
+ * color del Grupo. Intensidad, ángulo, ancho, posición y ritmo los eligió el
+ * usuario a ojo con unas barras.
+ *
+ * Va en una capa fija a la ventana (el `::after` del body): pegada al
+ * documento, en una página larga se estiraría hasta perderse. Lo que va encima
+ * no lleva fondo propio (o lo lleva translúcido) para que se vea; las
+ * cabeceras con foto sí, para que la luz no tiña la foto.
+ */
+export const VIDRIERA = {
+  franja: `linear-gradient(90deg, ${alfa(MARCA.acento, 0)} 0%, ${alfa(MARCA.acento, 0.018)} 30%, ${alfa(MARCA.principal, 0.032)} 55%, ${alfa(MARCA.acento, 0.014)} 75%, ${alfa(MARCA.acento, 0)} 100%)`,
+  /** Lo más que tapa el granate en el centro de la franja: lo mide la prueba de contraste. */
+  granateMaximo: 0.032,
+  angulo: '-13deg',
+  ancho: '95vw',
+  izquierda: '-4vw',
+  ritmo: '10s',
 }
 
 export const themeOptions: ThemeOptions = {
@@ -224,6 +247,29 @@ export const themeOptions: ThemeOptions = {
         body: {
           backgroundColor: designTokens.colors.primaryContainer,
           color: designTokens.colors.surfaceContainerLowest,
+          // Detrás de todo: #root aísla su contenido (index.css), así que los
+          // zIndex negativos de las fotos no se van por debajo de esta capa.
+          '&::after': {
+            content: '""',
+            position: 'fixed',
+            top: '-30vh',
+            left: VIDRIERA.izquierda,
+            width: VIDRIERA.ancho,
+            height: '160vh',
+            zIndex: -1,
+            pointerEvents: 'none',
+            background: VIDRIERA.franja,
+            transform: `rotate(${VIDRIERA.angulo})`,
+            // Solo se anima la opacidad: la tarjeta gráfica la mueve sin
+            // repintar, también en el móvil.
+            '@keyframes vidrieraRespira': {
+              '0%, 100%': { opacity: 0.6 },
+              '50%': { opacity: 1 },
+            },
+            '@media (prefers-reduced-motion: no-preference)': {
+              animation: `vidrieraRespira ${VIDRIERA.ritmo} ease-in-out infinite`,
+            },
+          },
         },
         a: {
           textDecoration: 'none',

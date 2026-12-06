@@ -20,8 +20,14 @@ import { FOTO_DE_SIEMPRE } from '../../../config/fotosDeLaInstalacion'
 import { useFotoQueFalla } from '../../../hooks/useFotoQueFalla'
 import { propsDeFoto } from '../../../lib/fotoSubida'
 
-/** Fondo de página: la foto se funde a él en los bordes. */
-const FONDO = '#121113'
+/**
+ * La foto se deshace en el fondo de página con máscaras y no con degradados a
+ * un color: el fondo lleva luz (theme/index.ts) y un color fijo la taparía.
+ * Arriba y abajo, todo el decorado; por la derecha, en escritorio, la foto,
+ * que ocupa el 60 % y se apaga entre el 32 % y el 60 % de la ventana.
+ */
+const FUNDIDO_VERTICAL = 'linear-gradient(180deg, transparent 0%, #000 22%, #000 76%, transparent 100%)'
+const FUNDIDO_LATERAL = 'linear-gradient(90deg, #000 53%, transparent 100%)'
 const FONDO_VELO = 'rgba(18, 17, 19, 0.55)'
 const FONDO_VELO_LEVE = 'rgba(18, 17, 19, 0.25)'
 /** Presencia leve: se intuye la corona y el rostro, sin competir con el texto. */
@@ -30,7 +36,7 @@ const OPACIDAD_VIRGEN = 0.18
 export default function FondoDeSolicitud() {
   const { visible, alFallar } = useFotoQueFalla(FOTO_DE_SIEMPRE)
   return (
-    <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, zIndex: -1, overflow: 'hidden', pointerEvents: 'none' }}>
+    <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, zIndex: -1, overflow: 'hidden', pointerEvents: 'none', maskImage: FUNDIDO_VERTICAL, WebkitMaskImage: FUNDIDO_VERTICAL }}>
       {visible && <Box
         component="img"
         {...propsDeFoto(FOTO_DE_SIEMPRE, '(min-width: 900px) 60vw, 100vw', alFallar)}
@@ -50,16 +56,16 @@ export default function FondoDeSolicitud() {
           objectPosition: '40% 50%',
           opacity: OPACIDAD_VIRGEN,
           filter: 'saturate(0.85)',
+          '@media (min-width: 900px)': { maskImage: FUNDIDO_LATERAL, WebkitMaskImage: FUNDIDO_LATERAL },
         }}
       />}
-      <Box sx={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${FONDO} 0%, transparent 22%, transparent 76%, ${FONDO} 100%)` }} />
       <Box
         sx={{
           position: 'absolute',
           inset: 0,
           background: {
             xs: `linear-gradient(90deg, ${FONDO_VELO_LEVE} 0%, transparent 30%, ${FONDO_VELO} 100%)`,
-            md: `linear-gradient(90deg, ${FONDO_VELO_LEVE} 0%, transparent 20%, transparent 32%, ${FONDO} 60%)`,
+            md: `linear-gradient(90deg, ${FONDO_VELO_LEVE} 0%, transparent 20%)`,
           },
         }}
       />

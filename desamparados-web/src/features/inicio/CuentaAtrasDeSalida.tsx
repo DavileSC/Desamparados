@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { proximaSalidaWeb } from '../../lib/api/salidas'
 import { useModulos } from '../../hooks/useModulos'
 import { conArticulo, mayuscula } from '../../domain/articulos'
-import { GOLD } from './estilos'
+import { GOLD, VELO_DE_SECCION } from './estilos'
 import { usePortada, useTextosPortada } from './useContenidoPortada'
 import { cuentaDeLaPortada, partesQueFaltan } from './cuentaAtras'
 
@@ -69,7 +69,7 @@ export default function CuentaAtrasDeSalida({ forma }: { forma: 'hero' | 'franja
         }
         : {
           display: { xs: 'block', lg: 'none' },
-          px: '20px', pt: 2.5, pb: 2.75, bgcolor: '#0c0b0d', borderBottom: '1px solid rgba(236, 230, 232, 0.12)',
+          px: '20px', pt: 2.5, pb: 2.75, bgcolor: VELO_DE_SECCION, borderBottom: '1px solid rgba(236, 230, 232, 0.12)',
         }}
     >
       <Typography component="p" sx={{ fontSize: enHero ? 12 : 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: GOLD, fontWeight: 600 }}>

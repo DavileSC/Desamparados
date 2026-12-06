@@ -25,6 +25,11 @@ const PARALLAX_X = 14
 const PARALLAX_Y = 9
 // La primera foto entra posándose desde este zoom, y tarda esto en quedarse quieta.
 const ZOOM_DE_ENTRADA = 1.08
+/**
+ * Solo el borde de abajo, donde el velo ya es negro del todo: la foto no se
+ * toca (la luz del fondo no debe teñirla), pero no queda un corte.
+ */
+const FUNDIDO_AL_FONDO = 'linear-gradient(to bottom, #000 95%, transparent 100%)'
 const POSADO_S = 2.8
 // Los textos empiezan a entrar cuando la página ya se ha fundido (TransicionDePagina, 0,35 s).
 const RETRASO_TEXTOS_S = 0.25
@@ -133,123 +138,137 @@ export default function Hero() {
         justifyContent: 'flex-end',
         alignItems: 'flex-end',
         overflow: 'hidden',
-        // Lo que se ve antes de que llegue la primera foto.
-        backgroundColor: '#0c0b0d',
       }}
     >
-      {/* Capa de imagen ligeramente mayor que el hero para que al moverse no asome el fondo.
-          Las fotos van apiladas: la visible encima, y la que viene se monta debajo con
-          antelación para que ya esté cargada cuando le toque fundirse. */}
+      {/* El velo acaba en el negro del fondo y el último borde se funde con una
+          máscara: el fondo de página lleva luz (theme/index.ts) y el negro
+          fijo dejaría un corte. Va en esta caja quieta; las fotos se mueven con el ratón y se
+          llevarían el fundido. */}
       <Box
-        component={m.div}
-        style={{ x, y }}
         sx={{
           position: 'absolute',
-          top: `-${PARALLAX_Y}px`,
-          bottom: `-${PARALLAX_Y}px`,
-          left: `-${PARALLAX_X}px`,
-          right: `-${PARALLAX_X}px`,
+          inset: 0,
           zIndex: 0,
-          willChange: 'transform',
+          // Lo que se ve antes de que llegue la primera foto.
+          backgroundColor: '#0c0b0d',
+          maskImage: FUNDIDO_AL_FONDO,
+          WebkitMaskImage: FUNDIDO_AL_FONDO,
         }}
       >
-        {conVideo && imagenes && (
-          <Box
-            component={m.video}
-            ref={video}
-            src={textos.hero.video}
-            poster={imagenes[0]?.url}
-            // Decorativo: lo que dice la cabecera está en sus textos.
-            aria-hidden="true"
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            onError={() => setVideoFallido(true)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: OPACIDAD_FOTO }}
-            transition={{ duration: FUNDIDO_S, ease: 'easeInOut' }}
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              objectPosition: { xs: `${ENCUADRE_MOVIL_POR_DEFECTO}% center`, md: 'center' },
-            }}
-          />
-        )}
-        {!conVideo && imagenes?.map((imagen, i) => {
-          // Solo se montan la visible, la siguiente (así ya está cargada cuando
-          // le toca fundirse) y la anterior, que tiene que seguir debajo
-          // mientras la nueva se funde encima. Las demás no gastan red ni
-          // memoria hasta que se acerca su turno, por muchas fotos que ponga
-          // el CMS.
-          const anterior = (actual - 1 + total) % total
-          const siguiente = (actual + 1) % total
-          if (i !== actual && i !== siguiente && !(tick > 0 && i === anterior)) return null
-          const activa = i === actual
-          // La primera foto, además de fundirse, se posa desde un zoom ligero: es
-          // la entrada de la página. Las demás solo se funden; un zoom en cada
-          // cambio de foto cansaría.
-          const sePosa = i === 0 && !reduceMotion
-          // Solo la primera de la visita compite por la red con lo urgente; las
-          // que vienen detrás tienen siete segundos para llegar.
-          const primera = i === 0 && tick === 0
-          return (
+        {/* Capa de imagen ligeramente mayor que el hero para que al moverse no asome el fondo.
+            Las fotos van apiladas: la visible encima, y la que viene se monta debajo con
+            antelación para que ya esté cargada cuando le toque fundirse. */}
+        <Box
+          component={m.div}
+          style={{ x, y }}
+          sx={{
+            position: 'absolute',
+            top: `-${PARALLAX_Y}px`,
+            bottom: `-${PARALLAX_Y}px`,
+            left: `-${PARALLAX_X}px`,
+            right: `-${PARALLAX_X}px`,
+            zIndex: 0,
+            willChange: 'transform',
+          }}
+        >
+          {conVideo && imagenes && (
             <Box
-              key={`${i}-${imagen.url}`}
-              component={m.img}
-              // A lo ancho de la pantalla; pero en vertical la foto se recorta por
-              // los lados para llenar el alto, y lo que manda es ese alto (una
-              // foto apaisada necesita ~1,5 veces el alto de ancho).
-              {...propsDeFoto(imagen.url, '(orientation: portrait) 150vh, 100vw', () => setRotas((r) => new Set(r).add(imagen.url)))}
-              // Sin descripción en el CMS, decorativa: sin `alt`, el lector leería el nombre del fichero.
-              alt={imagen.descripcion ?? ''}
-              aria-hidden={activa ? undefined : true}
-              fetchPriority={primera ? 'high' : 'low'}
-              loading={primera ? 'eager' : 'lazy'}
-              decoding="async"
-              // El zoom va en `transform`, no en `scale`: así lo hace la tarjeta
-              // gráfica y no da tirones mientras se monta el resto de la portada.
-              initial={{ opacity: 0, ...(sePosa ? { transform: `scale(${ZOOM_DE_ENTRADA})` } : {}) }}
-              // La que entra se funde por encima; la que sale espera tapada a que
-              // termine el fundido y se apaga de golpe. Si las dos se fundieran a
-              // la vez, a mitad se vería el fondo oscuro a través de ambas.
-              animate={{ opacity: activa ? OPACIDAD_FOTO : 0, ...(sePosa ? { transform: 'scale(1)' } : {}) }}
-              transition={activa
-                ? { opacity: { duration: FUNDIDO_S, ease: 'easeInOut' }, transform: { duration: POSADO_S, ease: CURVA_ENTRADA } }
-                : { duration: 0, delay: FUNDIDO_S }}
+              component={m.video}
+              ref={video}
+              src={textos.hero.video}
+              poster={imagenes[0]?.url}
+              // Decorativo: lo que dice la cabecera está en sus textos.
+              aria-hidden="true"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              onError={() => setVideoFallido(true)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: OPACIDAD_FOTO }}
+              transition={{ duration: FUNDIDO_S, ease: 'easeInOut' }}
               sx={{
                 position: 'absolute',
                 inset: 0,
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                // Por debajo del PC la cabecera es vertical y la foto se recorta
-                // por los lados: cada una dice en el CMS qué parte se queda.
-                objectPosition: { xs: `${imagen.encuadre ?? ENCUADRE_MOVIL_POR_DEFECTO}% center`, md: 'center' },
-                zIndex: activa ? 2 : 1,
+                objectPosition: { xs: `${ENCUADRE_MOVIL_POR_DEFECTO}% center`, md: 'center' },
               }}
             />
-          )
-        })}
+          )}
+          {!conVideo && imagenes?.map((imagen, i) => {
+            // Solo se montan la visible, la siguiente (así ya está cargada cuando
+            // le toca fundirse) y la anterior, que tiene que seguir debajo
+            // mientras la nueva se funde encima. Las demás no gastan red ni
+            // memoria hasta que se acerca su turno, por muchas fotos que ponga
+            // el CMS.
+            const anterior = (actual - 1 + total) % total
+            const siguiente = (actual + 1) % total
+            if (i !== actual && i !== siguiente && !(tick > 0 && i === anterior)) return null
+            const activa = i === actual
+            // La primera foto, además de fundirse, se posa desde un zoom ligero: es
+            // la entrada de la página. Las demás solo se funden; un zoom en cada
+            // cambio de foto cansaría.
+            const sePosa = i === 0 && !reduceMotion
+            // Solo la primera de la visita compite por la red con lo urgente; las
+            // que vienen detrás tienen siete segundos para llegar.
+            const primera = i === 0 && tick === 0
+            return (
+              <Box
+                key={`${i}-${imagen.url}`}
+                component={m.img}
+                // A lo ancho de la pantalla; pero en vertical la foto se recorta por
+                // los lados para llenar el alto, y lo que manda es ese alto (una
+                // foto apaisada necesita ~1,5 veces el alto de ancho).
+                {...propsDeFoto(imagen.url, '(orientation: portrait) 150vh, 100vw', () => setRotas((r) => new Set(r).add(imagen.url)))}
+                // Sin descripción en el CMS, decorativa: sin `alt`, el lector leería el nombre del fichero.
+                alt={imagen.descripcion ?? ''}
+                aria-hidden={activa ? undefined : true}
+                fetchPriority={primera ? 'high' : 'low'}
+                loading={primera ? 'eager' : 'lazy'}
+                decoding="async"
+                // El zoom va en `transform`, no en `scale`: así lo hace la tarjeta
+                // gráfica y no da tirones mientras se monta el resto de la portada.
+                initial={{ opacity: 0, ...(sePosa ? { transform: `scale(${ZOOM_DE_ENTRADA})` } : {}) }}
+                // La que entra se funde por encima; la que sale espera tapada a que
+                // termine el fundido y se apaga de golpe. Si las dos se fundieran a
+                // la vez, a mitad se vería el fondo oscuro a través de ambas.
+                animate={{ opacity: activa ? OPACIDAD_FOTO : 0, ...(sePosa ? { transform: 'scale(1)' } : {}) }}
+                transition={activa
+                  ? { opacity: { duration: FUNDIDO_S, ease: 'easeInOut' }, transform: { duration: POSADO_S, ease: CURVA_ENTRADA } }
+                  : { duration: 0, delay: FUNDIDO_S }}
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  // Por debajo del PC la cabecera es vertical y la foto se recorta
+                  // por los lados: cada una dice en el CMS qué parte se queda.
+                  objectPosition: { xs: `${imagen.encuadre ?? ENCUADRE_MOVIL_POR_DEFECTO}% center`, md: 'center' },
+                  zIndex: activa ? 2 : 1,
+                }}
+              />
+            )
+          })}
+        </Box>
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 1,
+            background: {
+              // Por debajo del PC, el título va arriba y los botones abajo: se
+              // oscurecen solo los dos extremos y el centro queda limpio para la
+              // cara, que es lo que más se tapaba.
+              xs: 'linear-gradient(to bottom, rgba(7,6,8,.85) 0%, rgba(7,6,8,.35) 24%, transparent 38%), linear-gradient(to top, #121113 0%, rgba(7,6,8,.7) 12%, transparent 26%)',
+              md: 'linear-gradient(to top, #121113 0%, rgba(7,6,8,.76) 18%, rgba(7,6,8,.12) 65%), linear-gradient(to left, rgba(7,6,8,.38), transparent 70%)',
+            },
+          }}
+        />
       </Box>
-      <Box
-        sx={{
-          position: 'absolute',
-          inset: 0,
-          zIndex: 1,
-          background: {
-            // Por debajo del PC, el título va arriba y los botones abajo: se
-            // oscurecen solo los dos extremos y el centro queda limpio para la
-            // cara, que es lo que más se tapaba.
-            xs: 'linear-gradient(to bottom, rgba(7,6,8,.85) 0%, rgba(7,6,8,.35) 24%, transparent 38%), linear-gradient(to top, #121113 0%, rgba(7,6,8,.7) 12%, transparent 26%)',
-            md: 'linear-gradient(to top, #121113 0%, rgba(7,6,8,.76) 18%, rgba(7,6,8,.12) 65%), linear-gradient(to left, rgba(7,6,8,.38), transparent 70%)',
-          },
-        }}
-      />
 
       {(conVideo || rotan) && (
         <Box
