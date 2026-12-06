@@ -70,7 +70,7 @@ describe('PublicacionesDestacadas', () => {
     renderWithProviders(<PublicacionesDestacadas />)
     const conFoto = await screen.findByTestId('portada-publicacion')
     expect(conFoto.querySelector('img')).toHaveAttribute('src', '/storage/portada.jpg')
-    expect(within(conFoto).getByText('Boletín')).toBeInTheDocument()
+    expect(within(conFoto).getByText('Newsletter')).toBeInTheDocument()
     expect(within(conFoto).getByText(site.tipo)).toBeInTheDocument()
     expect(within(conFoto).getByText('N.º 12')).toBeInTheDocument()
   })
@@ -82,7 +82,7 @@ describe('PublicacionesDestacadas', () => {
     servir([{ ...BOLETIN, imagenUrl: '/storage/portada.jpg', tintaPortada }])
     renderWithProviders(<PublicacionesDestacadas />)
     const tapa = await screen.findByTestId('portada-publicacion')
-    expect(within(tapa).getByText('Boletín').parentElement).toHaveStyle({ color: TINTAS.letraOscura })
+    expect(within(tapa).getByText('Newsletter').parentElement).toHaveStyle({ color: TINTAS.letraOscura })
     expect(within(tapa).getByText('N.º 12').parentElement).toHaveStyle({ color: TINTAS.letraClara })
   })
 

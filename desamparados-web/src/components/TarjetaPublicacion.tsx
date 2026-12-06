@@ -16,7 +16,7 @@ export default function TarjetaPublicacion({ publicacion }: TarjetaPublicacionPr
   const [portadaRota, setPortadaRota] = useState<string | null>(null)
   const rotuloCategoria =
     publicacion.categoria === 'boletin'
-      ? 'Boletín'
+      ? 'Newsletter'
       : publicacion.categoria === 'dossier'
         ? 'Dossier de prensa'
         : publicacion.categoria === 'anuario'

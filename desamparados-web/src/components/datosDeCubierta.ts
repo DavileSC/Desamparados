@@ -13,7 +13,8 @@ export const CANTO = '1px 1px 0 #e6dfd2, 2px 2px 0 #cfc6b6, 3px 3px 0 #e6dfd2, 4
 export const REPOSO = 'rotateY(-9deg) rotateX(2deg)'
 
 export const CATEGORIAS: Record<Publicacion['categoria'], { nombre: string; corto: string }> = {
-  boletin: { nombre: 'Boletín informativo', corto: 'boletín' },
+  // «Newsletter», como la página y el menú; «boletín» es el correo a los suscritos.
+  boletin: { nombre: 'Newsletter', corto: 'newsletter' },
   anuario: { nombre: 'Anuario', corto: 'anuario' },
   dossier: { nombre: 'Dossier', corto: 'dossier' },
   historia: { nombre: 'Historia', corto: 'documento' },
