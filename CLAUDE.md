@@ -35,6 +35,17 @@ escribir código: primero el contrato (esquema arktype y tipo de `lib/api/`).
 | Frontend | `npx tsc -b` (no `tsc --noEmit`) | `npx vitest run` (el tope de 30 s ya está en `vitest.config.ts`) |
 | Punta a punta | (en el `tsc -b` de la web) | `npm run e2e` en la web, con backend y Vite levantados (skill `testing`) |
 
+**Salidas cortas:** cada línea que devuelve un comando se relee en todos los
+pasos siguientes de la sesión. Las suites, con salida corta y solo los fallos
+(`npx vitest run --reporter=dot`, `npm test 2>&1 | tail -40`); `git diff
+--stat` antes que el diff entero; registros con `tail` o `grep`. En el
+navegador, leer el texto o el DOM antes que pedir capturas.
+
+**Traspasos cortos:** se leen enteros al empezar cada sesión. Arriba, «Para
+empezar» y los pendientes; debajo, por cada tarea, solo lo que la hoja de ruta
+y las notas no recogen (decisiones del usuario, lo que falta, lo hecho fuera
+del código). El detalle de lo programado va en la hoja de ruta, no se repite.
+
 Después de un `git pull`, `npx prisma generate` en el backend. Los datos de la
 corporación están fuera de git, en `instalacion/datos-entidad.json`: sin él no
 arranca nada (las pruebas usan el ejemplo, `shared/datos-entidad.ejemplo.json`).

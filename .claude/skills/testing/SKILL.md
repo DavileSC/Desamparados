@@ -62,8 +62,9 @@ description: "Cómo se prueba el proyecto: node:test en el backend, Vitest + Tes
 
 ## Navegador
 
-Lo que aún no cubre `e2e/` se mira con la app real (skill `run`, Playwright o
-Chrome) con backend y web levantados; antes, comprobar qué proceso escucha en
+Lo que aún no cubre `e2e/` se mira con la app real en Claude in Chrome (el MCP
+de Playwright está apagado: un solo navegador carga menos contexto), con
+backend y web levantados; antes, comprobar qué proceso escucha en
 el 3001 (`docs/notas-del-proyecto.md` §5). Sigue mereciendo pasarse a mano:
 la mesa de procesión y la puerta, y cualquier pantalla nueva a 390 px.
 
