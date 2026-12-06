@@ -19,6 +19,7 @@ import { donar, estadoDelDonativo, metodosDePago } from '../../lib/api/pagos'
 import type { BloqueDonativo as Datos } from '../../lib/api/contenido'
 import { MARCA, alfa } from '../../theme/marca'
 import { deLaCorporacion } from '../../domain/articulos'
+import { useContacto } from '../../hooks/useContacto'
 
 /** El recuadro y el acento: los de la puerta de «Quiero ayudar» en Caridad. */
 const RECUADRO = '#1a181b'
@@ -209,10 +210,13 @@ const unaOOtra = (lista: string[]) => (lista.length < 2 ? lista.join('') : `${li
  * banco. No se recoge ningún dato (el donativo no pasa por la web), así que
  * no hay importes ni formulario: el dinero llega a la cuenta y Tesorería lo
  * apunta. Un código de 5 cifras es de ONG («Donar» en Bizum); uno de 9, el
- * móvil de la cuenta («Enviar dinero»). Sin Bizum puesto, a Secretaría.
+ * móvil de la cuenta («Enviar dinero»). Sin Bizum puesto, al correo de Secretaría.
  */
 function DonativoPorBizum({ bloque }: { bloque: Datos }) {
   const [copiado, setCopiado] = useState(false)
+  // Sin Bizum no se dona en la web: se escribe al correo de Secretaría, el
+  // del CMS (Datos de la corporación). Mientras llega, a Contacto.
+  const correo = useContacto()?.secretaria.email ?? null
   const bizum = bloque.bizum
   const deOng = bizum?.length === 5
   const legible = bizum && !deOng ? bizum.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') : bizum
@@ -280,8 +284,13 @@ function DonativoPorBizum({ bloque }: { bloque: Datos }) {
         </>
       ) : (
         <Typography sx={texto}>
-          Puedes hacer tu donativo en Secretaría. Los horarios y cómo llegar, en{' '}
-          <Box component={Link} to="/contacto" sx={{ color: ACENTO }}>Contacto</Box>.
+          {correo ? <>
+            Si quieres colaborar económicamente con nosotros, escríbenos a{' '}
+            <Box component="a" href={`mailto:${correo}`} sx={{ color: ACENTO, overflowWrap: 'anywhere' }}>{correo}</Box>.
+          </> : <>
+            Si quieres colaborar económicamente con nosotros, escríbenos desde{' '}
+            <Box component={Link} to="/contacto" sx={{ color: ACENTO }}>Contacto</Box>.
+          </>}
         </Typography>
       )}
     </Box>

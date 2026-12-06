@@ -104,10 +104,11 @@ describe('BloqueDonativo', () => {
     })
   })
 
-  it('sin pago en línea ni Bizum, remite a Secretaría y no pide datos', async () => {
+  it('sin pago en línea ni Bizum, remite al correo de Secretaría y no pide datos', async () => {
     servidor({ pago: null })
     renderWithProviders(<BloqueDonativo bloque={BLOQUE} />, { ruta: RUTA })
-    expect(await screen.findByText(/Puedes hacer tu donativo en Secretaría/)).toBeInTheDocument()
+    expect(await screen.findByText(/Si quieres colaborar económicamente con nosotros/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'secretaria@corporacion.example' })).toHaveAttribute('href', 'mailto:secretaria@corporacion.example')
     expect(screen.queryByRole('button', { name: /Donar/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
