@@ -321,13 +321,19 @@ function Historias({ bloque }: { bloque: Datos }) {
   return (
     <Box component="ul" tabIndex={0} aria-label={bloque.titulo || 'Fotos'} sx={{
       listStyle: 'none', m: 0, p: 0, pb: 1.5, maxWidth: anchoMaximo(bloque, 'none'), mx: 'auto',
-      display: 'flex', gap: 2, overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
+      // `safe center`: si caben, la tira queda centrada; si no, empieza en la
+      // primera y se desliza, sin que el centrado deje fotos fuera de alcance.
+      display: 'flex', justifyContent: 'safe center', gap: 2, overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
       '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 4 },
     }}>
       {bloque.tarjetas.map((tarjeta, indice) => {
         const enlace = tarjeta.enlace && enlaceVivo(tarjeta.enlace) ? tarjeta.enlace : ''
         return (
-          <Box component="li" key={indice} sx={{ flex: { xs: '0 0 200px', md: '0 0 260px' }, scrollSnapAlign: 'start' }}>
+          // En el ordenador se reparten el ancho (06-12-2026): con pocas, un
+          // ancho fijo las dejaba pegadas a la izquierda con un hueco al lado.
+          // El mínimo hace que, si son muchas, la tira vuelva a deslizarse, y
+          // el máximo evita que dos o tres salgan enormes.
+          <Box component="li" key={indice} sx={{ flex: { xs: '0 0 200px', md: '1 1 0' }, minWidth: { md: 220 }, maxWidth: { md: 340 }, scrollSnapAlign: 'start' }}>
             {enlace ? (
               <Box component={Link} to={enlace} sx={{ display: 'block', textDecoration: 'none', color: 'inherit', borderRadius: '18px', '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 3 } }}>
                 <Historia tarjeta={tarjeta} />
@@ -349,7 +355,7 @@ function Historia({ tarjeta }: { tarjeta: TarjetaEnlace }) {
     }}>
       {visible && (
         <>
-          <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '260px', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
+          <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '340px', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
             sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: -2 }} />
           <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(to top, rgba(7,6,8,.9), rgba(7,6,8,0) 55%)' }} />
         </>
