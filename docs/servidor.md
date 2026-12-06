@@ -462,18 +462,18 @@ Tres sitios, para que ninguno solo baste para perderlas:
 | Dónde | Cuántas | Quién la pone ahí |
 |---|---|---|
 | El servidor (`/var/backups/desamparados/copias`) | 14 días | El timer, cada noche a las 4 UTC, las 6 en Madrid en verano y las 5 en invierno (y `desplegar.sh`, antes de cada despliegue) |
-| Google Drive de `rrsspasdesampa@gmail.com`, carpeta `copias-desamparados` | 30 días y la primera de cada mes durante 12 meses | El mismo guion, con `rclone` |
+| Backblaze B2, región de la UE, un *bucket* privado | 90 días; ninguna se puede borrar en sus primeros 30 | El mismo guion, con `rclone` y una clave que solo sube |
 | El PC de desarrollo (`%USERPROFILE%\Copias Desamparados`) | Las 8 últimas, una por semana | El PC, que se la baja (`docker/servidor/bajar-copias.ps1`) |
 
-Van cifradas con `age` antes de salir de la base: ni el servidor, ni Google, ni
+Van cifradas con `age` antes de salir de la base: ni el servidor, ni Backblaze, ni
 quien se lleve el PC pueden leerlas sin la **clave privada**, que solo está en
 un gestor de contraseñas y en un USB. El guion y la restauración, en
 `despliegue.md`, «Copias de seguridad».
 
-Por qué el PC **se baja** la copia en vez de recibirla: en Drive no se puede
-dar permiso de subir sin dar también el de borrar, así que quien entrara en el
-servidor podría borrar las de Drive. Al PC no puede llegar: el servidor no
-tiene ninguna llave suya. El PC entra con el usuario `copias`, que solo puede
+Ninguna de las dos de fuera se puede borrar desde el servidor. La de B2,
+porque su clave es de «solo escritura» y el *bucket* bloquea cada copia 30
+días (*Object Lock*): ni con esa clave ni con la cuenta se borra antes. La del
+PC, porque **se la baja** el PC: el servidor no tiene ninguna llave suya. El PC entra con el usuario `copias`, que solo puede
 leer la carpeta de las copias (sftp de solo lectura, encerrado en ella).
 
 ### 1. En el PC: herramientas y claves
@@ -494,7 +494,7 @@ Get-Content "$env:USERPROFILE\.ssh\copias-desamparados.pub"
 ```
 
 `clave-copias-desamparados.txt` se guarda **en el gestor de contraseñas y en
-un USB**, nunca en Drive ni en el servidor. Sin ella las copias no se pueden
+un USB**, nunca en B2 ni en el servidor. Sin ella las copias no se pueden
 abrir. Del PC se borra después de probar una restauración (paso 6).
 
 ### 2. En el servidor: el usuario `copias` y la carpeta
@@ -532,55 +532,46 @@ que permite arreglarlo. `sshd -t` comprueba la configuración antes de
 recargar. Si la última orden enseña un `allowusers` que no incluye `copias`,
 hay que añadirlo ahí.
 
-### 3. En el servidor: Google Drive
+### 3. Backblaze B2
 
-> **Pendiente (06-10-2026).** Drive se ha dejado para más adelante: el remoto
-> `copias:` existe, pero sigue con el proyecto compartido de rclone (ver «Un
-> proyecto de Google propio») y sin comprobar en qué cuenta escribe. Mientras,
-> las tres líneas `BACKUP_RCLONE_*` de `copia.env` (paso 4) van **comentadas**
-> con `#`: si están puestas y la subida falla, el guion acaba en error, el
-> timer marca fallo y `desplegar.sh` **no despliega**. Sin ellas, la copia se
-> queda en el servidor y el PC se la sigue bajando. Para retomarlo: proyecto
-> propio, `rclone lsd copias:` sin error con la cuenta del Grupo, quitar el
-> permiso de la otra cuenta en myaccount.google.com/connections y descomentar
-> las tres líneas.
+Hasta el 06-12-2026 el destino previsto era Google Drive, que se quedó a medias
+(el proyecto compartido de rclone daba 403 y el permiso de subir deja borrar).
+B2 lo sustituye: 10 GB gratis, sin permisos que caduquen y con claves que no
+borran.
 
-`rclone` guarda su configuración (con el permiso de Drive, que es un secreto)
-en `/etc/desamparados/rclone.conf`, que solo lee `desamparados`:
+**En https://www.backblaze.com**, con el correo de Administración:
+
+1. Darse de alta en **B2 Cloud Storage** eligiendo la región **EU Central**:
+   la copia lleva el censo y se queda en la UE. La región se elige al crear la
+   cuenta y no se cambia después.
+2. **Buckets → Create a Bucket:** un nombre único en todo B2 (por ejemplo
+   `desamparados-copias-` y unas letras al azar), **Private**, cifrado por
+   defecto activado y **Object Lock activado**. Después, en el *bucket*,
+   **Object Lock → Default Retention:** modo *Governance*, **30 días**.
+3. **Lifecycle Settings → Use custom lifecycle rules:** prefijo vacío,
+   *days till hide* **90** y *days till delete* **1**. Así las copias se van
+   solas a los tres meses; el guion no borra nada (`BACKUP_RCLONE_DIAS` sin
+   poner).
+4. **Application Keys → Add a New Application Key:** nombre `servidor-copias`,
+   solo ese *bucket* y **Write Only**. Enseña el `keyID` y la
+   `applicationKey` una sola vez: se pegan en el servidor (abajo) y en ningún
+   otro sitio. Si se pierde, se borra la clave y se hace otra.
+
+**En el servidor**, `rclone` guarda la clave en `/etc/desamparados/rclone.conf`,
+que solo lee `desamparados`:
 
 ```bash
 sudo -u desamparados env RCLONE_CONFIG=/etc/desamparados/rclone.conf rclone config
 ```
 
-Respuestas: `n` (remoto nuevo) · nombre `copias` · tipo `drive` · `client_id`
-y `client_secret` vacíos · alcance **`drive.file`** (solo ve lo que sube él:
-el resto del Drive del Grupo queda fuera) · `service_account_file` vacío ·
-opciones avanzadas `n` · navegador automático **`n`**. Entonces enseña una
-orden `rclone authorize "drive" "…"`: se ejecuta **en el PC**, se entra con
-`rrsspasdesampa@gmail.com`, se acepta, y lo que devuelve el PC se pega en el
-servidor. Unidad compartida `n` · `y` para guardar · `q`. Lo que se copia y
-pega es un secreto: no se pega en ningún otro sitio.
+Respuestas: `n` (remoto nuevo) · nombre `copias` · tipo `b2` · `account`, el
+`keyID` · `key`, la `applicationKey` · `hard_delete` vacío · opciones avanzadas
+`n` · `y` para guardar · `q`. Si ya había un remoto `copias` (el de Drive),
+antes `d` para borrarlo.
 
-**Un proyecto de Google propio, no el de rclone.** Con `client_id` vacío,
-rclone usa un proyecto que comparten todos sus usuarios del mundo, y Google lo
-corta a menudo (403 «Quota exceeded … consumer project_number:202264815644»).
-Para copias que no pueden fallar una noche, se crea uno con la cuenta del
-Grupo en https://console.cloud.google.com: proyecto nuevo, habilitar **Google
-Drive API**, pantalla de consentimiento **Externa** con el permiso
-`drive.file` y **publicada en producción** (en «Prueba», Google caduca el
-permiso a los 7 días y las copias dejan de subirse sin avisar), y un **ID de
-cliente de OAuth** de tipo «Aplicación de escritorio». El ID y el secreto se
-meten con `rclone config` → `e` → `copias`, y se vuelve a autorizar. Al
-autorizar, Google avisa de que la aplicación no está verificada: es la
-vuestra, «Configuración avanzada» → «Ir a…».
-
-**Cambiar de cuenta o de servicio.** El guion solo conoce el destino
-`copias:`. Para otra cuenta de Google, `rclone config reconnect copias:` (con
-el mismo `sudo -u desamparados env RCLONE_CONFIG=…` delante) y otra vez el
-`rclone authorize` en el PC con la cuenta nueva. Para otro servicio
-(OneDrive, Dropbox, Backblaze B2…), borrar el remoto `copias` y crearlo de
-nuevo con su tipo. Las copias que ya había en la cuenta vieja se quedan allí:
-la rotación solo mira la nueva, así que esas se borran a mano.
+Una clave de solo escritura no puede listar: `rclone ls copias:…` da error, y
+es lo esperado. El guion sube con `--no-check-dest` por eso. Lo subido se ve en
+la web de Backblaze, **Browse Files**.
 
 ### 4. En el servidor: la configuración y el timer
 
@@ -590,9 +581,7 @@ sudo tee /etc/desamparados/copia.env >/dev/null <<'EOF'
 BACKUP_AGE_RECIPIENTS=/etc/desamparados/copias.pub
 BACKUP_DIR=/var/backups/desamparados/copias
 BACKUP_RETENTION_DAYS=14
-BACKUP_RCLONE_REMOTE=copias:copias-desamparados
-BACKUP_RCLONE_DIAS=30
-BACKUP_RCLONE_MESES=12
+BACKUP_RCLONE_REMOTE=copias:<nombre del bucket>
 BACKUP_GRUPO_LECTOR=copias
 RCLONE_CONFIG=/etc/desamparados/rclone.conf
 PROYECTO_DIR=/srv/desamparados
@@ -613,8 +602,8 @@ sudo systemctl start desamparados-copia.service
 journalctl -u desamparados-copia -n 20 --no-pager
 ```
 
-Tiene que acabar en «Copia fuera del servidor correcta» y la rotación, y en
-Drive aparece la carpeta `copias-desamparados` con la copia.
+Tiene que acabar en «Copia fuera del servidor correcta», y en B2 (**Browse
+Files**) aparece la copia.
 
 ### 5. En el PC: la primera bajada y la tarea semanal
 

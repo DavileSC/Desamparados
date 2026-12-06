@@ -166,8 +166,10 @@ if [[ -n "${BACKUP_RCLONE_REMOTE:-}" ]]; then
   log "Subiendo a $BACKUP_RCLONE_REMOTE..."
   # Solo se sube: la rotación del destino la hacen sus reglas de ciclo de vida.
   # Si el servidor pudiera borrar allí, quien lo comprometa podría borrar
-  # también las copias.
-  rclone copyto "$DESTINO" "${BACKUP_RCLONE_REMOTE%/}/$NOMBRE" \
+  # también las copias. --no-check-dest: la clave de B2 que se le da es de
+  # «solo escritura» y no puede listar, y el nombre lleva la hora, así que
+  # nunca hay una igual que mirar antes.
+  rclone copyto --no-check-dest "$DESTINO" "${BACKUP_RCLONE_REMOTE%/}/$NOMBRE" \
     || fallo "No se pudo subir la copia a $BACKUP_RCLONE_REMOTE. La copia local sí se ha hecho."
   log "Copia fuera del servidor correcta."
 else

@@ -1555,8 +1555,9 @@ días); el script solo sube.
 **Google Drive** no cumple ninguna de las dos cosas: el permiso de subir ya
 deja borrar, y no tiene reglas de ciclo de vida. Ahí la rotación la hace el
 guion (`BACKUP_RCLONE_DIAS` y `BACKUP_RCLONE_MESES`) y la copia que no se puede
-borrar desde el servidor es otra, la que se baja un equipo por su cuenta. Es lo
-que hay montado en el VPS: `servidor.md`, «Copias de seguridad».
+borrar desde el servidor es otra, la que se baja un equipo por su cuenta. En el
+VPS está montado B2 con *Object Lock* (desde el 06-12-2026), además de la bajada
+al PC: `servidor.md`, «Copias de seguridad».
 
 ### Programación diaria
 
