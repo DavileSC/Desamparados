@@ -29,6 +29,21 @@ describe('BloquesDePagina', () => {
     }
   })
 
+  it('unas muestras tras un papel con texto van bajo el texto, antes de la hoja', () => {
+    const PAPEL = { tipo: 'datos', titulo: 'Orden de salida', presentacion: { disposicion: 'papel' }, html: '<p>Abre el cortejo la cruz de guía.</p>', lineas: [{ etiqueta: 'Presidencia', valor: '5' }] } as Bloque
+    const MUESTRAS = { tipo: 'datos', titulo: 'Hábito', presentacion: { disposicion: 'muestras' }, lineas: [{ etiqueta: 'Cíngulo', valor: 'Burdeos', color: 'burdeos' }] } as Bloque
+    renderWithProviders(<BloquesDePagina bloques={[PAPEL, MUESTRAS]} />)
+    const texto = screen.getByText('Abre el cortejo la cruz de guía.')
+    const cingulo = screen.getByText('Cíngulo')
+    const presidencia = screen.getByText('Presidencia')
+    // Una sola vez, y en el orden de lectura: texto, muestras y la hoja.
+    expect(screen.getAllByText('Cíngulo')).toHaveLength(1)
+    expect(texto.compareDocumentPosition(cingulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(cingulo.compareDocumentPosition(presidencia) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Y dentro del mismo bloque que el texto, no debajo de la hoja.
+    expect(texto.closest('div')?.parentElement?.contains(cingulo)).toBe(true)
+  })
+
   it('pinta los bloques en el orden en que vienen', () => {
     renderWithProviders(<BloquesDePagina bloques={[TARJETAS, TEXTO]} />)
     const textos = screen.getAllByText(/Explora la sección|Un párrafo/)

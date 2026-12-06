@@ -6,6 +6,7 @@ import Hueso from '../esqueleto/Hueso'
 import { componenteDeBloque, pintaSuTitulo } from './registro'
 import BandaDeFondo, { type Fondo } from './BandaDeFondo'
 import { DentroDePliegueContext, PliegueContext } from './pliegue'
+import { BajoElTextoContext, subeBajoElTexto } from './bajoElTexto'
 import MarcoEditable from './MarcoEditable'
 import { useModoEdicion } from './modoEdicion'
 import { moduloDeBloque } from './modulos'
@@ -72,16 +73,28 @@ export default function BloquesDePagina({ bloques, desde = 0 }: { bloques: Bloqu
   return (
     <Box>
       {partes.map((parte, p) => {
-        const filas = parte.bloques.map(({ bloque, indice }, orden) => (
-          // La clave es posicional porque `Bloque` no tiene identificador propio;
-          // el prefijo del tipo evita que React reutilice el nodo de un bloque de
-          // un tipo para pintar otro distinto. Al reordenar dos bloques del mismo
-          // tipo, el estado propio de uno (el vídeo en reproducción de una
-          // galería) se queda en su posición: es una rareza visible, no un fallo.
-          <BloqueDePagina key={`${bloque.tipo}-${indice}`} bloque={bloque} indice={indice}
-            primero={orden === 0 && (p === 0 || parte.pliegue !== undefined)}
-            pegado={orden > 0 && mismaFranja(parte.bloques[orden - 1].bloque, bloque)} />
-        ))
+        const filas = parte.bloques.map(({ bloque, indice }, orden) => {
+          // Unas muestras tras un papel con texto ya van dentro de él (ver `subeBajoElTexto`).
+          if (subeBajoElTexto(parte.bloques[orden - 1]?.bloque, bloque)) return null
+          const siguiente = parte.bloques[orden + 1]
+          const fila = (
+            // La clave es posicional porque `Bloque` no tiene identificador propio;
+            // el prefijo del tipo evita que React reutilice el nodo de un bloque de
+            // un tipo para pintar otro distinto. Al reordenar dos bloques del mismo
+            // tipo, el estado propio de uno (el vídeo en reproducción de una
+            // galería) se queda en su posición: es una rareza visible, no un fallo.
+            <BloqueDePagina key={`${bloque.tipo}-${indice}`} bloque={bloque} indice={indice}
+              primero={orden === 0 && (p === 0 || parte.pliegue !== undefined)}
+              pegado={orden > 0 && mismaFranja(parte.bloques[orden - 1].bloque, bloque)} />
+          )
+          if (!siguiente || !subeBajoElTexto(bloque, siguiente.bloque)) return fila
+          return (
+            <BajoElTextoContext.Provider key={`${bloque.tipo}-${indice}`}
+              value={<BloqueDePagina bloque={siguiente.bloque} indice={siguiente.indice} />}>
+              {fila}
+            </BajoElTextoContext.Provider>
+          )
+        })
         if (!parte.pliegue) return <Fragment key={`suelta-${p}`}>{filas}</Fragment>
 
         const { bloque, indice } = parte.pliegue

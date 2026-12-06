@@ -1,8 +1,10 @@
+import { useContext } from 'react'
 import { Box, Typography } from '@mui/material'
 import { PAPEL, SERIF } from '../../features/inicio/estilos'
 import { limpiarHtml } from '../../lib/limpiarHtml'
 import { anchoMaximo, valorDe } from './presentacion'
 import { COLORES_DE_MUESTRA, etiquetaDorada } from './datos'
+import { BajoElTextoContext } from './bajoElTexto'
 import type { BloqueDatos as Datos } from '../../lib/api/contenido'
 import { MARCA, alfa } from '../../theme/marca'
 
@@ -258,6 +260,8 @@ const TINTA_PAPEL = '#2a1418'
  */
 function Papel({ bloque }: { bloque: Datos }) {
   const html = bloque.html?.trim() ? limpiarHtml(bloque.html) : ''
+  // Las muestras que le siguen, si las hay: van bajo el texto (ver `subeBajoElTexto`).
+  const bajoElTexto = useContext(BajoElTextoContext)
   const hoja = (
     <Box sx={{ backgroundColor: PAPEL, color: TINTA_PAPEL, borderRadius: '4px', px: { xs: 3, md: 5 }, py: { xs: 4, md: 5.5 } }}>
       {(bloque.antetitulo || bloque.titulo) && (
@@ -298,16 +302,19 @@ function Papel({ bloque }: { bloque: Datos }) {
       maxWidth: anchoMaximo(bloque, '1200px'), mx: 'auto',
       display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 460px)' }, gap: { xs: 5, md: 9 }, alignItems: 'start',
     }}>
-      <Box
-        sx={{
-          color: 'text.secondary', fontSize: 16, lineHeight: 1.75,
-          '& p': { m: 0, mb: 2 }, '& > :last-child': { mb: 0 },
-          '& h2, & h3': { color: 'text.primary', mt: 0, mb: 2 },
-          '& a': { color: 'secondary.main', textDecoration: 'underline', textDecorationThickness: '1px', textUnderlineOffset: '0.2em' },
-          '& a:hover': { textDecorationThickness: '2px' },
-        }}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      <Box>
+        <Box
+          sx={{
+            color: 'text.secondary', fontSize: 16, lineHeight: 1.75,
+            '& p': { m: 0, mb: 2 }, '& > :last-child': { mb: 0 },
+            '& h2, & h3': { color: 'text.primary', mt: 0, mb: 2 },
+            '& a': { color: 'secondary.main', textDecoration: 'underline', textDecorationThickness: '1px', textUnderlineOffset: '0.2em' },
+            '& a:hover': { textDecorationThickness: '2px' },
+          }}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+        {bajoElTexto && <Box sx={{ mt: { xs: 5, md: 5.5 } }}>{bajoElTexto}</Box>}
+      </Box>
       {hoja}
     </Box>
   )

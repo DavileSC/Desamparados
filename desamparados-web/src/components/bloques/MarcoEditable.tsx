@@ -44,7 +44,12 @@ export default function MarcoEditable({ bloque, indice, children }: { bloque: Bl
       tabIndex={0}
       aria-label={`Bloque ${indice + 1}${aviso ? ` (${aviso.toLowerCase()})` : ''}: abrirlo en el editor`}
       aria-pressed={seleccionado}
-      onClick={() => modo.alPulsar(indice)}
+      onClick={(e) => {
+        // Unas muestras van dentro del papel (`subeBajoElTexto`): el clic se
+        // queda en su marco, o abriría también el papel y ganaría el de fuera.
+        e.stopPropagation()
+        modo.alPulsar(indice)
+      }}
       onKeyDown={(e) => {
         // Solo sobre el marco: Intro en un enlace o un botón de dentro es suyo.
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
