@@ -89,7 +89,7 @@ export function FormularioCronologia({ bloque, onCambio }: Props<BloqueCronologi
               value={hito.relato}
               onChange={(e) => cambiar({ relato: e.target.value })}
               helperText="El texto del hito. Una línea en blanco separa un párrafo del siguiente."
-              slotProps={{ htmlInput: { maxLength: topes.relato } }}
+              slotProps={{ htmlInput: { maxLength: topes.relatoDeHito } }}
               multiline
               minRows={4}
               size="small"

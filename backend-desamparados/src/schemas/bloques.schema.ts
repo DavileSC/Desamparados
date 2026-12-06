@@ -306,7 +306,9 @@ const hitoSchema = type({
   periodo: ETIQUETA,
   etiqueta: ETIQUETA,
   titulo: TITULO,
-  relato: texto(topes.relato),
+  // Más largo que el relato de los demás bloques: una época de la historia
+  // (la fundación, con su constitución y su primera salida) va en un solo hito.
+  relato: texto(topes.relatoDeHito),
   foto: { url: sinFoto.or(rutaImagenPublica), alt: DESCRIPCION, pie: ETIQUETA },
   tono: tonoHito,
 });
