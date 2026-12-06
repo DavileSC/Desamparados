@@ -458,7 +458,7 @@ describe('PaginaAdminPage: cronología, listado y contacto', () => {
 
     await anadirBloque(user, 'Listado')
     await user.selectOptions(screen.getByLabelText('Qué se enseña'), 'boletines')
-    expect(screen.getByText(/solo los boletines/i)).toBeInTheDocument()
+    expect(screen.getByText(/el último número en grande/i)).toBeInTheDocument()
     await guardar(user)
 
     await vi.waitFor(() => expect(llamadas.some((l) => l.metodo === 'PUT')).toBe(true))

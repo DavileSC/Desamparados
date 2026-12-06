@@ -4,9 +4,9 @@ import { Link } from 'react-router-dom'
 import ContenedorDePagina from '../../components/ContenedorDePagina'
 import SeccionAnimada, { Revela } from '../../components/SeccionAnimada'
 import { publicacionesDePortada } from '../../lib/api/publicaciones'
-import type { Publicacion, TintaDePortada, TintaDeZona } from '../../types'
-import TINTAS from '../../../../shared/tinta-de-portada.json'
-import { CORMORANT } from '../actualidad/agenda/letraAlmanaque'
+import type { Publicacion } from '../../types'
+import CubiertaDePublicacion from '../../components/CubiertaDePublicacion'
+import { CANTO, CATEGORIAS, PAPEL_DE_TAPA, REPOSO, anio, mes, mesCorto } from '../../components/datosDeCubierta'
 import { useDatosDePortada } from './useDatosDePortada'
 import { usePortadaEnCarga, useTextosPortada } from './useContenidoPortada'
 import TextoDePortada from './TextoDePortada'
@@ -16,7 +16,6 @@ import EnCarga from '../../components/esqueleto/EnCarga'
 import { estadoDeConsulta } from '../../components/esqueleto/esperaDeCarga'
 import Hueso, { Lineas } from '../../components/esqueleto/Hueso'
 import { GOLD, GRANATE, HUECO, SERIF, TINTA, aPantalla, ceja, contenedorDePortada, k } from './estilos'
-import { site } from '../../config/site'
 import { useModulos } from '../../hooks/useModulos'
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { alfa } from '../../theme/marca'
@@ -30,108 +29,10 @@ const UTIL_ESCRITORIO = `min(520px, calc${HUECO.escritorio})`
 const anchoDelLibro = (util: string) => `clamp(150px, calc(${util} * 0.52), 272px)`
 const altoDelReflejo = (util: string) => `clamp(40px, calc(${util} * 0.2), 120px)`
 
-const CATEGORIAS: Record<Publicacion['categoria'], { nombre: string; corto: string }> = {
-  boletin: { nombre: 'Boletín informativo', corto: 'boletín' },
-  anuario: { nombre: 'Anuario', corto: 'anuario' },
-  dossier: { nombre: 'Dossier', corto: 'dossier' },
-  historia: { nombre: 'Historia', corto: 'documento' },
-}
-
-// Las de la cubierta: las mismas con que la API mide el contraste al guardar.
-const LETRA: Record<TintaDeZona['letra'], string> = { clara: TINTAS.letraClara, oscura: TINTAS.letraOscura }
-const VELO: Record<TintaDeZona['letra'], string> = { clara: TINTAS.veloOscuro, oscura: TINTAS.veloClaro }
-// Con foto pero sin tinta calculada (no se pudo leer): letra clara con un velo
-// que se lee sobre casi todo, como la sombra que llevaba la tapa antes.
-const TINTA_DE_SIEMPRE: TintaDePortada = { arriba: { letra: 'clara', velo: 0.5 }, abajo: { letra: 'clara', velo: 0.5 } }
-const SIN_FOTO: TintaDePortada = { arriba: { letra: 'oscura', velo: 0 }, abajo: { letra: 'oscura', velo: 0 } }
-// El papel de la tapa sin foto: crema, ni el blanco de la web ni un color por tipo.
-const PAPEL_DE_TAPA = TINTAS.veloClaro
-
-const mes = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { month: 'long' })
-// Tres letras siempre («jun», no «jun.»): la abreviatura de cada motor varía.
-const mesCorto = (iso: string) => mes(iso).slice(0, 3)
-const anio = (iso: string) => new Date(iso).getFullYear()
-
-/** Lo que identifica el ejemplar al pie: el número del boletín («N.º 12»), el curso de un anuario («2025 – 2026») o, si no, el año. */
-function referencia(publicacion: Publicacion) {
-  const numero = publicacion.titulo.match(/n\.?\s*º\s*(\d+)/i)
-  if (numero) return `N.º ${numero[1]}`
-  const curso = publicacion.titulo.match(/(\d{4})\s*[-–/]\s*(\d{4})/)
-  if (curso) return `${curso[1]} – ${curso[2]}`
-  return String(anio(publicacion.fecha))
-}
-
 // El antetítulo es el h2 de la sección: `.home-refined h2` (home.css) le pondría 40 px sin el !important.
 const cejaTitulo = { ...ceja, fontSize: '11px !important', fontFamily: 'inherit', lineHeight: 1.5 } as const
 
-const versalitas = { fontFamily: SERIF, fontWeight: 500, textTransform: 'uppercase' } as const
-
-/**
- * Velo bajo el texto de una zona: lleno donde va la letra y se apaga hacia la
- * foto. `hacia` es el borde de la tapa del que sale.
- */
-function velo({ letra, velo: opacidad }: TintaDeZona, hacia: 'arriba' | 'abajo') {
-  if (opacidad <= 0) return 'none'
-  const lleno = alfa(VELO[letra], opacidad)
-  const nada = alfa(VELO[letra], 0)
-  return hacia === 'arriba'
-    ? `linear-gradient(180deg, ${lleno} 0, ${lleno} 20%, ${nada} 36%)`
-    : `linear-gradient(0deg, ${lleno} 0, ${lleno} 12%, ${nada} 26%)`
-}
-
-/**
- * Tapa del ejemplar, «foto callada»: la foto entera manda y el texto va
- * pequeño en dos sitios, el nombre arriba y número y fecha abajo. La letra de
- * cada sitio (clara u oscura) y el velo justo para leerla los calcula la API
- * con la foto (`tintaPortada`), así una foto limpia queda sin sombra. Sin
- * portada, papel crema con la letra oscura.
- */
-function Cubierta({ publicacion }: { publicacion: Publicacion }) {
-  const tinta = publicacion.imagen ? (publicacion.tintaPortada ?? TINTA_DE_SIEMPRE) : SIN_FOTO
-  const mesLargo = mes(publicacion.fecha)
-  return (
-    <Box sx={{ position: 'relative', height: '100%', overflow: 'hidden', backgroundColor: publicacion.imagen ? TINTA : PAPEL_DE_TAPA }}>
-      {publicacion.imagen && (
-        <Box component="img" {...propsDeFoto(publicacion.imagen, '(min-width: 900px) 300px, 240px')} alt="" sx={{ position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
-      )}
-      <Box sx={{ position: 'absolute', inset: 0, background: velo(tinta.arriba, 'arriba') }} />
-      <Box sx={{ position: 'absolute', inset: 0, background: velo(tinta.abajo, 'abajo') }} />
-      <Box sx={{ position: 'absolute', left: '7cqw', top: '7cqw', color: LETRA[tinta.arriba.letra] }}>
-        <Box component="span" sx={{ display: 'block', fontFamily: CORMORANT, fontStyle: 'italic', fontWeight: 500, fontSize: '12cqw', lineHeight: 1 }}>
-          {CATEGORIAS[publicacion.categoria].nombre.split(' ')[0]}
-        </Box>
-        <Box component="span" sx={{ ...versalitas, display: 'block', mt: '2.6cqw', fontSize: '3.3cqw', letterSpacing: '0.3em' }}>{site.tipo}</Box>
-      </Box>
-      <Box
-        sx={{
-          ...versalitas,
-          position: 'absolute',
-          left: '7cqw',
-          right: '7cqw',
-          bottom: '5.6cqw',
-          display: 'flex',
-          justifyContent: 'space-between',
-          gap: 1,
-          pt: '2.6cqw',
-          borderTop: '1px solid currentColor',
-          fontSize: '3.5cqw',
-          letterSpacing: '0.2em',
-          whiteSpace: 'nowrap',
-          color: LETRA[tinta.abajo.letra],
-        }}
-      >
-        <span>{referencia(publicacion)}</span>
-        <span>{mesLargo.charAt(0).toUpperCase() + mesLargo.slice(1)} {anio(publicacion.fecha)}</span>
-      </Box>
-    </Box>
-  )
-}
-
-// Canto de las hojas: sombras escalonadas de un píxel que imitan el taco de papel.
-const CANTO = '1px 1px 0 #e6dfd2, 2px 2px 0 #cfc6b6, 3px 3px 0 #e6dfd2, 4px 4px 0 #cfc6b6'
 const CURVA = 'cubic-bezier(.2, .7, .2, 1)'
-// En reposo, apenas girado: de frente del todo parecía una foto pegada.
-const REPOSO = 'rotateY(-9deg) rotateX(2deg)'
 const GIRO = `transform .8s ${CURVA}`
 
 const escena = {
@@ -234,7 +135,7 @@ function Libro({ publicacion, conTestId = false }: { publicacion: Publicacion; c
       <Box className="hojas">
         <Box sx={renglones}>{Array.from({ length: 10 }, (_, i) => <i key={i} />)}</Box>
       </Box>
-      <Box className="tapa" data-testid={conTestId ? 'portada-publicacion' : undefined}><Cubierta publicacion={publicacion} /></Box>
+      <Box className="tapa" data-testid={conTestId ? 'portada-publicacion' : undefined}><CubiertaDePublicacion publicacion={publicacion} /></Box>
     </Box>
   )
 }

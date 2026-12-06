@@ -34,4 +34,17 @@ describe('DossierPrensaPage', () => {
     // La categoría no puede perderse al paginar, o la pantalla listaría de todo.
     expect(String(simulado.mock.calls[0]?.[0])).toContain('/publications/category/dossier?')
   })
+
+  it('marca el último dossier y escribe cada año una sola vez', async () => {
+    const otroDe2026 = { ...dossier, id: 8, titulo: 'Cuaresma 2026', fecha: '2026-01-15T00:00:00.000Z' }
+    const de2025 = { ...dossier, id: 7, titulo: 'Dossier de prensa 2025', fecha: '2025-02-10T00:00:00.000Z' }
+    responder([dossier, otroDe2026, de2025], { total: 3, page: 1, limit: 20, totalPages: 1 })
+    renderWithProviders(<DossierPrensaPage />)
+
+    expect(await screen.findByRole('heading', { name: 'Dossier de prensa 2026' })).toBeInTheDocument()
+    expect(screen.getAllByText('Último dossier')).toHaveLength(1)
+    // La tapa también lleva el año: se miran solo las casillas del año de cada fila.
+    expect(screen.getAllByTestId('anio-de-fila').map((casilla) => casilla.textContent)).toEqual(['2026', '', '2025'])
+    expect(screen.getByRole('link', { name: /descargar el pdf de cuaresma 2026/i })).toHaveAttribute('href', '/storage/dossier-2026.pdf')
+  })
 })

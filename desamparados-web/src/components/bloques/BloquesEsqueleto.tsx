@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Box } from '@mui/material'
 import Hueso, { Lineas } from '../esqueleto/Hueso'
 import { ArchivoDeNoticiasEsqueleto, PublicacionesEsqueleto } from './esqueletosDeListado'
+import { EstanteEsqueleto } from './EstanteDePublicaciones'
+import { PorAnioEsqueleto } from './PublicacionesPorAnio'
 import { AgendaEsqueleto, DibujoEsqueleto, FinesEnFocoEsqueleto, FotoFundidaEsqueleto, TelonEsqueleto } from './esqueletosDeBloque'
 
 /**
@@ -15,8 +17,8 @@ import { AgendaEsqueleto, DibujoEsqueleto, FinesEnFocoEsqueleto, FotoFundidaEsqu
 const POR_PAGINA: Record<string, () => ReactNode> = {
   noticias: () => <ArchivoDeNoticiasEsqueleto />,
   publicaciones: () => <PublicacionesEsqueleto />,
-  boletines: () => <PublicacionesEsqueleto />,
-  'dossier-prensa': () => <PublicacionesEsqueleto />,
+  boletines: () => <EstanteEsqueleto />,
+  'dossier-prensa': () => <PorAnioEsqueleto />,
   agenda: () => <AgendaEsqueleto />,
   cultos: () => <FotoFundidaEsqueleto />,
   patrimonio: () => <TelonEsqueleto />,

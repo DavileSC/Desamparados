@@ -55,8 +55,8 @@ const FUENTES: { valor: FuenteListado; nombre: string; ayuda: string }[] = [
   { valor: 'noticias', nombre: 'Todas las noticias', ayuda: 'El archivo entero, por páginas, con la última noticia destacada. Se escriben en «Noticias».' },
   { valor: 'agenda', nombre: 'Agenda completa', ayuda: 'Todos los actos por venir, por páginas. Se escriben en «Agenda».' },
   { valor: 'publicaciones', nombre: 'Todas las publicaciones', ayuda: 'Boletines, dossieres y el resto, por páginas. Se suben en «Publicaciones».' },
-  { valor: 'boletines', nombre: 'Boletines', ayuda: 'Solo los boletines, por páginas. Se suben en «Publicaciones».' },
-  { valor: 'dossier', nombre: 'Dossier de prensa', ayuda: 'Solo las apariciones en los medios, por páginas. Se suben en «Publicaciones».' },
+  { valor: 'boletines', nombre: 'Newsletter', ayuda: 'El último número en grande y los anteriores en un estante, por páginas. El título del bloque va sobre los anteriores. Se suben en «Publicaciones».' },
+  { valor: 'dossier', nombre: 'Dossier de prensa', ayuda: 'Un dossier por fila, con su año delante y el último más grande, por páginas. Se suben en «Publicaciones».' },
 ]
 
 export function FormularioListado({ bloque, onCambio }: Props<BloqueListado>) {

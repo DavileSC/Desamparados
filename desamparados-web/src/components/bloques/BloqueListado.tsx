@@ -7,6 +7,8 @@ import TituloDeSeccion from '../TituloDeSeccion'
 import TarjetaNoticia, { TarjetaNoticiaEsqueleto } from '../TarjetaNoticia'
 import TarjetaEvento, { TarjetaEventoEsqueleto } from '../TarjetaEvento'
 import TarjetaPublicacion from '../TarjetaPublicacion'
+import EstanteDePublicaciones, { EstanteEsqueleto } from './EstanteDePublicaciones'
+import PublicacionesPorAnio, { PorAnioEsqueleto } from './PublicacionesPorAnio'
 import EnCarga from '../esqueleto/EnCarga'
 import { Lineas } from '../esqueleto/Hueso'
 import Paginador from '../Paginador'
@@ -81,11 +83,11 @@ const LISTADOS: Record<FuenteListado, (props: PropsListado) => ReactNode> = {
       vacio="No hay publicaciones disponibles." fallo="No se han podido cargar las publicaciones." />
   ),
   boletines: ({ titulo, bloque }) => (
-    <Publicaciones titulo={titulo} bloque={bloque} categoria="boletin" etiqueta="boletines" que="los boletines"
-      vacio="No hay boletines disponibles." fallo="No se han podido cargar los boletines." />
+    <Publicaciones titulo={titulo} bloque={bloque} categoria="boletin" forma="estante" etiqueta="números" que="los números"
+      vacio="Todavía no hay ningún número." fallo="No se han podido cargar los números." />
   ),
   dossier: ({ titulo, bloque }) => (
-    <Publicaciones titulo={titulo} bloque={bloque} categoria="dossier" etiqueta="dossieres de prensa" que="los dossieres de prensa"
+    <Publicaciones titulo={titulo} bloque={bloque} categoria="dossier" forma="porAnio" etiqueta="dossieres de prensa" que="los dossieres de prensa"
       vacio="No hay dossieres disponibles." fallo="No se han podido cargar los dossieres." />
   ),
 }
@@ -375,8 +377,13 @@ const visualmenteOculto = {
   overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap',
 } as const
 
-function Publicaciones({ bloque, categoria, etiqueta, que, vacio, fallo }: PropsListado & {
+/**
+ * Las publicaciones, en la forma de su página: todas en tarjetas; la
+ * Newsletter, el último número y el estante; el Dossier, un año por fila.
+ */
+function Publicaciones({ bloque, categoria, forma = 'tarjetas', etiqueta, que, vacio, fallo }: PropsListado & {
   categoria?: 'boletin' | 'dossier'
+  forma?: 'tarjetas' | 'estante' | 'porAnio'
   /** Lo que se pagina: para el paginador. */
   etiqueta: string
   /** Lo mismo con su artículo, para el aviso de carga: «los boletines». */
@@ -386,25 +393,30 @@ function Publicaciones({ bloque, categoria, etiqueta, que, vacio, fallo }: Props
 }) {
   const { items, meta, loading, error, alCambiarPagina, reintentar } = usePublicacionesPaginadas(categoria, fallo)
   const columnas = columnasDe(bloque, 4)
+  const primeraPagina = !meta || meta.page === 1
+  const listo = !loading && !error
+  const esqueleto = forma === 'estante' ? <EstanteEsqueleto /> : forma === 'porAnio' ? <PorAnioEsqueleto /> : <PublicacionesEsqueleto columnas={columnas} />
   return (
     <>
-      <Encabezado bloque={bloque} />
+      {/* El estante lleva el título encima de los anteriores, no del último número. */}
+      {forma !== 'estante' && <Encabezado bloque={bloque} />}
       {(loading || error) && (
-        <EnCarga
-          estado={loading ? 'cargando' : 'error'}
-          que={que}
-          alReintentar={reintentar}
-          esqueleto={<PublicacionesEsqueleto columnas={columnas} />}
-        />
+        <EnCarga estado={loading ? 'cargando' : 'error'} que={que} alReintentar={reintentar} esqueleto={esqueleto} />
       )}
-      {!loading && !error && items.length === 0 && <AvisoSuave>{vacio}</AvisoSuave>}
-      <Grid container spacing={3}>
-        {items.map((publicacion) => (
-          <Grid key={publicacion.id} size={{ xs: 12, sm: 6, lg: 12 / columnas }}>
-            <TarjetaPublicacion publicacion={publicacion} />
-          </Grid>
-        ))}
-      </Grid>
+      {listo && items.length === 0 && <AvisoSuave>{vacio}</AvisoSuave>}
+      {forma === 'estante' ? (
+        items.length > 0 && <EstanteDePublicaciones publicaciones={items} primeraPagina={primeraPagina} encabezado={<Encabezado bloque={bloque} />} />
+      ) : forma === 'porAnio' ? (
+        items.length > 0 && <PublicacionesPorAnio publicaciones={items} primeraPagina={primeraPagina} />
+      ) : (
+        <Grid container spacing={3}>
+          {items.map((publicacion) => (
+            <Grid key={publicacion.id} size={{ xs: 12, sm: 6, lg: 12 / columnas }}>
+              <TarjetaPublicacion publicacion={publicacion} />
+            </Grid>
+          ))}
+        </Grid>
+      )}
       {meta && (
         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
           <Paginador meta={meta} onPagina={alCambiarPagina} etiqueta={etiqueta} />
