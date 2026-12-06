@@ -123,7 +123,7 @@ export default function VentanaDelActo({ evento, origen, quieto, esDialogo, onCe
           {evento.title}
         </Typography>
         {evento.dedicatoria && <Typography sx={{ fontStyle: 'italic', color: GRIS, fontSize: 15 }}>{evento.dedicatoria}</Typography>}
-        <Typography sx={{ color: TINTA, fontWeight: 600, fontSize: 15.5 }}>{cuandoEnCartel(evento)}{!sinHora && <>, a las {hora(evento)}</>}</Typography>
+        <Typography sx={{ color: TINTA, fontWeight: 600, fontSize: 15.5 }}>{cuandoEnCartel(evento)}{evento.horaPorDefinir ? ', hora por confirmar' : !sinHora && <>, a las {hora(evento)}</>}</Typography>
         {nota && <Typography sx={{ color: GRIS, fontSize: 14.5 }}>{nota}</Typography>}
         <EnlacesDelActo evento={evento} sinMapa />
       </Box>

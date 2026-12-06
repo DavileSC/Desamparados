@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import type { EventoCalendario } from '../../lib/api/agenda'
+import { HORA_POR_CONFIRMAR, type EventoCalendario } from '../../lib/api/agenda'
 import { SERIF, TIPOS, nombreDelMes } from './agenda'
 import { AGENDA_LADO_A_LADO, CONSULTA_AGENDA_LADO_A_LADO, CONSULTA_ALTA, CONSULTA_MUY_ALTA, GRANATE, PANTALLA_ALTA, k } from './estilos'
 import { desktopMq } from '../../components/barra/estilos'
@@ -112,7 +112,7 @@ function Fila({ evento, abierto, onAlternar }: { evento: EventoCalendario; abier
             {evento.title}
           </Box>
           <Box component="span" sx={{ display: 'block', fontSize: 13, [desktopMq]: { fontSize: k(13) }, lineHeight: 1.45, color: '#6a6258' }}>
-            {[evento.sinHora ? null : hora(evento.start), evento.location].filter(Boolean).join(' · ')}
+            {[evento.sinHora ? HORA_POR_CONFIRMAR : hora(evento.start), evento.location].filter(Boolean).join(' · ')}
           </Box>
         </Box>
         <Box

@@ -7,7 +7,7 @@ import type { ApiEvent } from '../../../lib/api/agenda'
 import AccionesActo from './AccionesActo'
 import PuntoTipo from './PuntoTipo'
 import { rejillaEvento } from './rejilla'
-import { diaDelMes, diaSemana, hora, finEnOtroDia, loQueFalta } from './fechas'
+import { diaDelMes, diaSemana, horaDelActo, finEnOtroDia, loQueFalta } from './fechas'
 
 interface Props {
   evento: ApiEvent
@@ -48,7 +48,7 @@ export default function FilaEvento({ evento, enPortada, volver, onBorrar }: Prop
           {enPortada && <EnPortada />}
         </Box>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {[hora(inicio), evento.location?.trim()].filter(Boolean).join(' · ')}
+          {[horaDelActo(evento), evento.location?.trim()].filter(Boolean).join(' · ')}
         </Typography>
         {avisos.length > 0 && (
           <Box sx={{ display: 'flex', gap: 1.5, mt: 0.25, flexWrap: 'wrap' }}>

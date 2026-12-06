@@ -20,6 +20,7 @@ import { haceCuanto } from './redaccion/completitud'
 import { crearEvento, traerEvento, actualizarEvento, invalidarAgendaPublica, type ApiEvent, type DatosDeActo } from '../../lib/api/agenda'
 import { site } from '../../config/site'
 import { useAhora } from '../../hooks/useAhora'
+import { useContacto } from '../../hooks/useContacto'
 
 /** El formulario: día y hora por separado, que es como se piensa un acto. */
 interface Formulario {
@@ -32,13 +33,15 @@ interface Formulario {
   conFin: boolean
   diaFin: string
   horaFin: string
+  /** Se sabe el día, no la hora: se guarda a las 00:00 y la web dice «hora por confirmar». */
+  horaPorDefinir: boolean
   /** En la Agenda pública, como un cartel con foto y dedicatoria. */
   cartel: boolean
   dedicatoria: string
   fotoCartel: string
 }
 
-const vacio: Formulario = { title: '', description: '', location: '', type: 'CULTO', dia: '', hora: '', conFin: false, diaFin: '', horaFin: '', cartel: false, dedicatoria: '', fotoCartel: '' }
+const vacio: Formulario = { title: '', description: '', location: '', type: 'CULTO', dia: '', hora: '', conFin: false, diaFin: '', horaFin: '', horaPorDefinir: false, cartel: false, dedicatoria: '', fotoCartel: '' }
 
 // El día y la hora se escriben y se leen en hora de Madrid, que es la del acto,
 // aunque este equipo esté en otra zona: tomados en la del navegador, un acto
@@ -51,11 +54,14 @@ const momento = (dia: string, hora: string) => {
 function desdeEvento(evento: ApiEvent): Formulario {
   const inicio = new Date(evento.startDate)
   const fin = evento.endDate ? new Date(evento.endDate) : null
+  // Sin hora, sus 00:00 no se enseñan: el campo queda vacío para ponerla.
+  const sinHora = evento.horaPorDefinir ?? false
   return {
     title: evento.title, description: evento.description ?? '', location: evento.location ?? '',
     type: evento.type,
-    dia: diaEnMadrid(inicio), hora: horaEnMadrid(inicio),
-    conFin: fin !== null, diaFin: fin ? diaEnMadrid(fin) : '', horaFin: fin ? horaEnMadrid(fin) : '',
+    dia: diaEnMadrid(inicio), hora: sinHora ? '' : horaEnMadrid(inicio),
+    conFin: fin !== null, diaFin: fin ? diaEnMadrid(fin) : '', horaFin: fin && !sinHora ? horaEnMadrid(fin) : '',
+    horaPorDefinir: sinHora,
     cartel: evento.cartel ?? false, dedicatoria: evento.dedicatoria ?? '', fotoCartel: evento.fotoCartel ?? '',
   }
 }
@@ -80,6 +86,9 @@ export default function AgendaEditPage() {
   // Desde el panel del día del calendario, el acto nuevo nace con ese día puesto.
   const fecha = nuevo ? (state as { fecha?: unknown } | null)?.fecha : undefined
   const diaInicial = typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : ''
+  // Casi todo es en la sede: el acto nuevo nace con ella de lugar, y se cambia
+  // si es en otro sitio. La de Datos de la corporación, no una escrita aquí.
+  const sede = useContacto()?.sede.nombre ?? ''
   // El acto que da la fecha a una salida: su día, su título y su tipo se
   // cambian desde la ficha de la salida (el servidor responde 409 aquí). Lo
   // dice el listado al abrirla; entrando por la dirección no se sabe, y el
@@ -91,7 +100,7 @@ export default function AgendaEditPage() {
       origen: nuevo ? (typeof copiaDe === 'number' ? copiaDe : null) : Number(id),
       cargar: traerEvento,
       aFormulario: desdeEvento,
-      vacio: diaInicial ? { ...vacio, dia: diaInicial } : vacio,
+      vacio: { ...vacio, location: sede, ...(diaInicial && { dia: diaInicial }) },
       errorAlCargar: nuevo
         ? 'No se ha podido cargar el evento que duplicar: empieza uno en blanco.'
         : 'No se ha podido cargar el evento.',
@@ -107,8 +116,10 @@ export default function AgendaEditPage() {
   if (error && !form) return <Alert severity="error">{error}</Alert>
   if (!form || !inicial) return <CircularProgress aria-label="Cargando el evento" />
 
-  const inicio = momento(form.dia, form.hora)
-  const fin = form.conFin ? momento(form.diaFin || form.dia, form.horaFin) : null
+  // Sin hora, a las 00:00 de su día (y el final, del último): el servidor lo
+  // vuelve a llevar ahí de todas formas.
+  const inicio = momento(form.dia, form.horaPorDefinir ? '00:00' : form.hora)
+  const fin = form.conFin ? momento(form.diaFin || form.dia, form.horaPorDefinir ? '00:00' : form.horaFin) : null
   const finAntes = Boolean(inicio && fin && fin < inicio)
   // La vista previa, con el día aunque falte la hora, y sin inventarse una:
   // antes enseñaba la hora de ahora (y el día de hoy si faltaba el día).
@@ -117,7 +128,7 @@ export default function AgendaEditPage() {
   // Mismo corte que el servidor: lo anterior a hoy a las 00:00 va a «Pasados».
   // Basta el día para saberlo: el aviso sale antes de poner la hora.
   const yaPaso = Boolean(form.dia && form.dia < diaEnMadrid(ahora))
-  const falta = [form.title.trim() === '' && 'el título', !form.dia && 'el día', !form.hora && 'la hora', form.conFin && !form.horaFin && 'la hora del final'].filter(Boolean) as string[]
+  const falta = [form.title.trim() === '' && 'el título', !form.dia && 'el día', !form.horaPorDefinir && !form.hora && 'la hora', !form.horaPorDefinir && form.conFin && !form.horaFin && 'la hora del final'].filter(Boolean) as string[]
   const sePuedeGuardar = falta.length === 0 && !finAntes
 
   const guardar = async () => {
@@ -127,6 +138,7 @@ export default function AgendaEditPage() {
       type: form.type,
       startDate: inicio.toISOString(),
       endDate: fin ? fin.toISOString() : null,
+      horaPorDefinir: form.horaPorDefinir,
       cartel: form.cartel,
       dedicatoria: form.cartel ? form.dedicatoria.trim() || null : null,
       // Al quitar el cartel la foto se queda guardada: si vuelve a encenderse, ahí sigue.
@@ -205,7 +217,7 @@ export default function AgendaEditPage() {
                   value={form.location}
                   onChange={(e) => campo('location', e.target.value)}
                   fullWidth
-                  helperText="Sale junto a la hora, bajo el título: «20:00 · Parroquia de San Juan»."
+                  helperText="Sale junto a la hora, bajo el título: «20:00 · Parroquia de San Juan». Un acto nuevo empieza con la sede: cámbialo si es en otro sitio."
                 />
                 <TextField
                   label="Descripción"
@@ -247,7 +259,7 @@ export default function AgendaEditPage() {
                       type: form.type,
                       start: inicioPrevia,
                       end: fin,
-                      sinHora: !inicio,
+                      sinHora: form.horaPorDefinir || !inicio,
                     }]}
                   />
                 </Box>
@@ -260,17 +272,27 @@ export default function AgendaEditPage() {
               <Stack spacing={2}>
                 <Stack direction="row" spacing={1.5}>
                   <TextField label="Día" type="date" size="small" disabled={!!enlazada} value={form.dia} onChange={(e) => campo('dia', e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: 3 }} />
-                  <TextField label="Hora" type="time" size="small" disabled={!!enlazada} value={form.hora} onChange={(e) => campo('hora', e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: 2 }} />
+                  <TextField label="Hora" type="time" size="small" disabled={!!enlazada || form.horaPorDefinir} value={form.horaPorDefinir ? '' : form.hora} onChange={(e) => campo('hora', e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: 2 }} />
                 </Stack>
+                <FormControlLabel
+                  control={<Checkbox size="small" disabled={!!enlazada} checked={form.horaPorDefinir} onChange={(e) => campo('horaPorDefinir', e.target.checked)} />}
+                  label="Hora por confirmar"
+                  sx={{ mt: '-6px !important' }}
+                />
+                {form.horaPorDefinir && (
+                  <Typography variant="body2" sx={{ color: 'text.secondary', mt: '-8px !important' }}>
+                    En la web sale el día con «Hora por confirmar». Cuando la sepas, quita la marca y ponla.
+                  </Typography>
+                )}
                 {yaPaso && <Alert severity="warning" sx={{ py: 0 }}>Ese día ya ha pasado: el acto no saldrá en la web.</Alert>}
                 <FormControlLabel
                   control={<Checkbox size="small" disabled={!!enlazada} checked={form.conFin} onChange={(e) => setForm({ ...form, conFin: e.target.checked, diaFin: form.diaFin || form.dia })} />}
-                  label="Tiene hora de final"
+                  label={form.horaPorDefinir ? 'Dura varios días' : 'Tiene hora de final'}
                 />
                 {form.conFin && (
                   <Stack direction="row" spacing={1.5}>
                     <TextField label="Termina el día" type="date" size="small" disabled={!!enlazada} value={form.diaFin} onChange={(e) => campo('diaFin', e.target.value)} helperText="Otro día si dura varios, como un triduo." slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: 3 }} />
-                    <TextField label="A las" type="time" size="small" disabled={!!enlazada} value={form.horaFin} onChange={(e) => campo('horaFin', e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: 2 }} />
+                    {!form.horaPorDefinir && <TextField label="A las" type="time" size="small" disabled={!!enlazada} value={form.horaFin} onChange={(e) => campo('horaFin', e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: 2 }} />}
                   </Stack>
                 )}
                 {finAntes && <Alert severity="error" sx={{ py: 0 }}>El final es anterior al comienzo.</Alert>}
@@ -316,7 +338,7 @@ export default function AgendaEditPage() {
                   de la web, sin poder pulsarla (inert: tampoco se enfoca su «Cerrar»). */}
               <ThemeProvider theme={temaPublico}>
                 <Box inert data-testid="vista-previa-cartel" sx={{ fontFamily: temaPublico.typography.fontFamily, pointerEvents: 'none', backgroundColor: PAPEL, p: { xs: 1.5, md: 3 }, display: 'flex', justifyContent: 'center' }}>
-                  <VentanaDelActo origen={null} quieto esDialogo={false} onCerrar={() => {}} sinHora={!inicio} evento={{
+                  <VentanaDelActo origen={null} quieto esDialogo={false} onCerrar={() => {}} sinHora={form.horaPorDefinir || !inicio} evento={{
                     id: 0,
                     title: form.title.trim() || 'Título del acto',
                     description: form.description || null,
@@ -324,6 +346,7 @@ export default function AgendaEditPage() {
                     startDate: inicioPrevia.toISOString(),
                     endDate: fin ? fin.toISOString() : null,
                     type: form.type,
+                    horaPorDefinir: form.horaPorDefinir,
                     cartel: true,
                     dedicatoria: form.dedicatoria.trim() || null,
                     fotoCartel: form.fotoCartel || null,

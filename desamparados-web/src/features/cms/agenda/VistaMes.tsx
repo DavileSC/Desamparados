@@ -160,7 +160,7 @@ function ChipActo({ evento, tramo, enPortada }: { evento: EventoDelCalendario; t
     >
       {!sigue && (
         <Box component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-          {hora(new Date(evento.startDate))}
+          {evento.horaPorDefinir ? 'Sin hora' : hora(new Date(evento.startDate))}
         </Box>
       )}
       <Box component="span" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', fontWeight: 500, wordBreak: 'break-word' }}>

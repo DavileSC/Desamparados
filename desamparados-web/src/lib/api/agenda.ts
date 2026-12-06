@@ -20,6 +20,12 @@ export interface ApiEvent {
   location: string | null
   startDate: string
   endDate: string | null
+  /**
+   * Se sabe el día, no la hora: el inicio (y el final) van a las 00:00 de
+   * Madrid y no se enseña ninguna hora. Sin la marca, las 00:00 son una hora
+   * de verdad (la Misa del Gallo).
+   */
+  horaPorDefinir?: boolean
   type: 'CULTO' | 'PROCESION' | 'FORMACION' | 'ENSAYO' | 'REUNION' | 'SOCIAL' | 'OTRO'
   /** Solo lo trae el listado del CMS. */
   updatedAt?: string
@@ -34,6 +40,9 @@ export interface ApiEvent {
    */
   salidaEnlazada?: { id: number; nombre: string } | null
 }
+
+/** Lo que se dice en lugar de la hora de un acto que aún no la tiene. */
+export const HORA_POR_CONFIRMAR = 'Hora por confirmar'
 
 // El día y la hora de un acto, los de Madrid: a la que hay que estar, se mire desde donde se mire.
 function enTexto(fecha: string) {
@@ -50,7 +59,7 @@ function aActo(acto: ApiEvent): Acto {
     titulo: acto.title,
     descripcion: acto.description ?? '',
     fecha,
-    hora: horaEnMadrid(acto.startDate),
+    hora: acto.horaPorDefinir ? HORA_POR_CONFIRMAR : horaEnMadrid(acto.startDate),
     lugar: acto.location ?? undefined,
     destacado: acto.type === 'CULTO' || acto.type === 'PROCESION',
   }
@@ -75,7 +84,7 @@ export interface EventoCalendario {
   type: ApiEvent['type']
   start: Date
   end: Date | null
-  /** Solo en la vista previa del CMS: el acto aún no tiene hora y no se enseña ninguna. */
+  /** Aún no tiene hora (o, en la vista previa del CMS, no se ha escrito): no se enseña ninguna. */
   sinHora?: boolean
 }
 
@@ -98,6 +107,7 @@ export async function eventosDelCalendario(
     type: event.type,
     start: new Date(event.startDate),
     end: event.endDate ? new Date(event.endDate) : null,
+    sinHora: event.horaPorDefinir ?? false,
   }))
 }
 
@@ -115,7 +125,7 @@ export interface ResumenAgenda {
   /** Con la misma búsqueda y filtros: las cifras de las pestañas. */
   proximos: number
   pasados: number
-  siguiente: { id: number; title: string; startDate: string } | null
+  siguiente: { id: number; title: string; startDate: string; horaPorDefinir: boolean } | null
   /** Los actos que la portada de la web enseña ahora en su lista. */
   portada: { limite: number; ids: number[] }
 }
@@ -140,6 +150,7 @@ export interface DatosDeActo {
   endDate?: string | null
   location?: string
   type: ApiEvent['type']
+  horaPorDefinir?: boolean
   cartel?: boolean
   dedicatoria?: string | null
   fotoCartel?: string | null

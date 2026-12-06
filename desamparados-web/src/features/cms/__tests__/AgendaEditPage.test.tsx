@@ -8,6 +8,7 @@ import { TemaCmsProvider } from '../../../app/temaCms'
 import AgendaEditPage from '../AgendaEditPage'
 import { isoEnMadrid } from '../../../lib/horaDeMadrid'
 import { enZonaHoraria } from '../../../test/zonaHoraria'
+import { sembrarContacto } from '../../../test/queryClient'
 
 // Las fechas del acto son de Madrid, sea cual sea la zona del equipo de quien
 // edita. Las pruebas corren desde Canarias (una hora menos): con la zona de la
@@ -20,6 +21,7 @@ const besapies = {
   updatedAt: new Date().toISOString(),
 }
 const ensayo = { ...besapies, id: 4, title: 'Ensayo de costaleros', description: null, type: 'ENSAYO' }
+const besamanos = { ...besapies, id: 5, title: 'Besamanos', startDate: enMadrid('2099-05-08', '00:00'), horaPorDefinir: true }
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -36,7 +38,7 @@ function montar(entrada: string | { pathname: string; state: unknown }) {
   const simulado = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
     if (init?.method === 'POST' || init?.method === 'PUT') return Promise.resolve(json({ id: 1, ...JSON.parse(String(init.body)) }))
     const id = Number(String(url).match(/\/events\/(\d+)/)?.[1])
-    const encontrado = [besapies, ensayo].find((e) => e.id === id)
+    const encontrado = [besapies, ensayo, besamanos].find((e) => e.id === id)
     return Promise.resolve(encontrado ? json(encontrado) : json({ error: 'Evento no encontrado' }, 404))
   })
   vi.stubGlobal('fetch', simulado)
@@ -48,7 +50,10 @@ function montar(entrada: string | { pathname: string; state: unknown }) {
     ],
     { initialEntries: [entrada] },
   )
-  render(<QueryClientProvider client={new QueryClient()}><HelmetProvider><TemaCmsProvider><RouterProvider router={router} /></TemaCmsProvider></HelmetProvider></QueryClientProvider>)
+  // Con el contacto de la instalación de ejemplo: el acto nuevo nace con su sede de lugar.
+  const queryClient = new QueryClient()
+  sembrarContacto(queryClient)
+  render(<QueryClientProvider client={queryClient}><HelmetProvider><TemaCmsProvider><RouterProvider router={router} /></TemaCmsProvider></HelmetProvider></QueryClientProvider>)
   return simulado
 }
 
@@ -116,6 +121,47 @@ describe('AgendaEditPage', () => {
     expect(peticion.metodo).toBe('POST')
     expect(peticion.cuerpo).toMatchObject({ title: 'Función principal', startDate: enMadrid('2099-11-08', '12:00'), endDate: null, type: 'CULTO' })
     expect(peticion.cuerpo).not.toHaveProperty('visibility')
+  })
+
+  it('uno nuevo nace con la sede de lugar, que se puede cambiar', async () => {
+    montar('/cms/agenda/nuevo')
+    expect(await screen.findByLabelText('Lugar')).toHaveValue('Iglesia Parroquial de San Juan')
+  })
+
+  it('con la hora por confirmar se guarda sin hora, a las 00:00 de Madrid y con la marca', async () => {
+    const usuario = userEvent.setup()
+    const simulado = montar('/cms/agenda/nuevo')
+    await usuario.type(await screen.findByLabelText('Título'), 'Solemne triduo')
+    await usuario.type(screen.getByLabelText('Día'), '2099-02-19')
+    await usuario.click(screen.getByRole('checkbox', { name: 'Hora por confirmar' }))
+    expect(screen.getByLabelText('Hora')).toBeDisabled()
+    expect(screen.getByTestId('vista-previa-evento')).toHaveTextContent('Hora por confirmar')
+    // Varios días: solo el día del final, sin hora.
+    await usuario.click(screen.getByRole('checkbox', { name: 'Dura varios días' }))
+    await usuario.clear(screen.getByLabelText('Termina el día'))
+    await usuario.type(screen.getByLabelText('Termina el día'), '2099-02-21')
+    expect(screen.queryByLabelText('A las')).not.toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Añadir a la agenda' }))
+
+    expect(await screen.findByText('Añadido a la agenda: ya se ve en la web.')).toBeInTheDocument()
+    expect(guardado(simulado)!.cuerpo).toMatchObject({
+      title: 'Solemne triduo', horaPorDefinir: true,
+      startDate: enMadrid('2099-02-19', '00:00'), endDate: enMadrid('2099-02-21', '00:00'),
+    })
+  })
+
+  it('uno guardado sin hora no enseña sus 00:00, y al ponerle hora pierde la marca', async () => {
+    const usuario = userEvent.setup()
+    const simulado = montar('/cms/agenda/5/editar')
+    expect(await screen.findByDisplayValue('Besamanos')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Hora por confirmar' })).toBeChecked()
+    expect(screen.getByLabelText('Hora')).toHaveValue('')
+    await usuario.click(screen.getByRole('checkbox', { name: 'Hora por confirmar' }))
+    await usuario.type(screen.getByLabelText('Hora'), '10:00')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText('Cambios guardados: ya se ven en la web.')).toBeInTheDocument()
+    expect(guardado(simulado)!.cuerpo).toMatchObject({ horaPorDefinir: false, startDate: enMadrid('2099-05-08', '10:00') })
   })
 
   it('no deja guardar si el final es anterior al comienzo', async () => {

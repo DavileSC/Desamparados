@@ -16,7 +16,7 @@ import db from '../src/config/db.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
-import { calendarioIcs, horario, nombreDeFichero, plegar, textoIcs } from '../src/domain/calendario-ics.js';
+import { calendarioIcs, diasEnteros, horario, nombreDeFichero, plegar, textoIcs } from '../src/domain/calendario-ics.js';
 import { identidad } from '../src/domain/datos-entidad.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 
@@ -32,6 +32,16 @@ const triduo = {
 after(() => db.$disconnect());
 
 describe('el calendario en formato iCalendar', () => {
+  test('un acto con la hora por definir va de día entero, del primero al último', () => {
+    // Las 00:00 de Madrid del 19 y del 21 de febrero.
+    const sinHora = { ...triduo, startDate: new Date('2027-02-18T23:00:00Z'), endDate: new Date('2027-02-20T23:00:00Z'), horaPorDefinir: true };
+    assert.deepEqual(diasEnteros(sinHora), { desde: '20270219', hasta: '20270222' });
+    const ics = calendarioIcs([sinHora], { urlWeb: 'https://desamparados.example', autor: 'Grupo de prueba' });
+    assert.match(ics, /DTSTART;VALUE=DATE:20270219\r\n/);
+    assert.match(ics, /DTEND;VALUE=DATE:20270222\r\n/);
+    assert.doesNotMatch(ics, /RRULE:FREQ=DAILY|TZID=Europe\/Madrid:2027/);
+  });
+
   test('un triduo es un acto de una hora repetido tres días, en hora de Madrid', () => {
     assert.deepEqual(horario(triduo), { desde: '20261103T190000', hasta: '20261103T200000', dias: 3 });
     const ics = calendarioIcs([triduo], { urlWeb: 'https://desamparados.example', autor: 'Grupo de prueba' });

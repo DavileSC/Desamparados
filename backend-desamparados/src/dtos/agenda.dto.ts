@@ -10,6 +10,8 @@ export interface CreateEventDto {
   endDate?: string | null;
   location?: string;
   type: TipoEvento; // <--- OBLIGATORIO
+  /** Se sabe el día, no la hora: el inicio y el final van a las 00:00 de Madrid. */
+  horaPorDefinir?: boolean;
   cartel?: boolean;
   dedicatoria?: string | null;
   fotoCartel?: string | null;
@@ -22,6 +24,7 @@ export interface UpdateEventDto {
   endDate?: string | null;
   location?: string;
   type?: TipoEvento; // <--- OPCIONAL
+  horaPorDefinir?: boolean;
   cartel?: boolean;
   dedicatoria?: string | null;
   fotoCartel?: string | null;

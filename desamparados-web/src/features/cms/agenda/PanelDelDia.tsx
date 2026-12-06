@@ -2,7 +2,7 @@ import { Box, Button, Paper, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import { Link } from 'react-router-dom'
-import type { EventoDelCalendario } from '../../../lib/api/agenda'
+import { HORA_POR_CONFIRMAR, type EventoDelCalendario } from '../../../lib/api/agenda'
 import AccionesActo from './AccionesActo'
 import { Aviso, EnPortada } from './FilaEvento'
 import PuntoTipo from './PuntoTipo'
@@ -66,6 +66,7 @@ export default function PanelDelDia({ dia, actos, portada, volver, altoMaximo, o
 function cuando(evento: EventoDelCalendario) {
   const inicio = new Date(evento.startDate)
   const finOtroDia = finEnOtroDia(evento)
+  if (evento.horaPorDefinir) return finOtroDia ? `Del ${deMesEnMadrid(inicio)} al ${deMesEnMadrid(finOtroDia)}, hora por confirmar` : HORA_POR_CONFIRMAR
   if (finOtroDia) return `Del ${deMesEnMadrid(inicio)} al ${deMesEnMadrid(finOtroDia)}, a las ${hora(inicio)}`
   return evento.endDate ? `${hora(inicio)} a ${hora(new Date(evento.endDate))}` : hora(inicio)
 }

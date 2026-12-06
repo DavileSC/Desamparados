@@ -793,6 +793,11 @@ model Evento {
   startDate   DateTime
   endDate     DateTime?
 
+  /// Se sabe el día pero no la hora: startDate (y endDate) van a las 00:00 de
+  /// Madrid y la web dice «hora por confirmar». Sin la marca, las 00:00 son
+  /// una hora de verdad (la Misa del Gallo).
+  horaPorDefinir Boolean @default(false)
+
   // Todos los actos son públicos: la agenda no tiene actos solo para hermanos.
   type TipoEvento @default(OTRO)
 

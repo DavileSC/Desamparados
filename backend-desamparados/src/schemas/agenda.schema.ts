@@ -7,6 +7,10 @@ const tipoEventoSchema = type("'CULTO' | 'PROCESION' | 'FORMACION' | 'ENSAYO' | 
 // El cartel de la Agenda pública: si el acto sale en él, su dedicatoria y su
 // foto, con la regla de las fotos de las noticias (solo rutas del propio
 // sitio: acaba en el `src` de una <img>). Vacías o null, se quitan.
+// Sin hora todavía: el servidor lleva el inicio y el final a las 00:00 de
+// Madrid de su día, mande la hora que mande.
+const campoHoraPorDefinir = { "horaPorDefinir?": "boolean" } as const;
+
 const camposDelCartel = {
     "cartel?": "boolean",
     "dedicatoria?": type("string <= 191").or("null"),
@@ -21,6 +25,7 @@ export const agendaSchema = type({
         startDate: type("string").matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/),
         "endDate?": type("string").matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/),
         type: tipoEventoSchema, // <--- AHORA ES OBLIGATORIO (Sin la '?')
+        ...campoHoraPorDefinir,
         ...camposDelCartel
     }
 });
@@ -33,6 +38,7 @@ export const updateAgendaSchema = type({
         "startDate?": type("string").matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/),
         "endDate?": type("string").matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/).or("null"),
         "type?": tipoEventoSchema,
+        ...campoHoraPorDefinir,
         ...camposDelCartel
     }
 });

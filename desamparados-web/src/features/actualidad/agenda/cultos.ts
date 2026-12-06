@@ -44,8 +44,8 @@ export function cuandoEnCartel(evento: ApiEvent) {
   return `${mayuscula(DIAS[d.getDay()])} ${d.getDate()} de ${MESES[d.getMonth()]}`
 }
 
-/** «19:00», la hora de Madrid: a la que hay que estar en la parroquia. */
-export const hora = (evento: ApiEvent) => horaEnMadrid(evento.startDate)
+/** «19:00», la hora de Madrid: a la que hay que estar en la parroquia. Sin hora todavía, nada. */
+export const hora = (evento: ApiEvent) => (evento.horaPorDefinir ? '' : horaEnMadrid(evento.startDate))
 
 /** Lo que dice el cartel sobre el título: qué clase de acto es. */
 function claseDelCartel(evento: ApiEvent) {

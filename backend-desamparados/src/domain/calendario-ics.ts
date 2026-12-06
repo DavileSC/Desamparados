@@ -10,6 +10,8 @@
  *   bloque de tres días seguidos: es el mismo acto repetido cada día
  *   (RRULE:FREQ=DAILY;COUNT=3), para que en el móvil salga a su hora cada tarde.
  * - Sin hora de fin, una hora de duración.
+ * - Con la hora por definir, de todo el día (VALUE=DATE): del primero al
+ *   último, en un bloque. Inventarle una hora la pondría en el móvil a las 00:00.
  */
 
 interface ActoIcs {
@@ -19,6 +21,7 @@ interface ActoIcs {
   location: string | null;
   startDate: Date;
   endDate: Date | null;
+  horaPorDefinir?: boolean;
   updatedAt: Date;
   dedicatoria?: string | null;
 }
@@ -107,17 +110,35 @@ export function horario(acto: Pick<ActoIcs, 'startDate' | 'endDate'>) {
   return { desde: local(inicio), hasta, dias: diasEntre(inicio.dia, fin.dia) + 1 };
 }
 
-function vevento(acto: ActoIcs, dominio: string, urlAgenda: string): string[] {
+/** Los días de un acto sin hora: el primero y el siguiente al último (DTEND de un día entero no se incluye). */
+export function diasEnteros(acto: Pick<ActoIcs, 'startDate' | 'endDate'>) {
+  const primero = enMadrid(acto.startDate).dia;
+  const ultimo = acto.endDate && acto.endDate > acto.startDate ? enMadrid(acto.endDate).dia : primero;
+  const siguiente = new Date(aUtc(ultimo) + 24 * UNA_HORA).toISOString().slice(0, 10).replace(/-/g, '');
+  return { desde: primero, hasta: siguiente };
+}
+
+function cuando(acto: ActoIcs): string[] {
+  if (acto.horaPorDefinir) {
+    const { desde, hasta } = diasEnteros(acto);
+    return [`DTSTART;VALUE=DATE:${desde}`, `DTEND;VALUE=DATE:${hasta}`];
+  }
   const { desde, hasta, dias } = horario(acto);
+  return [
+    `DTSTART;TZID=${ZONA}:${desde}`,
+    `DTEND;TZID=${ZONA}:${hasta}`,
+    ...(dias > 1 ? [`RRULE:FREQ=DAILY;COUNT=${dias}`] : []),
+  ];
+}
+
+function vevento(acto: ActoIcs, dominio: string, urlAgenda: string): string[] {
   const resumen = acto.dedicatoria ? `${acto.title} ${acto.dedicatoria}` : acto.title;
   return [
     'BEGIN:VEVENT',
     `UID:evento-${acto.id}@${dominio}`,
     `DTSTAMP:${instanteIcs(acto.updatedAt)}`,
     `LAST-MODIFIED:${instanteIcs(acto.updatedAt)}`,
-    `DTSTART;TZID=${ZONA}:${desde}`,
-    `DTEND;TZID=${ZONA}:${hasta}`,
-    ...(dias > 1 ? [`RRULE:FREQ=DAILY;COUNT=${dias}`] : []),
+    ...cuando(acto),
     `SUMMARY:${textoIcs(resumen)}`,
     ...(acto.location?.trim() ? [`LOCATION:${textoIcs(acto.location.trim())}`] : []),
     ...(acto.description?.trim() ? [`DESCRIPTION:${textoIcs(acto.description.trim())}`] : []),

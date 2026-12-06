@@ -42,6 +42,13 @@ function datosDelCartel(data: Pick<CreateEventDto, 'cartel' | 'dedicatoria' | 'f
  */
 const SALIDA_ENLAZADA = { select: { id: true, nombre: true }, orderBy: { id: 'asc' }, take: 1 } satisfies Prisma.Evento$salidasArgs;
 
+/**
+ * Un acto sin hora va a las 00:00 de Madrid de su día (y su final, a las del
+ * último): así se ordena el primero de su día y el informe, que ya lee las
+ * 00:00 como «sin hora», no inventa una. La hora que llegue se descarta.
+ */
+const alEmpezarElDia = (instante: Date) => diaMadridComoIntervalo(instante).desde;
+
 function conSalidaEnlazada<T extends { salidas: { id: number; nombre: string }[] }>({ salidas, ...evento }: T) {
   return { ...evento, salidaEnlazada: salidas[0] ?? null };
 }
@@ -104,6 +111,7 @@ export class AgendaService {
           location: true,
           startDate: true,
           endDate: true,
+          horaPorDefinir: true,
           type: true, // <--- Devolvemos el tipo al frontend para que pinte el color
           cartel: true,
           dedicatoria: true,
@@ -154,6 +162,7 @@ export class AgendaService {
           location: true,
           startDate: true,
           endDate: true,
+          horaPorDefinir: true,
           type: true,
           updatedAt: true,
           cartel: true,
@@ -163,7 +172,7 @@ export class AgendaService {
       db.evento.count({ where }),
       db.evento.count({ where: { ...filtros, ...proximos } }),
       db.evento.count({ where: { ...filtros, ...pasados } }),
-      db.evento.findFirst({ where: proximos, orderBy: [{ startDate: 'asc' }, { id: 'asc' }], select: { id: true, title: true, startDate: true } }),
+      db.evento.findFirst({ where: proximos, orderBy: [{ startDate: 'asc' }, { id: 'asc' }], select: { id: true, title: true, startDate: true, horaPorDefinir: true } }),
       db.evento.findMany({
         where: proximos,
         orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
@@ -218,6 +227,7 @@ export class AgendaService {
           location: true,
           startDate: true,
           endDate: true,
+          horaPorDefinir: true,
           type: true,
           updatedAt: true,
           cartel: true,
@@ -239,7 +249,7 @@ export class AgendaService {
     const hoy = diaMadridComoIntervalo(new Date()).desde;
     const proximos: Prisma.EventoWhereInput = { startDate: { gte: hoy } };
     const [siguiente, enPortada] = await db.$transaction([
-      db.evento.findFirst({ where: proximos, orderBy: [{ startDate: 'asc' }, { id: 'asc' }], select: { id: true, title: true, startDate: true } }),
+      db.evento.findFirst({ where: proximos, orderBy: [{ startDate: 'asc' }, { id: 'asc' }], select: { id: true, title: true, startDate: true, horaPorDefinir: true } }),
       db.evento.findMany({
         where: proximos,
         orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
@@ -277,8 +287,10 @@ export class AgendaService {
   // =================================================================
 
 static async createEvent(data: CreateEventDto) {
-    const start = new Date(data.startDate);
-    const end = data.endDate ? new Date(data.endDate) : null;
+    const horaPorDefinir = data.horaPorDefinir ?? false;
+    const dado = new Date(data.startDate);
+    const start = horaPorDefinir ? alEmpezarElDia(dado) : dado;
+    const end = data.endDate ? (horaPorDefinir ? alEmpezarElDia(new Date(data.endDate)) : new Date(data.endDate)) : null;
 
     if (end && end < start) {
       throw new HttpError('La fecha de fin no puede ser anterior a la de inicio.');
@@ -291,6 +303,7 @@ static async createEvent(data: CreateEventDto) {
         location: data.location,
         startDate: start,
         endDate: end,
+        horaPorDefinir,
         type: data.type,
         ...datosDelCartel(data),
       }
@@ -303,12 +316,17 @@ static async createEvent(data: CreateEventDto) {
     if (!actual) throw new NotFoundError('Evento no encontrado');
 
     // 2. Calculamos las fechas finales (si viene en data, usamos esa; si no, la que ya tenía)
-    const finalStartDate = data.startDate ? new Date(data.startDate) : actual.startDate;
+    const horaPorDefinir = data.horaPorDefinir ?? actual.horaPorDefinir;
+    let finalStartDate = data.startDate ? new Date(data.startDate) : actual.startDate;
     
     // El manejo del endDate es un poco más tricky por el tema de los nulos
     let finalEndDate = actual.endDate;
     if (data.endDate !== undefined) {
       finalEndDate = data.endDate === null ? null : new Date(data.endDate);
+    }
+    if (horaPorDefinir) {
+      finalStartDate = alEmpezarElDia(finalStartDate);
+      finalEndDate = finalEndDate && alEmpezarElDia(finalEndDate);
     }
 
     // 3. Validación de cruce de fechas definitiva
@@ -326,6 +344,7 @@ static async createEvent(data: CreateEventDto) {
     const cambiaLoSuyo =
       (data.startDate !== undefined && finalStartDate.getTime() !== actual.startDate.getTime()) ||
       (data.endDate !== undefined && (finalEndDate?.getTime() ?? null) !== (actual.endDate?.getTime() ?? null)) ||
+      horaPorDefinir !== actual.horaPorDefinir ||
       (data.title !== undefined && data.title !== actual.title) ||
       (data.type !== undefined && data.type !== actual.type);
     if (cambiaLoSuyo) {
@@ -347,8 +366,11 @@ static async createEvent(data: CreateEventDto) {
         title: data.title,
         description: data.description,
         location: data.location,
-        startDate: data.startDate ? new Date(data.startDate) : undefined,
-        endDate: data.endDate === null ? null : (data.endDate ? new Date(data.endDate) : undefined),
+        // Las fechas ya calculadas: con la hora por definir, a las 00:00 aunque
+        // solo llegue la marca.
+        startDate: finalStartDate,
+        endDate: finalEndDate,
+        horaPorDefinir,
         type: data.type,
         ...datosDelCartel(data),
       }

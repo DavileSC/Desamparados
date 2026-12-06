@@ -293,6 +293,8 @@ export class SalidasService {
       description: salida.indicaciones,
       location: datos.lugar?.trim() || null,
       startDate: inicio,
+      // La salida pone siempre su hora: si el acto la tenía por definir, ya no.
+      horaPorDefinir: false,
       type: TipoEvento.PROCESION,
     };
     // Un acto por año: si el enlazado es de otro, se crea uno nuevo y el viejo

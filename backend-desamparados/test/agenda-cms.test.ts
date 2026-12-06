@@ -293,3 +293,53 @@ describe('calendario de la agenda en el CMS', () => {
     assert.equal((await como(Role.SECRETARIA, '/admin/calendario')).status, 400);
   });
 });
+
+describe('un acto con la hora por definir', () => {
+  const creados: number[] = [];
+  after(async () => { if (dbDisponible) await db.evento.deleteMany({ where: { id: { in: creados } } }); });
+
+  const enviar = (metodo: 'POST' | 'PUT', ruta: string, cuerpo: object) => fetch(`${baseUrl}/api/events${ruta}`, {
+    method: metodo,
+    headers: { 'Content-Type': 'application/json', Cookie: `${COOKIE_CMS}=${generateToken(usuarios[Role.SECRETARIA]!, Role.SECRETARIA)}` },
+    body: JSON.stringify(cuerpo),
+  });
+  type Acto = { id: number; startDate: string; endDate: string | null; horaPorDefinir: boolean };
+
+  test('se guarda a las 00:00 de Madrid de su día, llegue la hora que llegue', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    // 19:30 de Madrid en invierno: 18:30 UTC.
+    const res = await enviar('POST', '', {
+      title: `${marca} sin hora`, type: 'CULTO', horaPorDefinir: true,
+      startDate: '2091-02-19T18:30:00.000Z', endDate: '2091-02-21T18:30:00.000Z',
+    });
+    assert.equal(res.status, 201);
+    const acto = await res.json() as Acto;
+    creados.push(acto.id);
+    assert.equal(acto.horaPorDefinir, true);
+    // Medianoche de Madrid (UTC+1): las 23:00 del día anterior en UTC.
+    assert.equal(acto.startDate, '2091-02-18T23:00:00.000Z');
+    assert.equal(acto.endDate, '2091-02-20T23:00:00.000Z');
+
+    const publico = await fetch(`${baseUrl}/api/events?from=2091-02-18&to=2091-02-22`);
+    const { data } = await publico.json() as { data: Acto[] };
+    assert.equal(data.find((e) => e.id === acto.id)?.horaPorDefinir, true, 'la lectura pública trae la marca');
+  });
+
+  test('al ponerle hora, deja de estar por definir', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const id = creados[0];
+    const res = await enviar('PUT', `/${id}`, { horaPorDefinir: false, startDate: '2091-02-19T18:30:00.000Z', endDate: null });
+    assert.equal(res.status, 200);
+    const acto = await db.evento.findUniqueOrThrow({ where: { id } });
+    assert.equal(acto.horaPorDefinir, false);
+    assert.equal(acto.startDate.toISOString(), '2091-02-19T18:30:00.000Z');
+  });
+
+  test('marcarla sin mandar fecha lleva la guardada a las 00:00', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const id = creados[0];
+    assert.equal((await enviar('PUT', `/${id}`, { horaPorDefinir: true })).status, 200);
+    const acto = await db.evento.findUniqueOrThrow({ where: { id } });
+    assert.equal(acto.startDate.toISOString(), '2091-02-18T23:00:00.000Z');
+  });
+});

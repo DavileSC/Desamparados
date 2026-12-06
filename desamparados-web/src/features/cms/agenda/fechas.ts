@@ -1,4 +1,4 @@
-import type { ApiEvent } from '../../../lib/api/agenda'
+import { HORA_POR_CONFIRMAR, type ApiEvent } from '../../../lib/api/agenda'
 import { diaDelCalendario, diaEnMadrid, fechaEnMadrid, horaEnMadrid, hoyDelCalendario } from '../../../lib/horaDeMadrid'
 import { nombreDelMes } from '../../inicio/agenda'
 
@@ -8,6 +8,10 @@ import { nombreDelMes } from '../../inicio/agenda'
 
 /** «18:00», en Madrid. */
 export const hora = (fecha: Date) => horaEnMadrid(fecha)
+
+/** La hora de un acto, o «Hora por confirmar» si aún no la tiene (sus 00:00 no son una hora). */
+export const horaDelActo = (evento: Pick<ApiEvent, 'startDate' | 'horaPorDefinir'>) =>
+  evento.horaPorDefinir ? HORA_POR_CONFIRMAR : horaEnMadrid(evento.startDate)
 
 /** «sáb», sin el punto que ponen algunos motores; el día de Madrid. */
 export const diaSemana = (fecha: Date) => fechaEnMadrid(fecha, { weekday: 'short' }).replace('.', '')

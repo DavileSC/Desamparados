@@ -228,7 +228,7 @@ export default function AgendaAdminPage() {
 /** «Lo siguiente: Besapiés, mañana a las 20:00». */
 function Resumen({ resumen }: { resumen: ResumenDeHoy }) {
   const { siguiente } = resumen
-  return <>{siguiente ? `Lo siguiente: ${siguiente.title}, ${cuandoEs(siguiente.startDate)} a las ${hora(new Date(siguiente.startDate))}` : 'No hay nada en la agenda desde hoy'}</>
+  return <>{siguiente ? `Lo siguiente: ${siguiente.title}, ${cuandoEs(siguiente.startDate)}${siguiente.horaPorDefinir ? ', hora por confirmar' : ` a las ${hora(new Date(siguiente.startDate))}`}` : 'No hay nada en la agenda desde hoy'}</>
 }
 
 function Cifra({ n }: { n?: number }) {
