@@ -20,7 +20,7 @@ const ACTOS = 60
  * derecha, su enlace si lo tiene.
  *
  * El próximo culto se marca solo con la etiqueta «Próximo» y su fecha, que sale
- * del primer culto o salida de la Agenda en ese mes (ver `proximaFila`). Sin
+ * del culto o salida de la Agenda que casa con la fila (ver `proximaFila`). Sin
  * Agenda, o mientras llega, el programa se lee igual, sin marca.
  *
  * Pinta su propio título, con el año en que estamos al otro lado.
