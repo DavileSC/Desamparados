@@ -1768,5 +1768,7 @@ docker compose -f compose.yaml -f compose.local.yaml down -v
       instalación** y probado un rebote («Correo (OVH)
       y rebotes»). Sin él, un correo que rebota sigue saliendo como enviado y
       la ficha no avisa.
-- [ ] Rellenar los datos legales en `desamparados-web/src/config/site.ts`: hasta
-      entonces, el aviso legal muestra «pendiente de confirmar».
+- [ ] Rellenar los datos legales en `identidad` de
+      `instalacion/datos-entidad.json` (`denominacion`, `domicilio`, `nif`,
+      `normas` e `inscripcion`): hasta entonces, el aviso legal muestra
+      «pendiente de confirmar».
