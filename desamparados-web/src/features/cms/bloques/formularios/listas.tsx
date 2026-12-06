@@ -111,7 +111,7 @@ export function FormularioDatos({ bloque, onCambio }: Props<BloqueDatos>) {
     <Stack spacing={2.5}>
       <TextField label="Línea sobre el título" value={bloque.antetitulo ?? ''}
         onChange={(e) => onCambio({ antetitulo: e.target.value })}
-        helperText="Opcional, en pequeño y en mayúsculas dentro del papel, como «Sábado de Pasión»."
+        helperText="Opcional, en pequeño y en mayúsculas dentro del papel, como el nombre del día de la salida."
         slotProps={{ htmlInput: { maxLength: topes.etiqueta } }} size="small" fullWidth />
       {lineas}
       <EditorTexto valor={bloque.html ?? ''} onCambio={(html) => onCambio({ html })} etiqueta="Texto al lado del papel (opcional)" />
