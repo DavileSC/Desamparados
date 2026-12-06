@@ -264,6 +264,10 @@ function NoticiaDePortada({ noticia, indice, grande }: { noticia: Noticia; indic
             // Por el alto de la pantalla: en un portátil bajo, más pequeño, para que quepa.
             fontSize: grande ? 'clamp(28px, 4.6svh, 46px)' : 'clamp(20px, 2.8svh, 26px)',
             lineHeight: grande ? 1.08 : 1.12,
+            // En mayúsculas solo aquí: el título se guarda normal porque es
+            // también el de Google, la pestaña y lo que se ve al compartir.
+            textTransform: 'uppercase',
+            letterSpacing: '0.02em',
             [ENFILADAS]: grande ? { fontSize: 26, WebkitLineClamp: 2 } : { fontSize: 18, lineHeight: 1.15 },
           }}
         >
