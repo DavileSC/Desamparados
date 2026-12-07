@@ -782,6 +782,13 @@ ruta pública hay que regenerarlo y confirmarlo**, y la prueba
 `/sitemap.xml` a la API (`docker/nginx/ubicaciones.conf`); `robots.txt` sigue
 apuntando ahí.
 
+**Con la web cerrada, 503 y no «Próximamente» con 200.** La API deja la
+señal `storage/public/instalacion/web-cerrada` y el nginx del contenedor
+sirve la misma `index.html` con 503 (`ubicaciones.conf`, `@web-cerrada`); el
+sitemap, igual. Un 200 con `noindex` o un sitemap vacío hacen que Google
+quite páginas; con el 503 las conserva. Si alguna vez la puerta se mueve a
+otro sitio, que siga dando 503: el navegador pinta la web igual.
+
 **Un 404 `MODULO_NO_ACTIVADO` hace que la web vuelva a pedir la lista de
 módulos.** `llamarApi` avisa (`alModuloNoActivado`, en `lib/api/cliente.ts`)
 y `useModulos` invalida `['modulos']`: una sesión abierta se entera de lo que

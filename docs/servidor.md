@@ -822,6 +822,17 @@ en directo.
 Quien la vio cerrada puede seguir viendo «Próximamente» guardada en su
 navegador: Ctrl+F5 o una ventana privada.
 
+**Cerrada, las páginas van con un 503** («vuelve luego», con
+`Retry-After`), y el sitemap también: así Google conserva lo que tenía
+indexado y vuelve más tarde, también en un cierre de semanas. A las personas
+no les cambia nada. La señal es el fichero
+`storage/public/instalacion/web-cerrada`, que pone y quita la API (y rehace al
+arrancar); no se toca a mano. Comprobarlo desde fuera:
+
+```bash
+curl -sI https://www.desamparadosmalaga.com/ | head -1   # cerrada: 503; abierta: 200
+```
+
 **Las direcciones de la API**, `FRONTEND_URL` y `API_URL`, van a
 `https://www.desamparadosmalaga.com` (desde el 04-12-2026). Con ellas salen
 los enlaces de los correos (invitaciones, `/completar-alta`, recuperar la

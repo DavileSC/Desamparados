@@ -99,6 +99,8 @@ try {
 }
 
 // Si la web está abierta, también: sin saberlo, se abriría una web cerrada.
+// Y al cargarla se rehace la señal que mira nginx para contestar con un 503,
+// que tras restaurar una copia o con un volumen nuevo no diría lo mismo.
 const { WebAbiertaService } = await import('./services/web-abierta.service');
 try {
   await WebAbiertaService.cargar();

@@ -1,6 +1,7 @@
 // Abrir y cerrar la web contra MariaDB: sin fila está abierta, se lee sin
 // sesión, solo la abren el Hermano Mayor y Administración, queda en la
-// auditoría y, cerrada, el sitemap no anuncia nada.
+// auditoría y, cerrada, el sitemap y las páginas (nginx, por la señal en
+// disco) contestan con un 503 para que los buscadores esperen.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
@@ -11,7 +12,8 @@ import db from '../src/config/db.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { ACCIONES_AUDITORIA } from '../src/services/auditoria.service.js';
-import { WebAbiertaService } from '../src/services/web-abierta.service.js';
+import { existsSync } from 'node:fs';
+import { marcaDeWebCerrada, WebAbiertaService } from '../src/services/web-abierta.service.js';
 import { depurarEstado, esDiaValido, siempreAbiertaEn, TOPE_MENSAJE_PROXIMAMENTE, WEB_ABIERTA } from '../src/domain/web-abierta.js';
 import { request } from 'node:http';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
@@ -41,7 +43,8 @@ after(async () => {
     // Como estaba: la base de desarrollo puede tener la web cerrada a propósito.
     if (filaAntes) await db.configuracion.update({ where: { key: CLAVE }, data: filaAntes });
     else await db.configuracion.deleteMany({ where: { key: CLAVE } });
-    WebAbiertaService.olvidar();
+    // Releerla deja también la señal de nginx como estaba.
+    await WebAbiertaService.cargar();
     await db.auditLog.deleteMany({
       where: { action: { in: [ACCIONES_AUDITORIA.WEB_ABRIR, ACCIONES_AUDITORIA.WEB_CERRAR] }, userId: { in: Object.values(usuarios) } },
     });
@@ -108,7 +111,7 @@ describe('abrir y cerrar la web', () => {
     assert.equal(res.cache, 'public, no-cache');
   });
 
-  test('el Hermano Mayor la cierra: la lectura pública lo dice, queda en la auditoría y el sitemap se vacía', async (t) => {
+  test('el Hermano Mayor la cierra: la lectura pública lo dice, queda en la auditoría y el sitemap da un 503', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const res = await guardar('HERMANO_MAYOR', { abierta: false, mensaje: '  Nos vemos el Sábado de Pasión ', fecha: '2027-03-20' });
     assert.equal(res.status, 200);
@@ -124,8 +127,9 @@ describe('abrir y cerrar la web', () => {
     assert.ok(registro, 'cerrar la web queda en la auditoría');
 
     const sitemap = await pedir('/sitemap.xml');
-    assert.equal(sitemap.status, 200);
+    assert.equal(sitemap.status, 503);
     assert.doesNotMatch(String(sitemap.cuerpo), /<url>/);
+    assert.ok(existsSync(marcaDeWebCerrada()), 'nginx tiene su señal para contestar con un 503');
   });
 
   test('Administración la abre y el sitemap vuelve a anunciar la web', async (t) => {
@@ -134,7 +138,10 @@ describe('abrir y cerrar la web', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.cuerpo, { ...WEB_ABIERTA, siempreAbiertaAqui: false });
     assert.ok(await db.auditLog.findFirst({ where: { action: ACCIONES_AUDITORIA.WEB_ABRIR, userId: usuarios.ADMIN } }));
-    assert.match(String((await pedir('/sitemap.xml')).cuerpo), /<url>/);
+    const sitemap = await pedir('/sitemap.xml');
+    assert.equal(sitemap.status, 200);
+    assert.match(String(sitemap.cuerpo), /<url>/);
+    assert.ok(!existsSync(marcaDeWebCerrada()), 'sin la señal, nginx sirve la web con un 200');
   });
 
   test('cerrada, quien entra por un nombre de WEB_SIEMPRE_ABIERTA_EN lo sabe; los demás, no', async (t) => {
