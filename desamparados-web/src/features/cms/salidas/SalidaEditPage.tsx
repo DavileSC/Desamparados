@@ -428,23 +428,26 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
           filete: si no, sus flechas y su papelera parecían del de debajo. */}
       <Stack spacing={1.5} sx={{ '& > * + *': { pt: { xs: 1.5, sm: 0 }, borderTop: { xs: 1, sm: 0 }, borderColor: 'divider' } }}>
         {puestos.map((p, i) => (
-          <Stack key={i} ref={fila(i)} direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
+          // Con el cupo, en 850 px no cabía todo: «Altura al hombro» se partía
+          // en dos y el nombre se cortaba. Huecos y tocado más estrechos, y las
+          // etiquetas de una línea; lo que sobra es para el nombre.
+          <Stack key={i} ref={fila(i)} direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1.5, sm: 1 }} sx={{ alignItems: { sm: 'center' }, '& .MuiFormControlLabel-label': { whiteSpace: 'nowrap' } }}>
             {/* El `flex` solo en fila: en columna, sus 220px eran de alto y dejaban un hueco. */}
-            <TextField label="Nombre" value={p.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} disabled={!puedeGuardar} error={p.nombre.trim() === ''} sx={{ flex: { sm: '1 1 220px' } }} />
-            <FormControlLabel control={<Switch checked={p.tunica} disabled={!puedeGuardar} onChange={(_e, v) => cambiar(i, 'tunica', v)} />} label="Túnica" />
+            <TextField label="Nombre" value={p.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} disabled={!puedeGuardar} error={p.nombre.trim() === ''} sx={{ flex: { sm: '1 1 180px' }, minWidth: 0 }} />
+            <FormControlLabel control={<Switch size="small" checked={p.tunica} disabled={!puedeGuardar} onChange={(_e, v) => cambiar(i, 'tunica', v)} />} label="Túnica" />
             <TextField
               select
               label="Tocado"
               value={p.tocado ?? ''}
               onChange={(e) => cambiar(i, 'tocado', (e.target.value || null) as PuestoDelCatalogo['tocado'])}
               disabled={!puedeGuardar}
-              sx={{ minWidth: 160 }}
+              sx={{ minWidth: 130 }}
             >
               <MenuItem value=""><em>Ninguno</em></MenuItem>
               <MenuItem value="CAPIROTE">Capirote</MenuItem>
               <MenuItem value="FARAONA">Faraona</MenuItem>
             </TextField>
-            <FormControlLabel control={<Switch checked={p.alturaHombro} disabled={!puedeGuardar} onChange={(_e, v) => cambiar(i, 'alturaHombro', v)} />} label="Altura al hombro" />
+            <FormControlLabel control={<Switch size="small" checked={p.alturaHombro} disabled={!puedeGuardar} onChange={(_e, v) => cambiar(i, 'alturaHombro', v)} />} label="Altura al hombro" />
             <TextField
               label="Cupo"
               placeholder="Sin tope"
@@ -457,7 +460,7 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
               disabled={!puedeGuardar}
               error={!cupoValido(p.cupo)}
               slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': `Cupo de ${p.nombre || 'el puesto'}` } }}
-              sx={{ width: { sm: 110 } }}
+              sx={{ width: { sm: 76 }, flexShrink: 0 }}
             />
             {puedeGuardar && (
               <Stack direction="row" spacing={0.5}>
