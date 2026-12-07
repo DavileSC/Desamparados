@@ -26,6 +26,10 @@ import { PASSWORD_PRUEBA } from './fixtures/usuarios.js';
 import { RegistroService } from '../src/services/registro.service.js';
 import { SolicitudesService } from '../src/services/solicitudes.service.js';
 import { CensoService } from '../src/services/censo.service.js';
+import { conNumerosVisibles } from './fixtures/numero-visible.js';
+
+// Aquí se prueba cómo se reparten los números: con el ajuste encendido.
+conNumerosVisibles();
 
 const carpetaCorreos = () => path.join(process.cwd(), 'storage', 'correos');
 

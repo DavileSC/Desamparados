@@ -30,6 +30,7 @@ import { SalidasService, exigirProximaFecha, exigirPuestoDeLaLista, type SalidaC
 import { PapeletasService } from './papeletas.service.js';
 import { cuotasQueCuentan, pendienteDe } from './zonas.service.js';
 import { avisarALaMesa } from './avisos-mesa.js';
+import { NumeroVisibleService, sinNumeroSiOculto } from '../numero-visible.service.js';
 
 export class MiProcesionService {
 
@@ -202,6 +203,7 @@ export class MiProcesionService {
       },
     });
     const cuotas = await cuotasQueCuentan(db, fichas.map((f) => f.id));
+    const numeroVisible = await NumeroVisibleService.leer();
     // El QR de las papeletas de este año, que el hermano enseña en la puerta desde el móvil.
     const deEsteAnio = fichas.flatMap((f) => f.papeletas.filter((p) => p.year === anioDe(p.salidaId)));
     const dibujar = async (codigo: string) => ({ codigo, svg: await QRCode.toString(codigo, { type: 'svg', errorCorrectionLevel: 'M', margin: 0 }) });
@@ -220,7 +222,7 @@ export class MiProcesionService {
       fichas: fichas.map(({ solicitudes, papeletas, ...ficha }) => {
         const suyas = cuotas.get(ficha.id) ?? [];
         return {
-          ...ficha,
+          ...sinNumeroSiOculto(ficha, numeroVisible),
           cuotasPendientes: suyas.filter((c) => c.estado !== EstadoPago.REMESADO),
           cuotasEnElBanco: suyas.filter((c) => c.estado === EstadoPago.REMESADO).length,
           porSalida: Object.fromEntries(salidas.map(({ salida: slug, salidaId, year }) => {

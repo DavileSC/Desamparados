@@ -32,6 +32,7 @@ import { conceptoDeSalida, requisitosParaRecoger } from '../../domain/salidas.js
 import { cuotaDe } from './plazo.service.js';
 import { exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
 import { esCuentaDeCustodia } from '../../domain/cuenta-de-custodia.js';
+import { NumeroVisibleService } from '../numero-visible.service.js';
 
 
 /**
@@ -450,6 +451,8 @@ export class MesaService {
       }
     }
     const password = cuenta.nueva ? await encrypt(randomBytes(24).toString('hex')) : null;
+    // Con el número oculto entra sin él, como por Solicitudes: lo pone Secretaría.
+    const conNumero = await NumeroVisibleService.leer();
 
     const hermano = await transaccionReintentable(async (tx) => {
       const userId = cuenta.id ?? (await tx.user.create({
@@ -470,7 +473,7 @@ export class MesaService {
           ...contacto,
           activo: true,
           fechaAlta: new Date(),
-          numeroHermano: await getNextNumeroHermano(tx),
+          numeroHermano: conNumero ? await getNextNumeroHermano(tx) : null,
         },
         select: { id: true, numeroHermano: true, nombre: true, apellidos: true },
       });

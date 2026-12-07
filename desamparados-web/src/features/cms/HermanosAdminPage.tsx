@@ -23,6 +23,7 @@ import { site } from '../../config/site'
 import ListasGuardadas from './censo/ListasGuardadas'
 import VistaDifuntos from './difuntos/VistaDifuntos'
 import VistaPrimerAcceso from './censo/VistaPrimerAcceso'
+import InterruptorNumeroVisible from './censo/InterruptorNumeroVisible'
 import TuneIcon from '@mui/icons-material/Tune'
 
 const SITUACIONES: Opcion[] = [
@@ -299,6 +300,10 @@ export default function HermanosAdminPage() {
             onError={(texto) => { setNotice(null); setError(texto) }}
           />
           <Button variant="outlined" onClick={() => setPorAsignarNumeros(true)}>Asignar números</Button>
+          <InterruptorNumeroVisible
+            onHecho={(texto) => { setError(null); setNotice(texto) }}
+            onError={(texto) => { setNotice(null); setError(texto) }}
+          />
         </Stack>
       )}
     </Box>

@@ -28,6 +28,10 @@ import { ReciboService } from '../src/services/recibo.service.js';
 import { CLAVE_CINGULOS, recuentoDeCingulos } from '../src/services/procesion/cingulos.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { conNumerosVisibles } from './fixtures/numero-visible.js';
+
+// Aquí se prueba cómo se reparten los números: con el ajuste encendido.
+conNumerosVisibles();
 
 let dbDisponible = false;
 let server: Server;

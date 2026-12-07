@@ -26,6 +26,10 @@ import type { CorreoParaBuzon } from '../src/utils/buzon-pruebas.js';
 import { verified as compare } from '../src/utils/bcrypt.handle.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { encenderModulos } from './fixtures/modulos.js';
+import { conNumerosVisibles } from './fixtures/numero-visible.js';
+
+// Aquí se prueba cómo se reparten los números: con el ajuste encendido.
+conNumerosVisibles();
 
 // Lo que estas pruebas necesitan encendido: la base local puede tenerlo apagado.
 const MODULOS = ['remesas'] as const;

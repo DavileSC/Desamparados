@@ -24,9 +24,13 @@ export function usePonerFicha() {
     queryClient.setQueryData<ApiProfile[]>(CLAVE_FICHAS, (actuales) => actuales?.map((f) => (f.id === nueva.id ? nueva : f)))
 }
 
-/** «Ana Pérez · n.º 42»: nombre, primer apellido y número, como lo pidió el 16-10-2026. */
-export const nombreDeFicha = (f: ApiProfile) => {
-  const apellido = (f.primerApellido ?? f.apellidos).trim()
-  const numero = f.numeroHermano ? `n.º ${f.numeroHermano}` : 'sin número'
-  return `${f.nombre.trim()} ${apellido} · ${numero}`
+/**
+ * «Ana Pérez · n.º 42»: nombre, primer apellido y número, como lo pidió el
+ * 16-10-2026. Con los números ocultos, solo el nombre: «sin número» diría que
+ * le falta algo.
+ */
+export const nombreDeFicha = (f: ApiProfile, conNumero: boolean) => {
+  const nombre = `${f.nombre.trim()} ${(f.primerApellido ?? f.apellidos).trim()}`
+  if (!conNumero) return nombre
+  return `${nombre} · ${f.numeroHermano ? `n.º ${f.numeroHermano}` : 'sin número'}`
 }

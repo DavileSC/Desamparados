@@ -33,8 +33,9 @@ const json = (cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status:
  * `res.text()` y reutilizar la misma la dejaría consumida en la segunda. Un
  * PUT devuelve la ficha con lo que se mandó encima.
  */
-function responder(fichas: ReturnType<typeof ficha>[]) {
+function responder(fichas: ReturnType<typeof ficha>[], { numeroVisible = true } = {}) {
   const simulado = vi.fn().mockImplementation((url: string, init: RequestInit = {}) => {
+    if (String(url).includes('/numero-visible')) return Promise.resolve(json({ visible: numeroVisible }))
     if (init.method === 'PUT') {
       const id = Number(String(url).split('/').pop())
       const cambios = JSON.parse(String(init.body)) as Record<string, unknown>
@@ -54,6 +55,21 @@ const cuerpoDelPut = (simulado: ReturnType<typeof responder>) => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('PerfilPage', () => {
+  it('con los números ocultos, ni el número ni la antigüedad', async () => {
+    const user = userEvent.setup()
+    responder([ficha(1, 'Ana')], { numeroVisible: false })
+    renderWithProviders(<PerfilPage />, { routerDeDatos: true })
+
+    expect(await screen.findByText('Ana Pérez Ruiz')).toBeInTheDocument()
+    expect(screen.getByText('Jura en 2001')).toBeInTheDocument()
+    expect(screen.queryByText('Hermano n.º')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Alta el/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/años de hermano/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Vida de hermano' }))
+    expect(screen.queryByText('Número de hermano')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hermano desde')).not.toBeInTheDocument()
+  })
+
   it('pinta la ficha por apartados en pestañas, con lo de Secretaría a la vista pero sin editar', async () => {
     const user = userEvent.setup()
     responder([ficha(1, 'Ana')])
@@ -62,7 +78,8 @@ describe('PerfilPage', () => {
     expect(await screen.findByText('Ana Pérez Ruiz')).toBeInTheDocument()
     // La credencial: lo de Secretaría de un vistazo.
     expect(screen.getByText('Activo')).toBeInTheDocument()
-    expect(screen.getByText('Alta el 1 de marzo de 2020')).toBeInTheDocument()
+    // El número y la antigüedad esperan al ajuste, que llega aparte de la ficha.
+    expect(await screen.findByText('Alta el 1 de marzo de 2020')).toBeInTheDocument()
     expect(screen.getByText('Jura en 2001')).toBeInTheDocument()
     expect(screen.getByText('Hermano n.º')).toBeInTheDocument()
     expect(screen.getByText('42')).toBeInTheDocument()

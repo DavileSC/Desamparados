@@ -84,7 +84,7 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
           },
         }),
       })
-      onHecha(alta.id, `${alta.nombre} ${alta.apellidos}, dado de alta con el n.º ${alta.numeroHermano}.`)
+      onHecha(alta.id, `${alta.nombre} ${alta.apellidos}, dado de alta ${alta.numeroHermano === null ? 'sin número: lo pone Secretaría' : `con el n.º ${alta.numeroHermano}`}.`)
     } catch (e: unknown) {
       setError(mensajeDe(e, 'No se ha podido dar de alta.'))
     } finally {

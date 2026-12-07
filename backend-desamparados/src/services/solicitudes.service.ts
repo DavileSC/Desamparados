@@ -1,5 +1,6 @@
 import db from '../config/db';
 import { Prisma } from '@prisma/client';
+import { NumeroVisibleService } from './numero-visible.service.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, MetaDeAuditoria } from './auditoria.service';
 import { HttpError, NotFoundError } from '../utils/error.handle';
 import { sanearPaginacion, respuestaPaginada } from '../domain/paginacion.js';
@@ -172,6 +173,9 @@ export class SolicitudesService {
     }
 
     const fechaAlta = new Date();
+    // Con el número oculto, el alta entra sin él y lo pone Secretaría a mano:
+    // el número que se diese ahora no casaría con el que lleva el Grupo.
+    const conNumero = await NumeroVisibleService.leer();
     const { aprobadas, cuentaActivada } = await transaccionReintentable(async (tx) => {
       // Las fichas se vuelven a leer DENTRO de la transacción: con dos clics
       // seguidos en «Aprobar», la segunda petición no debe numerar otra vez las
@@ -182,11 +186,11 @@ export class SolicitudesService {
         select: { id: true }
       });
 
-      // A cada ficha pendiente le damos de alta y le asignamos un número consecutivo.
+      // A cada ficha pendiente le damos de alta y, si se enseñan, un número consecutivo.
       // (Las fichas ya activas no se tocan: no se les reasigna número.)
-      const hechas: { id: number; numeroHermano: number }[] = [];
+      const hechas: { id: number; numeroHermano: number | null }[] = [];
       for (const { id } of pendientes) {
-        const nextNum = await getNextNumeroHermano(tx);
+        const nextNum = conNumero ? await getNextNumeroHermano(tx) : null;
         // El estado en el `where` es la segunda red: si otra petición la aprobó
         // entre la lectura y esta escritura, no se toca (count = 0).
         const { count } = await tx.hermano.updateMany({
@@ -224,7 +228,11 @@ export class SolicitudesService {
       user.hermanos.find((h) => h.esTitular)?.sexo
     ).catch((err) => console.error('Error enviando el aviso de aprobación:', err));
 
-    return { message: 'Solicitud aprobada. Los perfiles ya son oficiales y tienen número de hermano asignado.' };
+    return {
+      message: conNumero
+        ? 'Solicitud aprobada. Los perfiles ya son oficiales y tienen número de hermano asignado.'
+        : 'Solicitud aprobada. Los perfiles ya son oficiales; el número de hermano queda por poner.',
+    };
   }
 
   /**

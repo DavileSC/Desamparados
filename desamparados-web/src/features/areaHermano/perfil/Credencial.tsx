@@ -3,6 +3,7 @@ import type { ApiProfile } from '../../../lib/api/perfil'
 import { site } from '../../../config/site'
 import { aniosCumplidos } from '../../altas/public/schema'
 import { aDia } from './etiquetas'
+import { useNumeroVisible } from '../../../hooks/useNumeroVisible'
 // Los colores de la papeleta: la credencial es un documento de la misma familia.
 import { BURDEOS, CREMA, FILETE, GRIS, NEGRO, ORO, SERIFA } from '../procesion/papeleta-estilo'
 
@@ -16,12 +17,15 @@ const anio = (iso: string) => aDia(iso).slice(0, 4)
  * número, grande a la derecha, es lo que más se pregunta.
  */
 export default function Credencial({ ficha }: { ficha: ApiProfile }) {
+  // Con los números ocultos se van el número y la antigüedad (alta y años):
+  // la credencial se queda en el escudo, el nombre, el estado y la jura.
+  const conNumero = useNumeroVisible()
   const anios = ficha.activo ? aniosCumplidos(aDia(ficha.fechaAlta)) : 0
   const linea = ficha.activo
     ? [
-        `Alta el ${diaLargo.format(new Date(ficha.fechaAlta))}`,
+        conNumero ? `Alta el ${diaLargo.format(new Date(ficha.fechaAlta))}` : null,
         ficha.fechaJura ? `Jura en ${anio(ficha.fechaJura)}` : null,
-        anios >= 1 ? `${anios} ${anios === 1 ? 'año' : 'años'} de hermano` : null,
+        conNumero && anios >= 1 ? `${anios} ${anios === 1 ? 'año' : 'años'} de hermano` : null,
       ].filter((t): t is string => t !== null)
     : []
 
@@ -34,8 +38,9 @@ export default function Credencial({ ficha }: { ficha: ApiProfile }) {
       // En el móvil, el nombre no cabe entre el escudo y el número: baja a su fila.
       // Desde la tableta, los tres en una.
       display: 'grid', alignItems: 'center', columnGap: { xs: 2, sm: 3.25 }, rowGap: 1.5,
-      gridTemplateColumns: { xs: 'auto 1fr', sm: 'auto minmax(0, 1fr) auto' },
-      gridTemplateAreas: { xs: '"escudo numero" "texto texto"', sm: '"escudo texto numero"' },
+      gridTemplateColumns: conNumero ? { xs: 'auto 1fr', sm: 'auto minmax(0, 1fr) auto' } : { xs: 'auto 1fr', sm: 'auto minmax(0, 1fr)' },
+      // Sin número, en el móvil el nombre sube junto al escudo: no hay nada que lo empuje abajo.
+      gridTemplateAreas: conNumero ? { xs: '"escudo numero" "texto texto"', sm: '"escudo texto numero"' } : '"escudo texto"',
       // La franja burdeos del pie, como en la papeleta.
       '&::after': { content: '""', position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, bgcolor: BURDEOS },
     }}>
@@ -53,12 +58,12 @@ export default function Credencial({ ficha }: { ficha: ApiProfile }) {
         </Box>
       </Box>
 
-      <Box sx={{ gridArea: 'numero', justifySelf: 'end', textAlign: 'right', borderLeft: { sm: `1px solid ${FILETE}` }, pl: { sm: 3.25 } }}>
+      {conNumero && <Box sx={{ gridArea: 'numero', justifySelf: 'end', textAlign: 'right', borderLeft: { sm: `1px solid ${FILETE}` }, pl: { sm: 3.25 } }}>
         <Typography sx={{ fontSize: 10, letterSpacing: '0.2em', textTransform: 'uppercase', color: GRIS }}>Hermano n.º</Typography>
         {ficha.numeroHermano
           ? <Typography sx={{ fontFamily: SERIFA, fontSize: { xs: 40, sm: 52, md: 'clamp(40px, 6.5vh, 52px)' }, lineHeight: 1, color: ORO, fontVariantNumeric: 'tabular-nums' }}>{ficha.numeroHermano}</Typography>
           : <Typography sx={{ fontFamily: SERIFA, fontSize: 18, mt: 0.5, color: GRIS }}>Pendiente</Typography>}
-      </Box>
+      </Box>}
     </Box>
   )
 }

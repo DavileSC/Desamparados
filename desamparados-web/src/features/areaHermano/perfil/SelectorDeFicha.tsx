@@ -8,6 +8,7 @@ import { useReducedMotion } from 'framer-motion'
 import type { ApiProfile } from '../../../lib/api/perfil'
 import { MARCA, alfa } from '../../../theme/marca'
 import { nombreDeFicha } from './fichasDeLaCuenta'
+import { useNumeroVisible } from '../../../hooks/useNumeroVisible'
 import { PARENTESCO } from './etiquetas'
 
 interface Props {
@@ -65,6 +66,7 @@ export default function SelectorDeFicha({ fichas, elegida, onElegir, variante }:
   const enHoja = useMediaQuery(useTheme().breakpoints.down('md'))
   const idPanel = useId()
   const idTitulo = useId()
+  const conNumero = useNumeroVisible()
   const actual = fichas.find((f) => f.id === elegida) ?? fichas[0]
   if (!actual) return null
   const varias = fichas.length > 1
@@ -73,7 +75,7 @@ export default function SelectorDeFicha({ fichas, elegida, onElegir, variante }:
   const duracion = reducir ? 0 : undefined
 
   const boton = {
-    'aria-label': `Ficha que estás viendo: ${nombreDeFicha(actual)}. Cambiar de ficha, ${fichas.indexOf(actual) + 1} de ${fichas.length}`,
+    'aria-label': `Ficha que estás viendo: ${nombreDeFicha(actual, conNumero)}. Cambiar de ficha, ${fichas.indexOf(actual) + 1} de ${fichas.length}`,
     'aria-haspopup': 'dialog',
     'aria-expanded': abierto,
     'aria-controls': abierto ? idPanel : undefined,
@@ -108,7 +110,7 @@ export default function SelectorDeFicha({ fichas, elegida, onElegir, variante }:
                     {[f.nombre, f.apellidos].map((t) => t.trim()).join(' ')}
                   </Typography>
                   <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.25 }}>
-                    {[f.numeroHermano ? `n.º ${f.numeroHermano}` : 'sin número', quien].filter(Boolean).join(' · ')}
+                    {[conNumero ? (f.numeroHermano ? `n.º ${f.numeroHermano}` : 'sin número') : null, quien].filter(Boolean).join(' · ')}
                   </Typography>
                 </Box>
                 {esta && <CheckIcon aria-hidden sx={{ fontSize: 18, color: ORO }} />}
@@ -146,7 +148,7 @@ export default function SelectorDeFicha({ fichas, elegida, onElegir, variante }:
         <Inicial ficha={actual} elegida />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {nombreDeFicha(actual)}
+            {nombreDeFicha(actual, conNumero)}
           </Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>
             {varias ? `${fichas.indexOf(actual) + 1} de ${fichas.length} · Cambiar de ficha` : 'Ficha que estás viendo'}
@@ -198,7 +200,7 @@ export default function SelectorDeFicha({ fichas, elegida, onElegir, variante }:
 
   // En la barra ocupa el sitio del título: tiene que caber en un móvil de 360 junto al botón del menú.
   const texto = { fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 } as const
-  if (!varias) return <Typography sx={texto}>{nombreDeFicha(actual)}</Typography>
+  if (!varias) return <Typography sx={texto}>{nombreDeFicha(actual, conNumero)}</Typography>
   return (
     <>
       <ButtonBase
@@ -210,7 +212,7 @@ export default function SelectorDeFicha({ fichas, elegida, onElegir, variante }:
         }}
       >
         <Inicial ficha={actual} elegida tamano={28} />
-        <Box component="span" sx={texto}>{nombreDeFicha(actual)}</Box>
+        <Box component="span" sx={texto}>{nombreDeFicha(actual, conNumero)}</Box>
         <ArrowDropDownIcon aria-hidden sx={{ flex: 'none' }} />
       </ButtonBase>
       {hoja}

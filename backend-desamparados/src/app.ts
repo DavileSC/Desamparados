@@ -42,6 +42,7 @@ import estadisticasDeVisitasRoutes from './routes/estadisticas-de-visitas.routes
 import { corporacionRoutes, corporacionCmsRoutes } from './routes/corporacion.routes.js';
 import { menuRoutes, menuCmsRoutes } from './routes/menu.routes.js';
 import { webAbiertaRoutes, webAbiertaCmsRoutes } from './routes/web-abierta.routes.js';
+import { numeroVisibleRoutes, numeroVisibleCmsRoutes } from './routes/numero-visible.routes.js';
 import { conModulo, nucleo } from './middleware/modulos.js';
 import { roperoRoutes } from './routes/ropero.routes.js';
 import { SitemapController } from './controllers/sitemap.controller.js';
@@ -226,6 +227,8 @@ app.use('/api/menu', nucleo, menuRoutes);         // Nombres de las páginas en 
 app.use('/api/cms/menu', nucleo, menuCmsRoutes);  // Cambiarlos, desde el índice de Páginas del CMS
 app.use('/api/web', nucleo, webAbiertaRoutes);         // Si la web está abierta o en «Próximamente»
 app.use('/api/cms/web', nucleo, webAbiertaCmsRoutes);  // Abrirla o cerrarla, desde Sistema → Abrir la web
+app.use('/api/numero-visible', nucleo, numeroVisibleRoutes);         // Si el hermano ve su número y su antigüedad
+app.use('/api/cms/numero-visible', nucleo, numeroVisibleCmsRoutes);  // Encenderlo o apagarlo, desde Hermanos
 
 // El sitemap, en la raíz y no bajo /api: es donde lo buscan los buscadores
 // (lo anuncia robots.txt). nginx manda aquí /sitemap.xml (docker/nginx/ubicaciones.conf).

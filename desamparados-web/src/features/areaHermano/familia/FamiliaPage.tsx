@@ -14,6 +14,7 @@ import DialogoEmancipar from './DialogoEmancipar'
 import AvisoSuave from '../../../components/AvisoSuave'
 import { site } from '../../../config/site'
 import { CLAVE_FICHAS } from '../perfil/fichasDeLaCuenta'
+import { useNumeroVisible } from '../../../hooks/useNumeroVisible'
 import { laCorporacion } from '../../../domain/articulos'
 
 const nombreParentesco = (valor: string | null) =>
@@ -140,18 +141,20 @@ export default function FamiliaPage() {
 function Ficha({ ficha, etiqueta, onEmancipar }: { ficha: ApiProfile; etiqueta: string; onEmancipar?: () => void }) {
   const edad = ficha.fechaNacimiento ? aniosCumplidos(ficha.fechaNacimiento.slice(0, 10)) : null
   const puedeEmanciparse = onEmancipar && edad !== null && edad >= MAYORIA_DE_EDAD
+  const conNumero = useNumeroVisible()
 
   return (
     <TarjetaCristal sx={{ p: { xs: 2.5, md: 3 }, display: 'grid', gap: 1.5 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
         <Typography sx={{ fontSize: 19, fontWeight: 600 }}>{ficha.nombre} {ficha.apellidos}</Typography>
         <Chip label={etiqueta} size="small" />
-        <Chip
+        {/* Con los números ocultos, una ficha en activo no lleva marca: el número no se enseña y lo pendiente sí. */}
+        {(!ficha.activo || conNumero) && <Chip
           label={ficha.activo ? `Nº ${ficha.numeroHermano ?? '—'}` : 'Pendiente de Secretaría'}
           size="small"
           color={ficha.activo ? 'default' : 'warning'}
           variant={ficha.activo ? 'outlined' : 'filled'}
-        />
+        />}
       </Box>
 
       <Typography sx={{ color: 'text.secondary', fontSize: 15 }}>

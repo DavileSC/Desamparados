@@ -27,7 +27,8 @@ import { PlantillasCorreoService } from './plantillas-correo.service.js';
 import type { AreaSesion } from '../utils/cookies.js';
 
 /** Quien entra en el censo al aprobar la solicitud, con el número que recibe. */
-interface HermanoAprobado { nombre: string; apellidos: string | null; numeroHermano: number }
+/** Sin número cuando el Grupo los tiene ocultos: el alta entra sin él. */
+interface HermanoAprobado { nombre: string; apellidos: string | null; numeroHermano: number | null }
 
 /** «Estimado Juan:», como lo pone el campo {{saludo}} (sin HTML: la plantilla lo escapa). */
 const textoDeSaludo = (nombre: string, sexo?: Sexo) =>
@@ -314,30 +315,34 @@ export class EmailService {
   }
 
   /**
-   * La solicitud ha sido aprobada: ya figuran en el censo y tienen número.
+   * La solicitud ha sido aprobada: ya figuran en el censo y, si el Grupo
+   * enseña los números, tienen el suyo.
    * Antes aprobar era mudo y el solicitante no se enteraba de nada.
    *
    * Una cuenta puede traer varias fichas (el adulto y los menores a su cargo) y
    * se aprueban todas a la vez: el correo dice quién es cada número, o un padre
    * con tres hijos recibiría tres números sin saber de quién es cada uno.
+   * Sin números, la tabla se queda en los nombres, y el aviso de conservar el
+   * número va dentro del bloque para no prometer uno que no llega.
    */
   static async enviarAprobacionSolicitud(emailDestino: string, nombreCuenta: string, aprobados: HermanoAprobado[], sexo?: Sexo) {
     const { burdeos, linea } = COLORES;
     const varios = aprobados.length > 1;
-    const ordenados = [...aprobados].sort((a, b) => a.numeroHermano - b.numeroHermano);
+    const conNumero = aprobados.some((h) => h.numeroHermano !== null);
+    const ordenados = conNumero ? [...aprobados].sort((a, b) => (a.numeroHermano ?? Infinity) - (b.numeroHermano ?? Infinity)) : aprobados;
 
     const filas = ordenados.map((h) => `
         <tr>
-          <td style="padding: 11px 16px 11px 0; border-bottom: 1px solid ${linea}; font-size: 16px;">${esc([h.nombre, h.apellidos].filter(Boolean).join(' '))}</td>
-          <td align="right" style="padding: 11px 0; border-bottom: 1px solid ${linea}; font-size: 20px; color: ${burdeos}; white-space: nowrap;">N.º ${h.numeroHermano}</td>
+          <td style="padding: 11px 16px 11px 0; border-bottom: 1px solid ${linea}; font-size: 16px;">${esc([h.nombre, h.apellidos].filter(Boolean).join(' '))}</td>${conNumero ? `
+          <td align="right" style="padding: 11px 0; border-bottom: 1px solid ${linea}; font-size: 20px; color: ${burdeos}; white-space: nowrap;">${h.numeroHermano === null ? '' : `N.º ${h.numeroHermano}`}</td>` : ''}
         </tr>`).join('');
     const censo = aprobados.length
       ? `<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 4px 0 24px 0;">
           <tr>
-            <td style="padding: 0 16px 6px 0; border-bottom: 1px solid ${linea};">${rotulo('Nombre y apellidos')}</td>
-            <td align="right" style="padding: 0 0 6px 0; border-bottom: 1px solid ${linea};">${rotulo('Número de hermano')}</td>
+            <td style="padding: 0 16px 6px 0; border-bottom: 1px solid ${linea};">${rotulo('Nombre y apellidos')}</td>${conNumero ? `
+            <td align="right" style="padding: 0 0 6px 0; border-bottom: 1px solid ${linea};">${rotulo('Número de hermano')}</td>` : ''}
           </tr>${filas}
-        </table>`
+        </table>${conNumero ? parrafo('Conserve el número de hermano: es el que identifica a cada uno en el censo y se pide en Secretaría.') : ''}`
       : '';
 
     const { asunto, html, uso } = await PlantillasCorreoService.correo('alta_aprobada', {
@@ -376,10 +381,17 @@ export class EmailService {
    * Vuelve al censo tras una baja. El número va en el correo porque es nuevo
    * (al final de la lista) y el que tenía antes ya no le sirve.
    */
-  static async enviarReactivacion(emailDestino: string, nombreHermano: string, numero: number, sexo?: Sexo) {
+  /**
+   * Sin número (el Grupo los tiene ocultos), el párrafo que lo da se queda
+   * fuera: va en un bloque y no en el texto para que pueda faltar.
+   */
+  static async enviarReactivacion(emailDestino: string, nombreHermano: string, numero: number | null, sexo?: Sexo) {
+    const parrafoNumero = numero === null ? '' : parrafo(
+      `Su número de hermano es ahora el <strong>${numero}</strong>: al volver se entra al final de la lista, y es el que se le pedirá en Secretaría.`,
+    );
     const { asunto, html, uso } = await PlantillasCorreoService.correo('reactivacion', {
-      campos: { saludo: textoDeSaludo(nombreHermano, sexo), nombre: nombreHermano, numero },
-      bloques: { boton: boton('Entrar en el área de hermanos', urlDeLaWeb('/acceso')) },
+      campos: { saludo: textoDeSaludo(nombreHermano, sexo), nombre: nombreHermano, numero: numero ?? '' },
+      bloques: { su_numero: parrafoNumero, boton: boton('Entrar en el área de hermanos', urlDeLaWeb('/acceso')) },
     });
     return await enviarCorreo(emailDestino, asunto, html, { uso });
   }

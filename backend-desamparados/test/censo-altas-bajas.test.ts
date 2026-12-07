@@ -28,6 +28,10 @@ import { SolicitudesService } from '../src/services/solicitudes.service.js';
 import { MisFichasService } from '../src/services/mis-fichas.service.js';
 import { CensoService } from '../src/services/censo.service.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { conNumerosVisibles } from './fixtures/numero-visible.js';
+
+// Aquí se prueba cómo se reparten los números: con el ajuste encendido.
+conNumerosVisibles();
 
 let server: Server;
 let baseUrl: string;

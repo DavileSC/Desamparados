@@ -23,6 +23,7 @@ import { borrarDocumentosPrivados, documentosDe } from '../utils/documentos-priv
 import { PapeletasService, type SolicitudConRecibo } from './procesion/papeletas.service.js';
 import { idCategoriaDevoluciones } from './recibos/comunes.js';
 import { ContadorFallos } from '../utils/contador-fallos.js';
+import { NumeroVisibleService, sinNumeroSiOculto } from './numero-visible.service.js';
 
 const UN_DIA = 24 * 60 * 60 * 1000;
 
@@ -116,7 +117,7 @@ export class MisFichasService {
     // emitió) y, si Tesorería ya mandó la remesa al banco, qué día se carga y
     // cuánto. Es el aviso previo que se ve siempre, además del correo.
     const ids = data.map((h) => h.id);
-    const [cuotas, enElBanco] = await Promise.all([
+    const [cuotas, enElBanco, numeroVisible] = await Promise.all([
       db.recibo.findMany({
         where: { hermanoId: { in: ids }, tipo: TipoRecibo.CUOTA_HERMANO },
         orderBy: [{ year: 'desc' }, { id: 'desc' }],
@@ -126,6 +127,7 @@ export class MisFichasService {
         where: { hermanoId: { in: ids }, estado: EstadoPago.REMESADO, remesa: { fechaCobro: { gte: new Date(`${diaDeHoy()}T00:00:00Z`) } } },
         select: { hermanoId: true, importe: true, remesa: { select: { fechaCobro: true } } },
       }),
+      NumeroVisibleService.leer(),
     ]);
     const cuotaDe = new Map<number, { year: number; importe: number }>();
     for (const c of cuotas) if (!cuotaDe.has(c.hermanoId)) cuotaDe.set(c.hermanoId, { year: c.year, importe: Number(c.importe) });
@@ -141,7 +143,7 @@ export class MisFichasService {
     // La cuenta bancaria nunca vuelve entera: basta para reconocerla. Para
     // cambiarla se escribe la nueva.
     const fichas = data.map(({ iban, ...ficha }) => ({
-      ...ficha,
+      ...sinNumeroSiOculto(ficha, numeroVisible),
       ibanEnmascarado: enmascararIban(iban),
       cuota: cuotaDe.get(ficha.id) ?? null,
       proximoCargo: cargoDe.get(ficha.id) ?? null,
@@ -318,7 +320,7 @@ export class MisFichasService {
       void avisarCuentaBancariaCambiada(managerUserId, `${actualizado.nombre} ${actualizado.apellidos ?? ''}`.trim(), enmascararIban(actualizado.iban));
     }
     const { iban: cuentaGuardada, ...resto } = actualizado;
-    return { ...resto, ibanEnmascarado: enmascararIban(cuentaGuardada) };
+    return { ...sinNumeroSiOculto(resto, await NumeroVisibleService.leer()), ibanEnmascarado: enmascararIban(cuentaGuardada) };
   }
 
   /**

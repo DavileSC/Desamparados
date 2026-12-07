@@ -13,6 +13,11 @@ import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente } from './
 import { SolicitudesService } from '../src/services/solicitudes.service.js';
 import { CensoService } from '../src/services/censo.service.js';
 import { sinDb } from './fixtures/sin-db.js';
+import { conNumerosVisibles, ponerNumeroVisible } from './fixtures/numero-visible.js';
+import { MisFichasService } from '../src/services/mis-fichas.service.js';
+
+// Aquí se prueba cómo se reparten los números: con el ajuste encendido.
+conNumerosVisibles();
 
 let dbDisponible = false;
 let motivoSinDb = '';
@@ -307,5 +312,28 @@ test('la reordenación reparte 1..N sobre lo que lee dentro de la transacción',
     assert.equal(auditados.length, 1, 'la reordenación se anota en la auditoría tras confirmar');
   } finally {
     transaccion.restaurar();
+  }
+});
+
+test('con los números ocultos, aprobar no da número y el hermano no lo recibe', async (t) => {
+  if (!dbDisponible) return t.skip(sinDb(motivoSinDb));
+  const restaurar = await ponerNumeroVisible(false);
+  try {
+    const tutor = await crearUsuarioPrueba();
+    usuariosCreados.push(tutor.id);
+    const ficha = await crearMenorPendiente(tutor.id, { nombre: 'Oculta', apellidos: 'De Prueba', fechaNacimiento: '2015-05-20' });
+
+    const { message } = await SolicitudesService.aprobarSolicitud(tutor.id);
+    const aprobada = await db.hermano.findUnique({ where: { id: ficha.id } });
+    assert.equal(aprobada?.activo, true);
+    assert.equal(aprobada?.numeroHermano, null, 'el número lo pone Secretaría a mano');
+    assert.match(message, /queda por poner/);
+
+    // Aunque Secretaría le ponga uno, el área no se lo enseña mientras siga oculto.
+    await db.hermano.update({ where: { id: ficha.id }, data: { numeroHermano: 990001 } });
+    const { data } = await MisFichasService.getProfilesByUserId(tutor.id);
+    assert.equal(data.find((f) => f.id === ficha.id)?.numeroHermano, null);
+  } finally {
+    await restaurar();
   }
 });

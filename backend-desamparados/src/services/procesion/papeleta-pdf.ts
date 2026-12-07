@@ -20,6 +20,7 @@ import {
   aBuffer, nuevoDocumento, rombo, rotulo, sinMargenes, versalitas, type Doc,
 } from '../informes/pdf.js';
 import { euros } from '../../utils/euros.js';
+import { NumeroVisibleService } from '../numero-visible.service.js';
 
 interface DatosDeLaPapeleta {
   id: number;
@@ -67,7 +68,8 @@ export async function datosDeLaPapeleta(id: number): Promise<DatosDeLaPapeleta |
     nombre: `${p.hermano.nombre} ${p.hermano.apellidos}`.trim(),
     sexo: p.hermano.sexo,
     tratamiento: p.hermano.tratamiento,
-    numeroHermano: p.hermano.numeroHermano,
+    // La papeleta acaba en manos del hermano: con el número oculto, no lo lleva.
+    numeroHermano: await NumeroVisibleService.leer() ? p.hermano.numeroHermano : null,
     puesto: p.puesto,
     tramo: p.tramo,
     tunica: p.numTunicaAsignada,

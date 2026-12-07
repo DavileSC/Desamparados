@@ -22,6 +22,7 @@ import { condicionBusqueda } from '../domain/busqueda-texto.js';
 import { filtrosAvanzados } from '../domain/filtros-censo.js';
 import { ORDENES_CENSO, ordenDe } from '../domain/ordenacion.js';
 import { EmailService } from './email.service';
+import { NumeroVisibleService } from './numero-visible.service.js';
 import { PapeletasService, type SolicitudConRecibo } from './procesion/papeletas.service.js';
 import { idCategoriaDevoluciones } from './recibos/comunes.js';
 import { RebotesService } from './correos/rebotes.service.js';
@@ -287,10 +288,12 @@ export class CensoService {
 
     const anonimizada = esCuentaAnonimizada(hermano.user);
     const fechaAlta = new Date();
+    // Con el número oculto vuelve sin él, como un alta: lo pone Secretaría a mano.
+    const conNumero = await NumeroVisibleService.leer();
 
     const { numero, cuentaActiva } = await transaccionReintentable(async (tx) => {
       // Le mandamos al final de la cola
-      const nextNum = await getNextNumeroHermano(tx);
+      const nextNum = conNumero ? await getNextNumeroHermano(tx) : null;
 
       // El estado va en el `where`: InnoDB lo evalúa sobre la última versión
       // confirmada, así que con dos clics seguidos la segunda petición no
@@ -347,10 +350,14 @@ export class CensoService {
 
     if (anonimizada) {
       return {
-        message: `Hermano reactivado con el número ${numero}. Su cuenta de acceso se eliminó a petición suya (RGPD) y sigue cerrada: si necesita entrar en la web, créale una cuenta nueva desde su ficha.`
+        message: `Hermano reactivado${numero === null ? ', sin número' : ` con el número ${numero}`}. Su cuenta de acceso se eliminó a petición suya (RGPD) y sigue cerrada: si necesita entrar en la web, créale una cuenta nueva desde su ficha.`
       };
     }
-    return { message: `Hermano reactivado correctamente. Se le ha asignado el nuevo número ${numero}.` };
+    return {
+      message: numero === null
+        ? 'Hermano reactivado correctamente. El número de hermano queda por poner.'
+        : `Hermano reactivado correctamente. Se le ha asignado el nuevo número ${numero}.`,
+    };
   }
 
   /**

@@ -14,6 +14,7 @@ import { SolicitudesService } from '../src/services/solicitudes.service.js';
 import { CensoService } from '../src/services/censo.service.js';
 import { ponerTransporte, type TransporteDeCorreo } from '../src/services/correos/envio.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { conNumerosVisibles } from './fixtures/numero-visible.js';
 
 const enviados: Parameters<TransporteDeCorreo['sendMail']>[0][] = [];
 
@@ -22,6 +23,9 @@ const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const dniValido = (n: number) => `${String(n).padStart(8, '0')}${LETRAS[n % 23]}`;
 
 describe('pedir volver tras una baja', () => {
+  // Con el ajuste encendido: se prueba el número nuevo. Dentro del describe, y
+  // antes que su after(), para que se restaure antes de cerrar la conexión.
+  conNumerosVisibles();
   let dbDisponible = false;
   const sufijo = `${Date.now().toString(36)}${randomInt(0, 1e6).toString(36)}`;
   const usuarios: number[] = [];

@@ -457,7 +457,7 @@
       "clave": "alta_aprobada",
       "grupo": "Altas y bajas",
       "nombre": "Bienvenida a los nuevos hermanos",
-      "descripcion": "Cuando Secretaría aprueba la solicitud y el hermano entra en el censo con su número.",
+      "descripcion": "Cuando Secretaría aprueba la solicitud y el hermano entra en el censo (con su número, si se enseñan).",
       "antetitulo": "Secretaría",
       "firma": "La Secretaría",
       "campos": [
@@ -489,7 +489,7 @@
       "bloques": [
         {
           "clave": "censo",
-          "ayuda": "La tabla con el nombre y el número de hermano de cada uno",
+          "ayuda": "La tabla con el nombre de cada uno y, si se enseñan, su número de hermano y el aviso de conservarlo",
           "obligatorio": true
         },
         {
@@ -500,7 +500,7 @@
       "porDefecto": {
         "asunto": "Su solicitud de ingreso ha sido aprobada",
         "titulo": "{{bienvenido}} {{a_la_corporacion}}",
-        "cuerpo": "{{saludo}}\n\nLa Secretaría ha **aprobado su solicitud de ingreso**. Desde hoy {{forma_parte}} del censo de hermanos {{de_la_corporacion}}:\n\n[[censo]]\n\nConserve el número de hermano: es el que identifica a cada uno en el censo y se pide en Secretaría.\n\nYa puede entrar en el área de hermanos para consultar sus datos, sus recibos y, llegado el momento, pedir su papeleta de sitio.\n\n[[boton]]",
+        "cuerpo": "{{saludo}}\n\nLa Secretaría ha **aprobado su solicitud de ingreso**. Desde hoy {{forma_parte}} del censo de hermanos {{de_la_corporacion}}:\n\n[[censo]]\n\nYa puede entrar en el área de hermanos para consultar sus datos, sus recibos y, llegado el momento, pedir su papeleta de sitio.\n\n[[boton]]",
         "despedida": "{{bendicion}}"
       }
     },
@@ -610,7 +610,7 @@
       "clave": "reactivacion",
       "grupo": "Altas y bajas",
       "nombre": "Vuelta al censo",
-      "descripcion": "Cuando Secretaría reactiva a un hermano que estaba de baja y recibe su número nuevo.",
+      "descripcion": "Cuando Secretaría reactiva a un hermano que estaba de baja (con número nuevo, si se enseñan).",
       "antetitulo": "Secretaría",
       "firma": "La Secretaría",
       "campos": [
@@ -629,11 +629,15 @@
         {
           "clave": "numero",
           "etiqueta": "Número de hermano",
-          "ayuda": "El número nuevo, al final de la lista",
+          "ayuda": "El número nuevo, al final de la lista; vacío si los números están ocultos",
           "ejemplo": "315"
         }
       ],
       "bloques": [
+        {
+          "clave": "su_numero",
+          "ayuda": "El párrafo con el número nuevo; no sale si los números están ocultos"
+        },
         {
           "clave": "boton",
           "ayuda": "El botón para entrar en el área de hermanos"
@@ -642,7 +646,7 @@
       "porDefecto": {
         "asunto": "De nuevo en el censo de hermanos",
         "titulo": "De nuevo en el censo de hermanos",
-        "cuerpo": "{{saludo}}\n\nLa Secretaría ha tramitado su **vuelta al censo de hermanos** {{de_la_corporacion}}. Su número de hermano es ahora el **{{numero}}**: al volver se entra al final de la lista, y es el que se le pedirá en Secretaría.\n\nYa puede entrar de nuevo en el área de hermanos para consultar sus datos y sus recibos.\n\n[[boton]]",
+        "cuerpo": "{{saludo}}\n\nLa Secretaría ha tramitado su **vuelta al censo de hermanos** {{de_la_corporacion}}.\n\n[[su_numero]]\n\nYa puede entrar de nuevo en el área de hermanos para consultar sus datos y sus recibos.\n\n[[boton]]",
         "despedida": "Nos alegra tenerle de vuelta. {{bendicion}}"
       }
     },

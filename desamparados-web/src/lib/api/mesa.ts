@@ -348,7 +348,7 @@ export interface DatosDeAlta {
 const documento = (dni: string, tipo: TipoDocumento = 'DNI') => ({ tipoDocumento: tipo, dni: normalizarDocumento(dni, tipo) })
 
 export function darDeAltaEnMesa({ dni, tipoDocumento, tutorNuevo, ...datos }: DatosDeAlta) {
-  return llamarApi<{ id: number; numeroHermano: number; nombre: string; apellidos: string }>('/procesion/admin/mesa/personas', {
+  return llamarApi<{ id: number; numeroHermano: number | null; nombre: string; apellidos: string }>('/procesion/admin/mesa/personas', {
     method: 'POST',
     json: {
       ...datos,
