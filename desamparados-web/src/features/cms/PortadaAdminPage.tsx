@@ -56,8 +56,6 @@ export default function PortadaAdminPage() {
   return (
     <>
       <Helmet><title>{`Portada | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-      {guardado && !sucio && <Alert severity="success" sx={{ mb: 3 }}>Cambios guardados. La portada ya los enseña.</Alert>}
       <PantallaEdicion
         titulo="Portada"
         nombre="Los textos y las fotos de la página de inicio"
@@ -66,6 +64,7 @@ export default function PortadaAdminPage() {
         volverA="/cms"
         onGuardar={guardar}
         onDescartar={descartar}
+        aviso={error ? { tipo: 'error', texto: error } : guardado && !sucio ? { tipo: 'exito', texto: 'Cambios guardados. La portada ya los enseña.' } : null}
       >
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           Cada apartado es un bloque de la página de inicio, en el mismo orden en que se ven al bajar por ella.

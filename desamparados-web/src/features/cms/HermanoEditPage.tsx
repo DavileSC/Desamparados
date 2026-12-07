@@ -316,8 +316,6 @@ export default function HermanoEditPage() {
   return (
     <>
       <Helmet><title>{`Editar hermano | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-      {aviso && <Alert severity="success" sx={{ mb: 3 }}>{aviso}</Alert>}
       <PantallaEdicion
         titulo="Editar hermano"
         nombre={nombreCompleto}
@@ -325,6 +323,7 @@ export default function HermanoEditPage() {
         guardando={guardando}
         volverA={volverAlListado}
         onGuardar={guardar}
+        aviso={error ? { tipo: 'error', texto: error } : aviso ? { tipo: 'exito', texto: aviso } : null}
       >
         <Stack spacing={3}>
           <Box>

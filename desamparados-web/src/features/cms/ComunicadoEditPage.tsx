@@ -129,7 +129,7 @@ export default function ComunicadoEditPage() {
   const cuerpoVacio = form.cuerpo.replace(/<[^>]*>/g, '').trim() === '' && !/<img/i.test(form.cuerpo)
 
   const guardar = async () => {
-    setGuardando(true); setError(null)
+    setGuardando(true); setError(null); setAviso(null)
     try { const c = await guardarComunicado(id, form); setOriginal(c); setForm(aDatos(c)); setAviso('Borrador guardado.') }
     catch (err: unknown) { setError(mensaje(err, 'No se ha podido guardar.')) }
     finally { setGuardando(false) }
@@ -291,9 +291,8 @@ export default function ComunicadoEditPage() {
 
   return <>
     <Helmet><title>{`${original.asunto} | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
-    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-    {aviso && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setAviso(null)}>{aviso}</Alert>}
-    <PantallaEdicion titulo="Escribir el comunicado" nombre={original.asunto} sucio={sucio} guardando={guardando} volverA={LISTADO} onGuardar={guardar}>
+    <PantallaEdicion titulo="Escribir el comunicado" nombre={original.asunto} sucio={sucio} guardando={guardando} volverA={LISTADO} onGuardar={guardar}
+      aviso={error ? { tipo: 'error', texto: error } : aviso ? { tipo: 'exito', texto: aviso } : null}>
       <Stack spacing={2.5}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField select label="Qué es" value={form.tipo} onChange={(e) => campo('tipo', e.target.value as TipoComunicado)} sx={{ minWidth: 180 }}>

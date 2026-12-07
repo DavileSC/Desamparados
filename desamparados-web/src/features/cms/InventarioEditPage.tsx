@@ -107,7 +107,6 @@ export default function InventarioEditPage() {
   return (
     <>
       <Helmet><title>{`Editar inventario | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
       <PantallaEdicion
         titulo={esPrenda ? 'Editar prenda' : 'Editar enser'}
         nombre={nombre}
@@ -115,6 +114,7 @@ export default function InventarioEditPage() {
         guardando={guardando}
         volverA={volverAlListado}
         onGuardar={guardar}
+        aviso={error ? { tipo: 'error', texto: error } : null}
       >
         {esPrenda ? (
           <Stack spacing={2}>

@@ -182,7 +182,9 @@ describe('PortadaAdminPage', () => {
       ],
     })
     // Afinado: un «guardad…» a secas también casaría con el aviso del guardado a medias.
-    expect(await screen.findByRole('alert')).toHaveTextContent(/cambios guardados/i)
+    // Va en la barra de Guardar, como estado: no corta lo que esté leyendo el lector de pantalla.
+    const barra = screen.getByRole('region', { name: 'Guardar o descartar los cambios' })
+    expect(await within(barra).findByRole('status')).toHaveTextContent(/cambios guardados/i)
   })
 
   it('sin cambios, guardar no se puede pulsar ni se manda nada', async () => {

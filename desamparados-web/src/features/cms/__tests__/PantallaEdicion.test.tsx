@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { ThemeProvider } from '@mui/material/styles'
 import { createMemoryRouter, RouterProvider, Link } from 'react-router-dom'
 import { crearTemaCms } from '../../../theme/cms'
-import PantallaEdicion from '../PantallaEdicion'
+import PantallaEdicion, { AVISO_GUARDADO_MS } from '../PantallaEdicion'
 
 /**
  * `AllTheProviders` monta un `BrowserRouter`, que no soporta `useBlocker`, así
@@ -84,5 +84,32 @@ describe('PantallaEdicion', () => {
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(await screen.findByRole('heading', { name: /archivo editorial/i })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  describe('el aviso de cómo ha ido guardar, junto a Guardar', () => {
+    it('el de guardado sale en la barra de abajo y se apaga solo a los pocos segundos', () => {
+      vi.useFakeTimers()
+      try {
+        montar({ onDescartar: () => {}, aviso: { tipo: 'exito', texto: 'Cambios guardados.' } })
+        const barra = screen.getByRole('region', { name: 'Guardar o descartar los cambios' })
+        expect(barra).toHaveTextContent('Cambios guardados.')
+        // Ocupa el sitio del estado, que diría lo mismo.
+        expect(barra).not.toHaveTextContent('Sin cambios pendientes')
+        act(() => { vi.advanceTimersByTime(AVISO_GUARDADO_MS) })
+        expect(barra).not.toHaveTextContent('Cambios guardados.')
+        expect(barra).toHaveTextContent('Sin cambios pendientes')
+      } finally { vi.useRealTimers() }
+    })
+
+    it('el error no se apaga: hay que leerlo, y el lector de pantalla lo dice al salir', () => {
+      vi.useFakeTimers()
+      try {
+        montar({ aviso: { tipo: 'error', texto: 'No se ha podido guardar.' } })
+        act(() => { vi.advanceTimersByTime(AVISO_GUARDADO_MS * 2) })
+        // Sin barra pegada, junto a los botones del final.
+        expect(screen.getByRole('alert')).toHaveTextContent('No se ha podido guardar.')
+        expect(screen.getByRole('button', { name: 'Guardar' }).closest('div')?.parentElement).toContainElement(screen.getByRole('alert'))
+      } finally { vi.useRealTimers() }
+    })
   })
 })

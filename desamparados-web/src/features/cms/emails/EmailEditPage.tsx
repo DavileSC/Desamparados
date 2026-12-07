@@ -179,6 +179,7 @@ function EditorDePlantilla({ catalogo, uso, inicial, id, enUso, primera }: Props
       onDescartar={() => { setNombre(inicial.nombre); cargar(inicial) }}
       anchoCompleto
       extra={extra}
+      aviso={error ? { tipo: 'error', texto: error } : aviso ? { tipo: 'exito', texto: aviso } : null}
     >
       <Stack spacing={2.5}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'flex-start' }, justifyContent: 'space-between' }}>
@@ -202,9 +203,6 @@ function EditorDePlantilla({ catalogo, uso, inicial, id, enUso, primera }: Props
             )}
           </Stack>
         </Stack>
-
-        {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
-        {aviso && <Alert severity="success" onClose={() => setAviso(null)}>{aviso}</Alert>}
 
         {/* Los dos modos siguen montados: el editor no se pierde al ir a revisar y volver. */}
         <Box sx={{ display: modo === 'escribir' ? 'grid' : 'none', gap: 3, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: '250px minmax(0, 1fr) 290px' }, alignItems: 'start' }}>

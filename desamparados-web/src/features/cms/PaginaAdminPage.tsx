@@ -126,6 +126,8 @@ export default function PaginaAdminPage() {
   const [inicial, setInicial] = useState<PaginaDeBloques | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  // El «guardada» va en la barra de arriba, junto a Guardar; los demás avisos, abajo.
+  const [guardada, setGuardada] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [clavesInvalidas, setClavesInvalidas] = useState<Set<number>>(new Set())
   const [abierta, setAbierta] = useState<number | null>(null)
@@ -280,14 +282,14 @@ export default function PaginaAdminPage() {
 
     const datos: PaginaDeBloques = { cabecera, bloques: sinClave(filas) }
     if (JSON.stringify(datos) === JSON.stringify(inicial)) return
-    setGuardando(true); setError(null); setConflicto(false); setClavesInvalidas(new Set())
+    setGuardando(true); setError(null); setConflicto(false); setClavesInvalidas(new Set()); setGuardada(false)
     try {
       const { version: nueva } = await guardarContenido(slug as SlugContenido, datos, encima ? undefined : version)
       setVersion(nueva ?? undefined)
       setInicial(datos)
       // Lo guardado es el nuevo punto de partida: deshacer no vuelve a antes de guardar.
       reiniciar({ cabecera, filas })
-      setAviso('Página guardada y publicada. Queda una versión nueva en el historial.')
+      setGuardada(true)
       void queryClient.invalidateQueries({ queryKey: ['contenido', slug] })
     } catch (e: unknown) {
       if (e instanceof ErrorDeApi && e.status === 409 && (e.payload as { codigo?: string } | undefined)?.codigo === PAGINA_CAMBIADA) {
@@ -314,6 +316,7 @@ export default function PaginaAdminPage() {
     setAbierta(null)
   }
 
+  const sucio = JSON.stringify(documento) !== JSON.stringify(inicial)
   if (error && !cabecera) return <Alert severity="error">{error}</Alert>
   if (!cabecera || !documento) return <CircularProgress aria-label="Cargando la página" />
 
@@ -323,12 +326,14 @@ export default function PaginaAdminPage() {
       <PantallaEdicion
         titulo={cabecera.titulo || 'Página'}
         nombre={ficha ? `Página «${ficha.nombre}»` : 'Página de la web pública'}
-        sucio={JSON.stringify(documento) !== JSON.stringify(inicial)}
+        sucio={sucio}
         guardando={guardando}
         volverA="/cms/paginas"
         onGuardar={() => guardar()}
         onDescartar={descartar}
         barraFina={{ volverRotulo: 'Páginas' }}
+        // El choque con otro que guardó lleva botones: ese sigue en su recuadro, debajo.
+        aviso={error && !conflicto ? { tipo: 'error', texto: error } : guardada && !sucio ? { tipo: 'exito', texto: 'Página guardada y publicada. Queda una versión nueva en el historial.' } : null}
         extra={(
           <>
             <Tooltip title="Deshacer (Ctrl+Z)"><span>
@@ -347,17 +352,16 @@ export default function PaginaAdminPage() {
           </>
         )}
       >
-        {error && (
+        {error && conflicto && (
           <Alert
             severity="error"
             sx={{ mb: 3 }}
-            onClose={conflicto ? undefined : () => setError(null)}
-            action={conflicto ? (
+            action={(
               <Stack direction="row" spacing={1}>
                 <Button color="inherit" size="small" onClick={recargar}>Recargar</Button>
                 <Button color="inherit" size="small" onClick={() => void guardar(true)}>Guardar encima</Button>
               </Stack>
-            ) : undefined}
+            )}
           >
             {error}
           </Alert>

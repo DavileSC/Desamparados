@@ -1,12 +1,23 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Box, Button, Divider, Paper, Stack, Typography } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined'
 import { Link as RouterLink, useBlocker, useNavigate } from 'react-router-dom'
 import DialogoConfirmacion from '../../components/DialogoConfirmacion'
 import { useAvisoAlCerrarLaPestana } from '../../hooks/useAvisoAlCerrarLaPestana'
 
 /** Ancho de la columna de edición. Antes era 900 y pegada a la izquierda. */
 export const ANCHO_EDICION = 1100
+
+/** Lo que tarda en apagarse el «guardado». El error no se apaga solo. */
+export const AVISO_GUARDADO_MS = 6000
+
+/** Cómo ha ido guardar: lo enseña la barra de Guardar. */
+export interface AvisoDeGuardado {
+  tipo: 'exito' | 'error'
+  texto: string
+}
 
 interface Props {
   titulo: string
@@ -37,6 +48,14 @@ interface Props {
    * Necesita `onDescartar`.
    */
   barraFina?: { volverRotulo: string }
+  /**
+   * Cómo ha ido guardar, junto a los botones de Guardar: arriba de la pantalla
+   * no se veía, porque quien guarda está abajo, junto a la barra. El de éxito
+   * se apaga a los pocos segundos; el de error se queda hasta que la pantalla
+   * lo quite, porque hay que leerlo. Vale también para lo que no es guardar
+   * (mandar una prueba, dar de baja): es el sitio donde se mira.
+   */
+  aviso?: AvisoDeGuardado | null
   children: ReactNode
 }
 
@@ -48,7 +67,7 @@ interface Props {
  * navegador o pulsando otra sección del menú lateral. Necesita un data router
  * (`createBrowserRouter`), que es lo que monta la aplicación.
  */
-export default function PantallaEdicion({ titulo, nombre, sucio, guardando = false, volverA, onGuardar, onDescartar, anchoCompleto = false, extra, barraFina, children }: Props) {
+export default function PantallaEdicion({ titulo, nombre, sucio, guardando = false, volverA, onGuardar, onDescartar, anchoCompleto = false, extra, barraFina, aviso, children }: Props) {
   const navegar = useNavigate()
   const [confirmandoGuardado, setConfirmandoGuardado] = useState(false)
   const [confirmandoDescarte, setConfirmandoDescarte] = useState(false)
@@ -62,6 +81,19 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
   useAvisoAlCerrarLaPestana(sucio && !guardando)
 
   const estado = guardando ? 'Guardando…' : sucio ? 'Hay cambios sin guardar' : 'Sin cambios pendientes'
+
+  // Por su texto y no por el objeto: las pantallas lo montan en cada pintado.
+  const claveAviso = aviso ? `${aviso.tipo}:${aviso.texto}` : ''
+  const [apagado, setApagado] = useState('')
+  useEffect(() => {
+    // Sin aviso se olvida el apagado: el mismo «guardado» puede volver luego.
+    if (!claveAviso) { setApagado(''); return }
+    if (!claveAviso.startsWith('exito:')) return
+    const reloj = window.setTimeout(() => setApagado(claveAviso), AVISO_GUARDADO_MS)
+    return () => window.clearTimeout(reloj)
+  }, [claveAviso])
+  const avisoVisible = aviso && apagado !== claveAviso ? aviso : null
+  const pintarAviso = avisoVisible && <AvisoEnLaBarra aviso={avisoVisible} />
 
   return (
     <>
@@ -118,6 +150,7 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
               <Button aria-label="Descartar cambios" disabled={!sucio || guardando} onClick={() => setConfirmandoDescarte(true)} sx={{ color: 'text.secondary' }}>Descartar</Button>
               <Button variant="contained" disabled={!sucio || guardando} onClick={() => setConfirmandoGuardado(true)}>Guardar</Button>
             </Stack>
+            {pintarAviso && <Box sx={{ flexBasis: '100%', pb: 0.5 }}>{pintarAviso}</Box>}
           </Box>
           {children}
         </>
@@ -136,9 +169,12 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
           {children}
 
           {!onDescartar && (
-            <Stack direction="row" spacing={2} sx={{ mt: 4 }}>
-              <Button variant="contained" disabled={guardando} onClick={() => setConfirmandoGuardado(true)}>Guardar</Button>
-              <Button disabled={guardando} onClick={() => navegar(volverA)}>Cancelar</Button>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 4, alignItems: { sm: 'center' } }}>
+              <Stack direction="row" spacing={2}>
+                <Button variant="contained" disabled={guardando} onClick={() => setConfirmandoGuardado(true)}>Guardar</Button>
+                <Button disabled={guardando} onClick={() => navegar(volverA)}>Cancelar</Button>
+              </Stack>
+              {pintarAviso}
             </Stack>
           )}
         </Paper>
@@ -166,9 +202,12 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
             }}
           >
             {extra}
-            <Typography variant="body2" aria-live="polite" sx={{ flex: '1 1 auto', fontWeight: sucio ? 600 : 400, color: sucio ? 'text.primary' : 'text.secondary' }}>
-              {estado}
-            </Typography>
+            {/* El aviso ocupa el sitio del estado: «Sin cambios pendientes» al lado de «Guardado» sobraba. */}
+            {pintarAviso ? <Box sx={{ flex: '1 1 auto' }}>{pintarAviso}</Box> : (
+              <Typography variant="body2" aria-live="polite" sx={{ flex: '1 1 auto', fontWeight: sucio ? 600 : 400, color: sucio ? 'text.primary' : 'text.secondary' }}>
+                {estado}
+              </Typography>
+            )}
             <Stack
               direction="row"
               spacing={1.5}
@@ -216,5 +255,21 @@ export default function PantallaEdicion({ titulo, nombre, sucio, guardando = fal
 
       <Box sx={{ height: 24 }} />
     </>
+  )
+}
+
+/**
+ * El aviso en sí: verde con su marca o rojo con su exclamación, en letra y no
+ * solo en color. El error va como alerta para que el lector de pantalla lo
+ * diga en cuanto sale; el guardado, como estado, sin cortar lo que lee.
+ */
+function AvisoEnLaBarra({ aviso }: { aviso: AvisoDeGuardado }) {
+  const error = aviso.tipo === 'error'
+  const Icono = error ? ErrorOutlineIcon : CheckCircleOutlineIcon
+  return (
+    <Box role={error ? 'alert' : 'status'} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, color: error ? 'error.main' : 'success.main', fontWeight: 600 }}>
+      <Icono fontSize="small" aria-hidden sx={{ mt: '1px', flexShrink: 0 }} />
+      <Typography variant="body2" sx={{ fontWeight: 'inherit', color: 'inherit' }}>{aviso.texto}</Typography>
+    </Box>
   )
 }
