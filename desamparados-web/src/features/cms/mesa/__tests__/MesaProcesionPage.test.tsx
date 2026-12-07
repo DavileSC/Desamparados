@@ -6,7 +6,7 @@ import { useAuthStore } from '../../../altas/auth/store'
 import MesaProcesionPage from '../MesaProcesionPage'
 import type { Apuntados, Colas, FichaDeMesa, PrendaDelRopero, Requisitos, SinDevolver } from '../../../../lib/api/mesa'
 import type { Salida } from '../../../../lib/api/salidas'
-import { salidasDePrueba, salidaRosario, esListaDeSalidas } from '../../../../test/salidas'
+import { salidasDePrueba, salidaPasion, salidaRosario, esListaDeSalidas } from '../../../../test/salidas'
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -134,6 +134,13 @@ function pestanaDeImpresion() {
   return pestana
 }
 
+/** La salida de siempre con cupo en Nazareno (1) y en Guardería (5): los apuntados de prueba ya tienen uno en cada uno. */
+const conCupos: Salida = {
+  ...salidaPasion,
+  puestos: salidaPasion.puestos.map((p) => (p.nombre === 'Nazareno' ? { ...p, cupo: 1 } : p.nombre === 'Guardería' ? { ...p, cupo: 5 } : p)),
+}
+const conNazareno: Apuntados = { ...APUNTADOS, puestos: [...APUNTADOS.puestos, { puesto: 'Nazareno', total: 1 }] }
+
 describe('MesaProcesionPage · Inscripción', () => {
   it('busca solo entre los no apuntados y apunta sin cobrar; si debe algo, lo manda a Tesorería', async () => {
     const user = userEvent.setup()
@@ -155,6 +162,25 @@ describe('MesaProcesionPage · Inscripción', () => {
     expect(await screen.findByText(/Abel Reyes, apuntado como Nazareno\. Que pase a Tesorería: tiene 20,00 € por pagar/)).toBeInTheDocument()
     // Y vuelve al buscador, listo para el siguiente.
     expect(screen.getByRole('textbox', { name: 'Buscar en el censo' })).toBeInTheDocument()
+  })
+
+  it('con el cupo lleno avisa, pero deja apuntar: lo decide el Hermano Mayor', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({ salidas: [conCupos, salidaRosario], apuntados: conNazareno, respuestas: { '/mesa/inscribir': { solicitudId: 99, puesto: 'Nazareno', requisitos: AL_DIA } } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    expect(await screen.findByText('Cupo lleno: 1 de 1. Se puede apuntar si lo autoriza el Hermano Mayor.')).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Puesto' }))
+    expect(await screen.findByRole('option', { name: /Guardería\s*1\/5/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Nazareno\s*lleno · 1\/1/ })).toBeInTheDocument()
+    // Sin cupo, el puesto va como siempre.
+    expect(screen.getByRole('option', { name: 'Trono' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('button', { name: 'Apuntar' }))
+    await waitFor(() => expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1))
+    expect(post(llamadas, '/mesa/inscribir')[0].cuerpo).toMatchObject({ puesto: 'Nazareno' })
   })
 
   it('un clic de más se deshace desde el aviso: cancela la solicitud recién apuntada', async () => {
@@ -338,6 +364,17 @@ describe('MesaProcesionPage · Túnicas', () => {
     await user.click(screen.getByRole('button', { name: 'Imprimir papeleta' }))
     await waitFor(() => expect(pestana.location.href).toBe('blob:papeleta'))
     expect(llamadas.some((l) => l.metodo === 'GET' && l.url.endsWith('/procesion/admin/papeletas/99/pdf'))).toBe(true)
+  })
+
+  it('quien ya ocupa el puesto con cupo no cuenta dos veces: lo ve en su cupo, sin aviso', async () => {
+    const user = userEvent.setup()
+    servidor({ salidas: [conCupos, salidaRosario], apuntados: conNazareno, ficha: { ...apuntado, solicitud: { ...SOLICITUD, puesto: 'Nazareno' } } })
+    renderWithProviders(<MesaProcesionPage />)
+    const cola = await screen.findByRole('region', { name: 'Listos para la ropa' })
+    await user.click(await within(cola).findByRole('button', { name: /Abel Reyes Díaz/ }))
+
+    expect(await screen.findByText('Cupo: 1 de 1')).toBeInTheDocument()
+    expect(screen.queryByText(/Cupo lleno/)).not.toBeInTheDocument()
   })
 
   it('el puesto se elige de la lista; la talla al hombro solo en trono, y trono no lleva capirote ni faraona', async () => {

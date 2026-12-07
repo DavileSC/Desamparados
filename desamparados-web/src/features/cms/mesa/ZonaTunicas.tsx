@@ -139,7 +139,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
   // (túnica con tocado, sus números, cíngulo con observaciones): por columnas
   // sueltas quedaban huecos y nada casaba con lo de al lado (20-10-2026).
   const etiqueta = (texto: string) => <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 0.5 }}>{texto}</Typography>
-  const campoPuesto = <CampoPuesto valor={puesto} onCambiar={elegirPuesto} puestos={salida.puestos} />
+  const campoPuesto = <CampoPuesto valor={puesto} onCambiar={elegirPuesto} puestos={salida.puestos} actual={ficha.solicitud?.puesto ?? null} />
   const campoAltura = conAltura
     ? <TextField size="small" fullWidth label="Talla (hombro)" placeholder="1,45" value={altura} onChange={(e) => setAltura(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} helperText="En metros" />
     : null

@@ -7,6 +7,8 @@ export interface PuestoDelCatalogo {
   tunica: boolean
   tocado: 'CAPIROTE' | 'FARAONA' | null
   alturaHombro: boolean
+  /** Cuántos caben; sin él (o null), sin tope. Lleno, la mesa avisa pero deja apuntar. */
+  cupo?: number | null
 }
 
 /** Una salida procesional, tal como la define el CMS. Ver docs/superpowers/specs/2026-10-01-salidas-configurables-design.md. */

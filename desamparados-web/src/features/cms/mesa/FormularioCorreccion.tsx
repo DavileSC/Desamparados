@@ -98,7 +98,7 @@ function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props
 
       <Box component="fieldset" sx={{ border: 0, p: 0, m: 0, display: 'grid', gap: 1.5 }}>
         <Typography component="legend" sx={leyenda}>Lo que pide</Typography>
-        <CampoPuesto valor={puesto} onCambiar={setPuesto} puestos={salida.puestos} />
+        <CampoPuesto valor={puesto} onCambiar={setPuesto} puestos={salida.puestos} actual={solicitud.puesto} />
         {donativoEditable && (
           <TextField size="small" label="Donativo (la voluntad)" value={donativo} onChange={(e) => setDonativo(e.target.value)}
             error={!donativoValido} helperText={donativoValido ? 'En euros. Se cobra en Tesorería.' : 'Un importe entre 0 y 1000 €'} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
@@ -255,7 +255,7 @@ function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props)
       <Box component="fieldset" sx={{ border: 0, p: 0, m: 0, display: 'grid', gap: 1.25 }}>
         <Typography component="legend" sx={leyenda}>{conRopa ? 'Puesto y ropa' : 'Puesto'}</Typography>
         <Box sx={conAltura ? dosColumnas : undefined}>
-          <CampoPuesto valor={puesto} onCambiar={cambiarPuesto} puestos={salida.puestos} />
+          <CampoPuesto valor={puesto} onCambiar={cambiarPuesto} puestos={salida.puestos} actual={papeleta.puesto} />
           {conAltura && <TextField size="small" label="Talla (hombro, m)" placeholder="1,45" value={altura} onChange={(e) => setAltura(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />}
         </Box>
 

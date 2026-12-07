@@ -17,6 +17,12 @@ export interface PuestoDelCatalogo {
   tunica: boolean;
   tocado: 'CAPIROTE' | 'FARAONA' | null;
   alturaHombro: boolean;
+  /**
+   * Cuántos caben, si hay tope (sin él, o null, no lo hay). Solo avisa: la
+   * mesa deja apuntar a uno más, porque eso lo decide el Hermano Mayor y no
+   * la web. Lo ocupan las papeletas y las solicitudes sin recoger.
+   */
+  cupo?: number | null;
 }
 
 /**

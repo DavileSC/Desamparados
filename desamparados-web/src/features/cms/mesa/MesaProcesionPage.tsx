@@ -27,6 +27,7 @@ import ZonaTesoreria from './ZonaTesoreria'
 import ZonaTunicas from './ZonaTunicas'
 import ZonaDevolucion from './ZonaDevolucion'
 import type { Aviso } from './piezas'
+import { OcupacionDePuestos } from './ocupacionDePuestos'
 import { CLAVE_MESA, mensajeDeFallo, useMesaEnVivo } from './enVivo'
 import { fechaCorta } from './formato'
 import { useAltoHastaElPie } from './useAltoHastaElPie'
@@ -159,6 +160,9 @@ export default function MesaProcesionPage() {
   const datos = listado.data
   const total = (datos?.puestos.reduce((s, p) => s + p.total, 0) ?? 0) + (datos?.sinPuesto ?? 0)
   const recogidas = datos?.apuntados.filter((p) => p.estado === 'recogida').length ?? 0
+  // Para el cupo del campo de puesto. Al cambiar de salida, el listado de la
+  // anterior se queda mientras llega el nuevo: ese no vale.
+  const ocupacion = datos && datos.salida === slug ? Object.fromEntries(datos.puestos.map((p) => [p.puesto, p.total])) : null
 
   if (cargando) {
     return <CircularProgress aria-label="Cargando la mesa" />
@@ -253,6 +257,7 @@ export default function MesaProcesionPage() {
       )}
 
       {modo.tipo === 'ficha' && (
+        <OcupacionDePuestos.Provider value={ocupacion}>{
         ficha.isError ? <Alert severity="error">No se ha podido abrir la ficha.</Alert>
           : !ficha.data ? <CircularProgress aria-label="Cargando la ficha" />
             : (() => {
@@ -267,6 +272,7 @@ export default function MesaProcesionPage() {
                   ? <FormularioCorreccion key={clave} {...comun} />
                   : <Alert severity="info">{`No está apuntado ${aArticulo(salida.articulo, salida.nombre)}.`}</Alert>
               })()
+        }</OcupacionDePuestos.Provider>
       )}
     </Paper>
   )

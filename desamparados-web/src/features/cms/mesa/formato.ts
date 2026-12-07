@@ -5,6 +5,29 @@ import type { PuestoDelCatalogo } from '../../../lib/api/salidas'
 export const puestoDelCatalogo = (nombre: string, puestos: PuestoDelCatalogo[]) =>
   puestos.find((p) => p.nombre.localeCompare(nombre.trim(), 'es', { sensitivity: 'base' }) === 0) ?? null
 
+/** Cómo va el cupo de un puesto: cuántos lo ocupan, cuántos caben y si ya no cabe uno más. */
+export interface EstadoDelCupo {
+  ocupados: number
+  cupo: number
+  lleno: boolean
+}
+
+/**
+ * El cupo del puesto para quien se está apuntando, o null si el puesto no
+ * tiene tope. `ocupacion` cuenta papeletas y solicitudes sin recoger; si ya
+ * estaba en ese puesto (`actual`), él es uno de los contados y no ocupa otra
+ * plaza: está lleno solo si, sin él, no queda sitio.
+ */
+export function estadoDelCupo(
+  puesto: string, puestos: PuestoDelCatalogo[], ocupacion: Record<string, number>, actual: string | null,
+): EstadoDelCupo | null {
+  const cupo = puestoDelCatalogo(puesto, puestos)?.cupo
+  if (!cupo) return null
+  const ocupados = ocupacion[puesto] ?? 0
+  const otros = ocupados - (actual === puesto ? 1 : 0)
+  return { ocupados, cupo, lleno: otros >= cupo }
+}
+
 /**
  * El puesto de una solicitud, o lo que se dice si no lo trae: quien pide la
  * papeleta en su área sin haber salido antes se apunta sin puesto, y se le da

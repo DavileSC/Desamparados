@@ -20,6 +20,7 @@ const puesto = type({
   tunica: 'boolean',
   tocado: "'CAPIROTE' | 'FARAONA' | null",
   alturaHombro: 'boolean',
+  'cupo?': type('1 <= number.integer <= 999').describe('un número entero entre 1 y 999').or('null'),
 });
 
 // Sin «<» ni «>»: estos textos acaban en correos y en la papeleta.
@@ -43,9 +44,10 @@ const datosSalida = type({
   diasDesdePascua: '-60 <= number.integer <= 60 | null',
   horaSalida: sinEtiquetas(40).or('null'),
   lugar,
-  // Como mucho 20: el cortejo por defecto propone todos los puestos de la
-  // salida, y guardar el cortejo admite 20 (`cortejoConfiguracionSchema`).
-  puestos: puesto.array().atLeastLength(1).atMostLength(20),
+  // Como mucho 40: el cortejo por defecto propone todos los puestos de la
+  // salida, y guardar el cortejo admite 40 (`cortejoConfiguracionSchema`).
+  // Eran 20; la estación de penitencia del Grupo tiene 35.
+  puestos: puesto.array().atLeastLength(1).atMostLength(40),
   indicaciones: sinEtiquetas(2000).or('null'),
 });
 

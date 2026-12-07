@@ -131,6 +131,31 @@ test('editar solo el artículo deja el resto de la salida como estaba', async (t
   }
 });
 
+test('el cupo de un puesto se guarda, y sin él el puesto sigue sin tope', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const staff = await crearUsuarioPrueba(Role.SECRETARIA);
+  const slug = `prueba-salida-${Date.now()}`;
+  try {
+    const puestos = [
+      { nombre: 'Viacrucis', tunica: true, tocado: 'CAPIROTE', alturaHombro: false, cupo: 14 },
+      { nombre: 'Nazareno', tunica: true, tocado: 'CAPIROTE', alturaHombro: false, cupo: null },
+      // Como los catálogos de antes del cupo: sin la clave.
+      { nombre: 'Trono', tunica: true, tocado: null, alturaHombro: true },
+    ];
+    const alta = await fetch(`${baseUrl}/api/cms/salidas`, {
+      method: 'POST',
+      headers: cookieDe(staff.id, Role.SECRETARIA),
+      body: JSON.stringify(datosDeAlta(slug, { puestos })),
+    });
+    assert.equal(alta.status, 201);
+    const cuerpo = await alta.json();
+    assert.deepEqual(cuerpo.puestos.map((p: { cupo?: number | null }) => p.cupo ?? null), [14, null, null]);
+  } finally {
+    await db.salida.deleteMany({ where: { slug } });
+    await borrarUsuarioPrueba(staff.id);
+  }
+});
+
 test('un hermano no puede dar de alta salidas', async (t) => {
   if (!dbDisponible) { t.skip(SIN_DB); return; }
   const usuario = await crearUsuarioPrueba(Role.USER);
@@ -189,7 +214,9 @@ for (const [caso, extra] of [
   ['un puesto de 81 caracteres', { puestos: [{ nombre: 'x'.repeat(81), tunica: false, tocado: null, alturaHombro: false }] }],
   ['un «<» en el nombre', { nombre: 'Traslado <b>' }],
   ['un lugar de 161 caracteres', { lugar: 'x'.repeat(161) }],
-  ['21 puestos', { puestos: Array.from({ length: 21 }, (_, i) => ({ nombre: `Puesto ${i}`, tunica: false, tocado: null, alturaHombro: false })) }],
+  ['un cupo de 0', { puestos: [{ nombre: 'Viacrucis', tunica: true, tocado: null, alturaHombro: false, cupo: 0 }] }],
+  ['un cupo con decimales', { puestos: [{ nombre: 'Viacrucis', tunica: true, tocado: null, alturaHombro: false, cupo: 2.5 }] }],
+  ['41 puestos', { puestos: Array.from({ length: 41 }, (_, i) => ({ nombre: `Puesto ${i}`, tunica: false, tocado: null, alturaHombro: false })) }],
   ['un artículo que no es de los cuatro válidos', { articulo: 'lo' }],
 ] as const) {
   test(`al dar de alta, ${caso} da 400`, async (t) => {

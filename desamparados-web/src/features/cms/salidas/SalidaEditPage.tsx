@@ -375,7 +375,10 @@ function SeccionRopa({ salida, puedeGuardar, onGuardado, onSucio }: SeccionProps
   )
 }
 
-const PUESTO_VACIO: PuestoDelCatalogo = { nombre: '', tunica: false, tocado: null, alturaHombro: false }
+const PUESTO_VACIO: PuestoDelCatalogo = { nombre: '', tunica: false, tocado: null, alturaHombro: false, cupo: null }
+
+/** Vacío es sin tope; si no, un entero de 1 a 999, como admite la API. */
+const cupoValido = (cupo: number | null | undefined) => cupo == null || (Number.isInteger(cupo) && cupo >= 1 && cupo <= 999)
 
 /** Puestos: el catálogo de puestos que se pueden pedir al pedir la papeleta. Mínimo uno. */
 function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionProps) {
@@ -402,7 +405,7 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
     })
   }
 
-  const valido = puestos.length > 0 && puestos.every((p) => p.nombre.trim() !== '')
+  const valido = puestos.length > 0 && puestos.length <= 40 && puestos.every((p) => p.nombre.trim() !== '' && cupoValido(p.cupo))
 
   const guardar = async () => {
     setGuardando(true)
@@ -419,7 +422,7 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
   }
 
   return (
-    <Seccion titulo="Puestos" detalle="Lo que se puede elegir al pedir la papeleta. Al menos uno.">
+    <Seccion titulo="Puestos" detalle="Los que da la mesa, de uno a 40. Con cupo, la mesa avisa cuando se llena, pero deja apuntar a más: lo decide el Hermano Mayor. Sin cupo, no hay tope.">
       {error && <Alert severity="error">{error}</Alert>}
       {/* En el móvil cada puesto va en columna y separado del siguiente por un
           filete: si no, sus flechas y su papelera parecían del de debajo. */}
@@ -442,6 +445,20 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
               <MenuItem value="FARAONA">Faraona</MenuItem>
             </TextField>
             <FormControlLabel control={<Switch checked={p.alturaHombro} disabled={!puedeGuardar} onChange={(_e, v) => cambiar(i, 'alturaHombro', v)} />} label="Altura al hombro" />
+            <TextField
+              label="Cupo"
+              placeholder="Sin tope"
+              value={p.cupo ?? ''}
+              onChange={(e) => {
+                // Solo cifras: con otra cosa, Number() daba NaN y el campo lo enseñaba.
+                const texto = e.target.value.trim()
+                if (/^\d{0,3}$/.test(texto)) cambiar(i, 'cupo', texto === '' ? null : Number(texto))
+              }}
+              disabled={!puedeGuardar}
+              error={!cupoValido(p.cupo)}
+              slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': `Cupo de ${p.nombre || 'el puesto'}` } }}
+              sx={{ width: { sm: 110 } }}
+            />
             {puedeGuardar && (
               <Stack direction="row" spacing={0.5}>
                 <IconButton size="small" aria-label={`Subir ${p.nombre || 'el puesto'}`} disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUpwardIcon fontSize="small" /></IconButton>
@@ -454,7 +471,7 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
       </Stack>
       {puedeGuardar && (
         <Box>
-          <Button startIcon={<AddIcon />} onClick={anadir}>Añadir puesto</Button>
+          <Button startIcon={<AddIcon />} onClick={anadir} disabled={puestos.length >= 40}>Añadir puesto</Button>
         </Box>
       )}
       {puedeGuardar && (

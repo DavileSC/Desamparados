@@ -308,7 +308,8 @@ export const cortejoConfiguracionSchema = type({
     body: {
         salida,
         tramos: type({ nombre: nombreTramo, plazas: type("1 <= number.integer <= 500").describe("entre 1 y 500 plazas") }).array().atMostLength(30),
-        puestos: puesto.array().atMostLength(20),
+        // Los de la salida, que admite 40 (`salidas.schema.ts`).
+        puestos: puesto.array().atMostLength(40),
     }
 });
 
