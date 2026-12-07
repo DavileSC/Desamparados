@@ -20,6 +20,7 @@ import EdicionTesela from './portada/EdicionTesela'
 import AvisoFotoDeCabecera from './portada/AvisoFotoDeCabecera'
 import EncuadrePorPantalla from './portada/EncuadrePorPantalla'
 import FondoDelMenuMovil from './portada/FondoDelMenuMovil'
+import { useSeguirAlMover } from './useSeguirAlMover'
 import { MAX_FOTOS_PORTADA, useEdicionDePortada } from './portada/useEdicionDePortada'
 import { site } from '../../config/site'
 import { deLaCorporacion } from '../../domain/articulos'
@@ -37,6 +38,7 @@ const AYUDA_FOTO_SABADO = `${AYUDA_FOTO} Ocupa el fondo del bloque a todo lo anc
 export default function PortadaAdminPage() {
   const { activo } = useModulos()
   const idMosaico = useId()
+  const { fila: filaQueSigue, seguir } = useSeguirAlMover<number>()
   const {
     filas, textos, error, guardado, guardando, sucio, borrador,
     cambiar, quitar, mover, anadir, descartar, guardar,
@@ -132,7 +134,7 @@ export default function PortadaAdminPage() {
 
             <Stack component="ol" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
               {filas.map((fila, indice) => (
-                <Paper key={fila.clave} component="li" variant="outlined" sx={{ p: 2 }}>
+                <Paper key={fila.clave} ref={filaQueSigue(fila.clave)} component="li" variant="outlined" sx={{ p: 2 }}>
                   <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'flex-start' } }}>
                     <Box sx={{ flex: 1 }}>
                       <CampoImagen
@@ -158,14 +160,14 @@ export default function PortadaAdminPage() {
                     <Stack direction={{ xs: 'row', md: 'column' }} spacing={0.5}>
                       <Tooltip title="Subir">
                         <span>
-                          <IconButton aria-label={`Subir la foto ${indice + 1}`} disabled={indice === 0} onClick={() => mover(indice, -1)}>
+                          <IconButton aria-label={`Subir la foto ${indice + 1}`} disabled={indice === 0} onClick={() => { mover(indice, -1); seguir(fila.clave) }}>
                             <ArrowUpwardIcon />
                           </IconButton>
                         </span>
                       </Tooltip>
                       <Tooltip title="Bajar">
                         <span>
-                          <IconButton aria-label={`Bajar la foto ${indice + 1}`} disabled={indice === filas.length - 1} onClick={() => mover(indice, 1)}>
+                          <IconButton aria-label={`Bajar la foto ${indice + 1}`} disabled={indice === filas.length - 1} onClick={() => { mover(indice, 1); seguir(fila.clave) }}>
                             <ArrowDownwardIcon />
                           </IconButton>
                         </span>

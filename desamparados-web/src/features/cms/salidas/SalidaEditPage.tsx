@@ -21,6 +21,7 @@ import { fechaConDia } from './formato'
 import { site } from '../../../config/site'
 import { ARTICULOS, aArticulo, deArticulo, type Articulo } from '../../../domain/articulos'
 import { aCampoFechaMadrid, instanteEnMadrid } from '../../../lib/horaDeMadrid'
+import { useSeguirAlMover } from '../useSeguirAlMover'
 
 const mensaje = (e: unknown, porDefecto: string) => (e instanceof Error ? e.message : porDefecto)
 
@@ -388,7 +389,10 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
 
   const anadir = () => setPuestos((actuales) => [...actuales, PUESTO_VACIO])
   const quitar = (i: number) => setPuestos((actuales) => actuales.filter((_, j) => j !== i))
-  const mover = (i: number, hacia: -1 | 1) =>
+  // Por posición, como las claves de la lista: se sigue el sitio al que llega.
+  const { fila, seguir } = useSeguirAlMover<number>()
+  const mover = (i: number, hacia: -1 | 1) => {
+    seguir(i + hacia)
     setPuestos((actuales) => {
       const destino = i + hacia
       if (destino < 0 || destino >= actuales.length) return actuales
@@ -396,6 +400,7 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
       ;[copia[i], copia[destino]] = [copia[destino], copia[i]]
       return copia
     })
+  }
 
   const valido = puestos.length > 0 && puestos.every((p) => p.nombre.trim() !== '')
 
@@ -420,7 +425,7 @@ function SeccionPuestos({ salida, puedeGuardar, onGuardado, onSucio }: SeccionPr
           filete: si no, sus flechas y su papelera parecían del de debajo. */}
       <Stack spacing={1.5} sx={{ '& > * + *': { pt: { xs: 1.5, sm: 0 }, borderTop: { xs: 1, sm: 0 }, borderColor: 'divider' } }}>
         {puestos.map((p, i) => (
-          <Stack key={i} direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
+          <Stack key={i} ref={fila(i)} direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
             {/* El `flex` solo en fila: en columna, sus 220px eran de alto y dejaban un hueco. */}
             <TextField label="Nombre" value={p.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} disabled={!puedeGuardar} error={p.nombre.trim() === ''} sx={{ flex: { sm: '1 1 220px' } }} />
             <FormControlLabel control={<Switch checked={p.tunica} disabled={!puedeGuardar} onChange={(_e, v) => cambiar(i, 'tunica', v)} />} label="Túnica" />

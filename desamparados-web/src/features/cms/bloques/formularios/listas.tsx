@@ -19,6 +19,7 @@ import EditorDeLineas from './EditorDeLineas'
 import EditorTexto from '../../EditorTexto'
 import ListaEditable from './ListaEditable'
 import { intercambiar, type Props } from './comunes'
+import { useSeguirAlMover } from '../../useSeguirAlMover'
 import type { BloqueTarjetas, BloqueDatos, BloqueItinerario, Coordenada, TarjetaEnlace, IconoTarjeta, VarianteDelRecorrido } from '../../../../lib/api/contenido'
 
 // El editor del mapa lleva MapLibre: se descarga solo al abrir un itinerario.
@@ -232,10 +233,13 @@ function ParadasYMapa({ bloque, onCambio, referencia }: Props<BloqueItinerario> 
   const anadir = () => onCambio({ paradas: [...bloque.paradas, { ...PARADA_NUEVA }] })
   const quitar = (indice: number) => onCambio({ paradas: bloque.paradas.filter((_, i) => i !== indice) })
 
+  // Por posición, como las claves de la lista: se sigue el sitio al que llega.
+  const { fila, seguir } = useSeguirAlMover<number>()
   const mover = (indice: number, salto: -1 | 1) => {
     const destino = indice + salto
     if (destino < 0 || destino >= bloque.paradas.length) return
     onCambio({ paradas: intercambiar(bloque.paradas, indice, destino) })
+    seguir(destino)
   }
 
   // Los dos límites son los del esquema del servidor, que lee el mismo JSON.
@@ -253,7 +257,7 @@ function ParadasYMapa({ bloque, onCambio, referencia }: Props<BloqueItinerario> 
         // Clave posicional: una parada no tiene identificador y el itinerario
         // repite lugares. Aquí no importa como en la galería, porque ninguno de
         // estos campos guarda estado propio: son cuadros de texto.
-        <Stack key={indice} spacing={1}>
+        <Stack key={indice} ref={fila(indice)} spacing={1}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
             <TextField
               label={`Hora ${indice + 1}`} value={parada.hora}

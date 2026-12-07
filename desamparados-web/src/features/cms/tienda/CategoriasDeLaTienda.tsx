@@ -6,6 +6,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
 import { borrarCategoria, categoriasDelCms, crearCategoria, ordenarCategorias, renombrarCategoria, type CategoriaDelCms } from '../../../lib/api/tienda'
+import { useSeguirAlMover } from '../useSeguirAlMover'
 
 const mensaje = (err: unknown, porDefecto: string) => (err instanceof Error ? err.message : porDefecto)
 
@@ -24,6 +25,7 @@ export default function CategoriasDeLaTienda({ onAviso, onError }: { onAviso: (t
   const [nombres, setNombres] = useState<Record<number, string>>({})
   const [ocupado, setOcupado] = useState(false)
   const [aBorrar, setABorrar] = useState<CategoriaDelCms | null>(null)
+  const { fila, seguir } = useSeguirAlMover<number>()
 
   const lista = consulta.data
   // Los productos y el catálogo llevan la categoría: también se recargan.
@@ -48,13 +50,17 @@ export default function CategoriasDeLaTienda({ onAviso, onError }: { onAviso: (t
     setNombres((antes) => Object.fromEntries(Object.entries(antes).filter(([id]) => Number(id) !== c.id)))
     return 'Nombre guardado.'
   })
-  const mover = (i: number, paso: -1 | 1) => void hacer(async () => {
-    if (!lista) return null
-    const ids = lista.map((c) => c.id)
-    ;[ids[i], ids[i + paso]] = [ids[i + paso], ids[i]]
-    await ordenarCategorias(ids)
-    return null
-  })
+  // La pantalla sigue a la categoría cuando ya ha vuelto ordenada del servidor.
+  const mover = (i: number, paso: -1 | 1) => {
+    const id = lista?.[i]?.id
+    void hacer(async () => {
+      if (!lista) return null
+      const ids = lista.map((c) => c.id)
+      ;[ids[i], ids[i + paso]] = [ids[i + paso], ids[i]]
+      await ordenarCategorias(ids)
+      return null
+    }).then(() => { if (id !== undefined) seguir(id, paso < 0 ? 'Subir' : 'Bajar') })
+  }
   const borrar = () => {
     const c = aBorrar
     setABorrar(null)
@@ -95,7 +101,7 @@ export default function CategoriasDeLaTienda({ onAviso, onError }: { onAviso: (t
                     Dentro de «Más»
                   </Box>
                 )}
-                <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider', flexWrap: 'wrap' }}>
+                <Box component="li" ref={fila(c.id)} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider', flexWrap: 'wrap' }}>
                   <Typography sx={{ width: 28, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</Typography>
                   <TextField size="small" value={nombre} onChange={(e) => setNombres({ ...nombres, [c.id]: e.target.value })}
                     onKeyDown={(e) => { if (e.key === 'Enter' && cambiado) renombrar(c) }}

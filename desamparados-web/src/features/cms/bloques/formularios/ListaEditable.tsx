@@ -6,6 +6,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { useAlDia } from '../../../../hooks/useAlDia'
 import { intercambiar, siguienteClave } from './comunes'
+import { useSeguirAlMover } from '../../useSeguirAlMover'
 
 /**
  * Una lista de piezas iguales dentro de un bloque (los botones, las preguntas,
@@ -38,6 +39,7 @@ export default function ListaEditable<T>({ elementos, onCambio, nuevo, nombre, m
   anadir?: ReactNode
 }) {
   const [claves, setClaves] = useState(() => elementos.map(siguienteClave))
+  const { fila, seguir } = useSeguirAlMover<number>()
   // Una lista que cambia de largo sin pasar por aquí: si solo crece por el
   // final (la subida de la galería), las filas de antes guardan su clave y una
   // subida en curso no se pierde; si no (deshacer), claves nuevas para todas.
@@ -76,18 +78,18 @@ export default function ListaEditable<T>({ elementos, onCambio, nuevo, nombre, m
   return (
     <Stack spacing={2}>
       {elementos.map((elemento, indice) => (
-        <Stack key={claves[indice] ?? indice} spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 }, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Stack key={claves[indice] ?? indice} ref={fila(claves[indice] ?? indice)} spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 }, border: 1, borderColor: 'divider', borderRadius: 1 }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
             {cabecera
               ? cabecera(elemento, indice)
               : <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>{nombre} {indice + 1}</Typography>}
             <Tooltip title="Subir"><span>
               <IconButton size="small" aria-label={`Subir: ${nombre.toLowerCase()} ${indice + 1}`} disabled={indice === 0}
-                onClick={() => mover(indice, indice - 1)}><ArrowUpwardIcon fontSize="small" /></IconButton>
+                onClick={() => { mover(indice, indice - 1); seguir(claves[indice] ?? indice - 1) }}><ArrowUpwardIcon fontSize="small" /></IconButton>
             </span></Tooltip>
             <Tooltip title="Bajar"><span>
               <IconButton size="small" aria-label={`Bajar: ${nombre.toLowerCase()} ${indice + 1}`} disabled={indice === elementos.length - 1}
-                onClick={() => mover(indice, indice + 1)}><ArrowDownwardIcon fontSize="small" /></IconButton>
+                onClick={() => { mover(indice, indice + 1); seguir(claves[indice] ?? indice + 1) }}><ArrowDownwardIcon fontSize="small" /></IconButton>
             </span></Tooltip>
             <Tooltip title={sobran ? 'Quitar' : `El bloque necesita al menos ${minimo}`}><span>
               <IconButton size="small" color="error" aria-label={`Quitar: ${nombre.toLowerCase()} ${indice + 1}`} disabled={!sobran}

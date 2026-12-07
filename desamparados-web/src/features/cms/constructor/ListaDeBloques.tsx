@@ -28,6 +28,7 @@ import { fechaCorta, libreDe, visibilidadDe } from '../../../components/bloques/
 import type { Fila } from '../bloques/filas'
 import type { Bloque, Presentacion } from '../../../lib/api/contenido'
 import { MARCA, alfa } from '../../../theme/marca'
+import { useSeguirAlMover } from '../useSeguirAlMover'
 
 /** Lo que se puede hacer con un bloque desde su menú (⋮). */
 export type AccionDeBloque = 'duplicar' | 'ocultar' | 'copiar' | 'seccion' | 'quitar'
@@ -59,6 +60,7 @@ interface Props {
  * Entre bloque y bloque hay un «+» para añadir justo ahí, no solo al final.
  */
 export default function ListaDeBloques({ filas, abierta, onAbrir, onCambiarBloque, onReordenar, onInsertar, onAccion, clavesInvalidas, ruta }: Props) {
+  const { fila: filaQueSigue, seguir } = useSeguirAlMover<Fila['clave']>()
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -100,7 +102,8 @@ export default function ListaDeBloques({ filas, abierta, onAbrir, onCambiarBloqu
                 invalida={clavesInvalidas.has(fila.clave)}
                 onAlternar={() => onAbrir(abierta === fila.clave ? null : fila.clave)}
                 onCambiar={(cambios, grupo) => onCambiarBloque(fila.clave, cambios, grupo)}
-                onMover={(salto) => onReordenar(arrayMove(filas, indice, indice + salto))}
+                onMover={(salto) => { onReordenar(arrayMove(filas, indice, indice + salto)); seguir(fila.clave) }}
+                refFila={filaQueSigue(fila.clave)}
                 onAccion={(accion) => onAccion(accion, fila.clave)}
                 ruta={ruta}
               />
@@ -147,7 +150,7 @@ function avisoDeVisibilidad(bloque: Bloque): string | null {
   }
 }
 
-function FilaDeBloque({ fila, indice, total, abierta, invalida, onAlternar, onCambiar, onMover, onAccion, ruta }: {
+function FilaDeBloque({ fila, indice, total, abierta, invalida, onAlternar, onCambiar, onMover, onAccion, ruta, refFila }: {
   fila: Fila
   indice: number
   total: number
@@ -158,6 +161,8 @@ function FilaDeBloque({ fila, indice, total, abierta, invalida, onAlternar, onCa
   onMover: (salto: -1 | 1) => void
   onAccion: (accion: AccionDeBloque) => void
   ruta: string
+  /** Para que la pantalla siga al bloque cuando se mueve con las flechas. */
+  refFila: (el: HTMLElement | null) => void
 }) {
   const { bloque, clave } = fila
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: clave })
@@ -175,7 +180,7 @@ function FilaDeBloque({ fila, indice, total, abierta, invalida, onAlternar, onCa
 
   return (
     <Box
-      ref={setNodeRef}
+      ref={(el: HTMLElement | null) => { setNodeRef(el); refFila(el) }}
       data-fila-bloque={indice}
       sx={{
         transform: CSS.Transform.toString(transform), transition,

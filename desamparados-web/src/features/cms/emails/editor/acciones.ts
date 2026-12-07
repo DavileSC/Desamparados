@@ -1,6 +1,7 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import type { Node as NodoPm } from '@tiptap/pm/model'
+import { resaltar } from '../../useSeguirAlMover'
 
 /**
  * Lo que se hace con las piezas desde fuera del texto: los paneles de los
@@ -82,6 +83,10 @@ export function moverBloque(editor: Editor, b: BloqueActual, sentido: -1 | 1) {
   tr.insert(destino, b.nodo)
   editor.view.dispatch(tr)
   irA(editor, destino)
+  // irA ya la trae a la vista; el resalte dice dónde ha caído, como en las
+  // demás listas del CMS.
+  const pieza = editor.view.nodeDOM(destino)
+  if (pieza instanceof HTMLElement) resaltar(pieza)
 }
 
 /** Quita la pieza. La protección del editor no deja quitar un bloque obligatorio. */

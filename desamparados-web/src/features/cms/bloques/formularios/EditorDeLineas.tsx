@@ -7,6 +7,7 @@ import topes from '../../../../../../shared/topes-contenido.json'
 import presentacion from '../../../../../../shared/presentacion-de-bloques.json'
 import { COLORES_DE_MUESTRA } from '../../../../components/bloques/datos'
 import { intercambiar } from './comunes'
+import { useSeguirAlMover } from '../../useSeguirAlMover'
 import type { ColorDeMuestra, LineaDatos } from '../../../../lib/api/contenido'
 
 const COLORES = presentacion.coloresDeMuestra as ColorDeMuestra[]
@@ -33,6 +34,8 @@ export default function EditorDeLineas({ lineas, onCambio, minimo, conNota = fal
   /** La ayuda bajo la aclaración, si en esa disposición hace algo más que aclarar. */
   ayudaNota?: string
 }) {
+  // Por posición, como las claves de la lista: se sigue el sitio al que llega.
+  const { fila, seguir } = useSeguirAlMover<number>()
   const cambiar = (indice: number, campo: 'etiqueta' | 'valor' | 'nota' | 'color', texto: string) =>
     onCambio(lineas.map((l, i) => (i === indice ? { ...l, [campo]: texto } : l)))
 
@@ -46,7 +49,7 @@ export default function EditorDeLineas({ lineas, onCambio, minimo, conNota = fal
   return (
     <Stack spacing={2}>
       {lineas.map((linea, indice) => (
-        <Stack key={indice} direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ alignItems: { md: 'flex-start' } }}>
+        <Stack key={indice} ref={fila(indice)} direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ alignItems: { md: 'flex-start' } }}>
           <TextField label={`Concepto ${indice + 1}`} value={linea.etiqueta}
             onChange={(e) => cambiar(indice, 'etiqueta', e.target.value)} size="small" fullWidth
             slotProps={{ htmlInput: { maxLength: topes.etiqueta } }} />
@@ -74,13 +77,13 @@ export default function EditorDeLineas({ lineas, onCambio, minimo, conNota = fal
           <Stack direction="row" sx={{ alignSelf: { xs: 'flex-end', md: 'flex-start' } }}>
             <Tooltip title="Subir"><span>
               <IconButton size="small" aria-label={`Subir la línea ${indice + 1}`} disabled={indice === 0}
-                onClick={() => onCambio(intercambiar(lineas, indice, indice - 1))}>
+                onClick={() => { onCambio(intercambiar(lineas, indice, indice - 1)); seguir(indice - 1) }}>
                 <ArrowUpwardIcon fontSize="small" />
               </IconButton>
             </span></Tooltip>
             <Tooltip title="Bajar"><span>
               <IconButton size="small" aria-label={`Bajar la línea ${indice + 1}`} disabled={indice === lineas.length - 1}
-                onClick={() => onCambio(intercambiar(lineas, indice, indice + 1))}>
+                onClick={() => { onCambio(intercambiar(lineas, indice, indice + 1)); seguir(indice + 1) }}>
                 <ArrowDownwardIcon fontSize="small" />
               </IconButton>
             </span></Tooltip>
