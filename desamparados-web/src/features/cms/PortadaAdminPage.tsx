@@ -18,7 +18,7 @@ import EscenaProcesion from '../inicio/EscenaProcesion'
 import PublicacionesDestacadas from '../inicio/PublicacionesDestacadas'
 import EdicionTesela from './portada/EdicionTesela'
 import AvisoFotoDeCabecera from './portada/AvisoFotoDeCabecera'
-import EncuadreEnElMovil from './portada/EncuadreEnElMovil'
+import EncuadrePorPantalla from './portada/EncuadrePorPantalla'
 import FondoDelMenuMovil from './portada/FondoDelMenuMovil'
 import { MAX_FOTOS_PORTADA, useEdicionDePortada } from './portada/useEdicionDePortada'
 import { site } from '../../config/site'
@@ -153,7 +153,7 @@ export default function PortadaAdminPage() {
                         fullWidth
                         sx={{ mt: 2 }}
                       />
-                      <EncuadreEnElMovil url={fila.url} valor={fila.encuadre} onCambio={(encuadre) => cambiar(fila.clave, { encuadre })} />
+                      <EncuadrePorPantalla url={fila.url} valor={fila.encuadres} onCambio={(encuadres) => cambiar(fila.clave, { encuadres })} />
                     </Box>
                     <Stack direction={{ xs: 'row', md: 'column' }} spacing={0.5}>
                       <Tooltip title="Subir">
@@ -372,6 +372,7 @@ export default function PortadaAdminPage() {
             valor={textos.menuMovil.opacidad}
             onCambio={(opacidad) => cambiarMenuMovil({ opacidad })}
             foto={filas[0]?.url}
+            encuadres={filas[0]?.encuadres}
           />
         </SeccionPlegable>
       </PantallaEdicion>

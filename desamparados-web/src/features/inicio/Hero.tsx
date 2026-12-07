@@ -17,7 +17,7 @@ import { FUNDIDO_S, IMAGENES_POR_DEFECTO, INTERVALO_ROTACION_MS, OPACIDAD_FOTO }
 import { BorradorPortadaContext, usePortada, useTextosPortada } from './useContenidoPortada'
 import TextoDePortada from './TextoDePortada'
 import { useModulos } from '../../hooks/useModulos'
-import { ENCUADRE_MOVIL_POR_DEFECTO } from '../../lib/api/portada'
+import { posicionEnCadaPantalla } from '../../lib/api/portada'
 import { propsDeFoto } from '../../lib/fotoSubida'
 
 // Desplazamiento máximo de la imagen (px) cuando el cursor está en el borde del hero
@@ -194,7 +194,7 @@ export default function Hero() {
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                objectPosition: { xs: `${ENCUADRE_MOVIL_POR_DEFECTO}% center`, md: 'center' },
+                objectPosition: posicionEnCadaPantalla(),
               }}
             />
           )}
@@ -245,9 +245,9 @@ export default function Hero() {
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  // Por debajo del PC la cabecera es vertical y la foto se recorta
-                  // por los lados: cada una dice en el CMS qué parte se queda.
-                  objectPosition: { xs: `${imagen.encuadre ?? ENCUADRE_MOVIL_POR_DEFECTO}% center`, md: 'center' },
+                  // Cada pantalla recorta la foto por un sitio distinto: cada
+                  // foto dice en el CMS qué parte se queda en cada una.
+                  objectPosition: posicionEnCadaPantalla(imagen.encuadres),
                   zIndex: activa ? 2 : 1,
                 }}
               />

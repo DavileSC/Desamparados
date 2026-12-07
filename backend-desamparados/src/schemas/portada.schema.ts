@@ -16,9 +16,17 @@ const descripcionImagen = type('string <= 200')
   .matching(/^[^<>]*$/)
   .describe('una descripción sin caracteres especiales (<, >)');
 
+// El punto de la foto que queda a la vista en una pantalla, de 0 a 100 en cada
+// eje. Siempre los dos: una pantalla se ajusta entera o se deja como estaba.
+const punto = type({ x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100' });
+
 export const guardarImagenesPortadaSchema = type({
   body: {
-    imagenes: type({ url: rutaImagenPublica, 'descripcion?': descripcionImagen, 'encuadre?': '0 <= number.integer <= 100' })
+    imagenes: type({
+      url: rutaImagenPublica,
+      'descripcion?': descripcionImagen,
+      'encuadres?': { 'pc?': punto, 'tableta?': punto, 'movil?': punto },
+    })
       .array()
       .atMostLength(MAX_IMAGENES_PORTADA),
   },

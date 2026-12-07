@@ -7,21 +7,49 @@ export interface ImagenPortada {
   /** Texto alternativo de la foto; cadena vacía si no se ha escrito. */
   descripcion: string
   /**
-   * Qué parte se queda a la vista en el móvil, donde la cabecera es vertical y
-   * la foto se recorta por los lados: de 0 (izquierda) a 100 (derecha). Sin él,
-   * ENCUADRE_MOVIL_POR_DEFECTO.
+   * Qué punto de la foto queda a la vista en cada pantalla. La que no está se
+   * ve como siempre: ENCUADRE_POR_DEFECTO.
    */
-  encuadre?: number
+  encuadres?: EncuadresPortada
 }
 
-/** El encuadre de siempre en el móvil: un poco a la izquierda del centro. */
-export const ENCUADRE_MOVIL_POR_DEFECTO = 35
+export const PANTALLAS = ['pc', 'tableta', 'movil'] as const
+export type Pantalla = (typeof PANTALLAS)[number]
+
+/** De 0 a 100 en cada eje: lo que se le da a `object-position`. */
+export interface Punto { x: number; y: number }
+
+export type EncuadresPortada = Partial<Record<Pantalla, Punto>>
+
+/**
+ * Como se veía antes de poder elegirlo: en el PC, centrada; en la tableta y el
+ * móvil, un poco a la izquierda del centro, donde suele quedar la cara.
+ */
+export const ENCUADRE_POR_DEFECTO: Record<Pantalla, Punto> = {
+  pc: { x: 50, y: 50 },
+  tableta: { x: 35, y: 50 },
+  movil: { x: 35, y: 50 },
+}
+
+/** El punto de una pantalla: el elegido en el CMS o, sin él, el de siempre. */
+export const puntoEn = (encuadres: EncuadresPortada | undefined, pantalla: Pantalla): Punto =>
+  encuadres?.[pantalla] ?? ENCUADRE_POR_DEFECTO[pantalla]
+
+/**
+ * `object-position` por tamaño de pantalla, con los mismos cortes que la
+ * cabecera: por debajo de `sm` es el móvil; de `sm` a `md`, la tableta en
+ * vertical; desde `md` (incluida la tableta apaisada), la forma del PC.
+ */
+export function posicionEnCadaPantalla(encuadres?: EncuadresPortada) {
+  const css = (p: Punto) => `${p.x}% ${p.y}%`
+  return { xs: css(puntoEn(encuadres, 'movil')), sm: css(puntoEn(encuadres, 'tableta')), md: css(puntoEn(encuadres, 'pc')) }
+}
 
 interface ApiImagenPortada {
   id: number
   url: string
   descripcion: string | null
-  encuadre: number | null
+  encuadres: EncuadresPortada
   orden: number
 }
 
@@ -51,15 +79,17 @@ export interface Portada {
 export async function portadaDelInicio(): Promise<Portada> {
   const { imagenes, textos } = await llamarApi<{ imagenes: ApiImagenPortada[]; textos: TextosPortada }>('/portada')
   return {
-    imagenes: imagenes.map((i) => ({ id: i.id, url: i.url, descripcion: i.descripcion ?? '', ...(i.encuadre === null ? {} : { encuadre: i.encuadre }) })),
+    imagenes: imagenes.map((i) => ({ id: i.id, url: i.url, descripcion: i.descripcion ?? '', encuadres: i.encuadres ?? {} })),
     textos,
   }
 }
 
 /** Sustituye la lista entera: la posición en el array es el orden en la portada. */
-export function guardarImagenesPortada(imagenes: Pick<ImagenPortada, 'url' | 'descripcion' | 'encuadre'>[]) {
+export function guardarImagenesPortada(imagenes: Pick<ImagenPortada, 'url' | 'descripcion' | 'encuadres'>[]) {
   return llamarApi<{ message: string; data: ApiImagenPortada[] }>('/portada/imagenes', {
     method: 'PUT',
-    json: { imagenes: imagenes.map(({ url, descripcion, encuadre }) => ({ url, descripcion, ...(encuadre === undefined ? {} : { encuadre }) })) },
+    // Sin ninguna pantalla ajustada no se manda: la lista se sustituye entera y
+    // lo que no llega se guarda como «como siempre».
+    json: { imagenes: imagenes.map(({ url, descripcion, encuadres }) => ({ url, descripcion, ...(encuadres && Object.keys(encuadres).length ? { encuadres } : {}) })) },
   })
 }

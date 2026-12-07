@@ -3,7 +3,7 @@ import { Box, Slider, Stack, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { TINTA } from '../../inicio/estilos'
 import { CORMORANT } from '../../actualidad/agenda/letraAlmanaque'
-import { ENCUADRE_MOVIL_POR_DEFECTO } from '../../../lib/api/portada'
+import { puntoEn, type EncuadresPortada } from '../../../lib/api/portada'
 
 const SECCIONES = ['Inicio', 'Corporación', 'Sagrada titular', 'Actualidad', 'Publicaciones']
 
@@ -14,8 +14,9 @@ const SECCIONES = ['Inicio', 'Corporación', 'Sagrada titular', 'Actualidad', 'P
  * pequeño sobre la primera foto de la cabecera, que es lo que hay detrás al
  * abrirlo en la portada.
  */
-export default function FondoDelMenuMovil({ valor, onCambio, foto }: { valor: number; onCambio: (opacidad: number) => void; foto?: string }) {
+export default function FondoDelMenuMovil({ valor, onCambio, foto, encuadres }: { valor: number; onCambio: (opacidad: number) => void; foto?: string; encuadres?: EncuadresPortada }) {
   const id = useId()
+  const { x, y } = puntoEn(encuadres, 'movil')
 
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
@@ -24,7 +25,7 @@ export default function FondoDelMenuMovil({ valor, onCambio, foto }: { valor: nu
         sx={{ position: 'relative', flex: 'none', width: 180, height: 320, alignSelf: { xs: 'center', sm: 'auto' }, overflow: 'hidden', backgroundColor: TINTA, borderRadius: 1 }}
       >
         {foto && (
-          <Box component="img" src={foto} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${ENCUADRE_MOVIL_POR_DEFECTO}% center` }} />
+          <Box component="img" src={foto} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${x}% ${y}%` }} />
         )}
         <Box sx={{ position: 'absolute', inset: 0, top: 30, p: '16px 14px', backgroundColor: alpha(TINTA, valor / 100) }}>
           {SECCIONES.map((seccion, i) => (

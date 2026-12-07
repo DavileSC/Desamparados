@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { portadaDelInicio, guardarImagenesPortada, type ImagenPortada, type TextosPortada } from '../../../lib/api/portada'
+import { PANTALLAS, portadaDelInicio, guardarImagenesPortada, type EncuadresPortada, type ImagenPortada, type TextosPortada } from '../../../lib/api/portada'
 import { guardarContenido } from '../../../lib/api/contenido'
 
 /**
@@ -33,7 +33,11 @@ export type Tesela = TextosPortada['accesos']['teselas'][number]
 let ultimaClave = 0
 const conClave = (imagen: ImagenPortada): Fila => ({ ...imagen, clave: ++ultimaClave })
 /** Lo que se guarda de cada foto, siempre con la misma forma: así comparar con lo cargado dice si algo cambió. */
-const datosDe = ({ url, descripcion, encuadre }: ImagenPortada): ImagenPortada => ({ url, descripcion, ...(encuadre === undefined ? {} : { encuadre }) })
+// Las pantallas siempre en el mismo orden: «sucio» compara el JSON, y ajustar
+// el móvil antes que el PC no es un cambio si al final quedan igual.
+const enOrden = (encuadres: EncuadresPortada = {}): EncuadresPortada =>
+  Object.fromEntries(PANTALLAS.flatMap((p) => (encuadres[p] ? [[p, encuadres[p]]] : [])))
+const datosDe = ({ url, descripcion, encuadres }: ImagenPortada): ImagenPortada => ({ url, descripcion, encuadres: enOrden(encuadres) })
 const sinClave = (filas: Fila[]): ImagenPortada[] => filas.map(datosDe)
 
 export function useEdicionDePortada() {

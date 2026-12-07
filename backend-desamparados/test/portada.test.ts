@@ -55,11 +55,15 @@ describe('validación de las fotos de portada', () => {
     assert.ok(esError(validar([{ url: '/images/hero.jpg', descripcion: 'x'.repeat(201) }])));
   });
 
-  test('el encuadre del móvil va de 0 a 100, en enteros, y es opcional', () => {
-    assert.ok(!esError(validar([{ url: '/images/hero.jpg', encuadre: 0 }, { url: '/images/hero.jpg', encuadre: 100 }, { url: '/images/hero.jpg' }])));
-    assert.ok(esError(validar([{ url: '/images/hero.jpg', encuadre: 101 }])));
-    assert.ok(esError(validar([{ url: '/images/hero.jpg', encuadre: -5 }])));
-    assert.ok(esError(validar([{ url: '/images/hero.jpg', encuadre: 33.5 }])));
+  test('cada pantalla lleva su punto de 0 a 100, en enteros, con los dos ejes; todas son opcionales', () => {
+    const con = (encuadres: unknown) => [{ url: '/images/hero.jpg', encuadres }];
+    assert.ok(!esError(validar([...con({ pc: { x: 0, y: 100 }, tableta: { x: 50, y: 50 }, movil: { x: 100, y: 0 } }), ...con({}), { url: '/images/hero.jpg' }])));
+    assert.ok(!esError(validar(con({ movil: { x: 35, y: 50 } }))));
+    assert.ok(esError(validar(con({ pc: { x: 101, y: 50 } }))));
+    assert.ok(esError(validar(con({ tableta: { x: -5, y: 50 } }))));
+    assert.ok(esError(validar(con({ movil: { x: 33.5, y: 50 } }))));
+    // Un eje sin el otro no: la pantalla se ajusta entera o se deja como estaba.
+    assert.ok(esError(validar(con({ pc: { y: 40 } }))));
   });
 
   test(`no admite más de ${MAX_IMAGENES_PORTADA} fotos`, () => {
@@ -150,17 +154,18 @@ describe('acceso a las fotos de portada', () => {
     const anterior = await PortadaServiceLista();
     try {
       const nuevas = [
-        { url: '/images/hero-1920.webp', descripcion: 'Primera', encuadre: 60 },
+        { url: '/images/hero-1920.webp', descripcion: 'Primera', encuadres: { pc: { x: 50, y: 20 }, movil: { x: 60, y: 50 } } },
         { url: '/storage/public/0123456789abcdef0123456789abcdef.jpg', descripcion: '   ' },
       ];
       const res = await guardar(nuevas, Role.REDES);
       assert.equal(res.status, 200, await res.text());
 
-      const { imagenes: lista } = (await (await fetch(`${baseUrl}/api/portada`)).json()) as { imagenes: { url: string; descripcion: string | null; encuadre: number | null; orden: number }[] };
-      assert.deepEqual(lista.map((i) => [i.url, i.descripcion, i.encuadre, i.orden]), [
-        ['/images/hero-1920.webp', 'Primera', 60, 0],
-        // Una descripción en blanco se guarda como nula, no como espacios; sin encuadre, nulo.
-        ['/storage/public/0123456789abcdef0123456789abcdef.jpg', null, null, 1],
+      const { imagenes: lista } = (await (await fetch(`${baseUrl}/api/portada`)).json()) as { imagenes: { url: string; descripcion: string | null; encuadres: object; orden: number }[] };
+      assert.deepEqual(lista.map((i) => [i.url, i.descripcion, i.encuadres, i.orden]), [
+        // La tableta, sin tocar, no sale: se queda como siempre.
+        ['/images/hero-1920.webp', 'Primera', { pc: { x: 50, y: 20 }, movil: { x: 60, y: 50 } }, 0],
+        // Una descripción en blanco se guarda como nula, no como espacios; sin encuadres, ninguna pantalla.
+        ['/storage/public/0123456789abcdef0123456789abcdef.jpg', null, {}, 1],
       ]);
 
       assert.equal((await guardar([{ url: 'https://fuera.com/x.jpg' }], Role.REDES)).status, 400);
@@ -171,9 +176,9 @@ describe('acceso a las fotos de portada', () => {
 });
 
 async function PortadaServiceLista() {
-  const { imagenes: lista } = (await (await fetch(`${baseUrl}/api/portada`)).json()) as { imagenes: { url: string; descripcion: string | null; encuadre: number | null }[] };
-  // Con el encuadre: si no, el test dejaría las fotos de desarrollo sin el suyo.
-  return lista.map((i) => ({ url: i.url, descripcion: i.descripcion ?? '', ...(i.encuadre === null ? {} : { encuadre: i.encuadre }) }));
+  const { imagenes: lista } = (await (await fetch(`${baseUrl}/api/portada`)).json()) as { imagenes: { url: string; descripcion: string | null; encuadres: object }[] };
+  // Con los encuadres: si no, el test dejaría las fotos de desarrollo sin los suyos.
+  return lista.map((i) => ({ url: i.url, descripcion: i.descripcion ?? '', encuadres: i.encuadres }));
 }
 
 test('GET /api/portada trae las fotos y los textos en la misma respuesta', async (t) => {

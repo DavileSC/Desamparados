@@ -1339,10 +1339,17 @@ model ImagenPortada {
   id          Int      @id @default(autoincrement())
   url         String
   descripcion String?
-  /// En el móvil la cabecera es vertical y la foto, apaisada, se recorta por
-  /// los lados: qué parte se queda a la vista, de 0 (izquierda) a 100
-  /// (derecha). Sin él, la de siempre (35).
-  encuadre    Int?
+  /// Qué punto de la foto queda a la vista en cada pantalla, de 0 a 100 en
+  /// cada eje: la cabecera es apaisada en el PC y vertical en la tableta y el
+  /// móvil, y cada forma recorta la foto por un sitio distinto. Nulos, la
+  /// pantalla se queda como siempre (centrada en el PC; 35 % y centro en las
+  /// otras dos). Van en pares: la API nunca guarda un eje sin el otro.
+  encuadrePcX      Int?
+  encuadrePcY      Int?
+  encuadreTabletaX Int?
+  encuadreTabletaY Int?
+  encuadreMovilX   Int?
+  encuadreMovilY   Int?
   orden       Int
   createdAt   DateTime @default(now())
 
