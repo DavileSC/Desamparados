@@ -68,7 +68,11 @@ export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = nul
       helperText={elegido && (elegido.lleno
         ? `Cupo lleno: ${elegido.ocupados} de ${elegido.cupo}. Se puede apuntar si lo autoriza el Hermano Mayor.`
         : `Cupo: ${elegido.ocupados} de ${elegido.cupo}`)}
-      slotProps={{ formHelperText: { sx: elegido?.lleno ? { color: 'warning.dark', fontWeight: 600 } : undefined } }}
+      slotProps={{
+        formHelperText: { sx: elegido?.lleno ? { color: 'warning.dark', fontWeight: 600 } : undefined },
+        // Cerrado, solo el nombre: el cupo ya lo dice el texto de debajo.
+        select: { renderValue: (v) => (v === fuera ? `${fuera} (no está en la lista)` : String(v)) },
+      }}
     >
       {fuera && <MenuItem value={fuera} disabled>{fuera} (no está en la lista)</MenuItem>}
       {nombres.map((n) => {
