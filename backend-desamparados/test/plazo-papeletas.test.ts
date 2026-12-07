@@ -162,24 +162,27 @@ test('con el plazo cerrado no se reserva día; abierto, sí', async (t) => {
     const turno = await e.turno(26);
     await fijarPlazo(false);
     await assert.rejects(
-      MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: turno.id, hermanoId: e.titular.id, puesto: 'Nazareno' }),
+      MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: turno.id, hermanoId: e.titular.id }),
       /no está abierta/,
     );
     // Por HTTP, igual: no basta con esconder el botón.
-    const res = await comoHermano(e.usuario.id, '/api/procesion/avisar', { method: 'POST', json: { turnoId: turno.id, hermanoId: e.titular.id, puesto: 'Nazareno' } });
+    const res = await comoHermano(e.usuario.id, '/api/procesion/avisar', { method: 'POST', json: { turnoId: turno.id, hermanoId: e.titular.id } });
     assert.equal(res.status, 409);
 
     await fijarPlazo(true);
-    // Un puesto escrito a mano no entra (AUD-002): el cortejo no lo
-    // reconocería. Ni por la API, aunque la pantalla ya no deje escribirlo.
-    const inventado = await comoHermano(e.usuario.id, '/api/procesion/avisar', { method: 'POST', json: { turnoId: turno.id, hermanoId: e.sobrino.id, puesto: 'Nazareno de ciriod' } });
-    assert.equal(inventado.status, 400);
-    assert.equal(await db.cita.count({ where: { hermanoId: e.sobrino.id } }), 0, 'sin puesto válido no queda cita reservada');
-    // Se reconoce sin distinguir mayúsculas y se guarda como está en el catálogo.
-    const pedida = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: turno.id, hermanoId: e.sobrino.id, puesto: 'monaguillo' });
+    // El puesto no se elige: se apunta con el de su ficha (sin papeleta
+    // anterior), reconocido sin distinguir mayúsculas y como está en el catálogo.
+    await db.hermano.update({ where: { id: e.sobrino.id }, data: { puesto: 'monaguillo' } });
+    // Uno fuera del catálogo no se arrastra (AUD-002: el cortejo no lo reconocería).
+    await db.hermano.update({ where: { id: e.titular.id }, data: { puesto: 'Nazareno de ciriod' } });
+    const antes = await MiProcesionService.getMiEstado(e.usuario.id);
+    assert.equal(antes.fichas.find((f) => f.id === e.sobrino.id)?.porSalida[PASION].puestoQueSigue, 'Monaguillo', 'la pantalla dice con cuál sale');
+    assert.equal(antes.fichas.find((f) => f.id === e.titular.id)?.porSalida[PASION].puestoQueSigue, null, 'sin uno del catálogo, se le da en la mesa');
+    const pedida = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: turno.id, hermanoId: e.sobrino.id });
+    assert.equal(pedida.puesto, 'Monaguillo');
     assert.equal((await db.cita.findUniqueOrThrow({ where: { id: pedida.citaId } })).estado, 'RESERVADA');
     const solicitud = await db.solicitud.findUniqueOrThrow({ where: { id: pedida.solicitudId } });
-    assert.equal(solicitud.puesto, 'Monaguillo', 'queda lo que pidió: el puesto lo decide el Grupo');
+    assert.equal(solicitud.puesto, 'Monaguillo', 'el puesto lo confirma el Grupo en la mesa');
     assert.equal(solicitud.origen, 'WEB');
     assert.equal(solicitud.citaId, pedida.citaId);
     assert.equal(await db.papeletaSitio.count({ where: { hermanoId: e.sobrino.id } }), 0, 'la papeleta nace al recogerla en la mesa');
@@ -314,17 +317,17 @@ test('el Rosario tiene su plazo y sus días; se pide con donativo, se paga en l�
     await fijarPlazo(true);
     await fijarPlazo(false, ROSARIO);
     await assert.rejects(
-      MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: rosario.id, hermanoId: e.titular.id, puesto: 'Farol', donativo: 5 }),
+      MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: rosario.id, hermanoId: e.titular.id, donativo: 5 }),
       literal(`${await deLaSalida(ROSARIO)} no está abierta`),
     );
     await fijarPlazo(true, ROSARIO);
 
     // Las dos salidas, cada una con su papeleta y su día.
-    await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: pasion.id, hermanoId: e.titular.id, puesto: 'Nazareno' });
-    const r = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: rosario.id, hermanoId: e.titular.id, puesto: 'Vela', donativo: 5 });
+    await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: pasion.id, hermanoId: e.titular.id });
+    const r = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: rosario.id, hermanoId: e.titular.id, donativo: 5 });
     assert.equal(r.salida, ROSARIO);
     await assert.rejects(
-      MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: rosario.id, hermanoId: e.titular.id, puesto: 'Vela' }),
+      MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: rosario.id, hermanoId: e.titular.id }),
       literal(`Ya está apuntado ${await aLaSalida(ROSARIO)}`),
     );
 

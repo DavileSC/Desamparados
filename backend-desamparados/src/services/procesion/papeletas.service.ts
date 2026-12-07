@@ -35,7 +35,8 @@ interface NuevaSolicitud {
   hermanoId: number;
   salida: SalidaConActo;
   year: number;
-  puesto: string;
+  /** Null si se apunta desde el área sin puesto del año pasado. */
+  puesto: string | null;
   observaciones?: string | null;
   /** La voluntad, en euros, en las salidas de donativo. En las de cuota no cuenta: manda la cuota. */
   donativo?: number;
@@ -105,7 +106,7 @@ export class PapeletasService {
     return tx.solicitud.create({
       data: {
         hermanoId, salidaId: salida.id, year,
-        puesto: datos.puesto.trim(),
+        puesto: datos.puesto?.trim() || null,
         observaciones: datos.observaciones?.trim() || null,
         donativo: salida.cobro === 'DONATIVO' ? new Prisma.Decimal(Math.round((datos.donativo ?? 0) * 100) / 100) : null,
         citaId: datos.citaId ?? undefined,

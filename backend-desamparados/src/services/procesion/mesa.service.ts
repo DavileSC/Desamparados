@@ -743,11 +743,14 @@ export class MesaService {
 
     // Los puestos, de lo recogido y de lo pedido: para filtrar y como sugerencias.
     const cuenta = new Map<string, number>();
+    let sinPuesto = 0;
     for (const f of await Promise.all([
       db.papeletaSitio.groupBy({ by: ['puesto'], where: { year, salidaId }, _count: { _all: true } }),
       db.solicitud.groupBy({ by: ['puesto'], where: { year, salidaId, estado: EstadoSolicitud.PENDIENTE }, _count: { _all: true } }),
     ]).then((g) => g.flat())) {
-      cuenta.set(f.puesto, (cuenta.get(f.puesto) ?? 0) + f._count._all);
+      // Quien se apuntó sin puesto del año pasado no tiene ninguno que filtrar: se le da en la mesa.
+      if (f.puesto === null) { sinPuesto += f._count._all; continue; }
+      cuenta.set(f.puesto,(cuenta.get(f.puesto) ?? 0) + f._count._all);
     }
     const faltanCingulos = await db.papeletaSitio.count({ where: { year, salidaId, cingulo: Cingulo.DEBIDO } });
     return {
@@ -757,6 +760,8 @@ export class MesaService {
       /** Cuántos recogieron sin cíngulo porque no quedaban. */
       faltanCingulos,
       puestos: [...cuenta].map(([puesto, total]) => ({ puesto, total })).sort((a, b) => a.puesto.localeCompare(b.puesto, 'es')),
+      /** Los apuntados sin puesto todavía: cuentan en el total, pero no tienen filtro. */
+      sinPuesto,
     };
   }
 }

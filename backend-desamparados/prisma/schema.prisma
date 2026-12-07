@@ -713,8 +713,10 @@ model Solicitud {
   salidaId Int
   salida   Salida @relation(fields: [salidaId], references: [id])
 
-  /// El puesto que pide. Lo decide el Grupo: en Túnicas se confirma o se cambia.
-  puesto        String
+  /// El puesto con el que se apunta. Desde el área no se elige: se guarda el
+  /// del año pasado (o el de la ficha) y null si no tiene ninguno. Lo decide
+  /// el Grupo: en Túnicas se confirma o se cambia.
+  puesto        String?
   /// La voluntad que dijo dar en el Rosario, en euros. Se cobra en Tesorería
   /// (o en línea) y puede cambiar al pagar. Null en la Pasión.
   donativo      Decimal?        @db.Decimal(10, 2)

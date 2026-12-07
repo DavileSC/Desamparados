@@ -157,7 +157,7 @@ export default function MesaProcesionPage() {
   }, [buscar, cambiarZona])
 
   const datos = listado.data
-  const total = datos?.puestos.reduce((s, p) => s + p.total, 0) ?? 0
+  const total = (datos?.puestos.reduce((s, p) => s + p.total, 0) ?? 0) + (datos?.sinPuesto ?? 0)
   const recogidas = datos?.apuntados.filter((p) => p.estado === 'recogida').length ?? 0
 
   if (cargando) {

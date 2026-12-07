@@ -1,7 +1,7 @@
 import { Box, ButtonBase, Paper, Typography } from '@mui/material'
 import type { EnCola } from '../../../lib/api/mesa'
 import Pildora from '../listados/Pildora'
-import { euros, fechaCorta } from './formato'
+import { euros, fechaCorta, puestoOPorConfirmar } from './formato'
 
 interface Props {
   titulo: string
@@ -37,7 +37,7 @@ export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegi
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600, fontSize: 14.5 }}>{f.hermano.nombre} {f.hermano.apellidos}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {fechaCorta(f.hermano.fechaNacimiento)} · {f.puesto}
+                  {fechaCorta(f.hermano.fechaNacimiento)} · {puestoOPorConfirmar(f.puesto)}
                 </Typography>
               </Box>
               {f.puedeRecoger

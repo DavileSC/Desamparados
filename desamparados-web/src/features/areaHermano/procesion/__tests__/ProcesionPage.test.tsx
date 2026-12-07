@@ -6,16 +6,15 @@ import ProcesionPage from '../ProcesionPage'
 import type { FichaEnLaProcesion, FichaEnUnaSalida, MiProcesion, SalidaDelHermano } from '../../../../lib/api/procesion'
 import type { Salida } from '../../../../lib/api/salidas'
 import { salidasDePrueba, salidaRosario, esListaDeSalidas } from '../../../../test/salidas'
-import { laCorporacion } from '../../../../domain/articulos'
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 
-const vacia: FichaEnUnaSalida = { solicitud: null, papeleta: null, ultima: null }
+const vacia: FichaEnUnaSalida = { solicitud: null, papeleta: null, ultima: null, puestoQueSigue: null }
 const ficha = (id: number, nombre: string, extra: Partial<FichaEnLaProcesion> = {}, pasion: Partial<FichaEnUnaSalida> = {}, rosario: Partial<FichaEnUnaSalida> = {}): FichaEnLaProcesion => ({
   id, nombre, apellidos: 'Benítez Salas', esTitular: true, parentesco: null, activo: true, tieneTunicaPropia: true, numeroHermano: 120,
   cuotasPendientes: [], cuotasEnElBanco: 0,
   porSalida: {
-    'sabado-de-pasion': { ...vacia, ultima: { id: 9, year: 2026, puesto: 'Nazareno', tramo: 'Tramo 3' }, ...pasion },
+    'sabado-de-pasion': { ...vacia, ultima: { id: 9, year: 2026, puesto: 'Nazareno', tramo: 'Tramo 3' }, puestoQueSigue: 'Nazareno', ...pasion },
     'rosario-vespertino': { ...vacia, ...rosario },
   },
   ...extra,
@@ -75,13 +74,13 @@ describe('ProcesionPage', () => {
     expect(screen.queryByRole('button', { name: /pedir/i })).not.toBeInTheDocument()
   })
 
-  it('abierto, pide la papeleta de cada ficha marcada con el puesto que le gustaría y el día elegido', async () => {
+  it('abierto, pide la papeleta de cada ficha marcada y el día elegido, sin preguntar el puesto', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({
       salidas: salidas({ abierto: true, dias: DIAS }),
       fichas: [
         ficha(1, 'Antonio'),
-        ficha(2, 'Pablo', { esTitular: false, parentesco: 'SOBRINO' }, { ultima: null }),
+        ficha(2, 'Pablo', { esTitular: false, parentesco: 'SOBRINO' }, { ultima: null, puestoQueSigue: null }),
         ficha(3, 'Carmen', { esTitular: false, parentesco: 'HIJO', activo: false }),
       ],
     })
@@ -92,28 +91,18 @@ describe('ProcesionPage', () => {
     expect(screen.getByRole('checkbox', { name: /carmen/i })).toBeDisabled()
     // Un día completo no se ofrece.
     expect(screen.getByRole('radio', { name: /9 de marzo/i })).toBeDisabled()
-    // Se propone el puesto de la última vez; quien no salió nunca tiene que decirlo.
-    // El catálogo llega aparte: hasta entonces no se sabe si el de la última vez sigue en la lista.
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /le gustaría a Antonio/ })).toHaveValue('Nazareno'))
-    await user.click(screen.getByRole('radio', { name: /8 de marzo/i }))
+    // El puesto no se elige: se dice con cuál sale y, sin uno, que se confirma en la mesa.
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByText(/Sales de lo mismo que el año pasado:/)).toHaveTextContent('Sales de lo mismo que el año pasado: Nazareno. Si quieres cambiar, dilo el día del reparto.')
+    expect(screen.getByText('El puesto se confirma en la mesa.')).toBeInTheDocument()
     const pedir = screen.getByRole('button', { name: 'Pedir 2 papeletas' })
     expect(pedir).toBeDisabled()
-    expect(screen.getByText('Di en qué puesto os gustaría ir.')).toBeInTheDocument()
-
-    // Solo los del catálogo: lo escrito a mano no casaba con el cortejo (AUD-002).
-    const dePablo = screen.getByRole('combobox', { name: /le gustaría a Pablo/ })
-    await user.type(dePablo, 'Cirio')
-    expect(await screen.findByText('Ese puesto no está en la lista')).toBeInTheDocument()
-    await user.keyboard('{Escape}')
-    expect(pedir).toBeDisabled()
-    await user.clear(dePablo)
-    await user.type(dePablo, 'Monaguillo')
-    await user.click(await screen.findByRole('option', { name: 'Monaguillo' }))
+    await user.click(screen.getByRole('radio', { name: /8 de marzo/i }))
     await user.click(pedir)
 
     await waitFor(() => expect(llamadas.filter((l) => l.metodo === 'POST')).toHaveLength(2))
     const cuerpos = llamadas.filter((l) => l.metodo === 'POST').map((l) => l.cuerpo)
-    expect(cuerpos).toEqual([{ hermanoId: 1, turnoId: 1, puesto: 'Nazareno' }, { hermanoId: 2, turnoId: 1, puesto: 'Monaguillo' }])
+    expect(cuerpos).toEqual([{ hermanoId: 1, turnoId: 1 }, { hermanoId: 2, turnoId: 1 }])
     expect(await screen.findByText(/papeletas pedidas/i)).toBeInTheDocument()
   })
 
@@ -130,7 +119,7 @@ describe('ProcesionPage', () => {
     const tarjeta = await screen.findByRole('region', { name: 'Este año' })
     expect(within(tarjeta).getByRole('heading', { name: 'Tu solicitud' })).toBeInTheDocument()
     const conAnio = new Date().getFullYear() === 2027 ? '' : ' de 2027'
-    expect(within(tarjeta).getByText(`Pediste: Nazareno (lo confirma ${laCorporacion({ corto: true })} en la mesa) · Lunes, 8 de marzo${conAnio}, de 18:00 a 21:00`, { exact: false })).toBeInTheDocument()
+    expect(within(tarjeta).getByText(`Nazareno (si quieres cambiar, dilo el día del reparto) · Lunes, 8 de marzo${conAnio}, de 18:00 a 21:00`, { exact: false })).toBeInTheDocument()
     // La salida está pagada (nada pendiente): lo que falta es la cuota, y se dice así.
     expect(within(tarjeta).getByText('Falta la cuota')).toBeInTheDocument()
     expect(within(tarjeta).queryByText('Pendiente de pago')).not.toBeInTheDocument()
@@ -338,7 +327,7 @@ describe('ProcesionPage', () => {
     expect(screen.queryByRole('article', { name: /Papeleta de/ })).not.toBeInTheDocument()
   })
 
-  it('el Rosario va aparte: su plazo, sus días, sus puestos y la voluntad', async () => {
+  it('el Rosario va aparte: su plazo, sus días y la voluntad', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({
       salidas: salidas({}, { abierto: true, dias: [diaDelRosario] }),
@@ -349,14 +338,14 @@ describe('ProcesionPage', () => {
     // Se abre por la salida con el plazo abierto.
     expect(await screen.findByText(/solicitud de papeletas del Rosario vespertino está abierta/i)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /Rosario vespertino · abierta/ })).toHaveAttribute('aria-selected', 'true')
-    await user.type(screen.getByRole('combobox', { name: /le gustaría a Antonio/ }), 'Vel')
-    await user.click(await screen.findByRole('option', { name: 'Vela' }))
+    // Sin papeleta anterior en el Rosario, el puesto se le da en la mesa.
+    expect(screen.getByText('El puesto se confirma en la mesa.')).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: /la voluntad/i }), '5')
     await user.click(screen.getByRole('radio', { name: /3 de octubre/i }))
     await user.click(screen.getByRole('button', { name: 'Pedir la papeleta' }))
 
     await waitFor(() => expect(llamadas.some((l) => l.metodo === 'POST')).toBe(true))
-    expect(llamadas.find((l) => l.metodo === 'POST')?.cuerpo).toEqual({ hermanoId: 1, turnoId: 5, puesto: 'Vela', donativo: 5 })
+    expect(llamadas.find((l) => l.metodo === 'POST')?.cuerpo).toEqual({ hermanoId: 1, turnoId: 5, donativo: 5 })
   })
 
   it('con tres salidas activas y dos con el plazo abierto, se ofrecen esas dos', async () => {
@@ -375,10 +364,6 @@ describe('ProcesionPage', () => {
     expect(screen.getByText(/solicitud de papeletas del Rosario vespertino está abierta/i)).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: /Traslado/ }))
     expect(await screen.findByText(/solicitud de papeletas del Traslado está abierta/i)).toBeInTheDocument()
-    // Los puestos son los de esa salida.
-    await user.click(screen.getByRole('combobox', { name: /le gustaría a Antonio/ }))
-    expect(await screen.findByRole('option', { name: 'Bocina' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Vela' })).not.toBeInTheDocument()
     // La que no está abierta no ofrece pedir.
     await user.click(screen.getByRole('tab', { name: 'Sábado de Pasión' }))
     expect(await screen.findByText(/del Sábado de Pasión aún no está abierta/i)).toBeInTheDocument()

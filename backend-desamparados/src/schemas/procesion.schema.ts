@@ -32,12 +32,12 @@ const claveOperacion = type("string").matching(/^[A-Za-z0-9-]{8,64}$/).describe(
 const observacionesMesa = type("string <= 500").matching(/^[^<>]*$/);
 
 // 1. La solicitud de la papeleta desde el área de hermanos: el día (que dice
-// la salida), quién va, el puesto que le gustaría y, con donativo, la voluntad.
+// la salida), quién va y, con donativo, la voluntad. El puesto no se elige
+// ahí (ver `MiProcesionService.avisarAsistencia`).
 export const avisarAsistenciaSchema = type({
     body: {
         turnoId: idCuerpo,
         hermanoId: idCuerpo,
-        puesto: puesto,
         "donativo?": donativo,
     }
 });

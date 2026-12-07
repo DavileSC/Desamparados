@@ -1,7 +1,7 @@
 /**
  * La procesión vista por el hermano desde su área: qué salidas tienen el
- * plazo abierto, pedir salir (con el puesto que le gustaría y el día en que
- * pasará a recoger la papeleta), echarse atrás y consultar sus papeletas de
+ * plazo abierto, pedir salir (con el día en que pasará a recoger la
+ * papeleta; el puesto no se elige), echarse atrás y consultar sus papeletas de
  * otros años. Las salidas son las activas del CMS (ver `SalidasService`).
  *
  * Pedir salir crea una solicitud, no una papeleta: la papeleta nace cuando
@@ -16,7 +16,7 @@ import { AvisarAsistenciaDto } from '../../dtos/procesion.dto';
 import { HttpError, NotFoundError } from '../../utils/error.handle';
 import { transactionWithRetry } from '../../utils/transaction-retry.js';
 import { sanearPaginacion, respuestaPaginada } from '../../domain/paginacion.js';
-import { conceptoDeSalida, pagoEnLineaDisponible } from '../../domain/salidas.js';
+import { conceptoDeSalida, pagoEnLineaDisponible, puestoQueSigue } from '../../domain/salidas.js';
 import { pagoParaLaWeb } from '../../domain/redsys.js';
 import QRCode from 'qrcode';
 import { codigoDeFamilia, codigoDePapeleta } from '../../domain/papeleta-qr.js';
@@ -26,7 +26,7 @@ import { leerDatosEvento } from '../recibos/comunes.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from '../auditoria.service.js';
 import { idCategoriaDevoluciones } from '../recibos/comunes.js';
 import { PlazoPapeletasService, cuotaDe } from './plazo.service.js';
-import { SalidasService, exigirProximaFecha, exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
+import { SalidasService, exigirProximaFecha, type SalidaConActo } from './salidas.service.js';
 import { PapeletasService } from './papeletas.service.js';
 import { cuotasQueCuentan, pendienteDe } from './zonas.service.js';
 import { avisarALaMesa } from './avisos-mesa.js';
@@ -66,12 +66,13 @@ export class MiProcesionService {
   }
 
   /**
-   * El hermano pide salir con una ficha suya: el puesto que le gustaría (lo
-   * decide el Grupo) y el día de reparto en que pasará a recoger la papeleta.
-   * La salida es la del día elegido. Nace la solicitud, sin papeleta ni
+   * El hermano pide salir con una ficha suya y el día de reparto en que
+   * pasará a recoger la papeleta. La salida es la del día elegido. El puesto
+   * no lo elige: sale de lo mismo que el año pasado (`puestoQueSigue`) y, si
+   * quiere cambiar, lo dice en la mesa. Nace la solicitud, sin papeleta ni
    * recibo: la papeleta nace en la mesa, al recogerla.
    */
-  static async avisarAsistencia(userId: number, { turnoId, hermanoId, puesto, donativo }: AvisarAsistenciaDto, meta?: MetaDeAuditoria) {
+  static async avisarAsistencia(userId: number, { turnoId, hermanoId, donativo }: AvisarAsistenciaDto, meta?: MetaDeAuditoria) {
 
     // 0. BARRERA BOLA: Verificar que este hermano pertenece a este usuario
     const checkPropiedad = await db.hermano.findFirst({
@@ -98,10 +99,6 @@ export class MiProcesionService {
         throw new HttpError(`La inscripción ${deArticulo(articulo, salida.nombre)} no está abierta.`, 409);
       }
       exigirProximaFecha(salida);
-      // Como en la mesa: solo un puesto del catálogo. Escrito a mano, el
-      // cortejo no lo reconocía y la papeleta se quedaba sin tramo, y la mesa
-      // lo daba después por bueno porque ya era «el que tenía».
-      const puestoDelCatalogo = exigirPuestoDeLaLista(salida.puestos, puesto);
       // El año de la salida que se prepara, no el de hoy ni el del reparto: un
       // reparto en otoño es para la salida del año siguiente.
       const year = PlazoPapeletasService.anioDeLaProcesion(salida);
@@ -140,15 +137,22 @@ export class MiProcesionService {
         ? await tx.cita.update({ where: { id: anterior.id }, data: { estado: EstadoCita.RESERVADA, recordadaEl: null } })
         : await tx.cita.create({ data: { turnoId, hermanoId, estado: EstadoCita.RESERVADA } });
 
+      const anteriorPapeleta = await tx.papeletaSitio.findFirst({
+        where: { hermanoId, salidaId: salida.id, year: { lt: year } },
+        orderBy: { year: 'desc' },
+        select: { puesto: true },
+      });
+      const puesto = puestoQueSigue(salida.puestos, anteriorPapeleta?.puesto, checkPropiedad.puesto);
+
       // Comprueba dentro que no tenga ya solicitud ni papeleta de esta salida.
       const solicitud = await PapeletasService.crearSolicitudEnTransaccion(tx, {
-        hermanoId, salida, year, puesto: puestoDelCatalogo, donativo, citaId: cita.id, origen: OrigenSolicitud.WEB,
+        hermanoId, salida, year, puesto, donativo, citaId: cita.id, origen: OrigenSolicitud.WEB,
       });
-      return { id: cita.id, citaId: cita.id, salida: salida.slug, salidaId: salida.id, solicitudId: solicitud.id };
+      return { id: cita.id, citaId: cita.id, salida: salida.slug, salidaId: salida.id, solicitudId: solicitud.id, puesto: solicitud.puesto };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     await AuditoriaService.log(ACCIONES_AUDITORIA.SOLICITUD_SALIDA_PEDIR, meta ?? { userId }, 'solicitud', resultado.solicitudId, {
-      despues: { hermanoId, turnoId, puesto, donativo: donativo ?? null, ...resultado },
+      despues: { hermanoId, turnoId, donativo: donativo ?? null, ...resultado },
     });
     avisarALaMesa({ que: 'inscrito', hermanoId, salidaId: resultado.salidaId });
     return resultado;
@@ -186,7 +190,7 @@ export class MiProcesionService {
       orderBy: [{ esTitular: 'desc' }, { fechaNacimiento: 'asc' }],
       select: {
         id: true, nombre: true, apellidos: true, esTitular: true, parentesco: true, activo: true,
-        tieneTunicaPropia: true, numeroHermano: true,
+        tieneTunicaPropia: true, numeroHermano: true, puesto: true,
         solicitudes: {
           where: { estado: EstadoSolicitud.PENDIENTE },
           include: { recibo: true, cita: { select: { id: true, estado: true, turno: { select: { id: true, salidaId: true, fecha: true, horaInicio: true, horaFin: true } } } } },
@@ -219,7 +223,7 @@ export class MiProcesionService {
       salidas: conQrDeFamilia,
       pagoEnLinea: pagoEnLineaDisponible(),
       pago: pagoParaLaWeb(),
-      fichas: fichas.map(({ solicitudes, papeletas, ...ficha }) => {
+      fichas: fichas.map(({ solicitudes, papeletas, puesto: puestoDeLaFicha, ...ficha }) => {
         const suyas = cuotas.get(ficha.id) ?? [];
         return {
           ...sinNumeroSiOculto(ficha, numeroVisible),
@@ -229,6 +233,7 @@ export class MiProcesionService {
             const salida = porId.get(salidaId)!;
             const s = solicitudes.find((x) => x.salidaId === salidaId && x.year === year) ?? null;
             const p = papeletas.find((x) => x.salidaId === salidaId && x.year === year) ?? null;
+            const ultima = papeletas.find((x) => x.salidaId === salidaId && x.year < year) ?? null;
             return [slug, {
               solicitud: s && {
                 id: s.id, puesto: s.puesto,
@@ -246,7 +251,9 @@ export class MiProcesionService {
                 /** El texto del QR y el QR dibujado (SVG), para la tarjeta de la puerta. */
                 qr: qrs.get(p.id) ?? null,
               },
-              ultima: papeletas.find((x) => x.salidaId === salidaId && x.year < year) ?? null,
+              ultima,
+              /** Con el que se apuntaría al pedirla (ver `avisarAsistencia`); null si se le da en la mesa. */
+              puestoQueSigue: puestoQueSigue(salida.puestos, ultima?.puesto, puestoDeLaFicha),
             }];
           })),
         };

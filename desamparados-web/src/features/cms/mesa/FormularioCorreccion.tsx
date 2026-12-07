@@ -43,7 +43,7 @@ export default function FormularioCorreccion(props: Props) {
 function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props) {
   const solicitud = ficha.solicitud!
   const { datos, setDatos, correccion, contactoCompleto } = useDatosPersona(ficha)
-  const [puesto, setPuesto] = useState(solicitud.puesto)
+  const [puesto, setPuesto] = useState(solicitud.puesto ?? '')
   const [observaciones, setObservaciones] = useState(solicitud.observaciones ?? '')
   const [donativo, setDonativo] = useState(solicitud.donativo === null ? '' : String(solicitud.donativo).replace('.', ','))
   const [enviando, setEnviando] = useState(false)
@@ -60,7 +60,8 @@ function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props
       const cambios = correccion()
       if (Object.keys(cambios).length > 0) await corregirFicha(ficha.id, cambios)
       await corregirSolicitud(solicitud.id, {
-        puesto: puesto.trim(),
+        // Sin puesto todavía se puede dejar así: se le da en Túnicas.
+        ...(puesto.trim() && { puesto: puesto.trim() }),
         observaciones: observaciones.trim() || null,
         ...(donativoEditable && { donativo: Math.round(importeDonativo * 100) / 100 }),
       })
@@ -110,7 +111,7 @@ function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props
 
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <Button color="error" onClick={() => setCancelando(true)} disabled={enviando}>Cancelar solicitud</Button>
-        <Button type="submit" variant="contained" disabled={enviando || !puesto.trim() || !donativoValido}>Guardar cambios</Button>
+        <Button type="submit" variant="contained" disabled={enviando || (solicitud.puesto !== null && !puesto.trim()) || !donativoValido}>Guardar cambios</Button>
       </Stack>
 
       <DialogoConfirmacion

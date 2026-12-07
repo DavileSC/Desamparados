@@ -13,7 +13,11 @@ function conFamilia() {
   const ficha = (id: number, nombre: string, esTitular: boolean, numeroHermano: number | null, fechaNacimiento: string, parentesco: string | null) =>
     ({ id, nombre, apellidos: 'Pérez Ruiz', primerApellido: 'Pérez', segundoApellido: 'Ruiz', esTitular, numeroHermano, fechaNacimiento, parentesco, activo: true })
   const cuerpo = { data: [ficha(2, 'Bruno', false, null, '2014-06-01T00:00:00.000Z', 'SOBRINO'), ficha(1, 'Ana', true, 42, '1980-05-10T00:00:00.000Z', null)], meta: { total: 2, page: 1, limit: FICHAS_POR_FAMILIA, totalPages: 1 } }
-  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+  // El número se prueba encendido: apagado (lo de partida), el selector no lo enseña.
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(
+    JSON.stringify(String(url).includes('/numero-visible') ? { visible: true } : cuerpo),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  ))))
 }
 
 function Direccion() {

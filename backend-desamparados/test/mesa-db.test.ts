@@ -173,6 +173,30 @@ test('inscribir crea la solicitud, sin papeleta ni recibo; sin nada que pagar va
   }
 });
 
+test('quien se apuntó en su área sin puesto lo recibe en Túnicas: sin él no recoge', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const h = await e.hermano();
+    const r = await e.inscribir(h.id);
+    // Como queda la que pide desde el área quien no tiene puesto del año pasado.
+    await db.solicitud.update({ where: { id: r.solicitudId }, data: { puesto: null } });
+
+    const listado = await MesaService.listado(YEAR, await salida(PASION), {});
+    assert.equal(listado.apuntados.find((a) => a.id === r.solicitudId)?.puesto, null);
+    assert.ok(listado.sinPuesto >= 1, 'cuenta en el total aunque no tenga filtro');
+    assert.ok(!listado.puestos.some((p) => p.puesto === null));
+
+    await assert.rejects(e.entregar(r.solicitudId), esHttp(400, /Falta el puesto/));
+    assert.equal(await db.papeletaSitio.count({ where: { hermanoId: h.id } }), 0);
+    const hecha = await e.entregar(r.solicitudId, { puesto: 'nazareno' });
+    assert.equal(hecha.puesto, 'Nazareno');
+    assert.equal(hecha.puestoPedido, null);
+  } finally {
+    await e.recoger();
+  }
+});
+
 test('quien no aparece a recoger no deja papeleta: se cancela la solicitud y no hay nada que anular', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();

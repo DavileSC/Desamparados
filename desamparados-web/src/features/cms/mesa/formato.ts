@@ -5,6 +5,13 @@ import type { PuestoDelCatalogo } from '../../../lib/api/salidas'
 export const puestoDelCatalogo = (nombre: string, puestos: PuestoDelCatalogo[]) =>
   puestos.find((p) => p.nombre.localeCompare(nombre.trim(), 'es', { sensitivity: 'base' }) === 0) ?? null
 
+/**
+ * El puesto de una solicitud, o lo que se dice si no lo trae: quien pide la
+ * papeleta en su área sin haber salido antes se apunta sin puesto, y se le da
+ * en Túnicas.
+ */
+export const puestoOPorConfirmar = (puesto: string | null) => puesto ?? 'Puesto por confirmar'
+
 /** «06/05/2009», como en la hoja: la fecha de nacimiento es lo que distingue a dos Alejandro García. */
 export function fechaCorta(iso: string) {
   const [anio, mes, dia] = iso.slice(0, 10).split('-')

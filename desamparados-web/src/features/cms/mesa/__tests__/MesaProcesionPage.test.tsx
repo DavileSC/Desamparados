@@ -19,6 +19,7 @@ const APUNTADOS: Apuntados = {
   salida: 'sabado-de-pasion',
   puestos: [{ puesto: 'Guardería', total: 1 }, { puesto: 'Trono', total: 1 }],
   faltanCingulos: 0,
+  sinPuesto: 0,
   apuntados: [
     {
       tipo: 'papeleta', id: 1, puesto: 'Trono', puestoPedido: 'Trono', tramo: null, observaciones: null, createdAt: '2027-03-01T10:00:00.000Z',

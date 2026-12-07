@@ -33,6 +33,20 @@ export function puestoDeLaLista(puestos: unknown, puesto: string, actual?: strin
   return lista.find((p) => p.nombre.localeCompare(limpio, 'es', { sensitivity: 'base' }) === 0)?.nombre ?? null;
 }
 
+/**
+ * El puesto con el que se apunta quien pide la papeleta desde su área, donde
+ * ya no se elige: el de su última papeleta de la salida o, sin ella, el de su
+ * ficha (lo que propone también la mesa), si sigue en el catálogo. Null si no
+ * hay ninguno: el puesto se le da en la mesa.
+ */
+export function puestoQueSigue(puestos: unknown, anterior: string | null | undefined, deLaFicha: string | null | undefined): string | null {
+  for (const candidato of [anterior, deLaFicha]) {
+    const delCatalogo = candidato?.trim() ? puestoDeLaLista(puestos, candidato) : null;
+    if (delCatalogo) return delCatalogo;
+  }
+  return null;
+}
+
 /** El tipo del recibo de la papeleta: la cuota es una papeleta de sitio; la voluntad, un donativo. */
 export function tipoReciboDe(cobro: CobroSalida): TipoRecibo {
   return cobro === 'DONATIVO' ? TipoRecibo.DONATIVO : TipoRecibo.PAPELETA_SITIO;

@@ -11,7 +11,7 @@ import { useColoresContabilidad } from '../contabilidad/tema'
 import { cabeceraTabla } from '../inventario/tabla'
 import Pildora from '../listados/Pildora'
 import { CLAVE_MESA } from './enVivo'
-import { alturaEnMetros, fechaCorta } from './formato'
+import { alturaEnMetros, fechaCorta, puestoOPorConfirmar } from './formato'
 import { Dato, DatosDeFicha, Ficha, ListaDeFichas } from '../listados/Fichas'
 import { useEnFichas } from '../listados/useEnFichas'
 import { useAhora } from '../../../hooks/useAhora'
@@ -81,7 +81,7 @@ export default function PreparacionRopa({ salida }: { salida: string }) {
                 key={f.solicitudId}
                 titulo={<>
                   <Typography component="span" sx={{ display: 'block', fontWeight: 600 }}>{f.hermano.nombre} {f.hermano.apellidos}</Typography>
-                  <Typography component="span" variant="body2" color="text.secondary">{f.puesto}{turnoId === '' ? ` · ${f.dia ? formatoDia.format(new Date(f.dia)) : 'sin cita'}` : ''}</Typography>
+                  <Typography component="span" variant="body2" color="text.secondary">{puestoOPorConfirmar(f.puesto)}{turnoId === '' ? ` · ${f.dia ? formatoDia.format(new Date(f.dia)) : 'sin cita'}` : ''}</Typography>
                 </>}
                 acciones={f.cuotasPendientes > 0 ? <Box sx={{ mt: 0.5, mr: 1 }}><Pildora texto={`Debe ${f.cuotasPendientes}`} tono="aviso" /></Box> : undefined}
               >
@@ -123,7 +123,7 @@ export default function PreparacionRopa({ salida }: { salida: string }) {
                     <TableCell sx={{ fontWeight: 600 }}>{f.hermano.nombre} {f.hermano.apellidos}</TableCell>
                     <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{fechaCorta(f.hermano.fechaNacimiento)}</TableCell>
                     {turnoId === '' && <TableCell sx={!f.dia ? tenue : undefined}>{f.dia ? formatoDia.format(new Date(f.dia)) : 'Sin cita'}</TableCell>}
-                    <TableCell>{f.puesto}</TableCell>
+                    <TableCell>{puestoOPorConfirmar(f.puesto)}</TableCell>
                     <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', ...(!f.hermano.alturaHombro && tenue) }}>{f.hermano.alturaHombro ? alturaEnMetros(f.hermano.alturaHombro) : '—'}</TableCell>
                     <TableCell sx={{ fontVariantNumeric: 'tabular-nums', ...(t.origen === 'ROPERO' && !t.numero && { color: 'warning.main' }) }}>{tunica}</TableCell>
                     <TableCell sx={{ fontVariantNumeric: 'tabular-nums', ...(!tocado && tenue) }}>{tocado || '—'}</TableCell>

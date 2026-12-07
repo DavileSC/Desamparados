@@ -3,12 +3,11 @@ import type { ConfiguracionCortejo } from '../domain/cortejo.js';
 import type { Articulo } from '../domain/articulos.js';
 
 // 1. LA SOLICITUD DE LA PAPELETA (ÁREA DE HERMANOS)
-// Cuando el hermano dice "Quiero salir de cirio y pasaré el martes"
+// Cuando el hermano dice "Quiero salir y pasaré el martes". El puesto no lo
+// elige: sale de lo mismo que el año pasado y, si quiere cambiar, lo dice en la mesa.
 export interface AvisarAsistenciaDto {
   turnoId: number;   // El ID del día elegido (de él sale la salida)
   hermanoId: number; // Quién va
-  /** El puesto que le gustaría. Lo decide el Grupo: la mesa lo confirma o lo cambia. */
-  puesto: string;
   /** Solo en las salidas de donativo: la voluntad que da, en euros (0 es válido). */
   donativo?: number;
 }

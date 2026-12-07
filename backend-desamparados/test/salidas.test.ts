@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import { EstadoPago } from '@prisma/client';
 import {
   conceptoDeSalida, tipoReciboDe, esPerdonada, notaDePerdon, pagoEnLineaDisponible,
-  pendienteDeLaSalida, puestoDeLaLista, requisitosParaRecoger, type CuotaDelHermano,
+  pendienteDeLaSalida, puestoDeLaLista, puestoQueSigue, requisitosParaRecoger, type CuotaDelHermano,
 } from '../src/domain/salidas.js';
 
 const cuota = (year: number, estado: EstadoPago, importe = 20): CuotaDelHermano => ({ id: year, year, concepto: `Cuota ${year}`, importe, estado });
@@ -143,5 +143,12 @@ describe('el puesto, de la lista de la salida', () => {
     assert.equal(puestoDeLaLista(puestos, 'Nazareno de ciriod'), null);
     assert.equal(puestoDeLaLista(puestos, 'Nazareno de ciriod', 'Nazareno de ciriod'), 'Nazareno de ciriod');
     assert.equal(puestoDeLaLista(null, 'Nazareno'), null);
+  });
+
+  test('desde el área se sale de lo del año pasado; si no está en la lista, de lo de la ficha; si no, se da en la mesa', () => {
+    assert.equal(puestoQueSigue(puestos, 'hombre de trono', 'Nazareno de cirio'), 'Hombre de trono');
+    assert.equal(puestoQueSigue(puestos, 'Monaguillo', 'nazareno de cirio'), 'Nazareno de cirio');
+    assert.equal(puestoQueSigue(puestos, null, 'Faraona'), null);
+    assert.equal(puestoQueSigue(puestos, undefined, '  '), null);
   });
 });

@@ -47,7 +47,7 @@ export interface PersonaEncontrada {
   numeroHermano: number | null
   situacion: Situacion
   /** Si ya está apuntado a la salida: con la solicitud pendiente, o ya recogida. */
-  apuntado: { puesto: string; recogida: boolean } | null
+  apuntado: { puesto: string | null; recogida: boolean } | null
   /** Sin cuenta, en el censo importado: no puede ser tutora de un menor. */
   enCensoImportado?: boolean
 }
@@ -83,7 +83,8 @@ export interface Requisitos {
 /** Lo que pidió (en su área o en Inscripción) y aún no ha recogido. */
 export interface SolicitudDeLaMesa {
   id: number
-  puesto: string
+  /** Null si se apuntó en su área sin puesto del año pasado: se le da en Túnicas. */
+  puesto: string | null
   observaciones: string | null
   origen: 'WEB' | 'MESA'
   /** La voluntad que dijo dar (Rosario). */
@@ -198,7 +199,8 @@ export type EstadoEnLaMesa = 'por-pagar' | 'lista' | 'recogida'
 export interface Apuntado {
   tipo: 'solicitud' | 'papeleta'
   id: number
-  puesto: string
+  /** Null en una solicitud sin puesto todavía. */
+  puesto: string | null
   puestoPedido: string | null
   tramo: string | null
   observaciones: string | null
@@ -234,6 +236,8 @@ export interface Apuntados {
   /** Cuántos recogieron sin cíngulo porque no quedaban. */
   faltanCingulos: number
   puestos: { puesto: string; total: number }[]
+  /** Los apuntados sin puesto todavía: cuentan en «Todos». */
+  sinPuesto: number
 }
 
 /** Quien tiene algo del ropero sin devolver, y qué. */
@@ -246,7 +250,7 @@ export interface SinDevolver {
 export interface EnCola {
   solicitudId: number
   hermano: { id: number; nombre: string; apellidos: string; fechaNacimiento: string; numeroHermano: number | null }
-  puesto: string
+  puesto: string | null
   conCitaHoy: boolean
   totalPendiente: number
   motivos: string[]
@@ -265,7 +269,7 @@ interface RopaPorPreparar {
   solicitudId: number
   dia: string | null
   hermano: { id: number; nombre: string; apellidos: string; fechaNacimiento: string; alturaHombro: number | null }
-  puesto: string
+  puesto: string | null
   propuesta: FichaDeMesa['propuesta']
   tallaTunica: string | null
   cuotasPendientes: number

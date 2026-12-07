@@ -378,6 +378,9 @@ export class ZonasService {
         cuotas: (await cuotasQueCuentan(tx, [s.hermanoId])).get(s.hermanoId) ?? [],
       });
       if (!requisitos.puedeRecoger) throw new HttpError(`Todavía no puede recoger: ${requisitos.motivos.join(' ')} Que pase por Tesorería.`, 409);
+      // Quien pidió desde el área sin puesto del año pasado no trae ninguno: se le da aquí.
+      const puesto = dto.puesto?.trim() ? exigirPuestoDeLaLista(s.salida.puestos, dto.puesto, s.puesto) : s.puesto;
+      if (!puesto) throw new HttpError('Falta el puesto: elige uno de la lista.');
 
       const conRopa = s.salida.conRopa;
       const origen = conRopa ? dto.origenTunica ?? 'ROPERO' : null;
@@ -406,7 +409,7 @@ export class ZonasService {
         ...ropa,
         origenTunica: origen,
         cingulo,
-        puesto: dto.puesto?.trim() ? exigirPuestoDeLaLista(s.salida.puestos, dto.puesto, s.puesto) : s.puesto,
+        puesto,
         observaciones: dto.observaciones !== undefined ? dto.observaciones : s.observaciones,
       });
 

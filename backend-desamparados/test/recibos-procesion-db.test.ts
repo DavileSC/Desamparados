@@ -465,8 +465,8 @@ test('D16: dos avisos a la vez para dos días no dejan al hermano con dos citas;
     // Reservar exige el plazo abierto (plazo-papeletas.test.ts prueba el cerrado).
     await conLaPasion({ plazoAbierto: true }, async () => {
       const resultados = await Promise.allSettled([
-        MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t1.id, hermanoId: hermano.id, puesto: 'Nazareno' }),
-        MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t2.id, hermanoId: hermano.id, puesto: 'Nazareno' }),
+        MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t1.id, hermanoId: hermano.id }),
+        MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t2.id, hermanoId: hermano.id }),
       ]);
       assert.equal(resultados.filter((r) => r.status === 'fulfilled').length, 1, 'solo una reserva puede ganar');
       const reservadas = await db.cita.findMany({ where: { hermanoId: hermano.id, estado: EstadoCita.RESERVADA } });
@@ -477,7 +477,7 @@ test('D16: dos avisos a la vez para dos días no dejan al hermano con dos citas;
       // La cita es única por [hermano, turno]: cancelar y volver a pedir el mismo día chocaba con la clave.
       await MiProcesionService.cancelarAsistencia(e.usuario.id, reservadas[0].id);
       assert.equal(await db.solicitud.count({ where: { hermanoId: hermano.id, estado: 'PENDIENTE' } }), 0, 'cancelar cancela la solicitud');
-      const otraVez = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: reservadas[0].turnoId, hermanoId: hermano.id, puesto: 'Nazareno' });
+      const otraVez = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: reservadas[0].turnoId, hermanoId: hermano.id });
       assert.equal(otraVez.id, reservadas[0].id);
       assert.equal((await db.cita.findUniqueOrThrow({ where: { id: otraVez.id } })).estado, EstadoCita.RESERVADA);
     });
@@ -582,11 +582,13 @@ test('NG3: quien no pasó su día cambia a otro con la misma solicitud, o la can
   const e = await escenario();
   try {
     const hermano = await e.hermano();
+    // Sale de lo de su ficha: el puesto no se elige en el área.
+    await db.hermano.update({ where: { id: hermano.id }, data: { puesto: 'Nazareno' } });
     const otro = await e.hermano();
     const t1 = await e.turno(new Date(Date.now() + 60 * 60 * 1000));
     const t2 = await e.turno(new Date(Date.now() + 2 * 60 * 60 * 1000));
     await conLaPasion({ plazoAbierto: true }, async () => {
-      const { citaId, solicitudId } = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t1.id, hermanoId: hermano.id, puesto: 'Nazareno' });
+      const { citaId, solicitudId } = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t1.id, hermanoId: hermano.id });
       // Lo que deja «Procesar ausencias».
       await db.cita.update({ where: { id: citaId }, data: { estado: EstadoCita.NO_PRESENTADO } });
 
@@ -609,7 +611,7 @@ test('NG3: quien no pasó su día cambia a otro con la misma solicitud, o la can
       }
 
       // Cancelar la de quien no pasó: antes exigía RESERVADA.
-      const delOtro = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t1.id, hermanoId: otro.id, puesto: 'Nazareno' });
+      const delOtro = await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: t1.id, hermanoId: otro.id });
       await db.cita.update({ where: { id: delOtro.citaId }, data: { estado: EstadoCita.NO_PRESENTADO } });
       await MiProcesionService.cancelarAsistencia(e.usuario.id, delOtro.citaId);
       assert.equal((await db.solicitud.findUniqueOrThrow({ where: { id: delOtro.solicitudId } })).estado, 'CANCELADA');

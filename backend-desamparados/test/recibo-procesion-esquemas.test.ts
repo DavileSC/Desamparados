@@ -123,12 +123,13 @@ describe('D4 · la mesa por zonas', () => {
   });
 
   test('los identificadores son enteros', () => {
-    assert.equal(valido(validar(avisarAsistenciaSchema, { body: { turnoId: 1.5, hermanoId: 2, puesto: 'Cirio' } })), false);
+    assert.equal(valido(validar(avisarAsistenciaSchema, { body: { turnoId: 1.5, hermanoId: 2 } })), false);
     assert.equal(valido(validar(mesaInscribirSchema, { body: { ...inscripcion, hermanoId: 2.5 } })), false);
   });
 
-  test('la solicitud del área de hermanos pide el puesto que le gustaría', () => {
-    assert.equal(valido(validar(avisarAsistenciaSchema, { body: { turnoId: 1, hermanoId: 2 } })), false);
+  test('la solicitud del área de hermanos no pide puesto: se sale de lo del año pasado', () => {
+    assert.ok(valido(validar(avisarAsistenciaSchema, { body: { turnoId: 1, hermanoId: 2 } })));
+    // Una pestaña abierta desde antes del cambio aún lo manda: no por eso falla.
     assert.ok(valido(validar(avisarAsistenciaSchema, { body: { turnoId: 1, hermanoId: 2, puesto: 'Cirio' } })));
   });
 });

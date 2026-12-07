@@ -6,7 +6,7 @@ import type { Salida } from '../../../lib/api/salidas'
 import { useColoresContabilidad } from '../contabilidad/tema'
 import { cabeceraTabla } from '../inventario/tabla'
 import Pildora from '../listados/Pildora'
-import { alturaEnMetros, euros } from './formato'
+import { alturaEnMetros, euros, puestoOPorConfirmar } from './formato'
 import { useAltoHastaElPie } from './useAltoHastaElPie'
 import { Dato, DatosDeFicha, Ficha, ListaDeFichas } from '../listados/Fichas'
 import { useEnFichas } from '../listados/useEnFichas'
@@ -93,7 +93,7 @@ export default function TablaApuntados({ apuntados, salida, seleccionado, onEleg
                 >
                   <Typography component="span" sx={{ display: 'block', fontWeight: 600 }}>{a.hermano.nombre} {a.hermano.apellidos}</Typography>
                   <Typography component="span" variant="body2" color="text.secondary">
-                    {a.puesto}
+                    {puestoOPorConfirmar(a.puesto)}
                   </Typography>
                 </ButtonBase>
               }
@@ -142,7 +142,7 @@ export default function TablaApuntados({ apuntados, salida, seleccionado, onEleg
               >
                 <TableCell><Box component="span" sx={{ fontWeight: 600 }}>{a.hermano.nombre}</Box> {a.hermano.apellidos}</TableCell>
                 <TableCell>
-                  {a.puesto}
+                  {puestoOPorConfirmar(a.puesto)}
                   {a.hermano.alturaHombro && <Typography component="span" variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}> · {alturaEnMetros(a.hermano.alturaHombro)} m</Typography>}
                 </TableCell>
                 {conRopa && <TableCell sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...(!tunica && tenue) }}>{tunica || '—'}</TableCell>}

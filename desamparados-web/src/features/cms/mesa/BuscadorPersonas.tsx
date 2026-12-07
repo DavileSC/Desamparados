@@ -6,7 +6,7 @@ import {
 } from '../../../lib/api/mesa'
 import { useAuthStore } from '../../altas/auth/store'
 import Pildora from '../listados/Pildora'
-import { fechaCorta } from './formato'
+import { fechaCorta, puestoOPorConfirmar } from './formato'
 
 interface Props {
   etiqueta?: string
@@ -143,7 +143,7 @@ export default function BuscadorPersonas({
           )}
           {resultados.map((p, i) => fila(p, i, (
             <Stack spacing={0.5} sx={{ alignItems: 'flex-end', flexShrink: 0 }}>
-              {p.apuntado && <Pildora texto={p.apuntado.recogida ? `Recogida · ${p.apuntado.puesto}` : `Apuntado · ${p.apuntado.puesto}`} tono={p.apuntado.recogida ? 'neutro' : 'ok'} />}
+              {p.apuntado && <Pildora texto={p.apuntado.recogida ? `Recogida · ${p.apuntado.puesto}` : `Apuntado · ${puestoOPorConfirmar(p.apuntado.puesto)}`} tono={p.apuntado.recogida ? 'neutro' : 'ok'} />}
               {p.situacion === 'baja' && <Pildora texto="De baja" tono="neutro" />}
               {p.situacion === 'pendiente' && <Pildora texto="Alta pendiente" tono="aviso" />}
             </Stack>

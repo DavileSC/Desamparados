@@ -237,9 +237,9 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
           Tiene sin devolver: {ropaSinDevolver(ficha.prendas, ficha.cingulosSinDevolver.length)}. Que lo traiga: se le cambia por lo de este año.
         </Alert>
       )}
-      {(puesto.trim() !== solicitud.puesto || (!sinRopa && ficha.anterior)) && (
+      {((solicitud.puesto && puesto.trim() !== solicitud.puesto) || (!sinRopa && ficha.anterior)) && (
         <Typography variant="body2" color="text.secondary">
-          {puesto.trim() !== solicitud.puesto && `Pidió: ${solicitud.puesto}. `}
+          {solicitud.puesto && puesto.trim() !== solicitud.puesto && `Pidió: ${solicitud.puesto}. `}
           {!sinRopa && ficha.anterior && <>
             En {ficha.anterior.year}: {ficha.anterior.puesto}
             {ficha.anterior.numTunicaAsignada && ` · túnica ${ficha.anterior.numTunicaAsignada}`}

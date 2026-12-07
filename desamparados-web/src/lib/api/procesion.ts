@@ -52,7 +52,8 @@ export interface CuotaPorPagar {
 export interface FichaEnUnaSalida {
   solicitud: {
     id: number
-    puesto: string
+    /** Null si se apuntó sin puesto del año pasado: se le da en la mesa. */
+    puesto: string | null
     donativo: number | null
     /** Lo que falta pagar de la salida (la voluntad del Rosario, o la cuota de salida si la hay). */
     pendiente: number
@@ -75,6 +76,8 @@ export interface FichaEnUnaSalida {
     qr: { codigo: string; svg: string } | null
   } | null
   ultima: { id: number; year: number; puesto: string; tramo: string | null } | null
+  /** El puesto con el que se apuntaría al pedirla (el del año pasado o el de su ficha); null si se le da en la mesa. */
+  puestoQueSigue: string | null
 }
 
 /** Una ficha de la cuenta, con lo que debe y lo que tiene de cada salida. */
@@ -130,11 +133,11 @@ export function miProcesion() {
 
 /**
  * Pedir la papeleta de una ficha de la cuenta: el día de reparto (que dice la
- * salida), el puesto que le gustaría y, en el Rosario, la voluntad. Con el
- * plazo cerrado, el servidor lo rechaza.
+ * salida) y, en el Rosario, la voluntad. El puesto no se elige: lo pone el
+ * servidor (`puestoQueSigue`). Con el plazo cerrado, el servidor lo rechaza.
  */
-export function pedirPapeleta(datos: { hermanoId: number; turnoId: number; puesto: string; donativo?: number }) {
-  return llamarApi<{ citaId: number; solicitudId: number }>(
+export function pedirPapeleta(datos: { hermanoId: number; turnoId: number; donativo?: number }) {
+  return llamarApi<{ citaId: number; solicitudId: number; puesto: string | null }>(
     '/procesion/avisar', { method: 'POST', json: datos },
   )
 }

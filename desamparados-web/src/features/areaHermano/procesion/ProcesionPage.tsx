@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Checkbox, CircularProgress, FormControlLabel, MenuItem, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
+  Alert, Box, Checkbox, CircularProgress, FormControlLabel, MenuItem, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
 } from '@mui/material'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
@@ -21,7 +21,7 @@ import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
 import { site } from '../../../config/site'
 import PapeletasDeLaFamilia from './PapeletasDeLaFamilia'
 import { useSalidas } from '../../procesion/useSalidas'
-import { conArticulo, deArticulo, laCorporacion, segunLaCorporacion, type Articulo } from '../../../domain/articulos'
+import { conArticulo, deArticulo, type Articulo } from '../../../domain/articulos'
 import { useModulos } from '../../../hooks/useModulos'
 
 /** El artículo de una salida del catálogo público por su slug: `SalidaDelHermano` no lo trae, así que se busca en `useSalidas()`. */
@@ -56,9 +56,10 @@ const nuevaClave = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), 
 /**
  * Las salidas activas del año desde el área de hermanos, cada una con su
  * plazo, que abre Secretaría.
- * Se pide salir para uno mismo y para quienes se tienen a cargo, con el
- * puesto que le gustaría (lo decide el Grupo) y el día del reparto en que se
- * pasa a recoger la papeleta: la papeleta se tiene al recogerla. Para recogerla hay que estar al día con la cuota de
+ * Se pide salir para uno mismo y para quienes se tienen a cargo, con el día
+ * del reparto en que se pasa a recoger la papeleta: la papeleta se tiene al
+ * recogerla. El puesto no se elige: se sale de lo mismo que el año pasado y
+ * el cambio se pide en la mesa. Para recogerla hay que estar al día con la cuota de
  * hermano: aquí se ve lo que falta y se puede pagar.
  */
 export default function ProcesionPage() {
@@ -387,7 +388,7 @@ function Apuntadas({ fichas, salida, onHecho, onError }: { fichas: FichaEnLaProc
               <span>
                 <Typography component="span" sx={{ display: 'block', fontWeight: 600 }}>{f.nombre} {f.apellidos}</Typography>
                 <Typography component="span" sx={{ display: 'block', fontSize: 14, color: 'text.secondary' }}>
-                  {papeleta ? sitio(papeleta) : `Pediste: ${solicitud!.puesto} (lo ${segunLaCorporacion('confirma', 'confirman')} ${laCorporacion({ corto: true })} en la mesa)`}
+                  {papeleta ? sitio(papeleta) : solicitud!.puesto ? `${solicitud!.puesto} (si quieres cambiar, dilo el día del reparto)` : 'El puesto se confirma en la mesa'}
                   {!papeleta && cita && cita.estado !== 'NO_PRESENTADO' ? ` · ${dia(cita.turno)}, ${horas(cita.turno)}` : ''}
                 </Typography>
                 {!papeleta && cita?.estado === 'NO_PRESENTADO' && (
@@ -457,7 +458,7 @@ function PlazoCerrado({ fichas, salida }: { fichas: FichaEnLaProcesion[]; salida
             {`La solicitud de papeletas ${deArticulo(articulo, salida.nombre)} aún no está abierta`}
           </Typography>
           <Typography sx={{ mt: 1, color: 'text.secondary', lineHeight: 1.6, maxWidth: '64ch' }}>
-            Secretaría la abre unas semanas antes del reparto. Cuando se abra podrás pedir aquí la papeleta{fichas.length > 1 ? ' para ti y para quienes tienes a tu cargo' : ''}, con el puesto que te gustaría, y elegir el día en que pasarás a recogerla. Te avisaremos por correo.
+            Secretaría la abre unas semanas antes del reparto. Cuando se abra podrás pedir aquí la papeleta{fichas.length > 1 ? ' para ti y para quienes tienes a tu cargo' : ''} y elegir el día en que pasarás a recogerla. Te avisaremos por correo.
           </Typography>
         </Box>
       </TarjetaCristal>
@@ -479,18 +480,17 @@ function PlazoCerrado({ fichas, salida }: { fichas: FichaEnLaProcesion[]; salida
   )
 }
 
-/** Plazo abierto: quién sale, en qué puesto le gustaría y qué día pasa a recogerla. */
+/**
+ * Plazo abierto: quién sale y qué día pasa a recogerla. El puesto no se
+ * pregunta: se dice con cuál sale (el que pone el servidor al pedirla).
+ */
 function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHermano; fichas: FichaEnLaProcesion[]; onHecho: (m: string) => void; onError: (m: string) => void }) {
   const conDonativo = salida.cobro === 'DONATIVO'
-  // Los puestos que se pueden pedir: el catálogo de la salida, el mismo que ofrece la mesa.
   const { data: catalogo = [] } = useSalidas()
-  const opcionesPuesto = catalogo.find((s) => s.slug === salida.salida)?.puestos.map((p) => p.nombre) ?? []
   const pueden = fichas.filter((f) => f.activo)
   const [marcadas, setElegidas] = useState<number[]>(() => pueden.map((f) => f.id))
   // Tras pedir, las que ya tienen papeleta salen de esta lista: no cuentan aunque sigan marcadas.
   const elegidas = marcadas.filter((id) => pueden.some((f) => f.id === id))
-  const [puestos, setPuestos] = useState<Record<number, string>>(() =>
-    Object.fromEntries(fichas.map((f) => [f.id, f.porSalida[salida.salida].ultima?.puesto ?? ''])))
   const [donativo, setDonativo] = useState('')
   const [turnoId, setTurnoId] = useState<number | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -499,11 +499,6 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
   const diaElegido = salida.dias.find((d) => d.id === turnoId) ?? null
   const cuantas = elegidas.length
   const nombres = pueden.filter((f) => elegidas.includes(f.id)).map((f) => f.nombre)
-  // Solo vale un puesto del catálogo: escrito a mano, una errata no casaba con
-  // los puestos que reparte el cortejo y la papeleta se quedaba sin tramo. El
-  // de la última salida se propone solo si sigue en la lista.
-  const puestoDe = (id: number) => opcionesPuesto.find((o) => o.localeCompare(puestos[id] ?? '', 'es', { sensitivity: 'base' }) === 0) ?? null
-  const sinPuesto = elegidas.some((id) => !puestoDe(id))
   const importeDonativo = donativo.trim() ? Number(donativo.replace(',', '.')) : 0
   const donativoValido = !conDonativo || (Number.isFinite(importeDonativo) && importeDonativo >= 0 && importeDonativo <= 1000)
   const cuotaSalida = salida.cuotaSalida ?? 0
@@ -517,7 +512,7 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
     // Una a una: si una ficha ya tenía papeleta o el día se llena a mitad, las demás siguen.
     for (const id of elegidas) {
       try {
-        await pedirPapeleta({ hermanoId: id, turnoId, puesto: puestoDe(id)!, ...(conDonativo && { donativo: Math.round(importeDonativo * 100) / 100 }) })
+        await pedirPapeleta({ hermanoId: id, turnoId, ...(conDonativo && { donativo: Math.round(importeDonativo * 100) / 100 }) })
       } catch (e: unknown) {
         const nombre = pueden.find((f) => f.id === id)?.nombre ?? ''
         fallos.push(`${nombre}: ${mensaje(e, 'no se ha podido pedir')}`)
@@ -533,7 +528,7 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
   return (
     <>
       <Alert severity="success" icon={<EventAvailableIcon />}>
-        <strong>{`La solicitud de papeletas ${deArticulo(articuloDe(catalogo, salida.salida), salida.nombre)} está abierta.`}</strong> Elige quién sale, en qué puesto os gustaría ir y el día en que pasaréis a recogerla.
+        <strong>{`La solicitud de papeletas ${deArticulo(articuloDe(catalogo, salida.salida), salida.nombre)} está abierta.`}</strong> Elige quién sale y el día en que pasaréis a recogerla.
       </Alert>
 
       {salida.dias.length === 0 ? (
@@ -541,9 +536,9 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 3, alignItems: 'start' }}>
           <TarjetaCristal component="fieldset" sx={{ m: 0, p: { xs: 2.5, md: 3 }, display: 'grid', gap: 1.25, minWidth: 0 }}>
-            <Typography component="legend" sx={leyenda}>1 · Quién sale y en qué puesto</Typography>
+            <Typography component="legend" sx={leyenda}>1 · Quién sale</Typography>
             {fichas.map((f) => {
-              const ultima = f.porSalida[salida.salida].ultima
+              const { ultima, puestoQueSigue } = f.porSalida[salida.salida]
               const marcada = elegidas.includes(f.id)
               return (
                 <Box key={f.id} sx={{ px: 1, py: 0.75, borderRadius: '8px', border: 1, borderColor: 'divider', display: 'grid', gap: 1 }}>
@@ -563,13 +558,11 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
                     }
                   />
                   {marcada && (
-                    <Autocomplete
-                      options={opcionesPuesto}
-                      value={puestoDe(f.id)}
-                      onChange={(_e, v) => setPuestos({ ...puestos, [f.id]: v ?? '' })}
-                      noOptionsText="Ese puesto no está en la lista"
-                      renderInput={(params) => <TextField {...params} size="small" label={`Puesto que le gustaría a ${f.nombre}`} />}
-                    />
+                    <Typography sx={{ px: 1, pb: 0.5, fontSize: 14, color: 'text.secondary', lineHeight: 1.5 }}>
+                      {puestoQueSigue
+                        ? <>{f.esTitular ? 'Sales' : 'Sale'} de lo mismo que el año pasado: <Box component="strong" sx={{ color: 'text.primary' }}>{puestoQueSigue}</Box>. Si quieres cambiar, dilo el día del reparto.</>
+                        : 'El puesto se confirma en la mesa.'}
+                    </Typography>
                   )}
                 </Box>
               )
@@ -615,10 +608,10 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
       {salida.dias.length > 0 && (
         <TarjetaCristal sx={{ p: { xs: 2.5, md: 3 }, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
           <Typography sx={{ color: 'text.secondary', maxWidth: '62ch' }}>
-            {cuantas === 0 ? 'Elige quién sale.' : sinPuesto ? 'Di en qué puesto os gustaría ir.' : !diaElegido ? `${nombres.join(' y ')}: elige el día del reparto.` : `${nombres.join(' y ')} · ${dia(diaElegido)}, ${horas(diaElegido)}.`}
+            {cuantas === 0 ? 'Elige quién sale.' : !diaElegido ? `${nombres.join(' y ')}: elige el día del reparto.` : `${nombres.join(' y ')} · ${dia(diaElegido)}, ${horas(diaElegido)}.`}
             {cuotaSalida > 0 && ` La papeleta cuesta ${formatearImporte(cuotaSalida)}.`}
           </Typography>
-          <Boton onClick={() => void pedir()} disabled={enviando || cuantas === 0 || !diaElegido || sinPuesto || !donativoValido}>
+          <Boton onClick={() => void pedir()} disabled={enviando || cuantas === 0 || !diaElegido || !donativoValido}>
             {enviando ? 'Pidiendo…' : cuantas > 1 ? `Pedir ${cuantas} papeletas` : 'Pedir la papeleta'}
           </Boton>
         </TarjetaCristal>

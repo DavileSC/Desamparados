@@ -44,7 +44,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
       <Alert severity="info">
         {ficha.papeleta
           ? `Ya recogió su papeleta: ${ficha.papeleta.puesto}.`
-          : `Ya está apuntado como ${ficha.solicitud!.puesto}.`} Búscalo en el listado para corregirlo.
+          : ficha.solicitud!.puesto ? `Ya está apuntado como ${ficha.solicitud!.puesto}.` : 'Ya está apuntado, con el puesto por confirmar.'} Búscalo en el listado para corregirlo.
       </Alert>
     )
   }
