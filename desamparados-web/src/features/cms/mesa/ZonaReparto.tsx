@@ -133,7 +133,13 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
 
   const conAltura = !solicitud && Boolean(puestoDelCatalogo(puesto, salida.puestos)?.alturaHombro)
   const actual = solicitud?.puesto ?? null
-  const ayudaPuesto = ficha.anterior ? `El de ${ficha.anterior.year}. Si pide otro, se cambia aquí.` : 'Sin puesto el año pasado: elige uno.'
+  // Sin papeleta anterior, el puesto propuesto es el de la ficha: el censo
+  // importado trae ahí el del año pasado y aún no tiene papeletas.
+  const ayudaPuesto = ficha.anterior
+    ? `El de ${ficha.anterior.year}. Si pide otro, se cambia aquí.`
+    : ficha.propuesta.puesto
+      ? 'El de su ficha. Si pide otro, se cambia aquí.'
+      : 'Sin puesto el año pasado: elige uno.'
   const quien = `${datos.nombre.trim()} ${datos.primerApellido.trim()}`
 
   if (ficha.papeleta) {

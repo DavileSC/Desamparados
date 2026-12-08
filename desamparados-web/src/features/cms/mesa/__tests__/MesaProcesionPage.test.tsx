@@ -151,6 +151,17 @@ const SIN_CUOTA_DEL_ANIO: FichaDeMesa = { ...FICHA, requisitos: AL_DIA, cuotaDel
 const COBRADO_50 = { cobrados: [{ id: 80, concepto: 'Cuota de hermano 2027', importe: 30 }, { id: 81, concepto: 'Papeleta 2027', importe: 20 }], total: 50, repetida: false }
 
 describe('MesaProcesionPage · Inscripción y Tesorería', () => {
+  it('sin papeleta del año pasado, el puesto propuesto es el de su ficha y lo dice (el censo importado)', async () => {
+    const user = userEvent.setup()
+    servidor({ salidas: [conCuotaDeSalida, salidaRosario], ficha: { ...SIN_CUOTA_DEL_ANIO, anterior: null } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    expect(screen.getByRole('combobox', { name: 'Puesto' })).toHaveTextContent('Nazareno')
+    expect(screen.getByText('El de su ficha. Si pide otro, se cambia aquí.')).toBeInTheDocument()
+    expect(screen.queryByText('Sin puesto el año pasado: elige uno.')).not.toBeInTheDocument()
+  })
+
   it('apunta y cobra de una vez la cuota de hermano del año (la de su edad) y la de salida; luego, a Túnicas', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({
