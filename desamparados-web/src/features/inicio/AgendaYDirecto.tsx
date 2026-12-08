@@ -19,7 +19,7 @@ import { desktopMq } from '../../components/barra/estilos'
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { useModulos } from '../../hooks/useModulos'
 
-// El tope por página del servidor: sobra para dos meses de actos.
+// El tope por página del servidor: sobra para los actos de un mes.
 const ACTOS_POR_VENTANA = 100
 
 /**
@@ -85,8 +85,8 @@ export default function AgendaYDirecto() {
 
   // Una sola petición para lo primero que se ve: los próximos actos desde hoy.
   // El primero dice en qué mes se abre el calendario (así nunca arranca en un
-  // mes vacío), y la ventana de ese mes y el siguiente es el principio de esa
-  // misma lista: van en orden y con el mismo tope. Antes eran dos peticiones
+  // mes vacío), y los actos de ese mes son el principio de esa misma lista:
+  // van en orden y con el mismo tope. Antes eran dos peticiones
   // en cadena tras la de los módulos; ahora la otra solo sale al cambiar de mes.
   const proximo = useQuery({
     queryKey: ['home', 'agenda', 'proximos', hoy.getTime()],
@@ -98,14 +98,23 @@ export default function AgendaYDirecto() {
   const primero = proximo.data?.[0]
   const mesInicial = inicioDeMes(primero ? diaDelCalendario(primero.start) : hoy)
   const mes = mesElegido ?? mesInicial
-  const iniciales = (proximo.data ?? []).filter((e) => e.start < comienzoEnMadrid(sumarMeses(mesInicial, 2)))
+  // La lista enseña solo el mes que se ve en el calendario: con los del mes siguiente
+  // al lado, en enero salían actos de febrero y la gente se liaba. Se filtra también lo
+  // que llega de la API porque su `to` es inclusivo: un acto a las 00:00 del día 1 del
+  // mes siguiente entraría en la ventana.
+  const delMes = (lista: EventoCalendario[], deMes: Date) => {
+    const principio = comienzoEnMadrid(deMes).getTime()
+    const fin = comienzoEnMadrid(sumarMeses(deMes, 1)).getTime()
+    return lista.filter((e) => e.start.getTime() >= principio && e.start.getTime() < fin)
+  }
+  const iniciales = delMes(proximo.data ?? [], mesInicial)
 
-  // Otro mes: la ventana es el mes visible y el siguiente, desde hoy (los actos pasados no se enseñan).
+  // Otro mes: solo ese mes, desde hoy (los actos pasados no se enseñan).
   const ventana = useQuery({
     queryKey: ['home', 'agenda', mes.getTime()],
     queryFn: () => eventosDelCalendario({
       desde: comienzoEnMadrid(mes.getTime() > hoy.getTime() ? mes : hoy),
-      hasta: comienzoEnMadrid(sumarMeses(mes, 2)),
+      hasta: comienzoEnMadrid(sumarMeses(mes, 1)),
       cuantos: ACTOS_POR_VENTANA,
     }),
     enabled: proximo.isSuccess && mesElegido !== null,
@@ -115,7 +124,10 @@ export default function AgendaYDirecto() {
   })
 
   // Mientras llega la del mes elegido, se queda a la vista la de antes.
-  const eventos = mesElegido === null ? iniciales : ventana.data ?? iniciales
+  // Lo de antes (placeholder) se deja tal cual: filtrarlo por el mes nuevo lo vaciaría y
+  // parpadearía el aviso de «no hay actos» mientras llega el mes elegido.
+  const delMesElegido = ventana.data && !ventana.isPlaceholderData ? delMes(ventana.data, mes) : ventana.data
+  const eventos = mesElegido === null ? iniciales : delMesElegido ?? iniciales
   const abiertoId = abierto === undefined ? eventos[0]?.id ?? null : abierto
 
   const cambiarMes = (salto: number) => {
@@ -247,7 +259,7 @@ export default function AgendaYDirecto() {
                   <Box sx={{ p: { xs: 2, sm: 3 }, [desktopMq]: { p: k(24) } }}>
                     <AvisosDeInicio
                       claro
-                      mensaje={`No hay actos publicados para ${nombreDelMes(mes, false).toLowerCase()} ni ${nombreDelMes(sumarMeses(mes, 1), false).toLowerCase()}. Publicaremos aquí los nuevos encuentros.`}
+                      mensaje={`No hay actos publicados para ${nombreDelMes(mes, false).toLowerCase()}. Publicaremos aquí los nuevos encuentros.`}
                     />
                   </Box>
                 ) : (

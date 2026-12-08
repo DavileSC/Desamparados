@@ -141,7 +141,49 @@ describe('AgendaYDirecto', () => {
     expect(screen.queryByRole('button', { name: /eucaristía de apertura/i })).toBeNull()
   })
 
-  it('al cambiar de mes pide a la API la ventana de ese mes y el siguiente', async () => {
+  /** Una tableta: caben todos los actos del mes en la lista, para ver cuáles hay. */
+  function conPantallaDeTableta() {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({
+      matches: consulta.includes('min-width: 600px'),
+      media: consulta,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }))
+  }
+
+  it('la lista enseña solo los actos del mes que se ve, y al pasar de mes, los del otro', async () => {
+    // Se rompe si vuelven los actos del mes siguiente a la lista del actual (en enero salían los de febrero).
+    conPantallaDeTableta()
+    const noviembre = evento({ id: 5, title: 'Misa de difuntos', startDate: '2026-11-02T12:00:00.000Z' })
+    servirEventos([APERTURA, TRIDUO, noviembre])
+    renderWithProviders(<AgendaYDirecto />)
+
+    await screen.findByRole('button', { name: /eucaristía de apertura/i })
+    expect(screen.getByRole('button', { name: /solemne triduo/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /misa de difuntos/i })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: /mes siguiente/i }))
+
+    expect(await screen.findByRole('button', { name: /misa de difuntos/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /eucaristía de apertura/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /solemne triduo/i })).toBeNull()
+  })
+
+  it('el aviso de un mes sin actos nombra solo ese mes', async () => {
+    servirEventos([APERTURA])
+    renderWithProviders(<AgendaYDirecto />)
+    await screen.findByLabelText('Octubre 2026')
+
+    await userEvent.click(screen.getByRole('button', { name: /mes siguiente/i }))
+
+    expect(await screen.findByText('No hay actos publicados para noviembre. Publicaremos aquí los nuevos encuentros.')).toBeInTheDocument()
+  })
+
+  it('al cambiar de mes pide a la API solo ese mes', async () => {
     // Se rompe si la navegación solo mueve la rejilla sin traer los actos del mes nuevo,
     // o si deja volver a meses ya pasados.
     const fetchMock = servirEventos([APERTURA, TRIDUO])
@@ -156,7 +198,7 @@ describe('AgendaYDirecto', () => {
     await waitFor(() => {
       const ultima = new URL(String(fetchMock.mock.lastCall?.[0]), 'http://localhost').searchParams
       expect(ultima.get('from')).toBe(isoEnMadrid('2026-11-01T00:00'))
-      expect(ultima.get('to')).toBe(isoEnMadrid('2027-01-01T00:00'))
+      expect(ultima.get('to')).toBe(isoEnMadrid('2026-12-01T00:00'))
     })
   })
 
