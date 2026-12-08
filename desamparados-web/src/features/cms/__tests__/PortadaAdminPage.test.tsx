@@ -183,7 +183,9 @@ describe('PortadaAdminPage', () => {
     })
     // Afinado: un «guardad…» a secas también casaría con el aviso del guardado a medias.
     // Va en la barra de Guardar, como estado: no corta lo que esté leyendo el lector de pantalla.
-    const barra = screen.getByRole('region', { name: 'Guardar o descartar los cambios' })
+    // Esperándola: mientras se cierra el diálogo de confirmación, MUI deja el resto con
+    // aria-hidden y en una máquina lenta (el CI) la barra aún no se ve.
+    const barra = await screen.findByRole('region', { name: 'Guardar o descartar los cambios' })
     expect(await within(barra).findByRole('status')).toHaveTextContent(/cambios guardados/i)
   })
 
