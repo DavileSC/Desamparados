@@ -58,6 +58,15 @@ async function pasarFichaPropia(usuario: ReturnType<typeof userEvent.setup>) {
   }
 }
 
+/** El repaso final: la declaración, la política y las fotos de cada pregunta que haya (Sí o No). */
+async function contestarElRepaso(usuario: ReturnType<typeof userEvent.setup>, respuestas: { propias?: 'Sí' | 'No'; menores?: 'Sí' | 'No' } = {}) {
+  await usuario.click(screen.getByRole('checkbox', { name: /Declaro que los datos son correctos/ }))
+  await usuario.click(screen.getByRole('checkbox', { name: /acepto la política de privacidad/ }))
+  for (const [grupo, valor] of [[/aparezcas/, respuestas.propias], [/aparezca Bruno/, respuestas.menores]] as const) {
+    if (valor) await usuario.click(within(screen.getByRole('radiogroup', { name: grupo })).getByRole('radio', { name: valor }))
+  }
+}
+
 beforeEach(() => { window.localStorage.clear() })
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -103,10 +112,22 @@ describe('RevisarFichaPage', () => {
     expect(within(repaso).getByText('Bruno · n.º 302').parentElement).toHaveTextContent('Cambiado')
     expect(screen.getByRole('button', { name: 'Confirmar mi ficha' })).toBeDisabled()
     await usuario.click(screen.getByRole('checkbox', { name: /Declaro que los datos son correctos/ }))
+    // Sin la política ni las dos respuestas de fotos, tampoco: nada viene marcado.
+    expect(screen.getAllByRole('radio', { name: 'Sí', checked: false })).toHaveLength(2)
+    expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Confirmar mi ficha' })).toBeDisabled()
+    await usuario.click(screen.getByRole('checkbox', { name: /acepto la política de privacidad/ }))
+    expect(screen.getByRole('link', { name: 'política de privacidad' })).toHaveAttribute('href', '/politica-privacidad')
+    await usuario.click(within(screen.getByRole('radiogroup', { name: /aparezcas/ })).getByRole('radio', { name: 'Sí' }))
+    expect(screen.getByRole('button', { name: 'Confirmar mi ficha' })).toBeDisabled()
+    await usuario.click(within(screen.getByRole('radiogroup', { name: /aparezca Bruno/ })).getByRole('radio', { name: 'No' }))
+    expect(screen.getByRole('button', { name: 'Confirmar mi ficha' })).toBeEnabled()
     await usuario.click(screen.getByRole('button', { name: 'Confirmar mi ficha' }))
 
     expect(await screen.findByRole('heading', { name: 'Gracias, Ana. Tu ficha está al día.' })).toBeInTheDocument()
-    expect(llamadasA(simulado, '/primer-acceso/confirmar')).toHaveLength(1)
+    const confirmaciones = llamadasA(simulado, '/primer-acceso/confirmar')
+    expect(confirmaciones).toHaveLength(1)
+    expect(JSON.parse(String((confirmaciones[0][1] as RequestInit).body))).toEqual({ aceptarPolitica: true, autorizaImagen: true, autorizaImagenMenores: false })
     // Hecho: no queda nada guardado de por dónde iba.
     expect(window.localStorage.length).toBe(0)
   })
@@ -236,7 +257,7 @@ describe('RevisarFichaPage', () => {
     renderWithProviders(<RevisarFichaPage />)
 
     await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
-    await usuario.click(screen.getByRole('checkbox', { name: /Declaro que los datos son correctos/ }))
+    await contestarElRepaso(usuario, { propias: 'Sí' })
     await usuario.click(screen.getByRole('button', { name: 'Confirmar mi ficha' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tus datos' })).toBeInTheDocument()
@@ -254,11 +275,40 @@ describe('RevisarFichaPage', () => {
     renderWithProviders(<RevisarFichaPage />)
 
     await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
-    await usuario.click(screen.getByRole('checkbox', { name: /Declaro que los datos son correctos/ }))
+    await contestarElRepaso(usuario, { propias: 'Sí', menores: 'No' })
     await usuario.click(screen.getByRole('button', { name: 'Confirmar mi ficha' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tu familia' })).toBeInTheDocument()
     expect(screen.getByText('Faltan datos obligatorios en la ficha de Bruno: fecha de nacimiento.')).toBeInTheDocument()
+  })
+
+  it('sin menores no sale la segunda pregunta, y sin ficha propia solo se pide la política y lo de los menores', async () => {
+    const usuario = userEvent.setup()
+    window.localStorage.setItem('primer-acceso:sin-cuenta', JSON.stringify({ actual: 2, alcanzado: 2 }))
+    const simulado = responder([ficha(1, 'Ana')])
+    const { unmount } = renderWithProviders(<RevisarFichaPage />)
+    await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1)
+    expect(screen.queryByText(/aparezca Bruno/)).not.toBeInTheDocument()
+    await contestarElRepaso(usuario, { propias: 'No' })
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar mi ficha' }))
+    await screen.findByRole('heading', { name: /Tu ficha está al día/ })
+    expect(JSON.parse(String((llamadasA(simulado, '/primer-acceso/confirmar')[0][1] as RequestInit).body))).toEqual({ aceptarPolitica: true, autorizaImagen: false })
+    unmount()
+
+    // El tutor de la cuenta creada en Secretaría: solo menores, ninguna ficha titular.
+    window.localStorage.setItem('primer-acceso:sin-cuenta', JSON.stringify({ actual: 1, alcanzado: 1 }))
+    const otro = responder([hijo(2, 'Bruno', { parentesco: 'HIJO' }), hijo(3, 'Carla', { parentesco: 'HIJO' })])
+    renderWithProviders(<RevisarFichaPage />)
+    await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1)
+    expect(screen.getByRole('radiogroup', { name: /aparezcan Bruno y Carla/ })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('checkbox', { name: /Declaro que los datos son correctos/ }))
+    await usuario.click(screen.getByRole('checkbox', { name: /acepto la política de privacidad/ }))
+    await usuario.click(within(screen.getByRole('radiogroup')).getByRole('radio', { name: 'Sí' }))
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar mi ficha' }))
+    await screen.findByRole('heading', { name: /Las fichas están al día/ })
+    expect(JSON.parse(String((llamadasA(otro, '/primer-acceso/confirmar')[0][1] as RequestInit).body))).toEqual({ aceptarPolitica: true, autorizaImagenMenores: true })
   })
 
   it('al pasar de paso, el foco va al título del nuevo', async () => {

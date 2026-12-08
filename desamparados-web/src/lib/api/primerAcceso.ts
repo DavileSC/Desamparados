@@ -1,9 +1,19 @@
 import { llamarApi } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
 
-/** El hermano da su ficha (y las de quien cuelga de su cuenta) por revisada. */
-export function confirmarFicha() {
-  return llamarApi<{ confirmada: true }>('/hermanos/primer-acceso/confirmar', { method: 'POST' })
+/**
+ * El hermano da su ficha (y las de quien cuelga de su cuenta) por revisada, con
+ * la política aceptada y lo que responde sobre las fotos: la suya si tiene
+ * ficha titular, y la de los menores a su cargo si los hay.
+ */
+export interface RespuestasDeConfirmacion {
+  aceptarPolitica: true
+  autorizaImagen?: boolean
+  autorizaImagenMenores?: boolean
+}
+
+export function confirmarFicha(respuestas: RespuestasDeConfirmacion) {
+  return llamarApi<{ confirmada: true }>('/hermanos/primer-acceso/confirmar', { method: 'POST', json: respuestas })
 }
 
 /** «No es de mi familia»: la ficha vuelve a Secretaría. */

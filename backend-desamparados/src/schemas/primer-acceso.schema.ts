@@ -28,3 +28,11 @@ export const invitarSchema = type({
 });
 
 export const fichaAjenaSchema = type({ params: { id: idParam } });
+
+// Lo mismo que «Completar alta»: la política se acepta con `'true'` (no vale
+// `false` ni su ausencia). Las fotos van aparte y sin valor por defecto: el
+// servidor exige la respuesta cuando hay a quién preguntar, porque «no
+// contestar» no puede contar como un sí ni como un no.
+export const confirmarPrimerAccesoSchema = type({
+  body: { aceptarPolitica: 'true', 'autorizaImagen?': 'boolean', 'autorizaImagenMenores?': 'boolean' },
+});

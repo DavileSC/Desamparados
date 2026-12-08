@@ -303,7 +303,7 @@ test('solo menores con un tutor nuevo: su cuenta sin ficha, invitación, y su pr
     assert.ok(enviados.some((c) => c.to === nuevo.email), 'recibe su invitación');
 
     // El primer acceso de una cuenta sin ficha titular que solo lleva menores.
-    assert.deepEqual(await PrimerAccesoService.confirmar(cuenta.id, { userId: e.staff.id }), { confirmada: true });
+    assert.deepEqual(await PrimerAccesoService.confirmar(cuenta.id, { aceptarPolitica: true, autorizaImagenMenores: true }, { userId: e.staff.id }), { confirmada: true });
     const despues = await db.user.findUniqueOrThrow({ where: { id: cuenta.id } });
     assert.equal(despues.primerAccesoPendiente, false);
     assert.ok(despues.fichaConfirmadaEn);

@@ -48,6 +48,9 @@ after(async () => {
   await db.$disconnect();
 });
 
+/** Lo que manda la web al confirmar cuando hay titular y una menor: la política y las dos respuestas de fotos. */
+const RESPUESTAS = { aceptarPolitica: true, autorizaImagen: true, autorizaImagenMenores: false };
+
 const CONTRASENA = 'Trono-Alameda-84-Verde';
 
 /** Una cuenta como las que deja el importador: sin contraseña útil, con su ficha completa y una hija colgada sin parentesco. */
@@ -173,7 +176,7 @@ test('confirmar pide los obligatorios y el parentesco de las fichas a cargo, y q
   try {
     // Lo que el Excel no traía no se da por bueno: hay que rellenarlo.
     await db.hermano.update({ where: { id: e.titular.id }, data: { telefono: null, estadoCivil: null } });
-    const incompleta = await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano });
+    const incompleta = await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: RESPUESTAS });
     assert.equal(incompleta.status, 409);
     const cuerpoIncompleta = await incompleta.json() as { error: string; fichaIncompleta?: unknown };
     assert.match(cuerpoIncompleta.error, /tu ficha: estado civil y teléfono móvil/);
@@ -181,7 +184,7 @@ test('confirmar pide los obligatorios y el parentesco de las fichas a cargo, y q
     assert.deepEqual(cuerpoIncompleta.fichaIncompleta, { id: e.titular.id, nombre: 'Antonio', esTitular: true, campos: ['estadoCivil', 'telefono'] });
     await db.hermano.update({ where: { id: e.titular.id }, data: { telefono: '600000000', estadoCivil: 'CASADO' } });
 
-    const sinParentesco = await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano });
+    const sinParentesco = await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: RESPUESTAS });
     assert.equal(sinParentesco.status, 409);
     const cuerpoSinParentesco = await sinParentesco.json() as { error: string; fichaIncompleta?: unknown };
     // «el parentesco», no la etiqueta del formulario («Qué es para ti»), que
@@ -190,13 +193,13 @@ test('confirmar pide los obligatorios y el parentesco de las fichas a cargo, y q
     assert.deepEqual(cuerpoSinParentesco.fichaIncompleta, { id: e.hija.id, nombre: 'Lucía', esTitular: false, campos: ['parentesco'] });
 
     await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
-    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano })).status, 200);
+    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: RESPUESTAS })).status, 200);
     const cuenta = await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } });
     assert.equal(cuenta.primerAccesoPendiente, false);
     assert.ok(cuenta.fichaConfirmadaEn);
 
     // Otra vez (dos pestañas): no es un error.
-    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano })).status, 200);
+    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: RESPUESTAS })).status, 200);
 
     // Confirmada, ya no se le puede volver a invitar.
     const reenvio = await pedir('/api/hermanos/admin/primer-acceso/invitar', { metodo: 'POST', cookie: e.sesionStaff, cuerpo: { ids: [e.cuenta.id] } });
@@ -359,7 +362,7 @@ test('quien estrenó la invitación sale como que ya entró, aunque después pid
 
     // Confirmada, ya no hay invitación de la que hablar.
     await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
-    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: sesion })).status, 200);
+    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: sesion, cuerpo: RESPUESTAS })).status, 200);
     const res = await pedir(`/api/hermanos/admin/primer-acceso?estado=confirmado&q=${encodeURIComponent(e.cuenta.email)}`, { cookie: e.sesionStaff });
     assert.deepEqual((await res.json() as { data: { invitacion: Invitacion }[] }).data.map((c) => c.invitacion), [null]);
   } finally {
@@ -426,7 +429,7 @@ test('«no es de mi familia» devuelve la ficha a la custodia y avisa a Secretar
     }
 
     // Sin fichas a cargo, ya puede confirmar.
-    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano })).status, 200);
+    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: RESPUESTAS })).status, 200);
   } finally {
     await e.recoger();
   }
@@ -448,7 +451,7 @@ test('las rutas del primer acceso piden su sesión', async (t) => {
   }
 });
 
-const confirmar = (cookie: string) => pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie });
+const confirmar = (cookie: string, cuerpo: unknown = RESPUESTAS) => pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie, cuerpo });
 
 test('confirmar con la cuenta sin documento lo copia de la ficha titular, con su tipo', async (t) => {
   if (!dbDisponible) { t.skip(SIN_DB); return; }
@@ -532,5 +535,60 @@ test('una cuenta que ya tiene documento no lo cambia al confirmar', async (t) =>
     await db.hermano.update({ where: { id: e.titular.id }, data: { dni: '12345678Z' } });
     assert.equal((await confirmar(e.sesionHermano)).status, 200);
     assert.equal((await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } })).dni, e.cuenta.dni);
+  } finally { await e.recoger(); }
+});
+
+test('confirmar exige aceptar la política y contestar lo de las fotos, y las guarda donde toca', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  // Un adulto no titular de la cuenta: tiene la suya, y su respuesta no es de quien confirma.
+  const adulto = await db.hermano.create({
+    data: {
+      userId: e.cuenta.id, nombre: 'Marta', apellidos: 'Ruiz Montes', primerApellido: 'Ruiz', esTitular: false, parentesco: 'OTRO',
+      fechaNacimiento: new Date(Date.UTC(1975, 0, 1)), dni: '00000001R', email: e.cuenta.email, telefono: '600000001',
+      direccion: 'Calle Lagunillas 34', codigoPostal: '29012', poblacion: 'Málaga', activo: true, sexo: 'MUJER', estadoCivil: 'SOLTERO',
+      fechaBautismo: new Date(Date.UTC(1975, 2, 1)), autorizaImagen: false,
+    },
+  });
+  try {
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { autorizaImagen: false } });
+    await db.hermano.update({ where: { id: e.hija.id }, data: { autorizaImagen: true } });
+
+    // Sin la política, o con un false, no se confirma.
+    assert.equal((await confirmar(e.sesionHermano, { autorizaImagen: true, autorizaImagenMenores: true })).status, 400);
+    assert.equal((await confirmar(e.sesionHermano, { aceptarPolitica: false, autorizaImagen: true, autorizaImagenMenores: true })).status, 400);
+    // El titular sin responder fotos, o con menores sin responder por ellos, tampoco.
+    const sinTitular = await confirmar(e.sesionHermano, { aceptarPolitica: true, autorizaImagenMenores: true });
+    assert.equal(sinTitular.status, 400);
+    assert.match((await sinTitular.json() as { error: string }).error, /fotos en las que aparezcas/);
+    assert.equal((await confirmar(e.sesionHermano, { aceptarPolitica: true, autorizaImagen: true })).status, 400);
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } })).primerAccesoPendiente, true);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: e.titular.id } })).autorizaImagen, false, 'un 400 no guarda nada');
+
+    // Con todo: titular sí, la menor no; la hermana adulta no se toca.
+    assert.equal((await confirmar(e.sesionHermano, { aceptarPolitica: true, autorizaImagen: true, autorizaImagenMenores: false })).status, 200);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: e.titular.id } })).autorizaImagen, true);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: e.hija.id } })).autorizaImagen, false);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: adulto.id } })).autorizaImagen, false);
+    const registro = await db.auditLog.findFirst({ where: { userId: e.cuenta.id, action: ACCIONES_AUDITORIA.PRIMER_ACCESO_CONFIRMAR } });
+    assert.match(JSON.stringify(registro?.detalles), /"aceptaPolitica":true.*"autorizaImagen":true/);
+  } finally {
+    await db.hermano.delete({ where: { id: adulto.id } });
+    await e.recoger();
+  }
+});
+
+test('el tutor sin ficha propia solo responde por los menores a su cargo', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    // Sin ficha titular activa: la ficha de la hija es lo único que queda en la cuenta.
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { activo: false } });
+    assert.equal((await confirmar(e.sesionHermano, { aceptarPolitica: true })).status, 400);
+    assert.equal((await confirmar(e.sesionHermano, { aceptarPolitica: true, autorizaImagenMenores: true })).status, 200);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: e.hija.id } })).autorizaImagen, true);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: e.titular.id } })).autorizaImagen, false, 'la ficha de baja no se toca');
   } finally { await e.recoger(); }
 });

@@ -99,7 +99,6 @@ export default function PasoTusDatos({ ficha, onGuardada, onSi, cambiado }: {
         </Box>
         <Box sx={{ borderTop: 1, borderColor: 'divider', px: { xs: 2, md: 3 }, py: 1.75, display: 'flex', flexWrap: 'wrap', gap: { xs: 0.75, md: '8px 28px' }, flexDirection: { xs: 'column', md: 'row' }, fontSize: 15, color: 'text.secondary' }}>
           <span>Boletín por correo: <Box component="strong" sx={{ color: 'text.primary', fontWeight: 600 }}>{ficha.boletin ? 'Sí' : 'No'}</Box></span>
-          <span>Publicar fotos en que aparezcas: <Box component="strong" sx={{ color: 'text.primary', fontWeight: 600 }}>{ficha.autorizaImagen ? 'Sí' : 'No'}</Box></span>
         </Box>
         {opcionales.length > 0 && (
           <Box sx={{ borderTop: 1, borderColor: 'divider', px: { xs: 1, md: 1.5 }, py: 0.5 }}>

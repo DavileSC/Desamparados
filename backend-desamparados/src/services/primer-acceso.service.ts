@@ -17,6 +17,7 @@ import db from '../config/db';
 import { HttpError, NotFoundError } from '../utils/error.handle';
 import { generateToken } from '../utils/jwt.handle.js';
 import { respuestaPaginada, sanearPaginacion } from '../domain/paginacion.js';
+import { aniosCumplidos } from '../domain/fechas-hermano.js';
 import { enUnaFrase, faltanEnElPrimerAcceso } from '../domain/ficha-obligatoria.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service.js';
 import { AreaHermanosApagadaError, AuthService } from './auth.service.js';
@@ -150,6 +151,15 @@ class DocumentoOcupado extends Error {
   }
 }
 
+/** Lo que el hermano responde al confirmar: la política y, si hay a quién preguntar, las fotos. */
+export interface RespuestasDeConfirmacion {
+  aceptarPolitica: true;
+  autorizaImagen?: boolean;
+  autorizaImagenMenores?: boolean;
+}
+
+const MAYORIA_DE_EDAD = 18;
+
 export class PrimerAccesoService {
   // --- CMS --------------------------------------------------------------------
 
@@ -260,7 +270,7 @@ export class PrimerAccesoService {
    * cuenta, que el censo de antes no traía): el importador deja en blanco lo
    * que el Excel no tenía, y confirmar es justo lo que lo arregla.
    */
-  static async confirmar(userId: number, meta: MetaDeAuditoria) {
+  static async confirmar(userId: number, respuestas: RespuestasDeConfirmacion, meta: MetaDeAuditoria) {
     const cuenta = await db.user.findUnique({
       where: { id: userId },
       select: {
@@ -289,6 +299,28 @@ export class PrimerAccesoService {
       });
     }
 
+    // Las fotos se preguntan a quien las decide: el titular por sí y, por los
+    // menores a su cargo, quien lleva la cuenta. Un adulto que cuelga de la
+    // cuenta decide por sí: quien confirma no responde por él y su ficha no se toca.
+    const titularActivo = cuenta.hermanos.find((f) => f.esTitular);
+    const menores = cuenta.hermanos.filter((f) => !f.esTitular && f.fechaNacimiento && aniosCumplidos(f.fechaNacimiento) < MAYORIA_DE_EDAD);
+    if (titularActivo && respuestas.autorizaImagen === undefined) {
+      throw new HttpError('Dinos si podemos publicar fotos en las que aparezcas.', 400);
+    }
+    if (menores.length > 0 && respuestas.autorizaImagenMenores === undefined) {
+      throw new HttpError('Dinos si podemos publicar fotos en las que aparezcan los menores a tu cargo.', 400);
+    }
+    // Todo en la misma transacción que quita la marca: sin confirmar no queda
+    // ninguna respuesta suelta, y sin respuesta no queda confirmada.
+    const guardarFotos = async (tx: Prisma.TransactionClient) => {
+      if (titularActivo && respuestas.autorizaImagen !== undefined) {
+        await tx.hermano.update({ where: { id: titularActivo.id }, data: { autorizaImagen: respuestas.autorizaImagen } });
+      }
+      if (menores.length > 0 && respuestas.autorizaImagenMenores !== undefined) {
+        await tx.hermano.updateMany({ where: { id: { in: menores.map((m) => m.id) } }, data: { autorizaImagen: respuestas.autorizaImagenMenores } });
+      }
+    };
+
     // La cuenta importada sin documento lo toma de su ficha titular, que ya ha
     // pasado por la comprobación de arriba. `User.dni` y `Hermano.dni` son
     // columnas distintas: esta es la única vez, además de al crear, que se copian.
@@ -305,6 +337,7 @@ export class PrimerAccesoService {
           const otra = await tx.user.findFirst({ where: { dni: titular!.dni!, id: { not: userId } }, select: { id: true } });
           if (otra) throw new DocumentoOcupado(otra.id);
           await tx.user.update({ where: { id: userId }, data: { ...datos, dni: titular!.dni!, tipoDocumento: titular!.tipoDocumento ?? 'DNI' } });
+          await guardarFotos(tx);
         });
       } catch (error) {
         const choque = error instanceof DocumentoOcupado || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002');
@@ -317,10 +350,16 @@ export class PrimerAccesoService {
         throw new HttpError('No podemos terminar con ese documento. Escribe a Secretaría para revisarlo.', 409);
       }
     } else {
-      await db.user.update({ where: { id: userId }, data: datos });
+      await db.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: userId }, data: datos });
+        await guardarFotos(tx);
+      });
     }
     await AuditoriaService.log(ACCIONES_AUDITORIA.PRIMER_ACCESO_CONFIRMAR, meta, 'user', userId, {
-      fichas: cuenta.hermanos.length, ...(poneElDocumento ? { documentoDeLaCuenta: true } : {}),
+      fichas: cuenta.hermanos.length, aceptaPolitica: true,
+      ...(titularActivo ? { autorizaImagen: respuestas.autorizaImagen } : {}),
+      ...(menores.length > 0 ? { autorizaImagenMenores: respuestas.autorizaImagenMenores, menores: menores.length } : {}),
+      ...(poneElDocumento ? { documentoDeLaCuenta: true } : {}),
     });
     return { confirmada: true };
   }

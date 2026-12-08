@@ -116,7 +116,7 @@ test('con el primer acceso pendiente, la revisión sí se abre', async (t) => {
     assert.equal((await pedir('/api/auth/mis-datos', { cookie: e.sesionHermano })).status, 200);
 
     // Confirmar es de la revisión: con la ficha completa, abre el resto.
-    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano })).status, 200);
+    assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: { aceptarPolitica: true, autorizaImagen: false, autorizaImagenMenores: false } })).status, 200);
 
     // Con la misma sesión, lo de antes ya responde.
     assert.equal((await pedir('/api/procesion/mi-estado', { cookie: e.sesionHermano })).status, 200);

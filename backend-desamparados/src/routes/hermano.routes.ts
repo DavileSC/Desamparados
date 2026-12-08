@@ -9,7 +9,7 @@ import { altaEnSecretariaSchema } from '../schemas/alta-en-secretaria.schema';
 import { altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
 import { conIdSchema } from '../schemas/avisos-hermanos.schema.js';
-import { fichaAjenaSchema, invitarSchema, listadoPrimerAccesoSchema } from '../schemas/primer-acceso.schema';
+import { confirmarPrimerAccesoSchema, fichaAjenaSchema, invitarSchema, listadoPrimerAccesoSchema } from '../schemas/primer-acceso.schema';
 import { ficheroDeDatosMiddleware } from '../middleware/upload.middleware';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
@@ -148,7 +148,7 @@ hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipat
 
 // La revisión de la ficha en el primer acceso: darla por buena, o devolver a
 // Secretaría una ficha que el censo colgó de esta cuenta por error.
-hermanoRouter.post('/primer-acceso/confirmar', PrimerAccesoController.confirmar);
+hermanoRouter.post('/primer-acceso/confirmar', validate(confirmarPrimerAccesoSchema), PrimerAccesoController.confirmar);
 hermanoRouter.post('/primer-acceso/fichas/:id/ajena', validate(fichaAjenaSchema), PrimerAccesoController.fichaAjena);
 
 // La página Avisos: lo de la papeleta pendiente (sin recoger, la cita), para

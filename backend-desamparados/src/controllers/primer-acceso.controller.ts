@@ -27,7 +27,7 @@ export class PrimerAccesoController {
   });
 
   static confirmar = manejar('Error confirmando la ficha', async (req, res) => {
-    res.status(200).json(await PrimerAccesoService.confirmar(req.user!.id, AuditoriaService.metaFromReq(req)));
+    res.status(200).json(await PrimerAccesoService.confirmar(req.user!.id, req.body, AuditoriaService.metaFromReq(req)));
   });
 
   static fichaAjena = manejar('Error devolviendo la ficha', async (req, res) => {

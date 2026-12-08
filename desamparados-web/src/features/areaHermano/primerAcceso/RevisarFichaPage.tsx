@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Skeleton, Typography } from '@mui/material'
+import { Link, useNavigate } from 'react-router-dom'
+import { Alert, Box, Button, Checkbox, CircularProgress, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Skeleton, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
 import { visuallyHidden } from '@mui/utils'
 import CheckIcon from '@mui/icons-material/Check'
@@ -17,6 +17,7 @@ import { useModulos } from '../../../hooks/useModulos'
 import { CuotaYPago, type Revision } from '../perfil/apartados'
 import MisDerechos from '../perfil/MisDerechos'
 import { deLaCorporacion } from '../../../domain/articulos'
+import { MAYORIA_DE_EDAD, aniosCumplidos } from '../../altas/public/schema'
 import { designTokens } from '../../../theme'
 import { site } from '../../../config/site'
 import PasoTusDatos from './PasoTusDatos'
@@ -33,6 +34,13 @@ const nombreCompleto = (f: ApiProfile) => `${f.nombre} ${f.apellidos}`.trim()
 
 const titularDe = (fichas: ApiProfile[]) => fichas.find((f) => f.esTitular) ?? null
 const familiaDe = (fichas: ApiProfile[]) => fichas.filter((f) => !f.esTitular).sort((a, b) => a.fechaNacimiento.localeCompare(b.fechaNacimiento))
+
+/** Los menores de 18 a cargo de la cuenta: por ellos responde quien confirma, y los adultos no titulares responden por sí. */
+const menoresDe = (fichas: ApiProfile[]) =>
+  familiaDe(fichas).filter((f) => f.fechaNacimiento && aniosCumplidos(f.fechaNacimiento.slice(0, 10)) < MAYORIA_DE_EDAD)
+
+/** «Ana», «Ana y Luis», «Ana, Luis y Eva». */
+const enumerar = (nombres: string[]) => (nombres.length < 2 ? nombres.join('') : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`)
 
 /** Los pasos que tiene la revisión de estas fichas: sin titular o sin familia, sus pasos no están. */
 function pasosDe(fichas: ApiProfile[], conCuotas: boolean): ClavePaso[] {
@@ -126,6 +134,10 @@ export default function RevisarFichaPage() {
   const [porDevolver, setPorDevolver] = useState<ApiProfile | null>(null)
   const [errorPaso, setErrorPaso] = useState<string | null>(null)
   const [declaro, setDeclaro] = useState(false)
+  const [politica, setPolitica] = useState(false)
+  // null: sin elegir. Un sí o un no por defecto sería decidir por ellos.
+  const [fotoPropia, setFotoPropia] = useState<boolean | null>(null)
+  const [fotoMenores, setFotoMenores] = useState<boolean | null>(null)
   const [confirmando, setConfirmando] = useState(false)
   const [hecho, setHecho] = useState(false)
 
@@ -149,6 +161,7 @@ export default function RevisarFichaPage() {
 
   const titular = titularDe(fichas ?? [])
   const familia = familiaDe(fichas ?? [])
+  const menores = menoresDe(fichas ?? [])
   const pasos = pasosDe(fichas ?? [], conCuotas)
   // Lo guardado puede apuntar más allá si desde entonces se fue alguien de la familia.
   const indice = Math.min(actual, pasos.length - 1)
@@ -185,7 +198,11 @@ export default function RevisarFichaPage() {
   const confirmar = async () => {
     setConfirmando(true); setErrorPaso(null)
     try {
-      await confirmarFicha()
+      await confirmarFicha({
+        aceptarPolitica: true,
+        ...(titular && fotoPropia !== null ? { autorizaImagen: fotoPropia } : {}),
+        ...(menores.length > 0 && fotoMenores !== null ? { autorizaImagenMenores: fotoMenores } : {}),
+      })
       guardarAvance(cuenta, null)
       setHecho(true)
     } catch (e) {
@@ -290,7 +307,27 @@ export default function RevisarFichaPage() {
           control={<Checkbox checked={declaro} onChange={(e) => setDeclaro(e.target.checked)} />}
           label={`Declaro que los datos son correctos y que la Secretaría ${deLaCorporacion()} puede usarlos para llevar el censo.`}
         />
-        <Boton onClick={() => void confirmar()} disabled={!declaro || confirmando} sx={{ alignSelf: { sm: 'flex-start' }, py: 1.75, px: 4 }}>
+        <FormControlLabel
+          control={<Checkbox checked={politica} onChange={(e) => setPolitica(e.target.checked)} />}
+          label={<>He leído y acepto la{' '}<Box component={Link} to="/politica-privacidad" target="_blank" rel="noopener" sx={{ color: 'secondary.main', textDecoration: 'underline', textUnderlineOffset: 3 }}>política de privacidad</Box></>}
+        />
+        {titular && (
+          <PreguntaDeFotos
+            nombre="fotos-propias"
+            pregunta={`¿Podemos publicar en la web y en las redes ${deLaCorporacion()} fotos de cultos y salidas en las que aparezcas?`}
+            valor={fotoPropia}
+            onChange={setFotoPropia}
+          />
+        )}
+        {menores.length > 0 && (
+          <PreguntaDeFotos
+            nombre="fotos-menores"
+            pregunta={`¿Podemos publicar en la web y en las redes ${deLaCorporacion()} fotos de cultos y salidas en las que ${menores.length === 1 ? 'aparezca' : 'aparezcan'} ${enumerar(menores.map((m) => m.nombre.trim()))}?`}
+            valor={fotoMenores}
+            onChange={setFotoMenores}
+          />
+        )}
+        <Boton onClick={() => void confirmar()} disabled={!declaro || !politica || (!!titular && fotoPropia === null) || (menores.length > 0 && fotoMenores === null) || confirmando} sx={{ alignSelf: { sm: 'flex-start' }, py: 1.75, px: 4 }}>
           {confirmando ? <CircularProgress size={20} color="inherit" aria-label="Confirmando" /> : 'Confirmar mi ficha'}
         </Boton>
       </>
@@ -388,6 +425,19 @@ function Encabezado({ antetitulo, titulo, texto, refTitulo }: { antetitulo: stri
       <Typography ref={refTitulo} tabIndex={-1} variant="h3" component="h1" sx={{ fontSize: { xs: 26, md: 32 }, mt: 0.5, textWrap: 'balance', '&:focus': { outline: 'none' } }}>{titulo}</Typography>
       <Typography sx={{ color: 'text.secondary', mt: 1, maxWidth: '62ch' }}>{texto}</Typography>
     </Box>
+  )
+}
+
+/** Sí o No sin nada marcado de partida: hay que elegir. */
+function PreguntaDeFotos({ nombre, pregunta, valor, onChange }: { nombre: string; pregunta: string; valor: boolean | null; onChange: (v: boolean) => void }) {
+  return (
+    <FormControl>
+      <FormLabel id={`${nombre}-etiqueta`} sx={{ color: 'text.primary', fontWeight: 600 }}>{pregunta}</FormLabel>
+      <RadioGroup row aria-labelledby={`${nombre}-etiqueta`} name={nombre} value={valor === null ? '' : valor ? 'si' : 'no'} onChange={(e) => onChange(e.target.value === 'si')}>
+        <FormControlLabel value="si" control={<Radio />} label="Sí" />
+        <FormControlLabel value="no" control={<Radio />} label="No" />
+      </RadioGroup>
+    </FormControl>
   )
 }
 
