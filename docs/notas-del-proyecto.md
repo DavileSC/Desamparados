@@ -4,6 +4,32 @@ Reglas y trampas que no se deducen leyendo el código, y que cuestan una tarde
 cada vez que alguien las descubre por su cuenta. Esto **no** es un estado del
 proyecto: para eso están los `traspaso-*.md`.
 
+## Índice
+
+Se lee solo el apartado que toca, no el fichero entero.
+
+- 1. Cómo se llama la corporación (al escribir textos visibles)
+- 2. El contenido de la web es inventado (al tocar contenido de ejemplo)
+- 3. El backend exige seis variables de entorno solo para arrancar (al arrancar o configurar el backend)
+- 4. Cómo comprobar de verdad que una ruta está protegida (al añadir o revisar permisos)
+- 5. Trampas al levantar los servidores en local (al levantar backend o Vite)
+- 6. Trampas en los tests (al escribir o arreglar pruebas)
+- 6 bis. MariaDB 11.8 y los choques de transacciones (al ver bloqueos en la base)
+- 7. Paginación: todo `orderBy` paginado lleva desempate (al paginar una consulta)
+- 8. Los correos automáticos: cómo verlos y por qué salen incompletos (al tocar o probar correos)
+- 9. El contenido también migra, y `prisma migrate` no lo hace (al tocar migraciones de contenido)
+- 10. Las fotos del CMS se recortan a 1920 px de lado (al subir o procesar fotos)
+- 11. El contraste de la web pública (al cambiar colores o fondos)
+- 12. Los módulos activables (al añadir o encender un módulo)
+- 13. La marca: imágenes fuera de git (al tocar marca, escudo o fotos)
+- 14. Los nombres del menú: dos listas que tienen que cuadrar (al cambiar el menú)
+- 15. El itinerario tiene dos recorridos: no leer `recorrido` a pelo (al tocar el itinerario)
+- 16. El alta no dice quién está en el censo: las retenidas (al tocar altas o censo)
+- 17. La barra de escritorio: dos pisos y un cristal que no se anida (al tocar la barra superior)
+- 18. Cada sección de la portada mide una pantalla (al maquetar la portada)
+- 19. El alta familiar: un adulto apuntado por otro tiene su propia cuenta (al tocar el alta familiar)
+- 19 bis. Documento de identidad: DNI, NIE o pasaporte (al validar documentos de identidad)
+
 ---
 
 ## 1. Cómo se llama la corporación

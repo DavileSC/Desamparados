@@ -8,8 +8,9 @@ pública, CMS y área de hermanos.
 - **Hablar en español**, también en commits, comentarios y mensajes al usuario.
 - La corporación es **el Grupo Parroquial** (masculino). Nunca «Hermandad» ni
   «Cofradía» en texto visible. Sus miembros sí son «hermanos».
-- Antes de tocar nada delicado, leer `docs/notas-del-proyecto.md`: recoge las
-  trampas que no se ven en el código. No repetirlas aquí.
+- Antes de tocar nada delicado, leer en `docs/notas-del-proyecto.md` el índice
+  y el apartado que toque: recoge las trampas que no se ven en el código. No
+  repetirlas aquí.
 - Los comentarios explican **por qué**, no qué: así está escrito todo el código.
 - Se trabaja en **dos PC a la vez (A y B)**, cada uno con sus tareas: antes de
   coger una, leer el reparto en `docs/hoja-de-ruta.md`. Si no sabes en cuál
@@ -22,7 +23,7 @@ pública, CMS y área de hermanos.
 | `backend-desamparados/` | API: Express 5, TypeScript, Prisma 7 sobre MariaDB, validación con arktype |
 | `desamparados-web/` | React 19, Vite, MUI 9, React Query; web pública, CMS (`/cms`) y área de hermanos |
 | `shared/` | JSON que leen los dos lados (tipos de bloque, páginas, topes…). Un cambio aquí toca a ambos |
-| `docs/` | notas, despliegue, `servidor.md` (el VPS tal como está y cómo se abre y cierra la web), `hoja-de-ruta.md` (qué falta y cómo va: se actualiza con cada commit) y traspasos (`traspaso-*.md`, del más reciente hacia atrás) |
+| `docs/` | notas, despliegue, `servidor.md` (el VPS tal como está y cómo se abre y cierra la web), `hoja-de-ruta.md` (qué falta y cómo va: se actualiza con cada commit) y traspasos (`traspaso-*.md`: al empezar, solo el más reciente) y `hoja-de-ruta-hecho.md` (las tareas ya terminadas: no se lee al empezar) |
 
 Una tarea que cruza API, web y `shared/` se diseña de punta a punta antes de
 escribir código: primero el contrato (esquema arktype y tipo de `lib/api/`).
@@ -41,10 +42,13 @@ pasos siguientes de la sesión. Las suites, con salida corta y solo los fallos
 --stat` antes que el diff entero; registros con `tail` o `grep`. En el
 navegador, leer el texto o el DOM antes que pedir capturas.
 
-**Traspasos cortos:** se leen enteros al empezar cada sesión. Arriba, «Para
-empezar» y los pendientes; debajo, por cada tarea, solo lo que la hoja de ruta
-y las notas no recogen (decisiones del usuario, lo que falta, lo hecho fuera
-del código). El detalle de lo programado va en la hoja de ruta, no se repite.
+**Traspasos cortos:** al empezar se lee **solo el traspaso más reciente** y
+solo su apartado de arriba («Para empezar» y los pendientes); los anteriores,
+solo si hace falta algo concreto. Debajo, por cada tarea, solo lo que la hoja
+de ruta y las notas no recogen (decisiones del usuario, lo que falta, lo hecho
+fuera del código). El detalle de lo programado va en la hoja de ruta, no se
+repite. Cada traspaso, como mucho unos 3 KB: lo que es especificación de una
+tarea va a su propio documento en `docs/` y el traspaso lo enlaza.
 
 Después de un `git pull`, `npx prisma generate` en el backend. Los datos de la
 corporación están fuera de git, en `instalacion/datos-entidad.json`: sin él no
