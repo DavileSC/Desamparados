@@ -29,6 +29,7 @@ import { CLAVE_CINGULOS, recuentoDeCingulos } from '../src/services/procesion/ci
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { conNumerosVisibles } from './fixtures/numero-visible.js';
+import { CLAVE_CUOTAS_DE_HERMANO, CuotasDeHermanoService } from '../src/services/cuotas-de-hermano.service.js';
 
 // Aquí se prueba cómo se reparten los números: con el ajuste encendido.
 conNumerosVisibles();
@@ -79,11 +80,11 @@ async function escenario() {
     await db.configuracion.upsert({ where: { key: CLAVE_CINGULOS }, update: { value: String(prestados + n) }, create: { key: CLAVE_CINGULOS, value: String(prestados + n) } });
   };
 
-  const hermano = async (extra: { nombre?: string; tieneTunicaPropia?: boolean; userId?: number } = {}) => {
+  const hermano = async (extra: { nombre?: string; tieneTunicaPropia?: boolean; userId?: number; fechaNacimiento?: Date } = {}) => {
     const h = await db.hermano.create({
       data: {
         userId: extra.userId ?? usuario.id, nombre: extra.nombre ?? 'Mesa', apellidos: `Prueba ${Date.now()}${hermanos.length}`,
-        fechaNacimiento: new Date(Date.UTC(1990, 0, 1)), activo: true, tieneTunicaPropia: extra.tieneTunicaPropia ?? false,
+        fechaNacimiento: extra.fechaNacimiento ?? new Date(Date.UTC(1990, 0, 1)), activo: true, tieneTunicaPropia: extra.tieneTunicaPropia ?? false,
       },
     });
     hermanos.push(h.id);
@@ -263,6 +264,85 @@ test('con una cuota sin pagar la túnica no sale; Tesorería la cobra (una sola 
   }
 });
 
+/** Pone los importes de la cuota de hermano mientras dura `fn` y deja después los que había. */
+async function conImportesDeCuota<T>(importes: { mayorDe11: number | null; hasta11: number | null }, meta: { userId: number }, fn: () => Promise<T>) {
+  const antes = await db.configuracion.findUnique({ where: { key: CLAVE_CUOTAS_DE_HERMANO } });
+  await CuotasDeHermanoService.guardar(importes, meta);
+  try {
+    return await fn();
+  } finally {
+    if (antes) await db.configuracion.update({ where: { key: CLAVE_CUOTAS_DE_HERMANO }, data: { value: antes.value } });
+    else await db.configuracion.deleteMany({ where: { key: CLAVE_CUOTAS_DE_HERMANO } });
+  }
+}
+
+test('la mesa cobra junto la cuota de hermano del año (nace pagada, una sola vez) y la cuota de salida con el importe escrito', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const h = await e.hermano();
+    const { solicitudId } = await e.inscribir(h.id);
+    const pasion = await salida(PASION);
+    const antes = await MesaService.ficha(h.id, pasion);
+    assert.equal(antes.cuotaDelAnio.emitida, false);
+    // La cuota de salida está a 0 en el escenario: nada cobrado todavía.
+    assert.equal(antes.solicitud?.cobrada, false);
+
+    const cobro = await ZonasService.cobrar({
+      hermanoId: h.id, reciboIds: [], solicitudes: [{ solicitudId, importe: 20 }],
+      cuotaDelAnio: { year: YEAR, importe: 30 }, metodoPago: MetodoPago.EFECTIVO,
+    }, e.clave(), e.meta);
+    assert.equal(cobro.total, 50);
+    const cuota = await db.recibo.findFirstOrThrow({ where: { hermanoId: h.id, year: YEAR, tipo: TipoRecibo.CUOTA_HERMANO } });
+    assert.equal(cuota.concepto, `Cuota de hermano ${YEAR}`);
+    assert.equal(cuota.estado, EstadoPago.PAGADO);
+    assert.equal(Number(cuota.importe), 30);
+    assert.equal(await db.transaccion.count({ where: { hermanoId: h.id, tipo: TipoTransaccion.INGRESO } }), 2);
+
+    const despues = await MesaService.ficha(h.id, pasion);
+    assert.equal(despues.cuotaDelAnio.emitida, true);
+    assert.equal(despues.solicitud?.cobrada, true);
+    assert.equal(despues.requisitos.puedeRecoger, true);
+
+    // Otra operación (otra clave) no emite una segunda cuota del año.
+    await assert.rejects(
+      ZonasService.cobrar({ hermanoId: h.id, reciboIds: [], cuotaDelAnio: { year: YEAR, importe: 30 }, metodoPago: MetodoPago.EFECTIVO }, e.clave(), e.meta),
+      esHttp(409, /Ya tiene la cuota de hermano/),
+    );
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('la ficha dice qué cuota de hermano le toca por la edad cumplida el 1 de enero, y la cola cuenta lo que debe', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    await conImportesDeCuota({ mayorDe11: 30, hasta11: 15 }, e.meta, async () => {
+      const pasion = await salida(PASION);
+      // Cumple 11 el mismo 1 de enero: aún paga la pequeña.
+      const once = await e.hermano({ fechaNacimiento: new Date(Date.UTC(YEAR - 11, 0, 1)) });
+      // Cumple 12 el 2 de enero: el 1 de enero tenía 11.
+      const casiDoce = await e.hermano({ fechaNacimiento: new Date(Date.UTC(YEAR - 12, 0, 2)) });
+      const doce = await e.hermano({ fechaNacimiento: new Date(Date.UTC(YEAR - 12, 0, 1)) });
+      const ficha = (id: number) => MesaService.ficha(id, pasion).then((f) => f.cuotaDelAnio);
+      assert.deepEqual(await ficha(once.id), { year: YEAR, edad: 11, tramo: 'HASTA_11', importe: 15, emitida: false });
+      assert.deepEqual(await ficha(casiDoce.id), { year: YEAR, edad: 11, tramo: 'HASTA_11', importe: 15, emitida: false });
+      assert.deepEqual(await ficha(doce.id), { year: YEAR, edad: 12, tramo: 'MAYOR_DE_11', importe: 30, emitida: false });
+
+      // Con la cuota sin emitir espera en la primera cola, aunque Túnicas le daría la ropa.
+      await e.inscribir(doce.id);
+      const colas = await ZonasService.colas(pasion);
+      const fila = colas.porCobrar.find((f) => f.hermano.id === doce.id);
+      assert.equal(fila?.debe, 30);
+      assert.equal(fila?.puedeRecoger, true);
+      assert.equal(colas.porRecoger.some((f) => f.hermano.id === doce.id), false);
+    });
+  } finally {
+    await e.recoger();
+  }
+});
+
 test('con cuota de salida, Tesorería la cobra y su recibo es el de la papeleta al recoger', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
@@ -404,6 +484,14 @@ test('el Rosario: su propia solicitud, con la voluntad que se ajusta al cobrar, 
     assert.equal(nada.total, 0);
     assert.equal((await ZonasService.requisitos(db, otro.id, await salida(ROSARIO))).puedeRecoger, true);
     assert.equal(await db.transaccion.count({ where: { hermanoId: otro.id } }), 0);
+
+    // El esquema deja 9999 € por la cuota de salida, pero el donativo sigue topado en 1000 €.
+    const topado = await e.hermano();
+    const grande = await e.inscribir(topado.id, { salida: ROSARIO, puesto: 'Vela', donativo: 2 });
+    await assert.rejects(
+      ZonasService.cobrar({ hermanoId: topado.id, reciboIds: [], solicitudes: [{ solicitudId: grande.solicitudId, importe: 1001 }], metodoPago: MetodoPago.EFECTIVO }, e.clave(), e.meta),
+      esHttp(400, /1000 €/),
+    );
   } finally {
     await e.recoger();
     await quitarFecha();

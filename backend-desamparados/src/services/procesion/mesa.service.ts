@@ -9,7 +9,7 @@
  */
 import { tipoPorElNumero, type TipoDocumento } from '../../domain/documento-identidad.js';
 import { randomBytes } from 'node:crypto';
-import { Cingulo, EstadoCita, EstadoPrenda, EstadoSolicitud, Parentesco, Prisma, Role, Sexo, TipoPrenda } from '@prisma/client';
+import { Cingulo, EstadoCita, EstadoPago, EstadoPrenda, EstadoSolicitud, Parentesco, Prisma, Role, Sexo, TipoPrenda, TipoRecibo } from '@prisma/client';
 import { transactionWithRetry } from '../../utils/transaction-retry.js';
 import db from '../../config/db.js';
 import { encrypt } from '../../utils/bcrypt.handle.js';
@@ -33,14 +33,18 @@ import { cuotaDe } from './plazo.service.js';
 import { exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
 import { esCuentaDeCustodia } from '../../domain/cuenta-de-custodia.js';
 import { NumeroVisibleService } from '../numero-visible.service.js';
+import { CuotasDeHermanoService } from '../cuotas-de-hermano.service.js';
+import { cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
 
 
 /**
- * Qué busca cada zona: Inscripción, a quien aún no está apuntado; Túnicas, a
- * quien está apuntado y no ha recogido; Devolución, a quien tiene algo del
- * ropero sin devolver.
+ * Qué busca cada zona: Inscripción y Tesorería (`reparto`), a quien aún no
+ * ha recogido la papeleta, esté apuntado o no; Túnicas, a quien está
+ * apuntado y no ha recogido; Devolución, a quien tiene algo del ropero sin
+ * devolver. `inscripcion` (solo los no apuntados) y `tesoreria` (todos) son
+ * de cuando eran dos zonas.
  */
-export type ZonaDeBusqueda = 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas';
+export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas';
 
 /** Cuántas personas devuelve el buscador: la mesa afina escribiendo más. */
 const RESULTADOS = 12;
@@ -176,7 +180,8 @@ export class MesaService {
     // para eso está el listado. En Túnicas solo salen los que tienen la
     // solicitud pendiente de recoger.
     const porZona: Prisma.HermanoWhereInput =
-      zona === 'inscripcion' ? { papeletas: { none: { year, salidaId } }, solicitudes: { none: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
+      zona === 'reparto' ? { papeletas: { none: { year, salidaId } } }
+      : zona === 'inscripcion' ? { papeletas: { none: { year, salidaId } }, solicitudes: { none: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
         : zona === 'tunicas' ? { solicitudes: { some: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
           : zona === 'devolucion' ? CON_ROPA_SIN_DEVOLVER
             : {};
@@ -284,7 +289,13 @@ export class MesaService {
       orderBy: [{ esTitular: 'desc' }, { fechaNacimiento: 'asc' }],
       select: { id: true, nombre: true, apellidos: true },
     });
-    const cuotas = await cuotasQueCuentan(db, [h.id, ...familia.map((f) => f.id)]);
+    const [cuotas, importes, cuotaEmitida] = await Promise.all([
+      cuotasQueCuentan(db, [h.id, ...familia.map((f) => f.id)]),
+      CuotasDeHermanoService.leer(),
+      // Cualquier recibo de cuota del año que no esté anulado: pagado, por
+      // pagar, en el banco o perdonado, ya la tiene y no se le emite otra.
+      db.recibo.count({ where: { hermanoId: h.id, year, tipo: TipoRecibo.CUOTA_HERMANO, estado: { not: EstadoPago.ANULADO } } }),
+    ]);
     const pendienteSalida = solicitud ? pendienteDe(solicitud, salida) : 0;
     const requisitos = requisitosParaRecoger({
       activo,
@@ -325,6 +336,12 @@ export class MesaService {
         donativo: solicitud.donativo === null ? null : Number(solicitud.donativo),
         /** Lo que falta pagar de la salida (la cuota de salida o el donativo). */
         pendiente: pendienteSalida,
+        /**
+         * Si lo de la salida ya está saldado (pagado o perdonado). Con la cuota
+         * de salida a 0, `pendiente` es 0 sin haber cobrado nada: la mesa pide
+         * entonces escribir el importe.
+         */
+        cobrada: solicitud.recibo?.estado === EstadoPago.PAGADO || solicitud.recibo?.estado === EstadoPago.EXENTO,
         /** Cómo se llamará el recibo de la salida al cobrarlo. */
         concepto: solicitud.recibo?.concepto ?? conceptoDeSalida(salida, year, []),
         cita: solicitud.cita && { fecha: solicitud.cita.turno.fecha, horaInicio: solicitud.cita.turno.horaInicio },
@@ -346,6 +363,12 @@ export class MesaService {
       // Lo que pidió manda sobre lo del año pasado.
       propuesta: { ...propuesta, puesto: solicitud?.puesto ?? propuesta.puesto },
       cuotaSalida: cuotaDe(salida),
+      /**
+       * La cuota de hermano del año de la mesa: cuál le toca por su edad el 1
+       * de enero y su importe (null si Tesorería aún no lo ha puesto).
+       * `emitida`: ya tiene recibo de ese año, que va en `requisitos`.
+       */
+      cuotaDelAnio: { ...cuotaDeHermanoPara(h.fechaNacimiento, year, importes), emitida: cuotaEmitida > 0 },
     };
   }
 

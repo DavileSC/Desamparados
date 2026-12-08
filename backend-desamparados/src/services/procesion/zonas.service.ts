@@ -40,6 +40,8 @@ import { PlazoPapeletasService } from './plazo.service.js';
 import { comprobarQueNoVaEnOtraPapeleta, estadoAlDevolver, prestarRopaEnTransaccion, ropaPedida, tunicasLibres, type TipoRopa } from './ropa.js';
 import { cingulosSinDevolverDe, devolverCingulosEnTransaccion, prestarCinguloEnTransaccion, recuentoDeCingulos, type CinguloEnMesa } from './cingulos.js';
 import { unaVez } from './una-vez.js';
+import { CuotasDeHermanoService } from '../cuotas-de-hermano.service.js';
+import { conceptoCuotaDeHermano, cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
 import { avisarALaMesa } from './avisos-mesa.js';
 
 type Tx = Prisma.TransactionClient;
@@ -69,10 +71,18 @@ export interface CobroEnMesa {
   /** Cuotas (u otros recibos) por cobrar. */
   reciboIds: number[];
   /**
-   * Lo de la salida de una solicitud: la cuota de salida o el donativo. Con
-   * donativo, `importe` es lo que da al final si cambia lo que dijo.
+   * Lo de la salida de una solicitud: la cuota de salida o el donativo.
+   * `importe` es lo que se cobra si no es lo de la ficha: el donativo que da
+   * al final o, en las de cuota, el que escribe la mesa. Solo lo manda la
+   * mesa: el pago en línea cobra siempre lo que dice la salida.
    */
   solicitudes?: { solicitudId: number; importe?: number }[];
+  /**
+   * La cuota de hermano de `year` de quien está en la mesa, si aún no tiene
+   * recibo: nace pagada con este importe (el de su edad, o el que escriba
+   * Tesorería).
+   */
+  cuotaDelAnio?: { year: number; importe: number };
   metodoPago: Exclude<MetodoPago, 'DOMICILIACION'>;
 }
 
@@ -220,12 +230,13 @@ export class ZonasService {
     if (!hermano) throw new NotFoundError('No se encontró a esa persona en el censo.');
     const ids = [...new Set(dto.reciboIds)];
     const deSalida = new Map((dto.solicitudes ?? []).map((s) => [s.solicitudId, s.importe]));
-    if (ids.length === 0 && deSalida.size === 0) throw new HttpError('No hay nada que cobrar.');
+    if (ids.length === 0 && deSalida.size === 0 && !dto.cuotaDelAnio) throw new HttpError('No hay nada que cobrar.');
 
     // Las categorías contables, antes de abrir la transacción (ver idCategoriaDeRecibos).
     const tipos = new Set((await db.recibo.findMany({ where: { id: { in: ids } }, select: { tipo: true }, distinct: ['tipo'] })).map((r) => r.tipo));
     const salidas = await db.solicitud.findMany({ where: { id: { in: [...deSalida.keys()] } }, select: { salida: { select: { cobro: true } } } });
     for (const { salida } of salidas) tipos.add(tipoReciboDe(salida.cobro));
+    if (dto.cuotaDelAnio) tipos.add(TipoRecibo.CUOTA_HERMANO);
     const categorias = new Map<TipoRecibo, number>();
     for (const tipo of tipos) categorias.set(tipo, await idCategoriaIngresos(tipo));
 
@@ -248,13 +259,40 @@ export class ZonasService {
         if (pendienteDe(s, s.salida) === 0 && s.recibo) throw new HttpError(`«${s.recibo.concepto}» ya está pagado.`, 409);
         const libre = s.salida.cobro === 'DONATIVO';
         const dado = deSalida.get(s.id);
-        const importe = libre && dado !== undefined ? centimos(dado) / 100 : pendienteDe(s, s.salida);
+        // El importe escrito manda: el donativo que da al final o la cuota de
+        // salida que cobra la mesa (los importes empiezan vacíos y la mesa los
+        // escribe; ver `CobroEnMesa`).
+        const importe = dado !== undefined ? centimos(dado) / 100 : pendienteDe(s, s.salida);
+        // El esquema deja 9999 € porque también sirve para la cuota de salida;
+        // el donativo conserva su tope de siempre.
+        if (libre && importe > 1000) throw new HttpError('El donativo es de 1000 € como mucho.');
         // Con donativo queda lo que da al final, aunque sea 0: así ya no debe nada.
         if (libre) await tx.solicitud.update({ where: { id: s.id }, data: { donativo: new Prisma.Decimal(importe) } });
         if (importe === 0) continue;
         const recibo = await PapeletasService.reciboDeSalidaEnTransaccion(tx, s, importe, dto.metodoPago);
         await ingreso(recibo, importe);
         cobrados.push({ id: recibo.id, hermanoId: s.hermanoId, concepto: recibo.concepto, importe, estado: EstadoPago.PAGADO });
+      }
+
+      // La cuota de hermano del año, si no la tenía: nace cobrada. Si entre
+      // tanto se le emitió (la generación del año, otra mesa), se para: se
+      // cobraría dos veces.
+      if (dto.cuotaDelAnio) {
+        const { year, importe } = dto.cuotaDelAnio;
+        const delAnio = await tx.recibo.findMany({ where: { hermanoId: dto.hermanoId, year }, select: { concepto: true, tipo: true, estado: true } });
+        if (delAnio.some((r) => r.tipo === TipoRecibo.CUOTA_HERMANO && r.estado !== EstadoPago.ANULADO)) {
+          throw new HttpError(`Ya tiene la cuota de hermano de ${year}. Recarga la ficha.`, 409);
+        }
+        const cuota = await tx.recibo.create({
+          data: {
+            hermanoId: dto.hermanoId, year, tipo: TipoRecibo.CUOTA_HERMANO, importe: new Prisma.Decimal(importe),
+            concepto: conceptoCuotaDeHermano(year, delAnio.map((r) => r.concepto)),
+            estado: EstadoPago.PAGADO, fechaPago: ahora, metodoPago: dto.metodoPago,
+            observaciones: 'Cobrada en la mesa de reparto.',
+          },
+        });
+        await ingreso(cuota, importe);
+        cobrados.push({ id: cuota.id, hermanoId: dto.hermanoId, concepto: cuota.concepto, importe, estado: EstadoPago.PAGADO });
       }
 
       const recibos = await tx.recibo.findMany({ where: { id: { in: ids } }, include: { hermano: { select: { userId: true } } } });
@@ -290,7 +328,7 @@ export class ZonasService {
         cobrados.push({ id: cobrado.id, hermanoId: r.hermanoId, concepto: cobrado.concepto, importe, estado: EstadoPago.PAGADO });
       }
       const total = cobrados.reduce((s, c) => s + centimos(c.importe), 0) / 100;
-      return { cobrados, total, metodoPago: dto.metodoPago, hermanos: [...new Set([...cobrados.map((c) => c.hermanoId), ...solicitudes.map((s) => s.hermanoId)])] };
+      return { cobrados, total, metodoPago: dto.metodoPago, hermanos: [...new Set([dto.hermanoId, ...cobrados.map((c) => c.hermanoId), ...solicitudes.map((s) => s.hermanoId)])] };
     });
 
     if (!repetida) {
@@ -518,10 +556,15 @@ export class ZonasService {
   }
 
   /**
-   * Las colas de hoy: a quién espera Tesorería (apuntados con algo por
-   * pagar) y a quién espera Túnicas (con todo al día y la ropa por recoger).
-   * Cuentan quienes tienen hoy su día de reparto y quienes han pasado hoy
-   * por la mesa; a los demás se les encuentra con el buscador.
+   * Las colas de hoy: a quién espera Inscripción y Tesorería (apuntados con
+   * algo por pagar) y a quién espera Túnicas (con todo al día y la ropa por
+   * recoger). Cuentan quienes tienen hoy su día de reparto y quienes han
+   * pasado hoy por la mesa; a los demás se les encuentra con el buscador.
+   *
+   * `debe` suma a lo pendiente la cuota de hermano del año si aún no tiene
+   * recibo y Tesorería ya puso su importe: es lo que se le cobrará en la
+   * mesa. Mientras la deba, espera en la primera cola, aunque Túnicas le
+   * daría la ropa (sin recibo, la cuota no cuenta para recoger).
    */
   static async colas(salida: SalidaConActo) {
     const year = anioDeLaMesa(salida);
@@ -535,7 +578,14 @@ export class ZonasService {
       },
     });
     const ids = solicitudes.map((s) => s.hermano.id);
-    const cuotas = await cuotasQueCuentan(db, ids);
+    const [cuotas, importes, conCuota] = await Promise.all([
+      cuotasQueCuentan(db, ids),
+      CuotasDeHermanoService.leer(),
+      db.recibo.findMany({
+        where: { hermanoId: { in: ids }, year, tipo: TipoRecibo.CUOTA_HERMANO, estado: { not: EstadoPago.ANULADO } },
+        select: { hermanoId: true }, distinct: ['hermanoId'],
+      }).then((r) => new Set(r.map((x) => x.hermanoId))),
+    ]);
     // Quien ha pagado o le han perdonado hoy algo (una cuota, sobre todo) acaba de pasar por Tesorería.
     const tocadosHoy = new Map((await db.recibo.groupBy({
       by: ['hermanoId'],
@@ -551,12 +601,15 @@ export class ZonasService {
         cuotas: cuotas.get(s.hermano.id) ?? [],
       });
       const { activo: _activo, ...hermano } = s.hermano;
+      const cuotaSinEmitir = conCuota.has(s.hermano.id) ? 0 : cuotaDeHermanoPara(s.hermano.fechaNacimiento, year, importes).importe ?? 0;
       return {
         solicitudId: s.id,
         hermano,
         puesto: s.puesto,
+        origen: s.origen,
         conCitaHoy: deHoy(s.cita?.turno.fecha),
         totalPendiente: requisitos.totalPendiente,
+        debe: centimos(requisitos.totalPendiente + cuotaSinEmitir) / 100,
         motivos: requisitos.motivos,
         puedeRecoger: requisitos.puedeRecoger,
         hoyEnLaMesa: deHoy(s.createdAt) || deHoy(s.updatedAt) || tocadosHoy.has(s.hermano.id) || deHoy(s.cita?.turno.fecha),
@@ -569,8 +622,8 @@ export class ZonasService {
     return {
       salida: salida.slug,
       year,
-      porCobrar: filas.filter((f) => !f.puedeRecoger).sort(porRecencia),
-      porRecoger: filas.filter((f) => f.puedeRecoger).sort(porRecencia),
+      porCobrar: filas.filter((f) => !f.puedeRecoger || f.debe > 0).sort(porRecencia),
+      porRecoger: filas.filter((f) => f.puedeRecoger && f.debe === 0).sort(porRecencia),
     };
   }
 

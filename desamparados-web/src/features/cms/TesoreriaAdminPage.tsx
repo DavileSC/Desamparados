@@ -43,6 +43,7 @@ import Modelo182 from './tesoreria/Modelo182'
 import Remesas from './tesoreria/Remesas'
 import PanelResumen, { type Destino } from './tesoreria/PanelResumen'
 import VentanaCobro from './tesoreria/VentanaCobro'
+import VentanaCuotasDeHermano from './tesoreria/VentanaCuotasDeHermano'
 import FichaRecibo from './tesoreria/FichaRecibo'
 import { euros } from './contabilidad/formato'
 import { site } from '../../config/site'
@@ -137,6 +138,7 @@ export default function TesoreriaAdminPage() {
   const [ficha, setFicha] = useState<AdminReceipt | null>(null)
   const [cobro, setCobro] = useState<{ abierto: boolean; recibos: AdminReceipt[] }>({ abierto: false, recibos: [] })
   const [menuMas, setMenuMas] = useState<HTMLElement | null>(null)
+  const [importesCuota, setImportesCuota] = useState(false)
   // Dar por perdida una papeleta devuelta: lo decide el Hermano Mayor.
   const [perdida, setPerdida] = useState<AdminReceipt | null>(null)
   const [motivoPerdida, setMotivoPerdida] = useState('')
@@ -321,11 +323,13 @@ export default function TesoreriaAdminPage() {
       <Button onClick={(e) => setMenuMas(e.currentTarget)} endIcon={<KeyboardArrowDownIcon />} aria-haspopup="menu" aria-expanded={menuMas !== null}>Más</Button>
       <Menu anchorEl={menuMas} open={menuMas !== null} onClose={() => setMenuMas(null)}>
         <MenuItem onClick={() => { setMenuMas(null); abrirCuotas() }}>Generar cuotas</MenuItem>
+        <MenuItem onClick={() => { setMenuMas(null); setImportesCuota(true) }}>Cuotas por edad</MenuItem>
       </Menu>
       <Button variant="outlined" startIcon={<ReceiptLongIcon />} onClick={() => abrirNuevo()}>Nuevo recibo</Button>
       <Button variant="contained" startIcon={<PaymentsOutlinedIcon />} onClick={() => abrirCobro([])}>Registrar cobro</Button>
     </CabeceraSeccion>
     <IncidenciasDePago />
+    <VentanaCuotasDeHermano abierto={importesCuota} onCerrar={() => setImportesCuota(false)} onGuardado={(texto) => setNotice(texto)} />
     <Tabs value={vista} onChange={(_, valor: string) => cambiarVista(valor)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 3 }}>
       <Tab value="resumen" label="Resumen" />
       <Tab value="recibos" label="Recibos" />

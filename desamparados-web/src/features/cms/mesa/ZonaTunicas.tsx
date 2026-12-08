@@ -228,7 +228,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
     <Stack useFlexGap component="form" onSubmit={(e) => { e.preventDefault(); void entregar() }} sx={{ flexGrow: 1, gap: crece(7, 20, 0.04), containerType: 'inline-size', ...botonesEnUnaLinea }}>
       <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
       {!requisitos.puedeRecoger && (
-        <Alert severity="error" action={<Button color="inherit" size="small" onClick={onATesoreria}>A Tesorería</Button>}>
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={onATesoreria}>A Inscripción y Tesorería</Button>}>
           <strong>{sinRopa ? 'Todavía no se le confirma el puesto.' : 'La túnica no sale todavía.'}</strong> {requisitos.motivos.join(' ')}
         </Alert>
       )}

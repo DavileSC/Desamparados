@@ -43,6 +43,7 @@ import { corporacionRoutes, corporacionCmsRoutes } from './routes/corporacion.ro
 import { menuRoutes, menuCmsRoutes } from './routes/menu.routes.js';
 import { webAbiertaRoutes, webAbiertaCmsRoutes } from './routes/web-abierta.routes.js';
 import { numeroVisibleRoutes, numeroVisibleCmsRoutes } from './routes/numero-visible.routes.js';
+import { cuotasDeHermanoRoutes } from './routes/cuotas-de-hermano.routes.js';
 import { conModulo, nucleo } from './middleware/modulos.js';
 import { roperoRoutes } from './routes/ropero.routes.js';
 import { SitemapController } from './controllers/sitemap.controller.js';
@@ -229,6 +230,7 @@ app.use('/api/web', nucleo, webAbiertaRoutes);         // Si la web está abiert
 app.use('/api/cms/web', nucleo, webAbiertaCmsRoutes);  // Abrirla o cerrarla, desde Sistema → Abrir la web
 app.use('/api/numero-visible', nucleo, numeroVisibleRoutes);         // Si el hermano ve su número y su antigüedad
 app.use('/api/cms/numero-visible', nucleo, numeroVisibleCmsRoutes);  // Encenderlo o apagarlo, desde Hermanos
+app.use('/api/cms/cuotas-de-hermano', nucleo, cuotasDeHermanoRoutes); // Importes de la cuota por edad, desde Tesorería
 
 // El sitemap, en la raíz y no bajo /api: es donde lo buscan los buscadores
 // (lo anuncia robots.txt). nginx manda aquí /sitemap.xml (docker/nginx/ubicaciones.conf).

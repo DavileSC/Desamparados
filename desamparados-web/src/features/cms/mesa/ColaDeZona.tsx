@@ -12,9 +12,10 @@ interface Props {
 }
 
 /**
- * A quién espera esta zona ahora mismo, lo último arriba: Tesorería ve a
- * quien acaban de apuntar con algo por pagar; Túnicas, a quien acaba de
- * pagar o viene con todo al día. Se actualiza sola cuando otra zona termina.
+ * A quién espera esta zona ahora mismo, lo último arriba: Inscripción y
+ * Tesorería ve a quien pidió la papeleta y tiene algo por pagar (con la
+ * cuota del año aún sin emitir); Túnicas, a quien acaba de pagar o viene
+ * con todo al día. Se actualiza sola cuando otra zona termina.
  */
 export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegir }: Props) {
   return (
@@ -40,9 +41,11 @@ export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegi
                   {fechaCorta(f.hermano.fechaNacimiento)} · {puestoOPorConfirmar(f.puesto)}
                 </Typography>
               </Box>
-              {f.puedeRecoger
-                ? (f.conCitaHoy ? <Pildora texto="Con cita" tono="info" /> : <Pildora texto="Al día" tono="ok" />)
-                : <Pildora texto={f.totalPendiente > 0 ? `Debe ${euros(f.totalPendiente)}` : 'Por revisar'} tono="aviso" />}
+              {f.debe > 0
+                ? <Pildora texto={`Debe ${euros(f.debe)}`} tono="aviso" />
+                : f.puedeRecoger
+                  ? (f.conCitaHoy ? <Pildora texto="Con cita" tono="info" /> : <Pildora texto="Al día" tono="ok" />)
+                  : <Pildora texto="Por revisar" tono="aviso" />}
             </ButtonBase>
           </Box>
         ))}

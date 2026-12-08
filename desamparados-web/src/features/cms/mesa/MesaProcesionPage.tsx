@@ -22,8 +22,7 @@ import FormularioCorreccion from './FormularioCorreccion'
 import ListaSinDevolver from './ListaSinDevolver'
 import PreparacionRopa from './PreparacionRopa'
 import TablaApuntados from './TablaApuntados'
-import ZonaInscripcion from './ZonaInscripcion'
-import ZonaTesoreria from './ZonaTesoreria'
+import ZonaReparto from './ZonaReparto'
 import ZonaTunicas from './ZonaTunicas'
 import ZonaDevolucion from './ZonaDevolucion'
 import type { Aviso } from './piezas'
@@ -34,25 +33,26 @@ import { useAltoHastaElPie } from './useAltoHastaElPie'
 import { site } from '../../../config/site'
 import { aArticulo } from '../../../domain/articulos'
 
-type Zona = 'inscripcion' | 'tesoreria' | 'tunicas' | 'listado' | 'preparacion' | 'devolucion'
+type Zona = 'inscripcion' | 'tunicas' | 'listado' | 'preparacion' | 'devolucion'
 type Modo = { tipo: 'buscar' } | { tipo: 'ficha'; id: number } | { tipo: 'alta' }
 
 /**
  * Cada zona con su color (20-10-2026): de un vistazo se sabe en cuál está el
  * ordenador. Todos llevan letra blanca encima con contraste de sobra.
+ * Inscripción y Tesorería son una sola desde el 07-12-2026: se apunta y se
+ * cobra en el mismo sitio (su valor sigue siendo `inscripcion`, y quien
+ * tenía guardada `tesoreria` abre en ella).
  */
 const ZONAS: { valor: Zona; etiqueta: string; color: string; soloConRopa?: boolean }[] = [
-  { valor: 'inscripcion', etiqueta: 'Inscripción', color: '#2f6db3' },
-  { valor: 'tesoreria', etiqueta: 'Tesorería', color: '#2e7d4f' },
+  { valor: 'inscripcion', etiqueta: 'Inscripción y Tesorería', color: '#2f6db3' },
   { valor: 'tunicas', etiqueta: 'Túnicas', color: '#8c2433' },
   { valor: 'listado', etiqueta: 'Listado', color: '#5d5862' },
   { valor: 'preparacion', etiqueta: 'Preparar ropa', color: '#8a5600', soloConRopa: true },
-  // Al final, para no mover los atajos de siempre: Alt+6.
   { valor: 'devolucion', etiqueta: 'Devolución', color: '#6b4fa8', soloConRopa: true },
 ]
 
-const BUSQUEDA_DE: Record<'inscripcion' | 'tesoreria' | 'tunicas' | 'listado' | 'devolucion', ZonaDeBusqueda> = {
-  inscripcion: 'inscripcion', tesoreria: 'tesoreria', tunicas: 'tunicas', listado: 'todas', devolucion: 'devolucion',
+const BUSQUEDA_DE: Record<'inscripcion' | 'tunicas' | 'listado' | 'devolucion', ZonaDeBusqueda> = {
+  inscripcion: 'reparto', tunicas: 'tunicas', listado: 'todas', devolucion: 'devolucion',
 }
 const ID_BUSCADOR = 'buscador-mesa'
 
@@ -68,14 +68,13 @@ function recordar(clave: string, valor: string) {
 }
 
 /**
- * La mesa de la procesión el día del reparto, por zonas. Cada ordenador es
- * una zona —Inscripción, Tesorería o Túnicas— y la persona pasa de una a
- * otra; cada zona ve al momento a quién le toca (la cola) sin recargar.
+ * La mesa de reparto, por zonas. Cada ordenador es una zona —Inscripción y
+ * Tesorería, o Túnicas— y la persona pasa de una a otra; cada zona ve al momento a quién le toca (la cola) sin recargar.
  * Además, el listado de apuntados (la hoja de siempre), la ropa por preparar
  * y, después de la salida, la Devolución: todo lo prestado vuelve al ropero.
  *
  * Hecha para ir rápido y con teclado: F2 lleva al buscador, Enter elige y
- * confirma, Esc vuelve a buscar, Alt+1…6 cambia de zona. Si se corta la red,
+ * confirma, Esc vuelve a buscar, Alt+1…5 cambia de zona. Si se corta la red,
  * lo dice, y lo que se estaba apuntando no se pierde.
  */
 export default function MesaProcesionPage() {
@@ -87,6 +86,7 @@ export default function MesaProcesionPage() {
   const slug = salida?.slug ?? ''
   const conRopa = salida?.conRopa ?? false
   const [zona, setZona] = useState<Zona>(() => recordado('mesa.zona', ZONAS.map((z) => z.valor), 'inscripcion'))
+  // (Una `tesoreria` guardada no está entre las válidas: abre en `inscripcion`, que la incluye.)
   const [modo, setModo] = useState<Modo>({ tipo: 'buscar' })
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [filtro, setFiltro] = useState<{ q: string; puesto: string; faltaCingulo: boolean }>({ q: '', puesto: '', faltaCingulo: false })
@@ -98,7 +98,7 @@ export default function MesaProcesionPage() {
   // En una salida de traje no hay ropa que preparar ni que devolver.
   const zonaVisible: Zona = !conRopa && (zona === 'preparacion' || zona === 'devolucion') ? 'listado' : zona
   const colorDeZona = ZONAS.find((z) => z.valor === zonaVisible)?.color ?? 'divider'
-  const operativa = zonaVisible === 'inscripcion' || zonaVisible === 'tesoreria' || zonaVisible === 'tunicas' || zonaVisible === 'devolucion'
+  const operativa = zonaVisible === 'inscripcion' || zonaVisible === 'tunicas' || zonaVisible === 'devolucion'
 
   const listado = useQuery({
     queryKey: [...CLAVE_MESA, 'apuntados', slug, filtro.q, filtro.puesto, filtro.faltaCingulo],
@@ -110,7 +110,7 @@ export default function MesaProcesionPage() {
     queryKey: [...CLAVE_MESA, 'colas', slug],
     queryFn: () => colasDeLaMesa(slug),
     placeholderData: (anterior) => anterior,
-    enabled: Boolean(salida) && (zonaVisible === 'tesoreria' || zonaVisible === 'tunicas'),
+    enabled: Boolean(salida) && (zonaVisible === 'inscripcion' || zonaVisible === 'tunicas'),
   })
   const pendientesDeDevolver = useQuery({
     queryKey: [...CLAVE_MESA, 'sin-devolver'],
@@ -148,7 +148,7 @@ export default function MesaProcesionPage() {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === 'F2') { e.preventDefault(); buscar() }
       if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) buscar()
-      if (e.altKey && /^[1-6]$/.test(e.key)) {
+      if (e.altKey && /^[1-5]$/.test(e.key)) {
         const z = ZONAS[Number(e.key) - 1]
         if (z) { e.preventDefault(); cambiarZona(z.valor) }
       }
@@ -170,7 +170,7 @@ export default function MesaProcesionPage() {
   if (!salida) {
     return (
       <>
-        <CabeceraSeccion titulo="Mesa de la procesión" />
+        <CabeceraSeccion titulo="Mesa de reparto" />
         <AvisoSinSalidas error={errorSalidas} />
       </>
     )
@@ -210,7 +210,7 @@ export default function MesaProcesionPage() {
       {modo.tipo === 'buscar' && !enListado && (
         <Stack spacing={2}>
           <Typography variant="h5" component="h2">
-            {zonaVisible === 'inscripcion' ? 'Apuntar' : zonaVisible === 'tesoreria' ? 'Cobrar' : zonaVisible === 'tunicas' ? (conRopa ? 'Dar la ropa' : 'Confirmar el puesto') : zonaVisible === 'devolucion' ? 'Recibir la ropa' : 'Corregir'}
+            {zonaVisible === 'inscripcion' ? 'Apuntar y cobrar' : zonaVisible === 'tunicas' ? (conRopa ? 'Dar la ropa' : 'Confirmar el puesto') : zonaVisible === 'devolucion' ? 'Recibir la ropa' : 'Corregir'}
           </Typography>
           <BuscadorPersonas
             key={`${zonaVisible}-${slug}`}
@@ -262,12 +262,11 @@ export default function MesaProcesionPage() {
           : !ficha.data ? <CircularProgress aria-label="Cargando la ficha" />
             : (() => {
                 const f = ficha.data
-                const clave = `${zonaVisible}-${f.id}-${f.salida}-${f.solicitud?.id ?? 'sin'}-${f.papeleta?.id ?? 'sin'}-${f.papeleta?.cingulo ?? 'sin'}-${f.situacion}-${f.prendas.map((p) => p.id).join('.')}-${f.cingulosSinDevolver.length}`
+                const clave = `${zonaVisible}-${f.id}-${f.salida}-${f.solicitud?.id ?? 'sin'}-${f.papeleta?.id ?? 'sin'}-${f.papeleta?.cingulo ?? 'sin'}-${f.situacion}-${f.prendas.map((p) => p.id).join('.')}-${f.cingulosSinDevolver.length}-${f.cuotaDelAnio.emitida}-${f.requisitos.cuotasPendientes.map((c) => c.id).join('.')}-${f.solicitud?.cobrada ?? 'sin'}`
                 const comun = { ficha: f, salida, role, onHecho: hecho, onRecargar: () => void ficha.refetch() }
-                if (zonaVisible === 'inscripcion') return <ZonaInscripcion key={clave} {...comun} />
-                if (zonaVisible === 'tesoreria') return <ZonaTesoreria key={clave} {...comun} />
+                if (zonaVisible === 'inscripcion') return <ZonaReparto key={clave} {...comun} />
                 if (zonaVisible === 'devolucion') return <ZonaDevolucion key={clave} ficha={f} onHecho={hecho} />
-                if (zonaVisible === 'tunicas') return <ZonaTunicas key={clave} {...comun} onATesoreria={() => { setZona('tesoreria'); recordar('mesa.zona', 'tesoreria') }} />
+                if (zonaVisible === 'tunicas') return <ZonaTunicas key={clave} {...comun} onATesoreria={() => { setZona('inscripcion'); recordar('mesa.zona', 'inscripcion') }} />
                 return f.papeleta || f.solicitud
                   ? <FormularioCorreccion key={clave} {...comun} />
                   : <Alert severity="info">{`No está apuntado ${aArticulo(salida.articulo, salida.nombre)}.`}</Alert>
@@ -279,7 +278,7 @@ export default function MesaProcesionPage() {
 
   return (
     <>
-      <Helmet><title>{`Mesa de la procesión | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
+      <Helmet><title>{`Mesa de reparto | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
       {!conectado && (
         <Alert severity="warning" icon={<WifiOffOutlinedIcon />} sx={{ mb: 2, displayPrint: 'none' }}>
           <strong>Sin conexión con el servidor.</strong> Lo que estés apuntando no se pierde, pero no se guardará hasta que vuelva la red. Cuando vuelva, pulsa otra vez: no se cobra dos veces.
@@ -289,7 +288,7 @@ export default function MesaProcesionPage() {
       {/* Sin franja de título (20-10-2026): zonas, resumen y salida en una sola
           línea, para que la persona que se atiende quepa sin bajar. El título
           sigue ahí para el lector de pantalla. */}
-      <Typography component="h1" sx={visuallyHidden}>Mesa de la procesión</Typography>
+      <Typography component="h1" sx={visuallyHidden}>Mesa de reparto</Typography>
       <Stack direction="row" useFlexGap sx={{ mb: 1.5, gap: 1.5, flexWrap: 'wrap', alignItems: 'center', borderBottom: 2, borderColor: colorDeZona, displayPrint: 'none', containerType: 'inline-size' }}>
         <Tabs
           value={zonaVisible}
@@ -339,22 +338,22 @@ export default function MesaProcesionPage() {
             {operativa && panel}
 
             {zonaVisible === 'inscripcion' && (
-              <Paper sx={{ p: 2 }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'text.secondary', mb: 1 }}>Cómo va</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Quien pidió la papeleta en su área y lo tiene todo pagado va directo a Túnicas. Aquí se apunta a quien llega sin haberla pedido: después pasa por Tesorería si debe algo.
-                </Typography>
-                {/* Solo con teclado: en el móvil o la tableta no hay F2 ni Alt. */}
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, display: { xs: 'none', md: 'block' } }}>
-                  Teclado: <strong>F2</strong> buscar · <strong>Enter</strong> elegir y confirmar · <strong>Esc</strong> volver · <strong>Alt+1…6</strong> zonas.
-                </Typography>
-              </Paper>
+              <Stack spacing={2}>
+                <ColaDeZona titulo="Pidieron la papeleta" vacia="Nadie esperando para pagar." filas={colas.data?.porCobrar ?? []} seleccionado={idFicha} onElegir={abrir} />
+                <Paper sx={{ p: 2 }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'text.secondary', mb: 1 }}>Cómo va</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Se apunta y se cobra en el mismo sitio. Con todo pagado, pasa a Túnicas.
+                  </Typography>
+                  {/* Solo con teclado: en el móvil o la tableta no hay F2 ni Alt. */}
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, display: { xs: 'none', md: 'block' } }}>
+                    Teclado: <strong>F2</strong> buscar · <strong>Enter</strong> apuntar y cobrar · <strong>Esc</strong> volver · <strong>Alt+1…5</strong> zonas.
+                  </Typography>
+                </Paper>
+              </Stack>
             )}
             {zonaVisible === 'devolucion' && (
               <ListaSinDevolver filas={pendientesDeDevolver.data} error={pendientesDeDevolver.isError} seleccionado={idFicha} onElegir={abrir} />
-            )}
-            {zonaVisible === 'tesoreria' && (
-              <ColaDeZona titulo="Por cobrar" vacia="Nadie esperando para pagar." filas={colas.data?.porCobrar ?? []} seleccionado={idFicha} onElegir={abrir} />
             )}
             {zonaVisible === 'tunicas' && (
               <ColaDeZona

@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react'
-import { Alert, Box, Button, MenuItem, TextField } from '@mui/material'
+import { Alert, Box, Button, LinearProgress, MenuItem, TextField, Typography } from '@mui/material'
 import { activarPersona, type FichaDeMesa } from '../../../lib/api/mesa'
 import type { PuestoDelCatalogo } from '../../../lib/api/salidas'
 import { estadoDelCupo, mensajeDe } from './formato'
@@ -52,10 +52,11 @@ export function AvisoSituacion({ ficha, role, onRecargar }: { ficha: FichaDeMesa
  *
  * Con cupo, dice cuántos lo ocupan; lleno, avisa pero deja elegirlo: quién
  * sale de más lo decide el Hermano Mayor. `actual` es el puesto que ya
- * tiene, que no cuenta dos veces.
+ * tiene, que no cuenta dos veces. Con `ayuda`, el cupo lo enseña otra pieza
+ * (`CupoDelPuesto`) y debajo va ese texto.
  */
-export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = null }: {
-  valor: string; onCambiar: (v: string) => void; puestos: PuestoDelCatalogo[]; autoFocus?: boolean; actual?: string | null
+export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = null, ayuda }: {
+  valor: string; onCambiar: (v: string) => void; puestos: PuestoDelCatalogo[]; autoFocus?: boolean; actual?: string | null; ayuda?: string
 }) {
   const ocupacion = useContext(OcupacionDePuestos)
   const nombres = puestos.map((p) => p.nombre)
@@ -65,11 +66,11 @@ export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = nul
   return (
     <TextField
       select fullWidth size="small" label="Puesto" required autoFocus={autoFocus} value={valor} onChange={(e) => onCambiar(e.target.value)}
-      helperText={elegido && (elegido.lleno
+      helperText={ayuda ?? (elegido && (elegido.lleno
         ? `Cupo lleno: ${elegido.ocupados} de ${elegido.cupo}. Se puede apuntar si lo autoriza el Hermano Mayor.`
-        : `Cupo: ${elegido.ocupados} de ${elegido.cupo}`)}
+        : `Cupo: ${elegido.ocupados} de ${elegido.cupo}`))}
       slotProps={{
-        formHelperText: { sx: elegido?.lleno ? { color: 'warning.dark', fontWeight: 600 } : undefined },
+        formHelperText: { sx: !ayuda && elegido?.lleno ? { color: 'warning.dark', fontWeight: 600 } : undefined },
         // Cerrado, solo el nombre: el cupo ya lo dice el texto de debajo.
         select: { renderValue: (v) => (v === fuera ? `${fuera} (no está en la lista)` : String(v)) },
       }}
@@ -85,5 +86,47 @@ export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = nul
         )
       })}
     </TextField>
+  )
+}
+
+/**
+ * El cupo del puesto elegido, al lado del campo (maquetas M1 y M2 de la Mesa
+ * de reparto): «9 de 14», la barra y cuántos sitios quedan. Lleno, en
+ * naranja, con el aviso de que se puede apuntar igual. Sin cupo, nada.
+ */
+export function CupoDelPuesto({ puesto, puestos, actual = null }: { puesto: string; puestos: PuestoDelCatalogo[]; actual?: string | null }) {
+  const ocupacion = useContext(OcupacionDePuestos)
+  const estado = ocupacion && puesto ? estadoDelCupo(puesto, puestos, ocupacion, actual) : null
+  if (!estado) return null
+  const { ocupados, cupo, lleno } = estado
+  const quedan = cupo - ocupados
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="div">Cupo</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 30 }}>
+        <Typography sx={{ fontVariantNumeric: 'tabular-nums', color: lleno ? 'warning.dark' : 'text.primary' }}>
+          <b>{ocupados}</b> de {cupo}
+        </Typography>
+        <LinearProgress
+          variant="determinate" value={Math.min(100, (ocupados / cupo) * 100)} color={lleno ? 'warning' : 'primary'}
+          aria-label={`${ocupados} de ${cupo} ocupados`} sx={{ flex: 1, height: 6, borderRadius: 3 }}
+        />
+      </Box>
+      <Typography variant="caption" sx={{ color: lleno ? 'warning.dark' : 'text.secondary', fontWeight: lleno ? 600 : 400 }}>
+        {lleno ? 'Lleno' : quedan === 1 ? 'Queda 1 sitio.' : `Quedan ${quedan} sitios.`}
+      </Typography>
+    </Box>
+  )
+}
+
+/** El aviso del cupo lleno, bajo el puesto: deja seguir, porque lo decide el Hermano Mayor. */
+export function AvisoCupoLleno({ puesto, puestos, actual = null }: { puesto: string; puestos: PuestoDelCatalogo[]; actual?: string | null }) {
+  const ocupacion = useContext(OcupacionDePuestos)
+  const estado = ocupacion && puesto ? estadoDelCupo(puesto, puestos, ocupacion, actual) : null
+  if (!estado?.lleno) return null
+  return (
+    <Alert severity="warning" role="status">
+      <b>{puesto} ya tiene sus {estado.cupo}.</b> Se puede apuntar igual: lo decide el Hermano Mayor. Si no, elige otro puesto.
+    </Alert>
   )
 }

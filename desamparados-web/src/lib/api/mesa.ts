@@ -6,9 +6,9 @@ import { deLaSalida } from './procesion'
 import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
 
 /**
- * La mesa de la procesión por zonas: Inscripción apunta la solicitud,
- * Tesorería cobra (o perdona las cuotas) y Túnicas da la ropa, que es cuando
- * nace la papeleta. Después de la salida, Devolución recibe la ropa: todo lo
+ * La mesa de reparto por zonas: Inscripción y Tesorería apunta la solicitud
+ * y cobra (o perdona las cuotas) y Túnicas da la ropa, que es cuando nace la
+ * papeleta. Después de la salida, Devolución recibe la ropa: todo lo
  * prestado vuelve al ropero. Cada ordenador se entera de lo que hacen los otros por un
  * canal en vivo (`URL_EVENTOS_MESA`).
  *
@@ -20,7 +20,8 @@ import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad
 export type Situacion = 'activo' | 'baja' | 'pendiente'
 export type OrigenTunica = 'ROPERO' | 'PROPIA' | 'NINGUNA'
 export type TipoRopa = 'TUNICA' | 'CAPIROTE' | 'FARAONA'
-export type ZonaDeBusqueda = 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'
+/** `reparto`: Inscripción y Tesorería, quien aún no ha recogido (apuntado o no). */
+export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'
 /** Qué pasa con el cíngulo de una papeleta. Los cíngulos no van numerados: se cuentan. */
 export type Cingulo = 'PRESTADO' | 'DEBIDO' | 'PROPIO' | 'NINGUNO' | 'DEVUELTO'
 /** Lo que la mesa elige al dar la ropa (DEVUELTO lo pone la devolución). */
@@ -91,6 +92,8 @@ export interface SolicitudDeLaMesa {
   donativo: number | null
   /** Lo que falta pagar de la salida. */
   pendiente: number
+  /** Lo de la salida ya saldado (pagado o perdonado). Con la cuota a 0, `pendiente` es 0 sin estarlo. */
+  cobrada: boolean
   /** Cómo se llamará su recibo al cobrarlo. */
   concepto: string
   cita: { fecha: string; horaInicio: string } | null
@@ -181,6 +184,20 @@ export interface FichaDeMesa {
   }
   /** La cuota de la salida; null en las de donativo. */
   cuotaSalida: number | null
+  /**
+   * La cuota de hermano del año de la mesa, por su edad el 1 de enero.
+   * `importe` es null mientras Tesorería no lo ponga; `emitida`, que ya tiene
+   * recibo de ese año (y entonces, si lo debe, va en `requisitos`).
+   */
+  cuotaDelAnio: CuotaDelAnio
+}
+
+export interface CuotaDelAnio {
+  year: number
+  edad: number
+  tramo: 'MAYOR_DE_11' | 'HASTA_11'
+  importe: number | null
+  emitida: boolean
 }
 
 export interface PrendaDelRopero {
@@ -251,8 +268,11 @@ export interface EnCola {
   solicitudId: number
   hermano: { id: number; nombre: string; apellidos: string; fechaNacimiento: string; numeroHermano: number | null }
   puesto: string | null
+  origen: 'WEB' | 'MESA'
   conCitaHoy: boolean
   totalPendiente: number
+  /** Lo pendiente más la cuota de hermano del año si aún no tiene recibo: lo que se le cobrará. */
+  debe: number
   motivos: string[]
   puedeRecoger: boolean
 }
@@ -403,8 +423,10 @@ interface Cobro {
   hermanoId: number
   /** Cuotas por cobrar. */
   reciboIds: number[]
-  /** Lo de la salida de una solicitud; en el Rosario, `importe` es lo que da al final. */
+  /** Lo de la salida de una solicitud; `importe`, lo que se cobra (el donativo al final, o la cuota de salida escrita). */
   solicitudes?: { solicitudId: number; importe?: number }[]
+  /** La cuota de hermano del año, si aún no tiene recibo: nace cobrada. */
+  cuotaDelAnio?: { year: number; importe: number }
   metodoPago: MetodoEnMesa
   clave: string
 }

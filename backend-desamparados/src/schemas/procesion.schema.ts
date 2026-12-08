@@ -111,7 +111,7 @@ export const plazoPapeletasSchema = type({
 export const mesaBuscarSchema = type({
     query: {
         q: type("string <= 100"),
-        "zona?": "'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'",
+        "zona?": "'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'",
         salida,
     }
 });
@@ -216,11 +216,18 @@ export const mesaInscribirSchema = type({
     }
 });
 
+// Lo que cobra la mesa por una cuota: el importe lo escribe quien cobra (la
+// cuota de hermano del año, la de salida), con el mismo tope que en Tesorería.
+const importeDeCuota = type("number > 0").narrow((n) => n <= 9999 && Math.round(n * 100) === n * 100).describe("un importe mayor que 0 y de 9999 € como mucho, con dos decimales como mucho");
+
 export const mesaCobrarSchema = type({
     body: {
         hermanoId: idCuerpo,
         reciboIds: idCuerpo.array().atMostLength(30),
-        "solicitudes?": type({ solicitudId: idCuerpo, "importe?": donativo }).array().atMostLength(30),
+        // `importe`: el donativo que da al final o, en las de cuota, lo que se cobra de la salida.
+        "solicitudes?": type({ solicitudId: idCuerpo, "importe?": type("number >= 0").narrow((n) => n <= 9999 && Math.round(n * 100) === n * 100).describe("un importe entre 0 y 9999 €, con dos decimales como mucho") }).array().atMostLength(30),
+        // La cuota de hermano del año, si aún no tiene recibo: nace cobrada.
+        "cuotaDelAnio?": { year: "2000 <= number.integer <= 2100", importe: importeDeCuota },
         metodoPago: metodoPagoSchema,
         "clave?": claveOperacion,
     }
