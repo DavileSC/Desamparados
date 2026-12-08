@@ -81,6 +81,14 @@ describe('la presentación de un bloque', () => {
     falla([{ ...TEXTO, presentacion: { desde: '2026-11-01', hasta: '2026-10-01' } }], /hasta/);
   });
 
+  test('el detalle a detalle admite el tamaño compacto y rechaza otros', () => {
+    assert.equal(problemaDePresentacion('detalles', { tamano: 'compacto' }), null);
+    assert.equal(problemaDePresentacion('detalles', { tamano: 'grande' }), null);
+    assert.match(problemaDePresentacion('detalles', { tamano: 'enorme' })?.problema ?? '', /uno de/);
+    // El valor de siempre es el primero: una página guardada sin la opción se ve igual que antes.
+    assert.equal((presentacion.porTipo as unknown as Record<string, { tamano: { valores: string[] } }>).detalles.tamano.valores[0], 'grande');
+  });
+
   test('el ancla es como un slug y no se repite en la página', () => {
     falla([{ ...TEXTO, presentacion: { ancla: 'Con Espacios' } }], /ancla/);
     falla([

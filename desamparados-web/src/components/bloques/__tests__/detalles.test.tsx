@@ -25,6 +25,25 @@ describe('el detalle a detalle', () => {
   })
 })
 
+describe('el detalle a detalle compacto', () => {
+  const detalles = [
+    { titulo: 'El rostro', texto: 'Tallado en cedro real.', foto: { url: '/images/cabeceras/rostro.webp', alt: 'El rostro de la Virgen' }, encuadre: { x: 30, y: 20 } },
+    { titulo: 'La corona', texto: '', foto: { url: '/images/ajuar/corona.webp', alt: 'La corona de rayos y estrellas' } },
+  ]
+
+  it('en compacto pinta todos los detalles igual, con su cuenta', () => {
+    renderWithProviders(<BloquesDePagina bloques={[{ tipo: 'detalles', titulo: '', presentacion: { tamano: 'compacto' }, detalles }]} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Detalle 1 de 2')
+  })
+
+  it('aplica el encuadre de cada foto, y centra la que no lo tiene', () => {
+    renderWithProviders(<BloquesDePagina bloques={[{ tipo: 'detalles', titulo: '', presentacion: { tamano: 'compacto' }, detalles }]} />)
+    expect(screen.getByRole('img', { name: 'El rostro de la Virgen' })).toHaveStyle({ objectPosition: '30% 20%' })
+    expect(screen.getByRole('img', { name: 'La corona de rayos y estrellas' })).toHaveStyle({ objectPosition: '50% 50%' })
+  })
+})
+
 describe('los datos en ficha', () => {
   it('llevan el título al lado y la aclaración bajo el valor', () => {
     const ficha: Bloque = {

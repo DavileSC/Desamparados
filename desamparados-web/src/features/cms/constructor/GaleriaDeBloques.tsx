@@ -36,7 +36,7 @@ function formasDe(tipo: string): { rotulo: string; valores: string[] } | null {
   const clave = OPCIONES_DE_FORMA.find((c) => propias[c] && 'valores' in propias[c])
   if (!clave) return null
   const opcion = propias[clave] as { valores: string[] }
-  return { rotulo: ETIQUETA_OPCION[clave] ?? clave, valores: ordenDeValores(opcion.valores).map(etiquetaDeValor) }
+  return { rotulo: ETIQUETA_OPCION[clave] ?? clave, valores: ordenDeValores(opcion.valores).map((valor) => etiquetaDeValor(valor, tipo, clave)) }
 }
 
 /** Dónde irá el bloque, dicho con los nombres de los de alrededor. */

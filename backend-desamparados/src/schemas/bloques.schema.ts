@@ -951,6 +951,10 @@ const detalleSchema = type({
   titulo: TITULO,
   texto: texto(topes.relato),
   foto: { url: rutaImagenPublica, alt: DESCRIPCION },
+  // Qué punto de la foto queda a la vista al recortarla (0-100 en cada eje),
+  // como en las noticias. Opcional: sin él, la foto se centra. En el tamaño
+  // compacto la foto es muy apaisada y el recorte importa.
+  'encuadre?': { x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100' },
 });
 
 const detallesSchema = type({

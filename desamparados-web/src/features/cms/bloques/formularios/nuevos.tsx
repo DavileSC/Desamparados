@@ -5,12 +5,14 @@
  * elige en la pestaña «Presentación».
  */
 import { useState } from 'react'
-import { Alert, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Alert, Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
 import { valorDe } from '../../../../components/bloques/presentacion'
 import topes from '../../../../../../shared/topes-contenido.json'
 import EditorTexto from '../../EditorTexto'
 import CampoImagen from '../../CampoImagen'
 import CampoPdf from '../../CampoPdf'
+import EncuadreDeFoto from '../../EncuadreDeFoto'
+import { ENCUADRE_CENTRADO } from '../../../../lib/encuadre'
 import CampoTexto from '../../contenido/CampoTexto'
 import CampoEnlace from '../../contenido/CampoEnlace'
 import CamposDeMedio from '../../contenido/CamposDeMedio'
@@ -22,7 +24,7 @@ import type { Props } from './comunes'
 import type {
   BloqueFotoTexto, BloqueCita, BloqueVideo, BloqueBotones, BloquePreguntas,
   BloqueDescargas, BloqueMapa, BloqueCuentaAtras, BotonDeBloque, BloqueDibujo, NombreDeDibujo, BloqueAnillos, FinDeAnillo,
-  BloquePuertas, Puerta, BloquePrograma, BloqueRelacion, BloqueNotasAlMargen, BloqueCalendarioDePared, MesDeCalendario, BloqueConversacion, BloquePliegue, BloqueDetalles,
+  BloquePuertas, Puerta, BloquePrograma, BloqueRelacion, BloqueNotasAlMargen, BloqueCalendarioDePared, MesDeCalendario, BloqueConversacion, BloquePliegue, BloqueDetalles, DetalleDeImagen,
 } from '../../../../lib/api/contenido'
 
 export function FormularioFotoTexto({ bloque, onCambio }: Props<BloqueFotoTexto>) {
@@ -499,6 +501,29 @@ export function FormularioPliegue({ bloque, onCambio }: Props<BloquePliegue>) {
   )
 }
 
+/** Los recortes de la foto de un detalle: la banda baja del tamaño compacto y el cuadrado del grande. */
+const RECORTES_DE_DETALLE = [
+  { nombre: 'Compacto', proporcion: '9 / 4', ancho: '100%' },
+  { nombre: 'Grande', proporcion: '1', ancho: 120 },
+] as const
+
+/** El encuadre de la foto de un detalle, plegado: la mayoría de las fotos no lo necesitan. */
+function EncuadreDelDetalle({ detalle, cambiar }: { detalle: DetalleDeImagen; cambiar: (cambio: Partial<DetalleDeImagen>) => void }) {
+  const [abierto, setAbierto] = useState(false)
+  if (detalle.foto.url === '') return null
+  return (
+    <Stack spacing={1}>
+      <Button size="small" color="inherit" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}>
+        {abierto ? 'Cerrar el encuadre' : 'Encuadrar la foto'}
+      </Button>
+      {abierto && (
+        <EncuadreDeFoto foto={detalle.foto.url} valor={detalle.encuadre ?? ENCUADRE_CENTRADO} recortes={RECORTES_DE_DETALLE}
+          onCambio={(encuadre) => cambiar({ encuadre })} />
+      )}
+    </Stack>
+  )
+}
+
 /** Cada detalle con su foto, obligatoria; el lado lo pone la web, alternando. */
 export function FormularioDetalles({ bloque, onCambio }: Props<BloqueDetalles>) {
   return (
@@ -507,7 +532,8 @@ export function FormularioDetalles({ bloque, onCambio }: Props<BloqueDetalles>) 
       pintar={(detalle, cambiar, i) => (
         <>
           <CampoImagen valor={detalle.foto.url} onCambio={(url) => cambiar({ foto: { ...detalle.foto, url } })} etiqueta={`Foto del detalle ${i + 1}`}
-            ayuda="Cuadrada o casi: se recorta en cuadrado. La primera va a la izquierda, la segunda a la derecha, y así." />
+            ayuda="Se recorta según el tamaño del bloque: cuadrada en «Grande», apaisada en «Compacto» (elige el punto en «Encuadrar la foto»). La primera va a la izquierda, la segunda a la derecha, y así." />
+          <EncuadreDelDetalle detalle={detalle} cambiar={cambiar} />
           <CampoTexto etiqueta="Descripción de la foto" valor={detalle.foto.alt} onCambio={(alt) => cambiar({ foto: { ...detalle.foto, alt } })}
             ayuda="Lo que se ve, en una frase. Es lo que oye quien usa un lector de pantalla." maxLength={topes.descripcion} />
           <TextField label="Título" value={detalle.titulo} onChange={(e) => cambiar({ titulo: e.target.value })} size="small" fullWidth

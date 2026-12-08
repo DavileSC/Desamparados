@@ -709,6 +709,24 @@ describe('bloque de detalle a detalle', () => {
   });
 });
 
+describe('el encuadre de la foto de un detalle', () => {
+  const DETALLE = { titulo: 'El rostro', texto: '', foto: { url: '/images/cabeceras/rostro.webp', alt: 'El rostro' } };
+  const con = (encuadre: unknown) => ({ tipo: 'detalles', titulo: '', detalles: [{ ...DETALLE, encuadre }] });
+
+  test('es opcional y admite de 0 a 100 en cada eje', () => {
+    assert.ok(!falla('detalles', { tipo: 'detalles', titulo: '', detalles: [DETALLE] }));
+    assert.ok(!falla('detalles', con({ x: 0, y: 100 })));
+    assert.ok(!falla('detalles', con({ x: 50, y: 30 })));
+  });
+
+  test('se rechaza fuera de rango, sin un eje o con decimales', () => {
+    assert.ok(falla('detalles', con({ x: 101, y: 50 })));
+    assert.ok(falla('detalles', con({ x: -1, y: 50 })));
+    assert.ok(falla('detalles', con({ x: 50 })));
+    assert.ok(falla('detalles', con({ x: 50.5, y: 50 })));
+  });
+});
+
 describe('bloque de datos en ficha', () => {
   test('la aclaración bajo el valor es opcional', () => {
     assert.ok(!falla('datos', { tipo: 'datos', titulo: 'La imagen', lineas: [{ etiqueta: 'Autor', valor: 'Juan Vega Ortega', nota: 'Su primera imagen mariana para Málaga.' }] }));
