@@ -103,7 +103,11 @@ Todo hecho: ver `hoja-de-ruta-hecho.md`.
 
 ## Fase 4 · Secretaría
 
-Todo hecho: ver `hoja-de-ruta-hecho.md`.
+Lo hecho, en `hoja-de-ruta-hecho.md`.
+
+| | PC | Tarea | Notas |
+|---|---|---|---|
+| 🔨 | A | Ficha del hermano en pestañas y ropa antigua y nueva | Pedido y con «adelante» el 08-12-2026 (para una sesión nueva). Editar hermano en cuatro pestañas (en el móvil, desplegables); en Procesión, nº de túnica y nº de capirote o faraona, antiguo y nuevo, los cuatro editables; sin talla en ninguna parte (sin migración). El ropero aún no está renumerado. Especificación en `docs/ficha-en-pestanas.md` |
 
 ## Fase 5 · Tesorería avanzada
 
