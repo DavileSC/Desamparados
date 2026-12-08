@@ -61,7 +61,7 @@ const BLOQUES: { titulo: string; resumen: string; campos: Campo[] }[] = [
     titulo: 'Enlaces de interés',
     resumen: 'Webs amigas que salen en el pie, como la diócesis o la parroquia. Con el texto que se lee y la dirección entera.',
     campos: Array.from({ length: MAX_ENLACES }, (_, i) => [
-      { ruta: `enlaces.${i}.texto`, etiqueta: `Texto del enlace ${i + 1}`, max: 60, tipo: 'texto' as const, ejemplo: 'Diócesis de Málaga' },
+      { ruta: `enlaces.${i}.texto`, etiqueta: `Texto del enlace ${i + 1}`, max: 60, tipo: 'texto' as const, ejemplo: 'Diócesis de…' },
       { ruta: `enlaces.${i}.url`, etiqueta: 'Dirección', max: 300, tipo: 'enlace' as const, ejemplo: 'https://…' },
     ]).flat(),
   },
