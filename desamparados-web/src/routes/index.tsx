@@ -66,6 +66,7 @@ const PlantillasNoticiaPage = lazy(() => import('../features/cms/plantillasNotic
 const EmailsPage = lazy(() => import('../features/cms/emails/EmailsPage'))
 const EmailEditPage = lazy(() => import('../features/cms/emails/EmailEditPage'))
 const HermanoEditPage = lazy(() => import('../features/cms/HermanoEditPage'))
+const AltaEnSecretariaPage = lazy(() => import('../features/cms/AltaEnSecretariaPage'))
 const NoticiaEditPage = lazy(() => import('../features/cms/NoticiaEditPage'))
 const ComunicadosAdminPage = lazy(() => import('../features/cms/ComunicadosAdminPage'))
 const ComunicadoEditPage = lazy(() => import('../features/cms/ComunicadoEditPage'))
@@ -339,6 +340,7 @@ const router = createBrowserRouter([
           { path: 'agenda/nuevo', element: <ExigeRol roles={rolesPorRutaCms.agenda}>{pagina(AgendaEditPage, 'agenda')}</ExigeRol> },
           { path: 'agenda/:id/editar', element: <ExigeRol roles={rolesPorRutaCms.agenda}>{pagina(AgendaEditPage, 'agenda')}</ExigeRol> },
           { path: 'hermanos', element: <ExigeRol roles={rolesPorRutaCms.hermanos}>{pagina(HermanosAdminPage, 'nucleo')}</ExigeRol> },
+          { path: 'hermanos/alta', element: <ExigeRol roles={rolesPorRutaCms.hermanos}>{pagina(AltaEnSecretariaPage, 'nucleo')}</ExigeRol> },
           { path: 'hermanos/:id/editar', element: <ExigeRol roles={rolesPorRutaCms.hermanos}>{pagina(HermanoEditPage, 'nucleo')}</ExigeRol> },
           { path: 'procesion', element: <ExigeRol roles={rolesPorRutaCms.procesion}>{pagina(ProcesionAdminPage, 'procesion')}</ExigeRol> },
           { path: 'procesion/salidas', element: <ExigeRol roles={rolesPorRutaCms['procesion/salidas']}>{pagina(SalidasAdminPage, 'procesion')}</ExigeRol> },

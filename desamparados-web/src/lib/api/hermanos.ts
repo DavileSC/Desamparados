@@ -1,7 +1,7 @@
 import { llamarApi, traerArchivo } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
 import type { Parentesco, ParentescoAdulto } from './auth'
-import type { EstadoCivil, Sexo } from './perfil'
+import type { EstadoCivil, Sexo, TitularidadCuenta } from './perfil'
 import type { Prenda } from './inventario'
 import type { ReceiptStatus } from './recibos'
 import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
@@ -365,6 +365,65 @@ export function emanciparHermano(id: number, payload: { newEmail: string; newDni
       ...(newDni ? { newTipoDocumento: newTipoDocumento ?? 'DNI', newDni: normalizarDocumento(newDni, newTipoDocumento ?? 'DNI') } : {}),
     },
   })
+}
+
+// --- El alta en Secretaría ---
+
+/** Un menor de un alta en Secretaría. Desde los 14 años el documento es obligatorio. */
+export interface MenorDeAltaEnSecretaria {
+  nombre: string
+  primerApellido: string
+  segundoApellido?: string
+  fechaNacimiento: string
+  sexo?: Sexo
+  parentesco: Parentesco
+  tipoDocumento?: TipoDocumento
+  dni?: string
+}
+
+export interface AdultoDeAltaEnSecretaria {
+  nombre: string
+  primerApellido: string
+  segundoApellido?: string
+  tipoDocumento?: TipoDocumento
+  dni: string
+  fechaNacimiento: string
+  sexo: Sexo
+  estadoCivil: EstadoCivil
+  telefono: string
+  /** Sin correo solo hay ficha: no se le abre cuenta. */
+  email?: string
+  direccion: string
+  poblacion: string
+  codigoPostal: string
+  provincia: string
+  fechaBautismo?: string
+  lugarBautismo?: string
+  parroquiaBautismo?: string
+  pago: { forma: 'EFECTIVO' | 'DOMICILIACION'; iban?: string; titularidad?: TitularidadCuenta; titularCuenta?: string }
+}
+
+export type TutorDeAltaEnSecretaria =
+  | { hermanoId: number }
+  | { nuevo: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string } }
+
+/** Exactamente uno de `adulto` o `tutor`; con tutor, al menos un menor. */
+export type CuerpoDeAltaEnSecretaria =
+  | { adulto: AdultoDeAltaEnSecretaria; menores?: MenorDeAltaEnSecretaria[] }
+  | { tutor: TutorDeAltaEnSecretaria; menores: MenorDeAltaEnSecretaria[] }
+
+/** Qué ha pasado con el correo: de ello depende el aviso con el que se vuelve al censo. */
+export type CorreoDelAlta = 'invitacion' | 'aviso-al-tutor' | 'sin-correo' | 'area-apagada' | 'correo-fallido'
+
+export interface RespuestaDeAltaEnSecretaria {
+  hermanoIds: number[]
+  titularId: number | null
+  correo: CorreoDelAlta
+}
+
+/** Da de alta en el acto a quien se presenta en Secretaría: la ficha nace activa, sin pasar por Solicitudes. */
+export function darDeAltaEnSecretaria(cuerpo: CuerpoDeAltaEnSecretaria) {
+  return llamarApi<RespuestaDeAltaEnSecretaria>('/hermanos/admin/alta', { method: 'POST', json: cuerpo })
 }
 
 interface CierreDeHuecos {

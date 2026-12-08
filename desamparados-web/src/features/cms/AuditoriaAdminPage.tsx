@@ -157,6 +157,7 @@ const ACCIONES: Record<string, string> = {
   CORREO_REBOTA_QUITAR: 'Quitar la marca de correo que rebota',
   ALTA_NO_TRAMITADA: 'Alta por la web no tramitada (datos ya registrados)',
   ALTA_RETENIDA: 'Alta por la web retenida (DNI ya registrado)',
+  ALTA_EN_SECRETARIA: 'Alta en Secretaría',
   ALTA_RETENIDA_TRAMITAR: 'Tramitar un alta retenida con el DNI corregido',
   ALTA_RETENIDA_DESCARTAR: 'Descartar un alta retenida',
   FAMILIAR_DNI_OCUPADO: 'DNI de otra ficha escrito desde el área de hermanos',

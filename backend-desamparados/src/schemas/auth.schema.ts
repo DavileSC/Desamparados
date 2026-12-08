@@ -19,14 +19,14 @@ const diaBautismo = type("string")
  * pide al revisar. Que la fecha no sea anterior al nacimiento ni futura lo
  * mira el servicio, que sabe qué día es hoy.
  */
-const bautismo = {
+export const bautismo = {
     "fechaBautismo?": diaBautismo,
     "lugarBautismo?": textoOpcional,
     "parroquiaBautismo?": textoOpcional,
 } as const;
 
-const sexo = type("'HOMBRE' | 'MUJER'");
-const estadoCivil = type("'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'");
+export const sexo = type("'HOMBRE' | 'MUJER'");
+export const estadoCivil = type("'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO'");
 
 /** El domicilio de otro adulto que no vive con quien lo apunta. */
 const domicilioSchema = type({

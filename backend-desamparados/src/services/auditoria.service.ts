@@ -37,6 +37,8 @@ export const ACCIONES_AUDITORIA = {
   INSCRIPCION_FACTURAR: 'INSCRIPCION_FACTURAR',
   // La mesa de la procesión: alta en el momento y corrección de una papeleta
   MESA_ALTA: 'MESA_ALTA',
+  // Secretaría da de alta en el CMS a un adulto o a menores con su tutor, sin pasar por Solicitudes
+  ALTA_EN_SECRETARIA: 'ALTA_EN_SECRETARIA',
   PAPELETA_EDITAR: 'PAPELETA_EDITAR',
   // La mesa por zonas: inscribir, cobrar (o perdonar) y dar la ropa
   MESA_INSCRIBIR: 'MESA_INSCRIBIR',

@@ -229,51 +229,16 @@ describe('HermanoEditPage', () => {
     expect(screen.queryByLabelText('Fecha de baja')).not.toBeInTheDocument()
   })
 
-  it('en una ficha activa, «Dar de baja» pide la fecha y el motivo, confirma y no deja pulsar dos veces', async () => {
-    const user = userEvent.setup()
-    const respuestaBaja = diferida<unknown>()
-    let fichaActual: unknown = ficha
-    const llamadas = servidor((_url, metodo) => {
-      if (metodo === 'DELETE') return respuestaBaja.promesa
-      return fichaActual
-    })
+  it('la baja y la reactivación ya no están aquí: viven en la cabecera de la ficha del censo', async () => {
+    servidor(() => ficha)
+    const { unmount } = montar()
+    await screen.findByDisplayValue('Rocío')
+    expect(screen.queryByRole('button', { name: 'Dar de baja' })).not.toBeInTheDocument()
+    unmount()
+    servidor(() => deBaja)
     montar()
-    await user.click(await screen.findByRole('button', { name: 'Dar de baja' }))
-
-    const dialogo = screen.getByRole('dialog', { name: /dar de baja a rocío/i })
-    fireEvent.change(within(dialogo).getByLabelText('Fecha de baja'), { target: { value: '2026-01-20' } })
-    // Sin motivo no se puede dar la baja.
-    expect(within(dialogo).getByRole('button', { name: 'Dar de baja' })).toBeDisabled()
-    await user.click(within(dialogo).getByRole('combobox', { name: 'Motivo' }))
-    await user.click(await screen.findByRole('option', { name: 'Impago de cuotas' }))
-    await user.click(within(dialogo).getByRole('button', { name: 'Dar de baja' }))
-
-    // Mientras el servidor no contesta, el botón no responde.
-    expect(within(dialogo).getByRole('button', { name: /dando de baja/i })).toBeDisabled()
-
-    fichaActual = deBaja
-    respuestaBaja.resolver({ message: 'Rocío Gómez Marín dado de baja. El usuario mantiene el acceso.' })
-    expect(await screen.findByText(/dado de baja. el usuario mantiene/i)).toBeInTheDocument()
-
-    const bajas = llamadas.filter((l) => l.metodo === 'DELETE')
-    expect(bajas).toHaveLength(1)
-    expect(bajas[0].url).toContain('/hermanos/admin/42/baja')
-    expect(bajas[0].cuerpo).toEqual({ fechaBaja: '2026-01-20', motivo: 'IMPAGO' })
-    // La ficha recargada ya está de baja: ahora se ofrece reactivar.
-    expect(await screen.findByRole('button', { name: 'Reactivar' })).toBeInTheDocument()
-  })
-
-  it('en una ficha de baja, «Reactivar» pregunta antes', async () => {
-    const user = userEvent.setup()
-    const llamadas = servidor((_url, metodo) => (metodo === 'POST' ? { message: 'Hermano reactivado correctamente. Se le ha asignado el nuevo número 301.' } : deBaja))
-    montar()
-    await user.click(await screen.findByRole('button', { name: 'Reactivar' }))
-    expect(llamadas.some((l) => l.metodo === 'POST')).toBe(false)
-
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivar' }))
-    expect(await screen.findByText(/nuevo número 301/i)).toBeInTheDocument()
-    const [reactivacion] = llamadas.filter((l) => l.metodo === 'POST')
-    expect(reactivacion.url).toContain('/hermanos/admin/42/reactivar')
+    await screen.findByLabelText('Fecha de baja')
+    expect(screen.queryByRole('button', { name: 'Reactivar' })).not.toBeInTheDocument()
   })
 
   it('en una ficha de baja se corrige la fecha de baja al guardar', async () => {

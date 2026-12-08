@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Tab, Tabs, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../altas/auth/store'
 import { useModulos } from '../../hooks/useModulos'
@@ -123,10 +123,14 @@ export default function HermanosAdminPage() {
   const [retenidas, setRetenidas] = useState<AltaRetenida[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   // La consulta actual viaja con el enlace de editar (página, tamaño y filtros):
-  // así la pantalla de edición sabe a qué página del listado devolver.
-  const { search: consultaListado } = useLocation()
+  // así la pantalla de edición sabe a qué página del listado devolver. Y el alta
+  // en Secretaría vuelve aquí con su aviso en el state de la navegación.
+  const { search: consultaListado, state: estadoDeRuta } = useLocation()
+  const [notice, setNotice] = useState<string | null>(() => {
+    const aviso = (estadoDeRuta as { aviso?: unknown } | null)?.aviso
+    return typeof aviso === 'string' ? aviso : null
+  })
   const { pagina, porPagina, irAPagina, cambiarTamano } = usePaginacion()
   const [meta, setMeta] = useState<MetaPaginacion | null>(null)
   // Segundo listado de la misma pantalla, con su propia paginación: el prefijo
@@ -299,6 +303,7 @@ export default function HermanosAdminPage() {
             onImportado={(texto) => { setError(null); setNotice(texto); void recargarYRefrescarMenu().catch(() => undefined) }}
             onError={(texto) => { setNotice(null); setError(texto) }}
           />
+          <Button variant="contained" component={Link} to="/cms/hermanos/alta">+ Dar de alta</Button>
           <Button variant="outlined" onClick={() => setPorAsignarNumeros(true)}>Asignar números</Button>
           <InterruptorNumeroVisible
             onHecho={(texto) => { setError(null); setNotice(texto) }}
@@ -428,7 +433,7 @@ export default function HermanosAdminPage() {
         </Box>
         <Box sx={{ display: { xs: fichaAbierta ? 'block' : 'none', md: 'block' }, position: { md: 'sticky' }, top: { md: 16 }, minWidth: 0 }}>
           {fichaAbierta
-            ? <FichaCenso key={fichaAbierta} id={fichaAbierta} puedeGestionar={puedeGestionar} volver={consultaListado} enlace={enlaceFicha} onCerrar={cerrarFicha} />
+            ? <FichaCenso key={fichaAbierta} id={fichaAbierta} puedeGestionar={puedeGestionar} volver={consultaListado} enlace={enlaceFicha} onCerrar={cerrarFicha} onCambioDeEstado={() => recargarYRefrescarMenu()} />
             : (
               <Paper sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
                 <Typography>Elige a un hermano de la lista para ver su ficha.</Typography>

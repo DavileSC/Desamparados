@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import PantallaEdicion from './PantallaEdicion'
-import DialogoConfirmacion from '../../components/DialogoConfirmacion'
 import { useVolverAlListado } from '../../hooks/useVolverAlListado'
 import { useModulos } from '../../hooks/useModulos'
-import { MOTIVOS_BAJA, darDeBajaHermano, emanciparHermano, fichaDeHermano, reactivarHermano, actualizarHermano, type AdminBrother, type DatosDeFichaDeHermano, type FichaDelCenso, type MotivoBaja } from '../../lib/api/hermanos'
+import { MOTIVOS_BAJA, emanciparHermano, fichaDeHermano, actualizarHermano, type AdminBrother, type DatosDeFichaDeHermano, type FichaDelCenso } from '../../lib/api/hermanos'
 import { PARENTESCOS } from '../../lib/api/auth'
 import { ESTADO_CIVIL, SEXO } from '../areaHermano/perfil/etiquetas'
 import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../lib/validacion/identidad'
@@ -64,7 +63,7 @@ const esCuentaSuprimida = (f: AdminBrother) => f.user?.email?.endsWith('@elimina
 // Sin `activo`: la ficha no da altas ni bajas. Antes el interruptor «Hermano
 // activo» y la fecha de baja se mandaban siempre y activaban solicitudes sin
 // aprobarlas o dejaban a alguien de baja pero activo. Ahora hay botones para
-// dar de baja y reactivar, y la fecha de baja solo se corrige si ya la hay.
+// dar de baja y reactivar (en la ficha del censo), y la fecha de baja solo se corrige si ya la hay.
 type Formulario = {
   nombre: string; primerApellido: string; segundoApellido: string; tipoDocumento: TipoDocumento; dni: string; fechaNacimiento: string
   sexo: string; estadoCivil: string; profesion: string; lugarNacimiento: string; parentesco: string
@@ -117,17 +116,11 @@ export default function HermanoEditPage() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  // Baja, reactivación y emancipación comparten este estado: mientras una está
-  // en marcha, ninguno de sus botones responde (un doble clic no manda dos).
+  // Mientras la emancipación está en marcha, sus botones no responden (un doble clic no manda dos).
   const [trabajando, setTrabajando] = useState(false)
   // Y además una guarda síncrona: el diálogo de confirmación tarda en cerrarse
   // (la transición de salida) y un segundo clic en su botón llegaría a tiempo.
   const enMarcha = useRef(false)
-  const [dandoDeBaja, setDandoDeBaja] = useState(false)
-  const [fechaBajaNueva, setFechaBajaNueva] = useState('')
-  const [fechaDefuncion, setFechaDefuncion] = useState('')
-  const [motivoBaja, setMotivoBaja] = useState<MotivoBaja | ''>('')
-  const [reactivando, setReactivando] = useState(false)
   const [emancipando, setEmancipando] = useState(false)
   const [correoNuevo, setCorreoNuevo] = useState('')
   const [dniNuevo, setDniNuevo] = useState('')
@@ -144,7 +137,7 @@ export default function HermanoEditPage() {
   }, [])
 
   /**
-   * Tras dar de baja, reactivar o emancipar se recarga la ficha, pero en el
+   * Tras emancipar se recarga la ficha, pero en el
    * formulario solo se tocan número y fechas: si había cambios sin guardar en
    * otros campos, siguen ahí.
    */
@@ -231,9 +224,7 @@ export default function HermanoEditPage() {
     }
   }
 
-  const abrirBaja = () => { setFechaBajaNueva(hoyDia()); setMotivoBaja(''); setDandoDeBaja(true) }
-
-  /** Envuelve baja, reactivación y emancipación: una sola a la vez, y nunca dos veces. */
+  /** Envuelve la emancipación: una sola a la vez, y nunca dos veces. */
   const trabajar = async (tarea: () => Promise<void>) => {
     if (enMarcha.current) return
     enMarcha.current = true
@@ -247,30 +238,6 @@ export default function HermanoEditPage() {
       setTrabajando(false)
     }
   }
-
-  const darDeBaja = () => trabajar(async () => {
-    try {
-      if (!motivoBaja) return
-      const { message } = await darDeBajaHermano(Number(id), fechaBajaNueva, motivoBaja, fechaDefuncion || undefined)
-      setDandoDeBaja(false)
-      await refrescar()
-      setAviso(message)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'No se ha podido dar de baja al hermano.')
-      setDandoDeBaja(false)
-    }
-  })
-
-  const reactivar = () => trabajar(async () => {
-    setReactivando(false)
-    try {
-      const { message } = await reactivarHermano(Number(id))
-      await refrescar()
-      setAviso(message)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'No se ha podido reactivar al hermano.')
-    }
-  })
 
   const emancipar = () => trabajar(async () => {
     try {
@@ -296,8 +263,6 @@ export default function HermanoEditPage() {
   const cuentaSuprimida = esCuentaSuprimida(ficha)
   const mayorDeEdad = aniosCumplidos(ficha.fechaNacimiento) >= MAYORIA_DE_EDAD
   const hoy = hoyDia()
-  // La baja se compara con el alta guardada, que es con la que la compara el servidor.
-  const fechaBajaValida = !!fechaBajaNueva && fechaBajaNueva <= hoy && fechaBajaNueva >= aDia(ficha.fechaAlta)
 
   const texto = (clave: keyof Formulario, etiqueta: string, tipo = 'text', extra: Partial<ComponentProps<typeof TextField>> = {}) => (
     <TextField
@@ -418,14 +383,6 @@ export default function HermanoEditPage() {
                 helperText: 'Solo para corregir la fecha. No puede ser anterior al alta.',
                 slotProps: { inputLabel: { shrink: true }, htmlInput: { min: form.fechaAlta || undefined, max: hoy } },
               })}
-              <Box>
-                {estado === 'activo' && (
-                  <Button variant="outlined" color="error" disabled={trabajando} onClick={abrirBaja}>Dar de baja</Button>
-                )}
-                {estado === 'baja' && (
-                  <Button variant="outlined" disabled={trabajando} onClick={() => setReactivando(true)}>Reactivar</Button>
-                )}
-              </Box>
             </Stack>
           </Box>
           {activo('procesion') && (
@@ -489,74 +446,6 @@ export default function HermanoEditPage() {
           )}
         </Stack>
       </PantallaEdicion>
-
-      {/*
-        La baja lleva fecha, y DialogoConfirmacion solo admite un mensaje de
-        texto: por eso este diálogo es propio, con el mismo patrón (pregunta,
-        «Volver» y la acción en rojo).
-      */}
-      <Dialog open={dandoDeBaja} onClose={() => { if (!trabajando) setDandoDeBaja(false) }} aria-labelledby="dialogo-baja">
-        <DialogTitle id="dialogo-baja">¿Dar de baja a {nombreCompleto}?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Sale del censo y pierde su número de hermano: si vuelve, se le dará uno nuevo al final de la lista.
-            Si era el último perfil activo de su cuenta, la cuenta queda bloqueada.
-          </DialogContentText>
-          <TextField
-            label="Fecha de baja"
-            type="date"
-            value={fechaBajaNueva}
-            onChange={(e) => setFechaBajaNueva(e.target.value)}
-            slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: aDia(ficha.fechaAlta), max: hoy } }}
-            helperText="Por defecto, hoy. No puede ser anterior al alta ni posterior a hoy."
-            error={!!fechaBajaNueva && !fechaBajaValida}
-            fullWidth
-            sx={{ mt: 3 }}
-          />
-          <TextField
-            select
-            label="Motivo"
-            value={motivoBaja}
-            onChange={(e) => setMotivoBaja(e.target.value as MotivoBaja)}
-            helperText={motivoBaja === 'FALLECIMIENTO'
-              ? 'No se envía el correo de baja.'
-              : motivoBaja === 'IMPAGO'
-                ? 'El correo de baja dirá que es por no constar el pago de las cuotas.'
-                : 'Queda en la ficha y en la auditoría.'}
-            fullWidth
-            sx={{ mt: 2 }}
-          >
-            {(Object.entries(MOTIVOS_BAJA) as [MotivoBaja, string][]).map(([valor, texto]) => <MenuItem key={valor} value={valor}>{texto}</MenuItem>)}
-          </TextField>
-          {motivoBaja === 'FALLECIMIENTO' && (
-            <TextField
-              label="Fecha del fallecimiento"
-              type="date"
-              value={fechaDefuncion}
-              onChange={(e) => setFechaDefuncion(e.target.value)}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: aDia(ficha.fechaAlta), max: hoy } }}
-              helperText="Si no es la de la baja. De ella salen sus aniversarios, en la pestaña «Difuntos»."
-              fullWidth
-              sx={{ mt: 2 }}
-            />
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={trabajando} onClick={() => setDandoDeBaja(false)}>Volver</Button>
-          <Button variant="contained" color="error" disabled={trabajando || !fechaBajaValida || !motivoBaja} onClick={() => void darDeBaja()}>
-            {trabajando ? 'Dando de baja…' : 'Dar de baja'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <DialogoConfirmacion
-        abierto={reactivando}
-        titulo={`¿Reactivar a ${nombreCompleto}?`}
-        mensaje="Vuelve al censo con fecha de alta de hoy y un número nuevo al final de la lista, y su cuenta recupera el acceso a la web."
-        textoConfirmar="Reactivar"
-        onConfirmar={() => void reactivar()}
-        onCancelar={() => setReactivando(false)}
-      />
 
       <Dialog open={emancipando} onClose={() => { if (!trabajando) setEmancipando(false) }} aria-labelledby="dialogo-emancipar">
         <DialogTitle id="dialogo-emancipar">

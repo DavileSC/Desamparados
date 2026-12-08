@@ -92,3 +92,39 @@ export interface EmancipateHermanoDto {
   newDni?: string;
   newTipoDocumento?: TipoDocumento;
 }
+/** El alta que hace Secretaría en el CMS (ver `altaEnSecretariaSchema`): un adulto, o menores con su tutor. */
+export interface AltaEnSecretariaDto {
+  adulto?: {
+    nombre: string;
+    primerApellido: string;
+    segundoApellido?: string;
+    tipoDocumento?: TipoDocumento;
+    dni: string;
+    /** AAAA-MM-DD */
+    fechaNacimiento: string;
+    sexo: 'HOMBRE' | 'MUJER';
+    estadoCivil: 'SOLTERO' | 'CASADO' | 'PAREJA_DE_HECHO' | 'SEPARADO' | 'DIVORCIADO' | 'VIUDO';
+    telefono: string;
+    /** Sin él no hay cuenta: la ficha cuelga de la de custodia. */
+    email?: string;
+    direccion: string;
+    poblacion: string;
+    codigoPostal: string;
+    provincia: string;
+    fechaBautismo?: string;
+    lugarBautismo?: string;
+    parroquiaBautismo?: string;
+    pago: { forma: 'DOMICILIACION' | 'EFECTIVO'; iban?: string; titularidad?: 'PROPIA' | 'FAMILIAR_HERMANO' | 'OTRA_PERSONA'; titularCuenta?: string };
+  };
+  tutor?: { hermanoId: number } | { nuevo: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string } };
+  menores?: {
+    nombre: string;
+    primerApellido: string;
+    segundoApellido?: string;
+    fechaNacimiento: string;
+    sexo?: 'HOMBRE' | 'MUJER';
+    parentesco: 'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO';
+    tipoDocumento?: TipoDocumento;
+    dni?: string;
+  }[];
+}

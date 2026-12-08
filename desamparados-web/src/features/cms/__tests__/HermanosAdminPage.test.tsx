@@ -92,6 +92,7 @@ describe('HermanosAdminPage', () => {
 
     expect(await screen.findByRole('tab', { name: /solicitudes \(1\)/i })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /editar rocío/i })).toHaveAttribute('href', '/cms/hermanos/5/editar')
+    expect(screen.getByRole('link', { name: '+ Dar de alta' })).toHaveAttribute('href', '/cms/hermanos/alta')
   })
 
   it('un hermano raso que llegara al listado no ve el botón de editar', async () => {
@@ -105,6 +106,7 @@ describe('HermanosAdminPage', () => {
 
     await screen.findByRole('heading', { name: 'Gómez Marín, Rocío' })
     expect(screen.queryByRole('link', { name: /editar rocío/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '+ Dar de alta' })).not.toBeInTheDocument()
   })
 
   it('el censo no se mezcla con las solicitudes', async () => {

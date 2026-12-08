@@ -17,9 +17,9 @@ const tipoRopa = type("'TUNICA' | 'CAPIROTE' | 'FARAONA'");
 const cingulo = type("'PRESTADO' | 'DEBIDO' | 'PROPIO' | 'NINGUNO'");
 // «1,45», «1.5» o «145»: la convierte el servicio (alturaHombroEnCm).
 const alturaHombro = type("string <= 8").describe("una altura de hombro");
-const dia = type("string").matching(/^\d{4}-\d{2}-\d{2}$/).describe("una fecha válida (AAAA-MM-DD)");
-const nombrePropio = type("string <= 80").narrow((s) => s.trim().length > 0).matching(/^[^<>]+$/).describe("un texto de 80 caracteres como mucho, sin «<» ni «>»");
-const apellidoOpcional = type("string <= 80").matching(/^[^<>]*$/).describe("un apellido sin «<» ni «>»");
+export const dia = type("string").matching(/^\d{4}-\d{2}-\d{2}$/).describe("una fecha válida (AAAA-MM-DD)");
+export const nombrePropio = type("string <= 80").narrow((s) => s.trim().length > 0).matching(/^[^<>]+$/).describe("un texto de 80 caracteres como mucho, sin «<» ni «>»");
+export const apellidoOpcional = type("string <= 80").matching(/^[^<>]*$/).describe("un apellido sin «<» ni «>»");
 // El slug de la salida. Si existe lo dice el servicio (`SalidasService.porSlug`),
 // con un 400 que la nombra; aquí solo que llegue.
 const salida = type("string > 0").describe("una salida");

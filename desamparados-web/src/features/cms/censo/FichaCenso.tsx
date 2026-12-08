@@ -12,6 +12,7 @@ import { ETIQUETA_TIPO } from '../ropero'
 import Pildora from '../listados/Pildora'
 import { SITUACION, iniciales, situacionDe } from './situacion'
 import { ESTADO_CIVIL, SEXO } from '../../areaHermano/perfil/etiquetas'
+import BajaYReactivacion from './BajaYReactivacion'
 
 interface Props {
   id: number
@@ -21,6 +22,8 @@ interface Props {
   enlace: (id: number) => string
   /** En el móvil la ficha tapa la lista: esto la cierra. */
   onCerrar: () => void
+  /** Se dio de baja o se reactivó: la lista del censo (y los contadores del menú) tienen que recargarse. */
+  onCambioDeEstado?: () => Promise<void> | void
 }
 
 /** Día de Madrid, como lo razona el servidor: un alta a las 00:30 no sale el día anterior. */
@@ -42,14 +45,15 @@ const papelEnLaCuenta = (f: FichaDeLaCuenta) =>
 
 /**
  * La ficha de un hermano, de solo lectura, al lado de la lista del censo.
- * Para cambiar algo, «Editar ficha» lleva a la pantalla de edición, que es
- * donde están también la baja y la reactivación (piden fecha y confirmación).
+ * Para cambiar datos, «Editar ficha» lleva a la pantalla de edición. La baja y
+ * la reactivación (piden fecha y confirmación) están aquí, a la vista.
  */
-export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerrar }: Props) {
+export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerrar, onCambioDeEstado }: Props) {
   const [ficha, setFicha] = useState<FichaDelCenso | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [quitando, setQuitando] = useState(false)
   const [errorRebote, setErrorRebote] = useState<string | null>(null)
+  const [avisoDeEstado, setAvisoDeEstado] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null)
   const { activo } = useModulos()
 
   useEffect(() => {
@@ -82,6 +86,13 @@ export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerra
     } finally {
       setQuitando(false)
     }
+  }
+
+  /** Tras la baja o la reactivación se vuelve a leer la ficha y se recarga el censo; el mensaje es el del servidor. */
+  const alCambiarDeEstado = async (mensaje: string) => {
+    setFicha(await fichaDeHermano(ficha.id))
+    await onCambioDeEstado?.()
+    setAvisoDeEstado({ tipo: 'success', texto: mensaje })
   }
 
   const situacion = situacionDe(ficha)
@@ -153,18 +164,28 @@ export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerra
           </Box>
         </Box>
         {puedeGestionar && (
-          <Button
-            variant="contained"
-            startIcon={<EditOutlinedIcon />}
-            component={Link}
-            to={`/cms/hermanos/${ficha.id}/editar`}
-            state={{ volver }}
-            aria-label={`Editar ${ficha.nombre} ${ficha.apellidos}`}
-          >
-            Editar ficha
-          </Button>
+          // En el móvil, bajo el nombre y a todo el ancho; en pantalla grande, en fila a la derecha.
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', flexBasis: { xs: '100%', sm: 'auto' }, '& .MuiButton-root': { flex: { xs: '1 1 0', sm: '0 0 auto' }, minHeight: { xs: 48, sm: 36 }, whiteSpace: 'nowrap' } }}>
+            <BajaYReactivacion
+              ficha={ficha}
+              onHecho={alCambiarDeEstado}
+              onError={(texto) => setAvisoDeEstado({ tipo: 'error', texto })}
+            />
+            <Button
+              variant="contained"
+              startIcon={<EditOutlinedIcon />}
+              component={Link}
+              to={`/cms/hermanos/${ficha.id}/editar`}
+              state={{ volver }}
+              aria-label={`Editar ${ficha.nombre} ${ficha.apellidos}`}
+            >
+              Editar ficha
+            </Button>
+          </Box>
         )}
       </Box>
+
+      {avisoDeEstado && <Alert severity={avisoDeEstado.tipo} sx={{ mt: 2.5 }} onClose={() => setAvisoDeEstado(null)}>{avisoDeEstado.texto}</Alert>}
 
       {ficha.correoRebota && (
         <Alert

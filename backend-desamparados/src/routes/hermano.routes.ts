@@ -4,6 +4,8 @@ import { HermanoController } from '../controllers/hermano.controller';
 import { CensoHojaController } from '../controllers/censo-hoja.controller';
 import { PrimerAccesoController } from '../controllers/primer-acceso.controller';
 import { AltaFamiliarController } from '../controllers/alta-familiar.controller';
+import { AltaEnSecretariaController } from '../controllers/alta-en-secretaria.controller';
+import { altaEnSecretariaSchema } from '../schemas/alta-en-secretaria.schema';
 import { altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
 import { conIdSchema } from '../schemas/avisos-hermanos.schema.js';
@@ -110,6 +112,9 @@ hermanoRouter.delete('/admin/sufragios/:id', checkRole(rolesGestionCenso), conMo
 hermanoRouter.use('/admin/primer-acceso', conModulo('area-hermanos'));
 hermanoRouter.get('/admin/primer-acceso', checkRole(rolesGestionCenso), validate(listadoPrimerAccesoSchema), PrimerAccesoController.listar);
 hermanoRouter.post('/admin/primer-acceso/invitar', checkRole(rolesGestionCenso), validate(invitarSchema), PrimerAccesoController.invitar);
+
+// El alta en persona de Secretaría: un adulto, o menores con su tutor. Antes de /admin/:id.
+hermanoRouter.post('/admin/alta', checkRole(rolesGestionCenso), validate(altaEnSecretariaSchema), AltaEnSecretariaController.alta);
 
 hermanoRouter.get('/admin/:id', checkRole(rolesGestionCenso), validateId, HermanoController.getById);
 hermanoRouter.put('/admin/:id', checkRole(rolesGestionCenso), validateId, validate(updateAdminHermanoSchema), HermanoController.updateAdmin);

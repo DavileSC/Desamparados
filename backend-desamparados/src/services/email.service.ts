@@ -124,6 +124,19 @@ export class EmailService {
   }
 
   /**
+   * A quien ya tiene cuenta y a cuyo cargo da de alta Secretaría a menores:
+   * no es una invitación (puede entrar), solo le dice que los verá en su
+   * área. Sin parentescos en el texto: puede ser padre, tío o padrino.
+   */
+  static async enviarMenoresNuevosACargo(emailDestino: string, nombre: string, menores: string[], sexo?: Sexo) {
+    const { asunto, html, uso } = await PlantillasCorreoService.correo('menores_nuevos_a_cargo', {
+      campos: { saludo: textoDeSaludo(nombre, sexo), nombre },
+      bloques: { menores: lista(menores), secretaria: bloqueDeSecretaria('Atención en Secretaría') },
+    });
+    return await enviarCorreo(emailDestino, asunto, html, { uso });
+  }
+
+  /**
    * Aviso de que la contraseña se ha cambiado desde la propia cuenta. Si no
    * fue su dueño, es la única forma de que se entere a tiempo.
    */

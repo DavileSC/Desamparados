@@ -8,18 +8,17 @@
  * nacimiento, teléfono, puesto, altura de hombro, túnica y capirote o faraona.
  */
 import { tipoPorElNumero, type TipoDocumento } from '../../domain/documento-identidad.js';
-import { randomBytes } from 'node:crypto';
 import { Cingulo, EstadoCita, EstadoPago, EstadoPrenda, EstadoSolicitud, Parentesco, Prisma, Role, Sexo, TipoPrenda, TipoRecibo } from '@prisma/client';
 import { transactionWithRetry } from '../../utils/transaction-retry.js';
 import db from '../../config/db.js';
-import { encrypt } from '../../utils/bcrypt.handle.js';
 import { HttpError, NotFoundError } from '../../utils/error.handle.js';
 import { condicionBusqueda } from '../../domain/busqueda-texto.js';
 import { apellidosTrasCambio, componerApellidos } from '../../domain/apellidos.js';
 import { comprobarEsAdulto, comprobarEsMenor } from '../../domain/fechas-hermano.js';
 import { diaMadridComoIntervalo } from '../../domain/contabilidad.js';
 import { alturaHombroEnCm, normalizarNumeroPrenda, propuestaDeRopa, type Origen } from '../../domain/mesa-procesion.js';
-import { getNextNumeroHermano, transaccionReintentable } from '../hermanos/comunes.js';
+import { transaccionReintentable } from '../hermanos/comunes.js';
+import { comprobarCuentaLibre, comprobarDniSinFicha, contactoDelTutor, contrasenaQueNadieSabe, numeroDeLaFicha, tipoDeDocumento, tutorDelCenso } from '../hermanos/alta-directa.js';
 import { CensoService } from '../censo.service.js';
 import { SolicitudesService } from '../solicitudes.service.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from '../auditoria.service.js';
@@ -428,37 +427,21 @@ export class MesaService {
       }
     }
 
-    if (dni && await db.hermano.findFirst({ where: { dni }, select: { id: true } })) {
-      throw new HttpError(`Ya hay una ficha con el DNI ${dni}: búscala por el DNI y apúntala desde ahí.`, 409);
-    }
+    if (dni) await comprobarDniSinFicha(dni);
 
     // La cuenta: la de la propia persona, la del tutor que ya está, o una nueva para el tutor.
     type Cuenta = { id?: number; nueva?: { email: string; dni: string; tipoDocumento: TipoDocumento; telefono: string; nombre: string; apellidos: string } };
-    const tipo = dni ? dto.tipoDocumento ?? tipoPorElNumero(dni) : null;
+    const tipo = tipoDeDocumento(dni, dto.tipoDocumento);
     let cuenta: Cuenta;
     let contacto: { telefono: string | null; email: string | null };
     if (!dto.tutor) {
       cuenta = { nueva: { email: email!, dni: dni!, tipoDocumento: tipo!, telefono: dto.telefono!.trim(), nombre: dto.nombre.trim(), apellidos: apellidos.apellidos } };
       contacto = { telefono: dto.telefono!.trim(), email };
     } else if ('hermanoId' in dto.tutor) {
-      const tutor = await db.hermano.findUnique({
-        where: { id: dto.tutor.hermanoId },
-        select: { userId: true, activo: true, telefono: true, email: true, user: { select: { email: true, telefono: true } } },
-      });
-      if (!tutor) throw new NotFoundError('No se encontró al tutor en el censo.');
-      // Solo quien está de alta: una cuenta de baja suele estar cerrada, y el
-      // menor quedaría en ella sin nadie que entrara por él.
-      if (!tutor.activo) {
-        throw new HttpError('El tutor tiene que estar de alta en el censo. Busca a otro tutor o dalo de alta como nuevo.', 400);
-      }
-      // El menor colgaría de la cuenta de custodia, que no es de nadie: ni
-      // tendría quien entrara por él ni familia, y heredaba su contacto de
-      // relleno (el teléfono «000000000»).
-      if (esCuentaDeCustodia(tutor.user)) {
-        throw new HttpError('Esa ficha está en el censo importado y no tiene cuenta: no puede ser tutora. Busca a otro tutor o dalo de alta como nuevo.', 400);
-      }
+      const tutor = await tutorDelCenso(dto.tutor.hermanoId);
       cuenta = { id: tutor.userId };
-      contacto = { telefono: dto.telefono?.trim() || tutor.telefono || tutor.user.telefono, email: email || tutor.email || tutor.user.email };
+      const heredado = contactoDelTutor(tutor);
+      contacto = { telefono: dto.telefono?.trim() || heredado.telefono, email: email || heredado.email };
     } else {
       const t = dto.tutor.nuevo;
       const apellidosTutor = componerApellidos(t.primerApellido, t.segundoApellido ?? null).apellidos;
@@ -467,17 +450,9 @@ export class MesaService {
     }
 
     if (cuenta.nueva) {
-      const ocupada = await db.user.findFirst({ where: { OR: [{ email: cuenta.nueva.email }, { dni: cuenta.nueva.dni }] }, select: { email: true } });
-      if (ocupada) {
-        throw new HttpError(
-          ocupada.email === cuenta.nueva.email
-            ? `El correo ${cuenta.nueva.email} ya tiene cuenta. Busca a su titular en el censo.`
-            : `El DNI ${cuenta.nueva.dni} ya tiene cuenta. Busca a su titular en el censo.`,
-          409,
-        );
-      }
+      await comprobarCuentaLibre(cuenta.nueva.email, cuenta.nueva.dni);
     }
-    const password = cuenta.nueva ? await encrypt(randomBytes(24).toString('hex')) : null;
+    const password = cuenta.nueva ? await contrasenaQueNadieSabe() : null;
     // Con el número oculto entra sin él, como por Solicitudes: lo pone Secretaría.
     const conNumero = await NumeroVisibleService.leer();
 
@@ -500,7 +475,7 @@ export class MesaService {
           ...contacto,
           activo: true,
           fechaAlta: new Date(),
-          numeroHermano: conNumero ? await getNextNumeroHermano(tx) : null,
+          numeroHermano: await numeroDeLaFicha(tx, conNumero),
         },
         select: { id: true, numeroHermano: true, nombre: true, apellidos: true },
       });

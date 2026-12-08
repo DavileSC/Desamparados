@@ -265,6 +265,45 @@
       }
     },
     {
+      "clave": "menores_nuevos_a_cargo",
+      "grupo": "Cuenta",
+      "nombre": "Menores nuevos a su cargo",
+      "descripcion": "Cuando Secretaría da de alta a menores y los pone a cargo de alguien que ya tiene cuenta: le llega a él, para que sepa que los verá en su área de hermanos. No es una invitación: ya puede entrar.",
+      "antetitulo": "Su familia",
+      "firma": "La Secretaría",
+      "campos": [
+        {
+          "clave": "saludo",
+          "etiqueta": "Saludo",
+          "ayuda": "«Estimado Juan:», según el sexo de la ficha",
+          "ejemplo": "Estimado Juan:"
+        },
+        {
+          "clave": "nombre",
+          "etiqueta": "Nombre",
+          "ayuda": "El nombre de pila",
+          "ejemplo": "Juan"
+        }
+      ],
+      "bloques": [
+        {
+          "clave": "menores",
+          "ayuda": "La lista con el nombre de cada menor dado de alta",
+          "obligatorio": true
+        },
+        {
+          "clave": "secretaria",
+          "ayuda": "Cómo contactar con la Secretaría (dirección, horario, teléfono)"
+        }
+      ],
+      "porDefecto": {
+        "asunto": "Tienes menores nuevos a tu cargo",
+        "titulo": "Menores nuevos a tu cargo",
+        "cuerpo": "{{saludo}}\n\nLa Secretaría {{de_la_corporacion}} ha dado de alta a estos menores y los ha puesto a tu cargo:\n\n[[menores]]\n\nLos verás en tu área de hermanos, en «Mi familia», con tu misma cuenta de siempre. Si alguno no debería estar a tu cargo, avisa cuanto antes a la Secretaría.\n\n[[secretaria]]",
+        "despedida": ""
+      }
+    },
+    {
       "clave": "contrasena_cambiada",
       "grupo": "Cuenta",
       "nombre": "Contraseña cambiada",
