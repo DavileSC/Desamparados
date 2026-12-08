@@ -50,7 +50,7 @@ const ETIQUETA_VALOR: Record<string, string> = {
   separada: 'Foto al lado', fundido: 'Foto fundida en negro',
   vertical: 'Vertical', horizontal: 'Horizontal',
   recuadro: 'Recuadro', franja: 'Franja', sencilla: 'Sencilla',
-  lista: 'Lista', tabla: 'Tabla', tarjetas: 'Tarjetas', linea: 'Línea', indice: 'Índice de devocionario', plano: 'Sobre el mapa', cinta: 'Cinta que pasa al bajar',
+  lista: 'Lista', tabla: 'Tabla', tarjetas: 'Tarjetas', linea: 'Línea', indice: 'Índice de devocionario', plano: 'Sobre el mapa', cinta: 'Cinta que pasa al bajar', unaAUna: 'Una a una, con la anterior y la siguiente al lado',
   lado: 'Datos al lado', debajo: 'Datos debajo', solo: 'Solo el formulario',
   mitad: 'La mitad', tercio: 'Un tercio', arriba: 'Arriba',
   clasica: 'Clásica', lineas: 'Líneas', lamina: 'Lámina, con foto al lado', retrato: 'Retrato, con foto en color al lado', nota: 'Nota en crema', redondeadas: 'Redondeadas', vino: 'Vino', historias: 'Historias, que se deslizan de lado', piezas: 'Piezas, foto grande y su pie',

@@ -1,7 +1,7 @@
-import { Box, Typography, useMediaQuery } from '@mui/material'
+import { Box, ButtonBase, Typography, useMediaQuery } from '@mui/material'
 import { bajoElVelo, desktopMq } from '../barra/estilos'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { m, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { AnimatePresence, m, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
 import { useModoEdicion } from './modoEdicion'
 import { GOLD, GRANATE, SERIF, ceja } from '../../features/inicio/estilos'
 import { parrafosDe, type BloqueCronologia as Datos, type HitoHistoria } from '../../lib/api/contenido'
@@ -56,6 +56,7 @@ export default function BloqueCronologia({ bloque, conAnclas = false }: { bloque
   const disposicion = valorDe(bloque, 'disposicion')
   if (disposicion === 'cinta') return <CronologiaCinta bloque={bloque} conAnclas={conAnclas} />
   if (disposicion === 'horizontal') return <CronologiaHorizontal bloque={bloque} conAnclas={conAnclas} />
+  if (disposicion === 'unaAUna') return <CronologiaUnaAUna bloque={bloque} conAnclas={conAnclas} />
   return <CronologiaVertical bloque={bloque} conAnclas={conAnclas} />
 }
 
@@ -509,5 +510,179 @@ function CintaViva({ bloque, conAnclas, onNoCabe }: { bloque: Datos; conAnclas: 
         </Box>
       </Box>
     </Box>
+  )
+}
+
+/** Lo que hay que deslizar el dedo para pasar de hito. */
+const DESLIZ = 50
+const dos = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * La cronología de una en una (Parroquia, 08-12-2026): para relatos largos que
+ * en la cinta quedaban en columnas estrechas con huecos debajo. Arriba, el
+ * raíl con todos los periodos, que hace de índice; en medio, el hito entero a
+ * un ancho de lectura, y a sus lados el anterior y el siguiente, apagados y
+ * con el comienzo del relato, que llevan a ellos. Abajo, el contador y las
+ * flechas; también el teclado y, en el móvil, el dedo. En el móvil no caben
+ * los lados: solo el hito.
+ *
+ * Sin pantalla fija: el bloque mide lo que su hito, y no deja hueco debajo.
+ */
+function CronologiaUnaAUna({ bloque, conAnclas }: { bloque: Datos; conAnclas: boolean }) {
+  const reducir = useReducedMotion()
+  const caja = useRef<HTMLDivElement>(null)
+  const rail = useRef<HTMLOListElement>(null)
+  const inicio = useRef<number | null>(null)
+  const [activo, setActivo] = useState(0)
+  const [sentido, setSentido] = useState(1)
+  const total = bloque.hitos.length
+  // El bloque puede llegar con menos hitos después de editarlo.
+  const actual = Math.min(activo, total - 1)
+
+  const ir = (destino: number) => {
+    if (destino < 0 || destino >= total || destino === actual) return
+    setSentido(destino > actual ? 1 : -1)
+    setActivo(destino)
+    // Quien acaba de leer un relato largo está al pie: el siguiente se empieza
+    // a leer por arriba, así que se sube al bloque si su cabeza no se ve.
+    const arriba = caja.current?.getBoundingClientRect().top ?? 0
+    if (arriba < 0) caja.current?.scrollIntoView({ block: 'start', behavior: reducir ? 'auto' : 'smooth' })
+  }
+  const teclas = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowRight') { ir(actual + 1); e.preventDefault() }
+    if (e.key === 'ArrowLeft') { ir(actual - 1); e.preventDefault() }
+  }
+  // Solo el dedo: con el ratón se pasa con las flechas o pulsando los lados.
+  const empieza = (e: PointerEvent) => { if (e.pointerType !== 'mouse') inicio.current = e.clientX }
+  const acaba = (e: PointerEvent) => {
+    if (inicio.current === null) return
+    const recorrido = e.clientX - inicio.current
+    inicio.current = null
+    if (Math.abs(recorrido) > DESLIZ) ir(actual + (recorrido < 0 ? 1 : -1))
+  }
+
+  // En el móvil el raíl se desliza de lado: el periodo encendido, siempre a la
+  // vista. Solo de lado: `scrollIntoView` movería también la página.
+  useEffect(() => {
+    const ol = rail.current
+    const li = ol?.children[actual] as HTMLElement | undefined
+    if (!ol || !li) return
+    if (li.offsetLeft < ol.scrollLeft || li.offsetLeft + li.offsetWidth > ol.scrollLeft + ol.clientWidth) {
+      ol.scrollTo({ left: li.offsetLeft - 24, behavior: reducir ? 'auto' : 'smooth' })
+    }
+  }, [actual, reducir])
+
+  const hito = bloque.hitos[actual]
+  const tono = TONOS[hito.tono] ?? null
+  return (
+    <Box ref={caja} onKeyDown={teclas} sx={{ scrollMarginTop: { xs: 72, md: 96 }, [desktopMq]: { scrollMarginTop: bajoElVelo(16) } }}>
+      {/* El raíl: todos los periodos, como en la horizontal, y cada uno lleva a su hito. */}
+      <Box component="ol" ref={rail} aria-label={bloque.titulo || 'Cronología'} sx={{
+        listStyle: 'none', m: 0, p: 0, mb: { xs: 4, md: 6 }, display: 'flex', overflowX: 'auto', scrollbarWidth: 'none', position: 'relative',
+      }}>
+        {bloque.hitos.map((h, i) => {
+          const t = TONOS[h.tono] ?? null
+          const encendido = i === actual
+          return (
+            <Box component="li" key={i} sx={{ flex: '1 0 auto', minWidth: 72 }}>
+              <ButtonBase id={conAnclas ? idDeHito(i) : undefined} onClick={() => ir(i)} aria-current={encendido ? 'step' : undefined}
+                aria-label={`${h.periodo}: ${h.titulo}`}
+                sx={{
+                  display: 'block', width: '100%', textAlign: 'left', pr: 2, pb: 1,
+                  '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: 2 },
+                  '&:hover .periodo': { color: 'text.primary' },
+                }}>
+                <Box aria-hidden sx={{ position: 'relative', height: 13, mb: 1.5, '&::before': { content: '""', position: 'absolute', top: 6, left: 0, right: 0, height: '1px', backgroundColor: FILETE } }}>
+                  <Box sx={{
+                    position: 'relative', width: 13, height: 13, borderRadius: '50%', boxSizing: 'border-box', border: '2px solid #cbc5c8', backgroundColor: FONDO,
+                    transition: 'background-color .3s ease, border-color .3s ease, box-shadow .3s ease',
+                    ...(encendido && (t?.punto ?? PUNTO_ENCENDIDO)), ...(encendido && { boxShadow: `0 0 0 5px ${t?.halo ?? HALO_ORO}` }),
+                  }} />
+                </Box>
+                <Typography component="span" className="periodo" sx={{
+                  display: 'block', fontFamily: SERIF, fontSize: { xs: 16, md: 18 }, lineHeight: 1.2, whiteSpace: 'nowrap',
+                  color: encendido ? (t?.texto ?? GOLD) : 'text.secondary', transition: 'color .3s ease',
+                }}>
+                  {h.periodo}
+                </Typography>
+              </ButtonBase>
+            </Box>
+          )
+        })}
+      </Box>
+
+      <Box onPointerDown={empieza} onPointerUp={acaba} onPointerCancel={() => { inicio.current = null }} sx={{
+        display: 'grid', alignItems: 'start', touchAction: 'pan-y',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 620px) minmax(0, 1fr)' }, columnGap: { md: 5, lg: 7 },
+      }}>
+        <Lado hito={bloque.hitos[actual - 1]} onClick={() => ir(actual - 1)} donde="Anterior" />
+        <Box aria-live="polite" sx={{ minWidth: 0, overflow: 'hidden' }}>
+          <AnimatePresence mode="wait" initial={false} custom={sentido}>
+            <m.div key={actual}
+              initial={reducir ? { opacity: 0 } : { opacity: 0, x: 28 * sentido }}
+              animate={{ opacity: 1, x: 0 }}
+              // La salida, corta: mientras dura, el centro queda vacío.
+              exit={reducir ? { opacity: 0, transition: { duration: 0.1 } } : { opacity: 0, x: -28 * sentido, transition: { duration: 0.14 } }}
+              transition={{ duration: reducir ? 0.15 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
+              <Typography component="span" sx={{ display: 'block', fontFamily: SERIF, fontSize: tamanoDelPeriodo(hito.periodo) * 0.75, lineHeight: 0.95, letterSpacing: '-0.03em', overflowWrap: 'anywhere', color: tono?.texto ?? 'text.primary' }}>
+                {hito.periodo}
+              </Typography>
+              <Typography component="span" sx={{ ...ceja, mb: 2.5, mt: 1.5, letterSpacing: '0.22em' }}>{hito.etiqueta}</Typography>
+              {hito.foto.url !== '' && (
+                <Box component="img" {...propsDeFoto(hito.foto.url, '(min-width: 900px) 620px, 100vw')} alt={hito.foto.alt} decoding="async"
+                  sx={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', mb: 2.5 }} />
+              )}
+              <Typography component="h3" sx={{ fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, lineHeight: 1.2, mb: 2 }}>{hito.titulo}</Typography>
+              {parrafosDe(hito.relato).map((parrafo, i) => (
+                <Typography key={i} sx={{ color: 'text.secondary', fontSize: 16, lineHeight: 1.75, mb: 1.75, '&:last-of-type': { mb: 0 } }}>{parrafo}</Typography>
+              ))}
+            </m.div>
+          </AnimatePresence>
+        </Box>
+        <Lado hito={bloque.hitos[actual + 1]} onClick={() => ir(actual + 1)} donde="Siguiente" />
+      </Box>
+
+      <Box sx={{ mt: { xs: 4, md: 5 }, pt: 2, borderTop: `1px solid ${FILETE}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+        <FlechaDeHito etiqueta="Hito anterior" onClick={() => ir(actual - 1)} desactivada={actual === 0}>←</FlechaDeHito>
+        <Typography component="p" sx={{ m: 0, fontSize: 13, letterSpacing: '0.18em', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+          <Box component="span" sx={{ color: 'text.primary' }}>{dos(actual + 1)}</Box> / {dos(total)}
+        </Typography>
+        <FlechaDeHito etiqueta="Hito siguiente" onClick={() => ir(actual + 1)} desactivada={actual === total - 1}>→</FlechaDeHito>
+      </Box>
+    </Box>
+  )
+}
+
+/**
+ * El hito de al lado, apagado: el periodo, el título y el comienzo del relato,
+ * que se funde hacia abajo. Pulsarlo lleva a él. Sin hito (al principio o al
+ * final), el hueco se queda vacío para que el del centro no se mueva.
+ */
+function Lado({ hito, onClick, donde }: { hito: HitoHistoria | undefined; onClick: () => void; donde: 'Anterior' | 'Siguiente' }) {
+  if (!hito) return <Box aria-hidden sx={{ display: { xs: 'none', md: 'block' } }} />
+  return (
+    <ButtonBase onClick={onClick} aria-label={`${donde}: ${hito.periodo}, ${hito.titulo}`} sx={{
+      display: { xs: 'none', md: 'block' }, textAlign: donde === 'Anterior' ? 'right' : 'left', alignSelf: 'start', mt: 1,
+      opacity: 0.38, transition: 'opacity .3s ease', '&:hover': { opacity: 0.7 },
+      '&:focus-visible': { opacity: 0.7, outline: `2px solid ${GOLD}`, outlineOffset: 4 },
+      maxHeight: 260, overflow: 'hidden', maskImage: 'linear-gradient(180deg, #000 55%, transparent)',
+    }}>
+      <Typography component="span" sx={{ ...ceja, letterSpacing: '0.22em', mb: 1 }}>{donde}</Typography>
+      <Typography component="span" sx={{ display: 'block', fontFamily: SERIF, fontSize: 32, lineHeight: 1 }}>{hito.periodo}</Typography>
+      <Typography component="span" sx={{ display: 'block', fontFamily: SERIF, fontSize: 19, lineHeight: 1.25, mt: 1.5, mb: 1 }}>{hito.titulo}</Typography>
+      <Typography component="span" sx={{ display: 'block', fontSize: 14, lineHeight: 1.6, color: 'text.secondary' }}>{parrafosDe(hito.relato)[0]}</Typography>
+    </ButtonBase>
+  )
+}
+
+function FlechaDeHito({ etiqueta, onClick, desactivada, children }: { etiqueta: string; onClick: () => void; desactivada: boolean; children: string }) {
+  return (
+    <ButtonBase aria-label={etiqueta} onClick={onClick} disabled={desactivada} sx={{
+      width: 44, height: 44, fontSize: 22, fontWeight: 300, color: 'text.secondary', transition: 'color .3s ease',
+      '&:hover': { color: 'text.primary' }, '&.Mui-disabled': { opacity: 0.3 },
+      '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: 2 },
+    }}>
+      <span aria-hidden="true">{children}</span>
+    </ButtonBase>
   )
 }
