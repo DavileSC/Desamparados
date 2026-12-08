@@ -153,8 +153,10 @@ const ROSA = MARCA.principalClaro
 /**
  * Tarjetas numeradas: sin recuadro, en columnas separadas por un filete fino,
  * cada una con su número grande (01, 02…) encima del título. Una lista de lo
- * que se hace, que se lee de izquierda a derecha. Ni foto ni icono: el número
- * hace de icono. En el móvil, una debajo de otra con el filete arriba.
+ * que se hace, que se lee de izquierda a derecha. Sin foto; la que tenga
+ * icono lo lleva en el sitio del número (Caridad, 08-12-2026), del mismo color
+ * y sin círculo, para que número e icono pesen igual. En el móvil, una debajo
+ * de otra con el filete arriba.
  */
 function Numeradas({ bloque }: { bloque: Datos }) {
   const enlaceVivo = useEnlaceVivo()
@@ -173,11 +175,18 @@ function Numeradas({ bloque }: { bloque: Datos }) {
     }}>
       {bloque.tarjetas.map((tarjeta, indice) => {
         const enlace = tarjeta.enlace && enlaceVivo(tarjeta.enlace) ? tarjeta.enlace : ''
+        const icono = tarjeta.icono ? ICONOS[tarjeta.icono] : null
         const contenido = (
           <>
-            <Typography component="span" aria-hidden sx={{ display: 'block', fontFamily: SERIF, fontSize: { xs: 38, md: 44 }, lineHeight: 1, fontWeight: 300, color: numero, mb: 1.5 }}>
-              {String(indice + 1).padStart(2, '0')}
-            </Typography>
+            {icono ? (
+              <Box aria-hidden sx={{ display: 'block', color: numero, mb: 1.5, lineHeight: 0 }}>
+                <icono.Icono sx={{ fontSize: { xs: 38, md: 44 } }} />
+              </Box>
+            ) : (
+              <Typography component="span" aria-hidden sx={{ display: 'block', fontFamily: SERIF, fontSize: { xs: 38, md: 44 }, lineHeight: 1, fontWeight: 300, color: numero, mb: 1.5 }}>
+                {String(indice + 1).padStart(2, '0')}
+              </Typography>
+            )}
             <Etiqueta tarjeta={tarjeta} sx={sobrePapel ? { color: GRANATE } : undefined} />
             <Typography variant="h6" component="h3" sx={{ mb: 1, color: 'text.primary' }}>{tarjeta.titulo}</Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.6 }}>{tarjeta.descripcion}</Typography>

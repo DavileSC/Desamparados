@@ -23,4 +23,15 @@ export const comoLlegar = (c: DatosDeContacto) => `https://www.google.com/maps/s
 export const mapaDeLaSede = (c: DatosDeContacto) => `https://www.google.com/maps?q=${encodeURIComponent(busquedaDe(c))}&output=embed`
 
 /** Canal para ejercer los derechos del RGPD: el suyo, o el de Secretaría. */
+/**
+ * El enlace para escribir por WhatsApp a ese teléfono, o null si no puede
+ * tener WhatsApp: en España solo los móviles (empiezan por 6 o 7). Sin
+ * prefijo se da por español.
+ */
+export function enlaceDeWhatsapp(telefono: string | null): string | null {
+  const cifras = (telefono ?? '').replace(/^\+/, '00').replace(/\D/g, '').replace(/^00/, '')
+  const nacional = cifras.length === 11 && cifras.startsWith('34') ? cifras.slice(2) : cifras
+  return /^[67]\d{8}$/.test(nacional) ? `https://wa.me/34${nacional}` : null
+}
+
 export const emailDerechos = (c: DatosDeContacto) => c.privacidad.emailDerechos ?? c.secretaria.email ?? ''

@@ -261,7 +261,7 @@ export interface BloqueAnillos extends BloqueBase { tipo: 'anillos'; centro: str
 /** Un dato de una puerta: sin valor no se pinta; `copiable`, con botón de copiar. */
 export interface DatoDePuerta { etiqueta: string; valor: string; nota: string; copiable: boolean }
 /** Uno de los dos paneles: ceja, título, texto, hasta tres datos y un botón opcional. */
-export interface Puerta { ceja: string; titulo: string; texto: string; datos: DatoDePuerta[]; boton: string; enlace: string }
+export interface Puerta { ceja: string; titulo: string; texto: string; datos: DatoDePuerta[]; boton: string; enlace: string; whatsapp?: boolean }
 /** Dos puertas para dos lectores («Necesito ayuda» / «Quiero ayudar»): siempre dos. */
 export interface BloquePuertas extends BloqueBase { tipo: 'puertas'; puertas: [Puerta, Puerta] }
 /** Una fila del programa: `mes` 1–12, o 0 si no tiene uno fijo («Cada mes»). */

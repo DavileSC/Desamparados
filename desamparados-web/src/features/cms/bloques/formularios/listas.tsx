@@ -34,17 +34,18 @@ const CallesDelRecorrido = lazy(() => import('./CallesDelRecorrido'))
 const TARJETA_NUEVA: TarjetaEnlace = { titulo: '', descripcion: '', enlace: '' }
 
 export function FormularioTarjetas({ bloque, onCambio }: Props<BloqueTarjetas>) {
-  // Numeradas, el número hace de icono; con filete, la etiqueta. Ni foto ni
-  // icono se pintan en esos dos, así que no se piden.
+  // Numeradas y con filete no pintan foto, así que no se pide; el icono, solo
+  // las numeradas, que lo ponen en lugar del número.
   const estilo = valorDe(bloque, 'estilo')
   const numeradas = estilo === 'numeradas' || estilo === 'filetes'
+  const sinIcono = estilo === 'filetes'
   return (
     <Stack spacing={2}>
       {numeradas && (
         <Typography variant="body2" color="text.secondary">
           {estilo === 'filetes'
             ? 'En el estilo «Columnas con filete» las tarjetas van sin foto ni icono: la etiqueta va encima del título.'
-            : 'En el estilo «Numeradas» cada tarjeta lleva su número en vez de foto o icono.'}
+            : 'En el estilo «Numeradas» no hay foto: cada tarjeta lleva su número o, si le eliges un icono, el icono.'}
         </Typography>
       )}
       <ListaEditable elementos={bloque.tarjetas} onCambio={(tarjetas) => onCambio({ tarjetas })} nuevo={() => ({ ...TARJETA_NUEVA })}
@@ -70,7 +71,7 @@ export function FormularioTarjetas({ bloque, onCambio }: Props<BloqueTarjetas>) 
                 etiqueta={`Foto de la tarjeta ${indice + 1}`} apaisada
                 ayuda="Opcional. Va arriba de la tarjeta, recortada a lo ancho." />
             )}
-            {!numeradas && ((tarjeta.foto ?? '') !== '' ? (
+            {!sinIcono && (!numeradas && (tarjeta.foto ?? '') !== '' ? (
               <TextField label="Descripción de la foto" value={tarjeta.fotoAlt ?? ''} size="small" fullWidth
                 onChange={(e) => cambiar({ fotoAlt: e.target.value })}
                 helperText="Obligatoria con foto: lo que se ve, en una frase."
@@ -78,7 +79,7 @@ export function FormularioTarjetas({ bloque, onCambio }: Props<BloqueTarjetas>) 
             ) : (
               <TextField select label="Icono" value={tarjeta.icono ?? ''} size="small" fullWidth
                 onChange={(e) => cambiar({ icono: e.target.value as IconoTarjeta | '' })}
-                helperText="Opcional. Un icono redondo encima del título.">
+                helperText={numeradas ? 'Opcional. Va en lugar del número.' : 'Opcional. Un icono redondo encima del título.'}>
                 <MenuItem value="">Sin icono</MenuItem>
                 {Object.entries(ICONOS).map(([clave, { Icono, nombre }]) => (
                   <MenuItem key={clave} value={clave}><Icono fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />{nombre}</MenuItem>

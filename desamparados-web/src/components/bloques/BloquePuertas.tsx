@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import { Box, ButtonBase, Typography } from '@mui/material'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import CheckIcon from '@mui/icons-material/Check'
+import WhatsAppIcon from '@mui/icons-material/WhatsApp'
 import { SERIF } from '../../features/inicio/estilos'
 import { useEnlaceVivo } from '../../hooks/useEnlaceVivo'
+import { enlaceDeWhatsapp, useContacto } from '../../hooks/useContacto'
 import { BOTON } from '../estiloDeBoton'
 import { anchoMaximo } from './presentacion'
 import type { BloquePuertas as Datos, DatoDePuerta, Puerta } from '../../lib/api/contenido'
@@ -49,6 +51,9 @@ function PanelDePuerta({ puerta, acento, boton }: { puerta: Puerta; acento: stri
   const enlaceVivo = useEnlaceVivo()
   const datos = puerta.datos.filter((dato) => dato.valor.trim() !== '')
   const conBoton = puerta.boton.trim() !== '' && enlaceVivo(puerta.enlace)
+  // Si Secretaría no tiene móvil, el botón no sale: un fijo no tiene WhatsApp.
+  const contacto = useContacto()
+  const whatsapp = puerta.whatsapp ? enlaceDeWhatsapp(contacto?.secretaria.telefono ?? null) : null
   return (
     <Box component="section" aria-label={puerta.titulo} sx={{
       display: 'flex', flexDirection: 'column', gap: 2.25,
@@ -75,11 +80,20 @@ function PanelDePuerta({ puerta, acento, boton }: { puerta: Puerta; acento: stri
           {datos.map((dato, j) => <Dato key={j} dato={dato} acento={acento} />)}
         </Box>
       )}
-      {conBoton && (
-        <Box sx={{ mt: 'auto', pt: 1 }}>
-          <Box component={Link} to={puerta.enlace} sx={{ ...boton, fontFamily: 'inherit' }}>
-            {puerta.boton}
-          </Box>
+      {(conBoton || whatsapp) && (
+        <Box sx={{ mt: 'auto', pt: 1, display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+          {conBoton && (
+            <Box component={Link} to={puerta.enlace} sx={{ ...boton, fontFamily: 'inherit' }}>
+              {puerta.boton}
+            </Box>
+          )}
+          {whatsapp && (
+            <Box component="a" href={whatsapp} target="_blank" rel="noopener noreferrer"
+              aria-label="Escríbenos por WhatsApp (se abre en otra pestaña)"
+              sx={{ ...BOTON.oscuro, fontFamily: 'inherit' }}>
+              <WhatsAppIcon fontSize="small" aria-hidden /> WhatsApp
+            </Box>
+          )}
         </Box>
       )}
     </Box>

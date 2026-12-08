@@ -413,6 +413,11 @@ describe('bloque de dos puertas', () => {
     assert.ok(!falla('puertas', { ...PUERTAS, puertas: [{ ...PUERTA, datos: [{ ...DATO, valor: '', copiable: true }] }, PUERTA] }));
   });
 
+  test('el botón de WhatsApp es un sí o un no: el número no viaja en el bloque', () => {
+    assert.ok(!falla('puertas', { ...PUERTAS, puertas: [PUERTA, { ...PUERTA, whatsapp: true }] }));
+    assert.ok(falla('puertas', { ...PUERTAS, puertas: [PUERTA, { ...PUERTA, whatsapp: '644900167' }] }));
+  });
+
   test('siempre dos, con título, datos con nombre y botón con destino', () => {
     assert.ok(falla('puertas', { ...PUERTAS, puertas: [PUERTA] }));
     assert.ok(falla('puertas', { ...PUERTAS, puertas: [PUERTA, PUERTA, PUERTA] }));

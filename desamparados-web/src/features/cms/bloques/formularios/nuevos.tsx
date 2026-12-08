@@ -273,6 +273,11 @@ export function FormularioPuertas({ bloque, onCambio }: Props<BloquePuertas>) {
             slotProps={{ htmlInput: { maxLength: topes.etiqueta } }} />
           <CampoEnlace etiqueta={`Destino del botón ${i + 1}`} valor={puerta.enlace} opcional
             onCambio={(enlace) => cambiarPuerta(i, { enlace })} ayuda="La página a la que lleva. Vacío si no hay botón." />
+          <FormControlLabel control={<Switch checked={puerta.whatsapp ?? false} onChange={(e) => cambiarPuerta(i, { whatsapp: e.target.checked })} />}
+            label="Con botón de WhatsApp al teléfono de Secretaría" />
+          <Typography variant="caption" color="text.secondary" sx={{ mt: '0 !important' }}>
+            El teléfono es el de «Datos de la corporación»; si no es un móvil, el botón no sale.
+          </Typography>
         </Stack>
       ))}
       <Typography variant="caption" color="text.secondary">Siempre son dos, una al lado de la otra; en el móvil, una debajo de la otra.</Typography>

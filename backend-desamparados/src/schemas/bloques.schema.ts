@@ -727,6 +727,9 @@ const puertaSchema = type({
   datos: datoDePuertaSchema.array().atMostLength(topes.datosPorPuerta),
   boton: ETIQUETA,
   enlace: sinEnlace.or(enlaceInterno),
+  // Un segundo botón, a WhatsApp con el teléfono de Secretaría: el número no
+  // se escribe aquí para que un cambio de teléfono no deje puertas con el viejo.
+  "whatsapp?": "boolean",
 });
 
 const puertasSchema = type({
