@@ -98,6 +98,43 @@ personales): `C:\Users\Davile\Downloads\Censo.ods`,
 
 Orden: maquetas (4 y 5) → los cinco cambios → importación.
 
+## Plan de la importación (08-12, por pasos)
+
+Decidido por el usuario el 08-12: **tres campos nuevos vacíos** (talla, nº de
+túnica y nº de capirote o faraona) junto a los tres **antiguos** del fichero,
+y se ven y rellenan **en la ficha del CMS y en la mesa (Túnicas)**.
+
+El importador de hoy (`censo-hoja.service.ts`, `domain/censo-hoja.ts`) se
+queda corto: exige nacimiento, rechaza la fila con DNI inválido, de dos DNI
+repetidos deja solo el primero, el titular de un correo es el primero del
+fichero con DNI, no lee puesto ni ropa y numera a los activos sin número.
+
+- **6a · Ropa antigua y nueva.** En `Hermano`: `tallaAntigua`,
+  `tunicaAntigua`, `tocadoAntiguo` (texto, como venga) y `tallaNueva`,
+  `tunicaNueva`, `tocadoNuevo` (migración). Ficha del CMS (sección Procesión,
+  `HermanoEditPage.tsx`): los antiguos se ven, los nuevos se editan
+  (`datosProcesionSchema`, `ADMIN_EDITABLE_FIELDS`). Túnicas
+  (`ZonaTunicas.tsx`, `mesa.service.ts`): se enseñan los antiguos como
+  referencia y se pueden escribir los nuevos; `propuestaDeRopa` propone la
+  túnica y el tocado nuevos si los hay y la papeleta del año pasado no.
+- **6b · Importador.** Columnas nuevas opcionales: puesto (a la ficha,
+  igualado con el catálogo), las tres antiguas y «titular» (sí/no, para fijar
+  quién lleva la cuenta de un correo compartido). DNI inválido o repetido:
+  la fila entra **sin DNI**, con aviso en la vista previa. Nacimiento
+  opcional. Quien ya está en la base (por DNI o por nombre, apellidos y
+  nacimiento) y quien trae el correo de una cuenta que ya existe **no
+  entran**: salen en una lista aparte de la vista previa. Con el número
+  oculto (etapa 1) no se numera a nadie. Titular de un correo compartido:
+  el marcado en «titular»; si no, quien sale en el correo; si no, el adulto
+  de más edad (aunque no tenga DNI).
+- **6c · Preparar y lanzar.** Un script local (fuera del repo, en el
+  scratchpad: datos personales) junta `Censo.ods` y `Puestos.xlsx` en un
+  .xlsx con esas columnas y saca la **lista de grupos con su titular** para
+  que el usuario la revise. El catálogo de los 35 puestos con cupos y
+  tocados se carga en la salida principal. Prueba entera en local, y en
+  producción la sube él por CMS → Hermanos → Importar, viendo antes la
+  vista previa.
+
 ## Historia
 
 - **Cierre con 503** (`138726d5`, desplegado por él: el clasificador me
