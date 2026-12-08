@@ -37,6 +37,13 @@ export function opcionesSinEfecto(bloque: Bloque): Set<string> {
   }
   // Numeradas y con filete son columnas de texto: ni van de lado ni llevan foto.
   if (bloque.tipo === 'tarjetas' && ['numeradas', 'filetes'].includes(valorDe(bloque, 'estilo'))) fuera.add('orientacion')
+  // La foto «al pulsar» solo existe en los estilos que pinta `Tarjeta`; los
+  // demás tienen su propia manera de llevar la foto. Y al pulsar, la foto
+  // ocupa el recuadro entero: de lado o arriba ya no significa nada.
+  if (bloque.tipo === 'tarjetas') {
+    if (['numeradas', 'filetes', 'indice', 'historias', 'piezas'].includes(valorDe(bloque, 'estilo'))) fuera.add('foto')
+    else if (valorDe(bloque, 'foto') === 'alPulsar') fuera.add('orientacion')
+  }
   if (bloque.tipo === 'foto' && valorDe(bloque, 'tamano') === 'completa') fuera.add('marco')
   return fuera
 }

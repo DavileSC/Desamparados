@@ -57,6 +57,15 @@ describe('la presentación de un bloque', () => {
     falla([{ ...TEXTO, presentacion: { fondo: 'fucsia' } }], /fondo/);
   });
 
+  test('las tarjetas aceptan la foto «al pulsar» y ningún otro modo', () => {
+    const TARJETAS = { tipo: 'tarjetas', titulo: '', tarjetas: [{ titulo: 'San Gabriel', descripcion: 'Texto.', enlace: '' }] };
+    vale([{ ...TARJETAS, presentacion: { foto: 'alPulsar' } }]);
+    vale([{ ...TARJETAS, presentacion: { foto: 'arriba' } }]);
+    falla([{ ...TARJETAS, presentacion: { foto: 'debajo' } }], /foto/);
+    // Es de las tarjetas: otro bloque no la tiene.
+    falla([{ ...TEXTO, presentacion: { foto: 'alPulsar' } }], /foto/);
+  });
+
   test('un sí/no tiene que ser sí o no, no un texto', () => {
     falla([{ ...TEXTO, presentacion: { separador: 'true' } }], /separador/);
   });

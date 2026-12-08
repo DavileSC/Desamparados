@@ -32,6 +32,7 @@ export const ETIQUETA_OPCION: Record<string, string> = {
   alto: 'Alto',
   linea: 'Con una línea fina en medio',
   ladoDibujo: 'Dibujo a la',
+  foto: 'La foto de cada tarjeta',
 }
 
 /** El nombre de cada valor, cuando no se lee bien tal cual. */
@@ -52,7 +53,7 @@ const ETIQUETA_VALOR: Record<string, string> = {
   recuadro: 'Recuadro', franja: 'Franja', sencilla: 'Sencilla',
   lista: 'Lista', tabla: 'Tabla', tarjetas: 'Tarjetas', linea: 'Línea', indice: 'Índice de devocionario', plano: 'Sobre el mapa', cinta: 'Cinta que pasa al bajar', unaAUna: 'Una a una, con la anterior y la siguiente al lado',
   lado: 'Datos al lado', debajo: 'Datos debajo', solo: 'Solo el formulario',
-  mitad: 'La mitad', tercio: 'Un tercio', arriba: 'Arriba',
+  mitad: 'La mitad', tercio: 'Un tercio', arriba: 'Arriba', alPulsar: 'Al pulsar la tarjeta',
   clasica: 'Clásica', lineas: 'Líneas', lamina: 'Lámina, con foto al lado', retrato: 'Retrato, con foto en color al lado', nota: 'Nota en crema', redondeadas: 'Redondeadas', vino: 'Vino', historias: 'Historias, que se deslizan de lado', piezas: 'Piezas, foto grande y su pie',
   bajo: 'Bajo', medio: 'Medio', alto: 'Alto', compacta: 'Compacta',
   pequeno: 'Pequeño', mediano: 'Mediano',

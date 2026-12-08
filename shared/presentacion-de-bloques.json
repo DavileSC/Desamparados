@@ -175,6 +175,12 @@
           "izquierda",
           "centro"
         ]
+      },
+      "foto": {
+        "valores": [
+          "arriba",
+          "alPulsar"
+        ]
       }
     },
     "llamada": {

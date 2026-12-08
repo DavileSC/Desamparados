@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Box, Grid, Typography, useTheme } from '@mui/material'
+import CloseIcon from '@mui/icons-material/Close'
+import PhotoOutlinedIcon from '@mui/icons-material/PhotoOutlined'
 import { Link } from 'react-router-dom'
 import TarjetaCristal from '../TarjetaCristal'
 import { GOLD, GRANATE, PAPEL, SERIF } from '../../features/inicio/estilos'
@@ -51,6 +54,23 @@ export default function BloqueTarjetas({ bloque }: { bloque: Datos }) {
   const estilo = valorDe(bloque, 'estilo') as Estilo
   const horizontal = valorDe(bloque, 'orientacion') === 'horizontal'
   const centrada = valorDe(bloque, 'alineacion') === 'centro'
+  // Con la foto «al pulsar», solo una tarjeta enseña la suya a la vez. Los
+  // hooks van antes de los `return` de los otros estilos, que no la usan.
+  const alPulsar = valorDe(bloque, 'foto') === 'alPulsar'
+  const [abierta, setAbierta] = useState<number | null>(null)
+  // A qué tarjeta se le devuelve el foco al cerrar. Es una ref y no un estado
+  // para que, si se cierra una porque se abre otra, no le robe el foco a la nueva.
+  const volverA = useRef<number | null>(null)
+  useEffect(() => {
+    if (abierta === null) return
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      volverA.current = abierta
+      setAbierta(null)
+    }
+    document.addEventListener('keydown', alTeclear)
+    return () => document.removeEventListener('keydown', alTeclear)
+  }, [abierta])
   if (estilo === 'numeradas') return <Numeradas bloque={bloque} />
   if (estilo === 'filetes') return <ConFilete bloque={bloque} />
   if (estilo === 'indice') return <Indice bloque={bloque} />
@@ -64,7 +84,12 @@ export default function BloqueTarjetas({ bloque }: { bloque: Datos }) {
         // propio y el enlace dejó de servir: ahora es opcional, así que dos
         // tarjetas informativas compartirían la cadena vacía.
         <Grid key={indice} size={columnas(cuantas, eleccion)}>
-          <Tarjeta tarjeta={tarjeta} estilo={estilo} horizontal={horizontal} centrada={centrada} />
+          <Tarjeta
+            tarjeta={tarjeta} estilo={estilo} horizontal={horizontal} centrada={centrada}
+            alPulsar={alPulsar} indice={indice} abierta={abierta === indice} volverA={volverA}
+            alAbrir={() => setAbierta(indice)}
+            alCerrar={() => { volverA.current = indice; setAbierta(null) }}
+          />
         </Grid>
       ))}
     </Grid>
@@ -76,14 +101,35 @@ export default function BloqueTarjetas({ bloque }: { bloque: Datos }) {
  * realce al pasar por encima. Un recuadro que se ilumina y no lleva a ninguna
  * parte es una promesa que no se cumple, y además aparecería en la lista de
  * enlaces de quien navega con lector de pantalla.
+ *
+ * Con la foto «al pulsar» (`alPulsar`) y una foto que carga, la tarjeta se
+ * pinta en `TarjetaAlPulsar`: la foto no va arriba sino escondida, y sale en el
+ * mismo recuadro al pulsarlo. Sin foto, o si falla, es la tarjeta de siempre.
  */
-function Tarjeta({ tarjeta, estilo, horizontal, centrada }: { tarjeta: TarjetaEnlace; estilo: Exclude<Estilo, 'numeradas' | 'filetes' | 'indice' | 'historias' | 'piezas'>; horizontal: boolean; centrada: boolean }) {
+function Tarjeta({ tarjeta, estilo, horizontal: horizontalElegida, centrada, alPulsar, indice, abierta, volverA, alAbrir, alCerrar }: {
+  tarjeta: TarjetaEnlace; estilo: Exclude<Estilo, 'numeradas' | 'filetes' | 'indice' | 'historias' | 'piezas'>; horizontal: boolean; centrada: boolean
+  alPulsar: boolean; indice: number; abierta: boolean; volverA: RefObject<number | null>; alAbrir: () => void; alCerrar: () => void
+}) {
   const enlaceVivo = useEnlaceVivo()
   const icono = tarjeta.icono ? ICONOS[tarjeta.icono] : null
   const foto = tarjeta.foto ?? ''
   // Si la foto no carga, la tarjeta se queda con su icono (o sin nada), no con el icono roto.
-  const { visible, alFallar } = useFotoQueFalla(foto)
+  const { visible: fotoCarga, alFallar } = useFotoQueFalla(foto)
   const oscura = estilo === 'granate'
+  // Al pulsar, la foto no va arriba ni de lado: ocupa el recuadro entero.
+  const alPulsarConFoto = alPulsar && fotoCarga
+  const visible = fotoCarga && !alPulsar
+  const horizontal = horizontalElegida && !alPulsar
+  const enlace = tarjeta.enlace && enlaceVivo(tarjeta.enlace) ? tarjeta.enlace : ''
+
+  if (alPulsarConFoto) {
+    return (
+      <TarjetaAlPulsar
+        tarjeta={tarjeta} estilo={estilo} centrada={centrada} enlace={enlace} icono={icono}
+        indice={indice} abierta={abierta} volverA={volverA} alAbrir={alAbrir} alCerrar={alCerrar} alFallar={alFallar}
+      />
+    )
+  }
 
   const media = visible
     ? (
@@ -138,13 +184,120 @@ function Tarjeta({ tarjeta, estilo, horizontal, centrada }: { tarjeta: TarjetaEn
   // Un enlace guardado antes de que el CMS solo dejara elegir páginas que
   // existen puede llevar a ninguna parte: mejor una tarjeta informativa que
   // una que promete y acaba en «página no encontrada».
-  if (!tarjeta.enlace || !enlaceVivo(tarjeta.enlace)) return recuadro(false)
+  if (!enlace) return recuadro(false)
 
   return (
-    <Box component={Link} to={tarjeta.enlace} sx={{ display: 'block', height: '100%', textDecoration: 'none', color: 'inherit' }}>
+    <Box component={Link} to={enlace} sx={{ display: 'block', height: '100%', textDecoration: 'none', color: 'inherit' }}>
       {recuadro(true)}
     </Box>
   )
+}
+
+/** Lo que dura el cambio entre el texto y la foto. */
+const CAMBIO = '.25s ease'
+const SIN_MOVIMIENTO = { '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }
+
+/**
+ * La tarjeta con la foto escondida (Pasionistas, 09-12-2026). Son dos capas en
+ * el mismo recuadro: la cara con el texto y, encima, la foto a sangre con la
+ * etiqueta y el título sobre un degradado y una X. El recuadro lo manda la
+ * cara (la foto va en absoluto), así que abrir y cerrar no mueve la rejilla.
+ * Solo se animan `opacity` y `transform`.
+ *
+ * El botón que abre cubre la cara entera pero es hermano del texto, no su
+ * padre: un `<button>` convierte lo de dentro en texto plano y el título dejaría
+ * de ser un encabezado. Por eso, si la tarjeta tiene enlace, es el título el
+ * que lo lleva (por encima del botón) y el resto de la tarjeta abre la foto.
+ *
+ * La capa que no se ve va `inert`: ni el foco ni el lector de pantalla entran
+ * en lo que está tapado.
+ */
+function TarjetaAlPulsar({ tarjeta, estilo, centrada, enlace, icono, indice, abierta, volverA, alAbrir, alCerrar, alFallar }: {
+  tarjeta: TarjetaEnlace; estilo: Exclude<Estilo, 'numeradas' | 'filetes' | 'indice' | 'historias' | 'piezas'>; centrada: boolean
+  enlace: string; icono: (typeof ICONOS)[keyof typeof ICONOS] | null; indice: number; abierta: boolean; volverA: RefObject<number | null>
+  alAbrir: () => void; alCerrar: () => void; alFallar: () => void
+}) {
+  const oscura = estilo === 'granate'
+  const boton = useRef<HTMLButtonElement>(null)
+  const cerrar = useRef<HTMLButtonElement>(null)
+
+  // Al abrir, el foco pasa a la X; al cerrarla (con ella o con Escape), vuelve
+  // a la tarjeta. Si se cierra porque se abre otra, `volverA` no apunta aquí.
+  useEffect(() => {
+    if (abierta) cerrar.current?.focus()
+    else if (volverA.current === indice) {
+      boton.current?.focus()
+      volverA.current = null
+    }
+  }, [abierta, indice, volverA])
+
+  const tinta = oscura ? GOLD : estilo === 'papel' ? GRANATE : MARCA.acentoApagado
+  const titulo = enlace
+    ? <Box component={Link} to={enlace} sx={{ position: 'relative', zIndex: 2, color: 'inherit', textDecoration: 'none', '&:hover, &:focus-visible': { textDecoration: 'underline' } }}>{tarjeta.titulo}</Box>
+    : tarjeta.titulo
+
+  const cara = (
+    <Box inert={abierta} sx={{
+      position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 320, p: 4,
+      opacity: abierta ? 0 : 1, transition: `opacity ${CAMBIO}`, ...SIN_MOVIMIENTO,
+    }}>
+      {icono && (
+        <Box aria-hidden sx={{
+          display: 'inline-grid', placeItems: 'center', width: 52, height: 52, borderRadius: '50%', flexShrink: 0, mb: 2, mx: centrada ? 'auto' : 0,
+          color: oscura ? GOLD : 'secondary.main', backgroundColor: oscura ? 'rgba(255,255,255,0.08)' : alfa(MARCA.acento, 0.1),
+        }}>
+          <icono.Icono />
+        </Box>
+      )}
+      <Box sx={{ textAlign: centrada ? 'center' : 'left', minWidth: 0 }}>
+        <Etiqueta tarjeta={tarjeta} sx={estilo === 'redondeadas' ? PILDORA : { color: tinta }} />
+        <Typography variant="h6" component="h3" sx={{ mb: 1, color: oscura ? '#fff' : estilo === 'papel' ? '#1b1c1a' : 'text.primary' }}>{titulo}</Typography>
+        <Typography variant="body2" sx={{ color: oscura ? 'rgba(255,255,255,0.8)' : estilo === 'papel' ? '#4a454a' : 'text.secondary', lineHeight: 1.6 }}>{tarjeta.descripcion}</Typography>
+      </Box>
+      <Box aria-hidden sx={{ mt: 'auto', pt: 2.5, display: 'flex', alignItems: 'center', gap: 1, fontSize: 13, fontWeight: 600, color: tinta, justifyContent: centrada ? 'center' : 'flex-start' }}>
+        <PhotoOutlinedIcon sx={{ fontSize: 18 }} />
+        Ver su foto
+      </Box>
+      <Box component="button" type="button" ref={boton} onClick={alAbrir} aria-expanded={abierta} aria-label={`Ver la foto de ${tarjeta.titulo}`} sx={{
+        position: 'absolute', inset: 0, zIndex: 1, m: 0, p: 0, border: 0, background: 'none', cursor: 'pointer', borderRadius: 'inherit',
+        '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: -4 },
+      }} />
+    </Box>
+  )
+
+  const capaDeFoto = (
+    <Box inert={!abierta} sx={{
+      position: 'absolute', inset: 0, overflow: 'hidden', backgroundColor: '#2a2326', color: '#fff',
+      opacity: abierta ? 1 : 0, transform: abierta ? 'none' : 'scale(0.98)',
+      // `visibility` espera a que acabe el fundido al cerrar: así la capa
+      // cerrada sale del árbol de accesibilidad sin cortar la animación.
+      visibility: abierta ? 'visible' : 'hidden',
+      transition: abierta ? `opacity ${CAMBIO}, transform ${CAMBIO}` : `opacity ${CAMBIO}, transform ${CAMBIO}, visibility 0s linear .25s`,
+      ...SIN_MOVIMIENTO,
+    }}>
+      <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '(min-width: 900px) 400px, 100vw', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
+        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, px: 2.75, pt: 6, pb: 2.25, background: 'linear-gradient(to top, rgba(10,8,9,.92), rgba(10,8,9,0))' }}>
+        <Etiqueta tarjeta={tarjeta} sx={{ color: GOLD, mb: 0.5 }} />
+        {/* Un párrafo y no un encabezado: el de la cara ya lo es, y las dos capas tienen el mismo título. */}
+        <Typography component="p" sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.25 }}>{tarjeta.titulo}</Typography>
+      </Box>
+      <Box component="button" type="button" ref={cerrar} onClick={alCerrar} aria-label="Cerrar la foto" sx={{
+        position: 'absolute', top: 10, right: 10, width: 44, height: 44, borderRadius: '50%', border: 0, p: 0, cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', backgroundColor: 'rgba(18,17,19,.78)',
+        '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: 2 },
+      }}>
+        <CloseIcon sx={{ fontSize: 20 }} />
+      </Box>
+    </Box>
+  )
+
+  // Se levanta al pasar solo cerrada: abierta, la foto no es un enlace que invite a pulsar.
+  const elevacion = abierta ? {} : { '&:hover': { transform: 'translateY(-3px)' } }
+  const recuadro = { height: '100%', position: 'relative', overflow: 'hidden', p: 0, transition: 'transform .25s ease', ...SIN_MOVIMIENTO, ...elevacion } as const
+  return estilo === 'cristal'
+    ? <TarjetaCristal sx={recuadro}>{cara}{capaDeFoto}</TarjetaCristal>
+    : <Box sx={{ ...FONDOS[estilo], ...recuadro }}>{cara}{capaDeFoto}</Box>
 }
 
 /** El rosa de la caridad en Nuestros fines: los números de las tarjetas numeradas. */
