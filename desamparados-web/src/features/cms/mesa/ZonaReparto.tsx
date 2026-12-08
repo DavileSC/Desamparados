@@ -123,6 +123,10 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
   const importesValidos = elegidas.every(lineaValida)
   const total = importesValidos ? elegidas.reduce((s, l) => s + Math.round(importeDe(l) * 100), 0) / 100 : NaN
   const cuotasElegidas = elegidas.filter((l) => l.cuota)
+  // Lo marcado que no es de la salida: la cuota del año y los recibos.
+  const cuotasSueltas = elegidas.filter((l) => l.tipo !== 'salida')
+  const cuotasValidas = cuotasSueltas.every(lineaValida)
+  const totalCuotas = cuotasValidas ? cuotasSueltas.reduce((s, l) => s + Math.round(importeDe(l) * 100), 0) / 100 : NaN
   const puedePerdonar = ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'].includes(role)
   // Lo suyo que se deja sin marcar se queda debiendo: lo dice al terminar.
   const sinMarcar = lineas.filter((l) => !l.deOtro && !marcadas.includes(l.clave))
@@ -211,6 +215,34 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
       } else {
         setError(motivoDelFallo)
       }
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  /**
+   * Quien no sale en la procesión también paga su cuota de hermano en la mesa
+   * (no hay cobro por la web): se cobra sin apuntarlo, sin puesto y sin tocar
+   * la salida ni el donativo.
+   */
+  const soloCuotas = async () => {
+    setEnviando(true); setError(null)
+    try {
+      const cambios = correccion()
+      if (Object.keys(cambios).length > 0) await corregirFicha(ficha.id, cambios)
+      const cuota = cuotasSueltas.find((l) => l.tipo === 'cuota-del-anio')
+      await cobrarEnMesa({
+        hermanoId: ficha.id,
+        reciboIds: cuotasSueltas.flatMap((l) => (l.reciboId ? [l.reciboId] : [])),
+        solicitudes: [],
+        ...(cuota && { cuotaDelAnio: { year: cuotaDelAnio.year, importe: importeDe(cuota) } }),
+        metodoPago: metodo,
+        clave: cobro.clave,
+      })
+      cobro.renovar()
+      onHecho({ tono: 'success', texto: `${quien}, cobrada la cuota (${euros(totalCuotas)} en ${NOMBRE_METODO[metodo].toLowerCase()}). No está apuntado a la salida.` })
+    } catch (e) {
+      setError(mensajeDeFallo(e, 'No se ha podido cobrar.'))
     } finally {
       setEnviando(false)
     }
@@ -316,7 +348,7 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
       </Box>
 
       {/* Con una sola forma encendida (el efectivo) no hay nada que elegir. */}
-      {cobraAlgo && formas.length > 1 && (
+      {(cobraAlgo || (cuotasSueltas.length > 0 && totalCuotas > 0)) && formas.length > 1 && (
         <ToggleButtonGroup exclusive size="small" fullWidth value={metodo} onChange={(_e, v: MetodoEnMesa | null) => v && setMetodo(v)} aria-label="Forma de pago">
           {formas.map((m) => <ToggleButton key={m.valor} value={m.valor}>{m.etiqueta}</ToggleButton>)}
         </ToggleButtonGroup>
@@ -329,6 +361,11 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
           {solicitud
             ? <CancelarInscripcion ficha={ficha} onHecho={onHecho} />
             : cobraAlgo && <Button onClick={() => void hacer(false)} disabled={enviando || ficha.situacion !== 'activo' || !puesto.trim()}>Apuntar sin cobrar</Button>}
+          {!solicitud && cuotasSueltas.length > 0 && (
+            <Button onClick={() => void soloCuotas()} disabled={enviando || ficha.situacion !== 'activo' || !cuotasValidas}>
+              Solo cobrar la cuota{cuotasValidas ? ` ${euros(totalCuotas)}` : ''}
+            </Button>
+          )}
           {puedePerdonar && cuotasElegidas.length > 0 && (
             <Button onClick={() => setPerdonando(true)} disabled={enviando}>Perdonar {cuotasElegidas.length === 1 ? 'la cuota' : 'las cuotas'}</Button>
           )}

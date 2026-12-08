@@ -205,6 +205,32 @@ describe('MesaProcesionPage · Inscripción y Tesorería', () => {
     expect(await screen.findByText(/Queda por cobrar: Cuota de salida 2027\./)).toBeInTheDocument()
   })
 
+  it('«Solo cobrar la cuota» cobra la cuota del año sin apuntar a la salida', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({ ficha: SIN_CUOTA_DEL_ANIO, respuestas: { '/mesa/cobrar': { cobrados: [], total: 30, repetida: false } } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    await user.click(await screen.findByRole('button', { name: /^Solo cobrar la cuota 30,00\s€$/ }))
+    await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
+    expect(post(llamadas, '/mesa/cobrar')[0].cuerpo).toMatchObject({
+      hermanoId: 20, reciboIds: [], solicitudes: [], cuotaDelAnio: { year: 2027, importe: 30 }, metodoPago: 'EFECTIVO',
+    })
+    expect(post(llamadas, '/mesa/inscribir')).toHaveLength(0)
+    expect(await screen.findByText(/Abel Reyes, cobrada la cuota \(30,00\s€ en efectivo\)\. No está apuntado a la salida\./)).toBeInTheDocument()
+  })
+
+  it('«Solo cobrar la cuota» no se puede pulsar si falta el importe de la cuota del año', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({ ficha: { ...FICHA, cuotaDelAnio: { year: 2027, edad: 9, tramo: 'HASTA_11', importe: null, emitida: false } } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    expect(await screen.findByText(/Falta el importe/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Solo cobrar la cuota' })).toBeDisabled()
+    expect(post(llamadas, '/mesa/cobrar')).toHaveLength(0)
+  })
+
   it('«Apuntar sin cobrar» solo apunta; un clic de más se deshace desde el aviso', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({ salidas: [conCuotaDeSalida, salidaRosario], ficha: SIN_CUOTA_DEL_ANIO, respuestas: { '/mesa/inscribir': { solicitudId: 99, puesto: 'Nazareno', requisitos: AL_DIA } } })
