@@ -350,7 +350,8 @@ export default function HazteHermanoPage() {
   const familiarEditado = enFamiliar ? (edicion.lista === 'menores' ? menores : adultos)[edicion.indice] : null
   const titulo = enFamiliar
     ? edicion.pantalla === 1 ? 'Bautismo y documentos' : edicion.lista === 'menores' ? 'Datos del menor' : 'Sus datos'
-    : pasoActual.titulo
+    // Quien ya es hermano no «se apunta»: lo que hace es darse de alta en la web.
+    : yaSoyHermano && pasoActual.clave === 'camino' ? '¿A quién das de alta?' : pasoActual.titulo
   const quien = enFamiliar
     ? `${camino === 'SOLO_MENORES' ? '' : 'Tu familia · '}${familiarEditado?.nombre.trim() || (edicion.lista === 'menores' ? 'Nuevo menor' : 'Nuevo adulto')}, ${edicion.pantalla + 1} de 2`
     : pasoActual.clave.startsWith('acceso-') ? cabeceraDelAcceso(adultos[Number(pasoActual.clave.slice(7))]) : null

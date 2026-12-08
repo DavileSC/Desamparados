@@ -248,6 +248,7 @@ describe('HazteHermanoPage', () => {
     expect(screen.getByText('Ya soy hermano')).toBeInTheDocument()
     expect(screen.queryByText('Solicitud de ingreso')).not.toBeInTheDocument()
     expect(screen.getByText(/Si ya eres hermano pero aún no entras en la web, rellena tus datos como los tiene Secretaría\. Los cotejan con el censo y te avisan por correo cuando tu cuenta esté lista\./)).toBeInTheDocument()
+    expect(screen.getByText('¿A quién das de alta?')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '¿Aún no eres hermano? Pide el ingreso' })).toHaveAttribute('href', '/hazte-hermano')
     expect(screen.getByText('Tu cuenta, con tu documento y tu correo.')).toBeInTheDocument()
     expect(screen.getByText('Tú y los de casa que también son hermanos, cada adulto con su cuenta.')).toBeInTheDocument()
