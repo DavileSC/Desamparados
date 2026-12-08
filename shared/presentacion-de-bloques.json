@@ -452,6 +452,14 @@
           "catalogo"
         ]
       }
+    },
+    "detalles": {
+      "tamano": {
+        "valores": [
+          "grande",
+          "compacto"
+        ]
+      }
     }
   },
   "iconosDeTarjeta": [

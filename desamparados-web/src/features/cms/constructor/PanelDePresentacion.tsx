@@ -52,7 +52,7 @@ export default function PanelDePresentacion({ bloque, ruta, onCambio }: {
           onChange={(_, valor: string | null) => { if (valor !== null) fijar(clave, valor, opcion.valores[0]) }}
           sx={{ flexWrap: 'wrap', gap: 0.5, '& .MuiToggleButton-root': { border: 1, borderColor: 'divider', borderRadius: '6px !important', px: 1.25, py: 0.5, textTransform: 'none' } }}
         >
-          {ordenDeValores(valores).map((valor) => <ToggleButton key={valor} value={valor}>{etiquetaDeValor(valor)}</ToggleButton>)}
+          {ordenDeValores(valores).map((valor) => <ToggleButton key={valor} value={valor}>{etiquetaDeValor(valor, bloque.tipo, clave)}</ToggleButton>)}
         </ToggleButtonGroup>
         {AYUDA_OPCION[clave] && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{AYUDA_OPCION[clave]}</Typography>}
       </Box>

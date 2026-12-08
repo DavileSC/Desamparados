@@ -60,7 +60,16 @@ const ETIQUETA_VALOR: Record<string, string> = {
   horas: 'Horas en grande', muestras: 'Muestras de color', diptico: 'Díptico, de dos en dos con su pie', catalogo: 'Catálogo, todas a la vista',
 }
 
-export const etiquetaDeValor = (valor: string): string => ETIQUETA_VALOR[valor] ?? valor
+/**
+ * Un mismo valor se lee distinto según la opción: «compacto» es «Poco» en el
+ * aire de un bloque, pero en el tamaño de «Detalle a detalle» es una banda baja.
+ */
+const ETIQUETA_VALOR_DE_OPCION: Record<string, string> = {
+  'detalles.tamano.compacto': 'Compacto, en bandas bajas',
+}
+
+export const etiquetaDeValor = (valor: string, tipo?: string, clave?: string): string =>
+  ETIQUETA_VALOR_DE_OPCION[`${tipo}.${clave}.${valor}`] ?? ETIQUETA_VALOR[valor] ?? valor
 
 /** El sitio de cada valor de tamaño en una escala, de menos a más. */
 const ESCALA: Record<string, number> = {

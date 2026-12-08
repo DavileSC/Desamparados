@@ -4,10 +4,12 @@ import type { Encuadre } from '../../types'
 import { ENCUADRE_CENTRADO, posicionDe } from '../../lib/encuadre'
 
 /** Los dos recortes que hace la web de la foto de una noticia, para verlos aquí. */
-const RECORTES = [
+const RECORTES_DE_NOTICIA = [
   { nombre: 'Principal', proporcion: '1200 / 560', ancho: '100%' },
   { nombre: 'Lista', proporcion: '1', ancho: 84 },
 ] as const
+
+export interface RecorteDeFoto { nombre: string; proporcion: string; ancho: string | number }
 
 const limitar = (valor: number) => Math.round(Math.min(100, Math.max(0, valor)))
 
@@ -18,10 +20,12 @@ const limitar = (valor: number) => Math.round(Math.min(100, Math.max(0, valor)))
  * la imagen casi siempre; con el teclado, los dos deslizadores. Debajo, los
  * dos recortes tal como saldrán.
  */
-export default function EncuadreDeFoto({ foto, valor, onCambio }: {
+export default function EncuadreDeFoto({ foto, valor, onCambio, recortes = RECORTES_DE_NOTICIA }: {
   foto: string
   valor: Encuadre
   onCambio: (encuadre: Encuadre) => void
+  /** Los recortes que hace la web de esta foto; por defecto, los de una noticia. */
+  recortes?: readonly RecorteDeFoto[]
 }) {
   const marco = useRef<HTMLDivElement>(null)
 
@@ -63,7 +67,7 @@ export default function EncuadreDeFoto({ foto, valor, onCambio }: {
       </Box>
 
       <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-end' }}>
-        {RECORTES.map((recorte) => (
+        {recortes.map((recorte) => (
           <Box key={recorte.nombre} sx={{ flex: recorte.ancho === '100%' ? 1 : '0 0 auto', width: recorte.ancho, minWidth: 0 }}>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>{recorte.nombre}</Typography>
             <Box
