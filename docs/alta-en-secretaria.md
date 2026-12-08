@@ -76,3 +76,11 @@ Backend: adulto con y sin correo, solo menores con tutor del censo y nuevo,
 los 409, menor de 14+ sin documento, número oculto y visible, invitación
 encolada. Web: la página (los dos casos, aviso de parentesco) y la cabecera
 de la ficha.
+
+## Después: el primer acceso pide privacidad y fotos
+
+Decidido por el usuario el 08-12 (noche): el primer acceso pedirá aceptar la
+privacidad y decir sí o no a publicar sus fotos (y las de los menores a su
+cargo). Hoy solo enseña «Publicar fotos: Sí/No» sin dejar cambiarlo. Modelo:
+`CompletarAltaPage` y `alta-familiar.schema.ts` (`aceptarPolitica: 'true'`,
+`autorizaImagen?`). Plan en el traspaso; falta el «adelante».
