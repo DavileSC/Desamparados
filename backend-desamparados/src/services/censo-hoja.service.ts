@@ -9,13 +9,24 @@
  * el censo (por DNI o, sin él, por nombre, apellidos y nacimiento) no se
  * vuelve a crear: importar dos veces el mismo fichero no duplica a nadie.
  *
- * Las cuentas: quien trae DNI y un correo libre recibe su propia cuenta, sin
- * contraseña: entra por la invitación del primer acceso, que le pide revisar
- * su ficha. Quien comparte ese correo (los hijos que el censo apuntaba con el
- * correo de su padre o su madre) cuelga de esa cuenta, y su titular revisa
- * también sus fichas. El resto (sin correo, o con el de alguien que no está
- * en el censo) queda bajo una cuenta de custodia que nadie usa para entrar;
- * Secretaría le da cuenta propia con «emancipar» cuando la pida.
+ * Quien ya está en la base no entra, y se dice aparte: por DNI (de una ficha o
+ * de una cuenta), por ser la misma persona (nombre, apellidos y nacimiento) o
+ * porque su correo ya es el de una cuenta. Lo que se puede corregir sin
+ * perder a nadie (un DNI mal escrito, un correo roto, un puesto que no está
+ * en el catálogo) entra con un aviso.
+ *
+ * Las cuentas: cada correo da una cuenta, sin contraseña, a su titular (el
+ * marcado en la hoja; si no, el que sale en el correo; si no, el adulto de
+ * más edad; si no, el primero), tenga DNI o no: entra por la invitación del
+ * primer acceso, que le pide revisar su ficha y, si falta, poner su DNI.
+ * Quien comparte ese correo (los hijos que el censo apuntaba con el correo de
+ * su padre o su madre) cuelga de esa cuenta. El resto (sin correo, o de baja
+ * cuando el titular está en alta) queda bajo una cuenta de custodia que nadie
+ * usa para entrar; Secretaría le da cuenta propia con «emancipar» cuando la
+ * pida.
+ *
+ * Con el número de hermano oculto (ver `NumeroVisibleService`) no se numera a
+ * nadie: los números del censo no son los de Secretaría y los pondrá ella.
  */
 import crypto from 'node:crypto';
 import ExcelJS from 'exceljs';
@@ -25,11 +36,13 @@ import { HttpError } from '../utils/error.handle';
 import { revisarZip } from '../utils/zip-acotado.js';
 import { encrypt } from '../utils/bcrypt.handle.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, MetaDeAuditoria } from './auditoria.service.js';
-import { diaDeHoy, diaDe, instanteDeDia } from '../domain/fechas-hermano.js';
+import { diaDeHoy, diaDe, instanteDeDia, aniosCumplidos } from '../domain/fechas-hermano.js';
 import {
-  COLUMNAS_EXPORTACION, clavePersona, detectarColumnas, escribirCsv, leerCsv, leerFila, quitarRepetidas, texto, tituloDe,
+  COLUMNAS_EXPORTACION, clavePersona, detectarColumnas, escribirCsv, leerCsv, leerFila, normalizarTitulo, quitarRepetidas, texto, tituloDe,
   type ClaveColumna, type FichaImportada,
 } from '../domain/censo-hoja.js';
+import { puestoDeLaLista } from '../domain/salidas.js';
+import { NumeroVisibleService } from './numero-visible.service.js';
 import { textoDeFichero } from '../middleware/upload.middleware.js';
 import { CUENTA_CENSO_IMPORTADO } from '../domain/cuenta-de-custodia.js';
 
@@ -81,6 +94,39 @@ async function leerHoja(buffer: Buffer): Promise<Celda[][]> {
   return filas;
 }
 
+export type PorQueTitular = 'marcado' | 'correo' | 'mayor' | 'primero';
+
+/** Quien lleva la cuenta de un correo compartido y por qué. */
+function elegirTitular(grupo: FichaImportada[], hoy: string): { titular: FichaImportada; porque: PorQueTitular } {
+  // Primero entre los que están en alta: de una cuenta de baja no cuelga nadie.
+  const alta = grupo.filter((f) => !f.fechaBaja);
+  const candidatos = alta.length ? alta : grupo;
+
+  const marcados = candidatos.filter((f) => f.titular);
+  if (marcados.length) return { titular: marcados[0], porque: 'marcado' };
+
+  // «anagil@…» → ana + gil. Sin puntos, guiones, guiones bajos ni cifras: lo
+  // que la gente añade al correo para que no esté cogido.
+  const local = normalizarTitulo(grupo[0].email!.split('@')[0]).replace(/\d/g, '').replace(/ /g, '');
+  const sale = (palabra: string) => { const p = palabra.replace(/ /g, ''); return p.length >= 2 && local.includes(p); };
+  const primera = (t: string) => normalizarTitulo(t).split(' ')[0] ?? '';
+  const delCorreo = candidatos.filter((f) => (sale(normalizarTitulo(f.nombre)) || sale(primera(f.nombre))) && (sale(normalizarTitulo(f.primerApellido)) || sale(primera(f.primerApellido))));
+  if (delCorreo.length === 1) return { titular: delCorreo[0], porque: 'correo' };
+
+  const adultos = candidatos
+    .filter((f) => aniosCumplidos(instanteDeDia(f.fechaNacimiento, 'fechaNacimiento'), hoy) >= 18)
+    .sort((a, b) => a.fechaNacimiento.localeCompare(b.fechaNacimiento) || a.fila - b.fila);
+  if (adultos.length) return { titular: adultos[0], porque: 'mayor' };
+
+  return { titular: candidatos[0], porque: 'primero' };
+}
+
+/** La salida que encabeza la procesión: la misma regla que `salidaPrincipal` (la primera con ropa o, si no, la primera). */
+async function catalogoDeLaSalidaPrincipal(): Promise<unknown> {
+  const salidas = await db.salida.findMany({ where: { activa: true }, orderBy: [{ orden: 'asc' }, { id: 'asc' }], select: { conRopa: true, puestos: true } });
+  return (salidas.find((s) => s.conRopa) ?? salidas[0])?.puestos ?? null;
+}
+
 async function analizar(buffer: Buffer) {
   const hoy = diaDeHoy();
   const filas = await leerHoja(buffer);
@@ -103,58 +149,91 @@ async function analizar(buffer: Buffer) {
   const { fichas: unicas, errores: repetidas } = quitarRepetidas(leidas);
   errores.push(...repetidas);
 
-  // Lo que ya está en el censo, en una consulta por tipo de clave.
+  // Lo que ya está en la base, en pocas consultas para todo el fichero (son
+  // cientos de filas): los hermanos entran enteros por nombre y nacimiento.
   const dnis = unicas.flatMap((f) => (f.dni ? [f.dni] : []));
+  const correos = [...new Set(unicas.flatMap((f) => (f.email ? [f.email] : [])))];
   const numeros = unicas.flatMap((f) => (f.numeroHermano ? [f.numeroHermano] : []));
-  const [conDni, conNumero, sinDni] = await Promise.all([
+  const [fichasConDni, cuentasConDni, cuentasConCorreo, conNumero, hermanos, numeroVisible, catalogo] = await Promise.all([
     dnis.length ? db.hermano.findMany({ where: { dni: { in: dnis } }, select: { dni: true } }) : [],
+    dnis.length ? db.user.findMany({ where: { dni: { in: dnis } }, select: { dni: true } }) : [],
+    correos.length ? db.user.findMany({ where: { email: { in: correos } }, select: { email: true } }) : [],
     numeros.length ? db.hermano.findMany({ where: { numeroHermano: { in: numeros } }, select: { numeroHermano: true } }) : [],
-    db.hermano.findMany({ where: { dni: null }, select: { nombre: true, apellidos: true, fechaNacimiento: true } }),
+    db.hermano.findMany({ select: { nombre: true, apellidos: true, fechaNacimiento: true } }),
+    NumeroVisibleService.leer(),
+    catalogoDeLaSalidaPrincipal(),
   ]);
-  const dnisOcupados = new Set(conDni.map((h) => h.dni));
+  const dniEnFicha = new Set(fichasConDni.map((h) => h.dni));
+  const dniEnCuenta = new Set(cuentasConDni.map((u) => u.dni));
+  const correoEnCuenta = new Set(cuentasConCorreo.map((u) => u.email.toLowerCase()));
   const numerosOcupados = new Set(conNumero.map((h) => h.numeroHermano));
-  const personasSinDni = new Set(sinDni.map((h) => clavePersona(h.nombre, h.apellidos, h.fechaNacimiento.toISOString().slice(0, 10))));
+  const personasEnLaBase = new Set(hermanos.map((h) => clavePersona(h.nombre, h.apellidos, h.fechaNacimiento.toISOString().slice(0, 10))));
 
-  const fichas: FichaImportada[] = [];
+  const yaEnLaBase: { fila: number; nombre: string; motivo: string }[] = [];
+  const nuevas: FichaImportada[] = [];
   for (const f of unicas) {
     const apellidos = [f.primerApellido, f.segundoApellido].filter(Boolean).join(' ');
-    const motivo = f.dni && dnisOcupados.has(f.dni) ? `Ya hay una ficha con el DNI ${f.dni} en el censo.`
-      : f.numeroHermano && numerosOcupados.has(f.numeroHermano) ? `El número ${f.numeroHermano} ya lo tiene otro hermano del censo.`
-        : !f.dni && personasSinDni.has(clavePersona(f.nombre, apellidos, f.fechaNacimiento)) ? 'Ya está en el censo (mismo nombre, apellidos y nacimiento).'
-          : null;
-    if (motivo) errores.push({ fila: f.fila, errores: [motivo] });
-    else fichas.push(f);
+    const motivo = f.dni && dniEnFicha.has(f.dni) ? `su DNI ${f.dni} ya está en una ficha`
+      : f.dni && dniEnCuenta.has(f.dni) ? `su DNI ${f.dni} ya es el de una cuenta`
+        : personasEnLaBase.has(clavePersona(f.nombre, apellidos, f.fechaNacimiento)) ? 'misma persona: mismo nombre, apellidos y nacimiento que una ficha'
+          : f.email && correoEnCuenta.has(f.email) ? `su correo ${f.email} ya es el de una cuenta`
+            : null;
+    if (motivo) { yaEnLaBase.push({ fila: f.fila, nombre: `${f.nombre} ${apellidos}`, motivo: motivo[0].toUpperCase() + motivo.slice(1) }); continue; }
+    if (f.numeroHermano && numerosOcupados.has(f.numeroHermano)) {
+      errores.push({ fila: f.fila, errores: [`El número ${f.numeroHermano} ya lo tiene otro hermano del censo.`] });
+      continue;
+    }
+    nuevas.push(f);
   }
 
-  // Cuenta propia: DNI y un correo que no tenga ya otra cuenta ni otra fila.
-  const correos = fichas.flatMap((f) => (f.dni && f.email ? [f.email] : []));
-  const [correosOcupados, dnisConCuenta] = await Promise.all([
-    correos.length ? db.user.findMany({ where: { email: { in: correos } }, select: { email: true } }) : [],
-    dnis.length ? db.user.findMany({ where: { dni: { in: dnis } }, select: { dni: true } }) : [],
-  ]);
-  const ocupados = new Set([...correosOcupados.map((u) => u.email), ...dnisConCuenta.map((u) => u.dni)]);
+  // Puesto: el nombre del catálogo si casa; si no, tal cual y con aviso.
+  let puestoFueraDeCatalogo = 0;
+  const fichas = nuevas.map((f) => {
+    if (!f.puesto) return f;
+    const delCatalogo = puestoDeLaLista(catalogo, f.puesto);
+    if (delCatalogo) return { ...f, puesto: delCatalogo };
+    puestoFueraDeCatalogo++;
+    return { ...f, avisos: [...f.avisos, `El puesto «${f.puesto}» no está en el catálogo: entra tal cual`] };
+  });
+
+  // Cuentas: una por correo, para su titular. Un correo ocupado ya dejó fuera
+  // a toda la fila arriba, así que aquí no hay choque con cuentas existentes.
+  const porCorreo = new Map<string, FichaImportada[]>();
+  for (const f of fichas) if (f.email) porCorreo.set(f.email, [...(porCorreo.get(f.email) ?? []), f]);
   const conCuenta = new Set<number>();
-  const titularDe = new Map<string, FichaImportada>();
-  for (const f of fichas) {
-    if (f.dni && f.email && !ocupados.has(f.email) && !ocupados.has(f.dni)) {
-      conCuenta.add(f.fila);
-      ocupados.add(f.email);
-      titularDe.set(f.email, f);
-    }
-  }
-  // A cargo: las filas en alta con el correo de un titular que también está
-  // en alta. De una cuenta de baja no se puede colgar nada: no entra nadie.
   const aCargo = new Map<number, string>();
-  for (const f of fichas) {
-    const titular = f.email ? titularDe.get(f.email) : undefined;
-    if (titular && titular.fila !== f.fila && !f.fechaBaja && !titular.fechaBaja) aCargo.set(f.fila, f.email!);
+  const grupos: { correo: string; titular: { fila: number; nombre: string; porque: PorQueTitular }; aCargo: { fila: number; nombre: string }[] }[] = [];
+  const avisosExtra = new Map<number, string[]>();
+  const avisar = (fila: number, aviso: string) => avisosExtra.set(fila, [...(avisosExtra.get(fila) ?? []), aviso]);
+  let correosDeUnaFila = 0;
+  const nombreDe = (f: FichaImportada) => `${f.nombre} ${[f.primerApellido, f.segundoApellido].filter(Boolean).join(' ')}`;
+  for (const [correo, grupo] of porCorreo) {
+    const { titular, porque } = elegirTitular(grupo, hoy);
+    conCuenta.add(titular.fila);
+    // Una marcada que no lleva la cuenta (había otra marcada antes, o está de
+    // baja y otra está en alta): se dice, para que Secretaría lo revise.
+    for (const marcada of grupo.filter((f) => f.titular && f.fila !== titular.fila)) {
+      avisar(marcada.fila, `Marcada como titular, pero la cuenta de ${correo} la lleva la fila ${titular.fila}.`);
+    }
+    // De una cuenta de baja no cuelga nadie, ni una baja cuelga de una cuenta
+    // en alta: esas filas van a la cuenta de custodia, como siempre.
+    const colgados = grupo.filter((f) => f.fila !== titular.fila && !f.fechaBaja && !titular.fechaBaja);
+    for (const f of colgados) aCargo.set(f.fila, correo);
+    if (grupo.length === 1) correosDeUnaFila++;
+    else grupos.push({ correo, titular: { fila: titular.fila, nombre: nombreDe(titular), porque }, aCargo: colgados.map((f) => ({ fila: f.fila, nombre: nombreDe(f) })) });
   }
+  grupos.sort((a, b) => a.titular.fila - b.titular.fila);
+
+  const avisos = fichas
+    .map((f) => ({ fila: f.fila, avisos: [...f.avisos, ...(avisosExtra.get(f.fila) ?? [])] }))
+    .filter((a) => a.avisos.length > 0);
 
   errores.sort((a, b) => a.fila - b.fila);
   return {
     fichas,
     conCuenta,
     aCargo,
+    numerar: numeroVisible,
     resumen: {
       filas: cuerpo.length,
       importables: fichas.length,
@@ -162,9 +241,17 @@ async function analizar(buffer: Buffer) {
       aCargo: aCargo.size,
       deBaja: fichas.filter((f) => f.fechaBaja).length,
       sinNumero: fichas.filter((f) => !f.fechaBaja && !f.numeroHermano).length,
+      numeracion: (numeroVisible ? 'automatica' : 'no') as 'automatica' | 'no',
       domiciliadas: fichas.filter((f) => f.iban).length,
+      sinDni: fichas.filter((f) => !f.dni).length,
+      conPuesto: fichas.filter((f) => f.puesto).length,
+      puestoFueraDeCatalogo,
       columnas: cabecera.map((c, i) => ({ titulo: texto(c), clave: columnas[i] })),
       errores,
+      avisos,
+      yaEnLaBase,
+      grupos,
+      correosDeUnaFila,
     },
   };
 }
@@ -214,6 +301,12 @@ export class CensoHojaService {
       fechaAlta: (h) => diaDe(h.fechaAlta),
       fechaBaja: (h) => (h.fechaBaja ? diaDe(h.fechaBaja) : null),
       iban: () => null,
+      // Solo se leen al importar: el censo exportado no lleva la ropa ni el puesto.
+      puesto: () => null,
+      tallaAntigua: () => null,
+      tunicaAntigua: () => null,
+      tocadoAntiguo: () => null,
+      titular: () => null,
       estado: (h) => (h.activo ? 'Activo' : 'De baja'),
     };
     const filas = [COLUMNAS_EXPORTACION.map(tituloDe), ...hermanos.map((h) => COLUMNAS_EXPORTACION.map((c) => valor[c](h)))];
@@ -255,12 +348,13 @@ export class CensoHojaService {
   }
 
   /**
-   * Crea las fichas que la vista previa daba por buenas, todas o ninguna. Un
-   * activo no puede quedarse sin número (el censo lo da por imposible): los que
-   * no lo traen se numeran a continuación del último, por antigüedad.
+   * Crea las fichas que la vista previa daba por buenas, todas o ninguna.
+   * Con el número visible, un activo no puede quedarse sin número (el censo lo
+   * da por imposible): los que no lo traen se numeran a continuación del
+   * último, por antigüedad. Con el número oculto no se numera a nadie.
    */
   static async importar(buffer: Buffer, meta?: MetaDeAuditoria) {
-    const { fichas, conCuenta, aCargo, resumen } = await analizar(buffer);
+    const { fichas, conCuenta, aCargo, numerar, resumen } = await analizar(buffer);
     if (fichas.length === 0) throw new HttpError('No hay ninguna fila que se pueda importar.', 409);
 
     // Una contraseña que nadie sabe, la misma para todas: se entra con el
@@ -268,77 +362,99 @@ export class CensoHojaService {
     // una vez por ficha tardaría minutos con un censo grande.
     const inutilizable = await encrypt(crypto.randomBytes(32).toString('hex'));
 
-    await db.$transaction(async (tx) => {
-      const custodia = fichas.some((f) => !conCuenta.has(f.fila) && !aCargo.has(f.fila)) ? await cuentaDeCustodia(tx) : null;
-      const { _max } = await tx.hermano.aggregate({ _max: { numeroHermano: true } });
-      let siguiente = Math.max(_max.numeroHermano ?? 0, ...fichas.map((f) => f.numeroHermano ?? 0)) + 1;
-      const numeroDe = new Map<number, number>();
-      for (const f of [...fichas].filter((x) => !x.fechaBaja && !x.numeroHermano).sort((a, b) => a.fechaAlta.localeCompare(b.fechaAlta) || a.fila - b.fila)) {
-        numeroDe.set(f.fila, siguiente++);
+    try {
+      await db.$transaction(async (tx) => {
+        const custodia = fichas.some((f) => !conCuenta.has(f.fila) && !aCargo.has(f.fila)) ? await cuentaDeCustodia(tx) : null;
+        const { _max } = await tx.hermano.aggregate({ _max: { numeroHermano: true } });
+        let siguiente = Math.max(_max.numeroHermano ?? 0, ...fichas.map((f) => f.numeroHermano ?? 0)) + 1;
+        const numeroDe = new Map<number, number>();
+        if (numerar) {
+          for (const f of [...fichas].filter((x) => !x.fechaBaja && !x.numeroHermano).sort((a, b) => a.fechaAlta.localeCompare(b.fechaAlta) || a.fila - b.fila)) {
+            numeroDe.set(f.fila, siguiente++);
+          }
+        }
+        const apellidosDe = (f: FichaImportada) => [f.primerApellido, f.segundoApellido].filter(Boolean).join(' ');
+        // Las cuentas primero: un hijo puede venir en el fichero antes que su titular.
+        const cuentaDe = new Map<string, number>();
+        for (const f of fichas.filter((x) => conCuenta.has(x.fila))) {
+          const { id } = await tx.user.create({
+            data: {
+              email: f.email!, dni: f.dni, tipoDocumento: f.tipoDocumento ?? undefined, nombre: f.nombre, apellidos: apellidosDe(f),
+              telefono: f.telefono ?? '', direccion: f.direccion, poblacion: f.poblacion, codigoPostal: f.codigoPostal,
+              password: inutilizable, role: Role.USER, active: !f.fechaBaja,
+              // Una cuenta de baja no entra: no tiene nada que revisar. Sin DNI,
+              // lo pone en su primer acceso.
+              primerAccesoPendiente: !f.fechaBaja,
+            },
+            select: { id: true },
+          });
+          cuentaDe.set(f.email!, id);
+        }
+        for (const f of fichas) {
+          const propia = conCuenta.has(f.fila);
+          const apellidos = apellidosDe(f);
+          const correoDelTitular = aCargo.get(f.fila);
+          const userId = propia ? cuentaDe.get(f.email!)! : correoDelTitular ? cuentaDe.get(correoDelTitular)! : custodia!;
+          await tx.hermano.create({
+            data: {
+              userId,
+              esTitular: propia,
+              nombre: f.nombre,
+              apellidos,
+              primerApellido: f.primerApellido,
+              segundoApellido: f.segundoApellido,
+              dni: f.dni,
+              tipoDocumento: f.tipoDocumento,
+              fechaNacimiento: instanteDeDia(f.fechaNacimiento, 'fechaNacimiento'),
+              sexo: f.sexo,
+              telefono: f.telefono,
+              email: f.email,
+              direccion: f.direccion,
+              poblacion: f.poblacion,
+              codigoPostal: f.codigoPostal,
+              provincia: f.provincia,
+              fechaAlta: instanteDeDia(f.fechaAlta, 'fechaAlta'),
+              fechaBaja: f.fechaBaja ? instanteDeDia(f.fechaBaja, 'fechaBaja') : null,
+              activo: !f.fechaBaja,
+              numeroHermano: f.fechaBaja ? null : f.numeroHermano ?? numeroDe.get(f.fila) ?? null,
+              puesto: f.puesto,
+              tallaAntigua: f.tallaAntigua,
+              tunicaAntigua: f.tunicaAntigua,
+              tocadoAntiguo: f.tocadoAntiguo,
+              ...(f.iban ? {
+                formaPagoPref: MetodoPago.DOMICILIACION,
+                iban: f.iban,
+                // Dio la cuenta al darse de alta: la fecha de su mandato SEPA.
+                fechaMandato: instanteDeDia(f.fechaAlta, 'fechaAlta'),
+              } : {}),
+            },
+          });
+        }
+      }, { timeout: 120_000, maxWait: 10_000 });
+    } catch (e) {
+      // Algo se coló entre la vista previa y la importación (otra ficha, un
+      // correo o un DNI que alguien acaba de dar de alta): nada se ha guardado.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new HttpError('Mientras se importaba, otra persona ha dado de alta un DNI, un correo o un número del fichero. No se ha guardado nada: vuelve a abrir la vista previa.', 409);
       }
-      const apellidosDe = (f: FichaImportada) => [f.primerApellido, f.segundoApellido].filter(Boolean).join(' ');
-      // Las cuentas primero: un hijo puede venir en el fichero antes que su padre.
-      const cuentaDe = new Map<string, number>();
-      for (const f of fichas.filter((x) => conCuenta.has(x.fila))) {
-        const { id } = await tx.user.create({
-          data: {
-            email: f.email!, dni: f.dni!, nombre: f.nombre, apellidos: apellidosDe(f), telefono: f.telefono ?? '',
-            direccion: f.direccion, poblacion: f.poblacion, codigoPostal: f.codigoPostal,
-            password: inutilizable, role: Role.USER, active: !f.fechaBaja,
-            // Una cuenta de baja no entra: no tiene nada que revisar.
-            primerAccesoPendiente: !f.fechaBaja,
-          },
-          select: { id: true },
-        });
-        cuentaDe.set(f.email!, id);
-      }
-      for (const f of fichas) {
-        const propia = conCuenta.has(f.fila);
-        const apellidos = apellidosDe(f);
-        const correoDelTitular = aCargo.get(f.fila);
-        const userId = propia ? cuentaDe.get(f.email!)! : correoDelTitular ? cuentaDe.get(correoDelTitular)! : custodia!;
-        await tx.hermano.create({
-          data: {
-            userId,
-            esTitular: propia,
-            nombre: f.nombre,
-            apellidos,
-            primerApellido: f.primerApellido,
-            segundoApellido: f.segundoApellido,
-            dni: f.dni,
-            fechaNacimiento: instanteDeDia(f.fechaNacimiento, 'fechaNacimiento'),
-            sexo: f.sexo,
-            telefono: f.telefono,
-            email: f.email,
-            direccion: f.direccion,
-            poblacion: f.poblacion,
-            codigoPostal: f.codigoPostal,
-            provincia: f.provincia,
-            fechaAlta: instanteDeDia(f.fechaAlta, 'fechaAlta'),
-            fechaBaja: f.fechaBaja ? instanteDeDia(f.fechaBaja, 'fechaBaja') : null,
-            activo: !f.fechaBaja,
-            numeroHermano: f.fechaBaja ? null : f.numeroHermano ?? numeroDe.get(f.fila)!,
-            ...(f.iban ? {
-              formaPagoPref: MetodoPago.DOMICILIACION,
-              iban: f.iban,
-              // Dio la cuenta al darse de alta: la fecha de su mandato SEPA.
-              fechaMandato: instanteDeDia(f.fechaAlta, 'fechaAlta'),
-            } : {}),
-          },
-        });
-      }
-    }, { timeout: 120_000, maxWait: 10_000 });
+      throw e;
+    }
 
     await AuditoriaService.log(ACCIONES_AUDITORIA.CENSO_IMPORTAR, meta ?? {}, 'censo', 'importacion', {
       despues: {
         filas: resumen.filas, importadas: fichas.length, conCuenta: resumen.conCuenta, aCargo: resumen.aCargo, deBaja: resumen.deBaja,
-        sinNumero: resumen.sinNumero, conErrores: resumen.errores.length,
+        sinNumero: resumen.sinNumero, numeracion: resumen.numeracion, yaEnLaBase: resumen.yaEnLaBase.length, conErrores: resumen.errores.length,
       },
     });
 
     const partes = [`Se han importado ${fichas.length === 1 ? '1 ficha' : `${fichas.length} fichas`}.`];
+    if (resumen.yaEnLaBase.length) partes.push(`${resumen.yaEnLaBase.length === 1 ? '1 fila ya estaba' : `${resumen.yaEnLaBase.length} filas ya estaban`} en la web y no ha entrado.`);
     if (resumen.errores.length) partes.push(`${resumen.errores.length === 1 ? '1 fila se ha quedado' : `${resumen.errores.length} filas se han quedado`} fuera.`);
-    if (resumen.sinNumero) partes.push(`${resumen.sinNumero === 1 ? 'El activo que no traía número lo ha recibido' : `Los ${resumen.sinNumero} activos que no traían número lo han recibido`} a continuación del último, por antigüedad.`);
+    if (resumen.sinNumero) {
+      partes.push(numerar
+        ? `${resumen.sinNumero === 1 ? 'El activo que no traía número lo ha recibido' : `Los ${resumen.sinNumero} activos que no traían número lo han recibido`} a continuación del último, por antigüedad.`
+        : `${resumen.sinNumero === 1 ? 'El activo que no traía número se queda' : `Los ${resumen.sinNumero} activos que no traían número se quedan`} sin él: lo pondrá Secretaría.`);
+    }
     if (resumen.conCuenta) partes.push(`${resumen.conCuenta === 1 ? 'La cuenta nueva espera' : `Las ${resumen.conCuenta} cuentas nuevas esperan`} su invitación en la pestaña «Primer acceso».`);
     return { message: partes.join(' '), importadas: fichas.length };
   }

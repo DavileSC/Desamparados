@@ -21,6 +21,7 @@ import { ACCIONES_AUDITORIA } from '../src/services/auditoria.service.js';
 import { escribirCsv, leerCsv } from '../src/domain/censo-hoja.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { ponerNumeroVisible } from './fixtures/numero-visible.js';
 
 let dbDisponible = false;
 let server: Server;
@@ -47,6 +48,12 @@ const dniNuevo = () => {
   return `${n}${LETRAS[n % 23]}`;
 };
 
+/** Un NIE con su letra bien puesta, distinto en cada llamada. */
+const nieNuevo = () => {
+  const n = 1_000_000 + ((Date.now() * 3 + process.pid * 7 + contador++ * 211) % 8_999_999);
+  return `X${n}${LETRAS[n % 23]}`;
+};
+
 async function escenario() {
   const staff = await crearUsuarioPrueba(Role.SECRETARIA);
   const marca = `Importado${Date.now()}`;
@@ -69,6 +76,8 @@ const csv = (filas: (string | number | null)[][]) => Buffer.from(escribirCsv(fil
 test('importar: la vista previa separa lo bueno de lo malo, y al importar cada uno recibe su cuenta y su número', async (t) => {
   if (!dbDisponible) { t.skip(SIN_DB); return; }
   const e = await escenario();
+  // Con el número oculto no se numera a nadie: aquí se prueba el reparto.
+  const restaurar = await ponerNumeroVisible(true);
   try {
     const adulto = dniNuevo();
     const otro = dniNuevo();
@@ -128,6 +137,7 @@ test('importar: la vista previa separa lo bueno de lo malo, y al importar cada u
     await assert.rejects(CensoHojaService.importar(fichero, e.meta), (err: unknown) => err instanceof HttpError && err.status === 409);
     assert.equal(await db.hermano.count({ where: { apellidos: { contains: e.marca } } }), 4);
   } finally {
+    await restaurar();
     await e.recoger();
   }
 });
@@ -152,6 +162,129 @@ test('importar un Excel con las fechas como fechas y los títulos de la exportac
     await assert.rejects(CensoHojaService.previa(Buffer.from('PK esto no es un zip')), (err: unknown) => err instanceof HttpError && /no se puede abrir/.test(err.message));
     await assert.rejects(CensoHojaService.previa(csv([['Foo', 'Bar'], ['1', '2']])), (err: unknown) => err instanceof HttpError && /columna del nombre/.test(err.message));
   } finally {
+    await e.recoger();
+  }
+});
+
+test('importar: quien ya está en la base no entra (por DNI, por persona o por correo) y se dice aparte', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    const dni = dniNuevo();
+    const correo = `ana@${e.marca.toLowerCase()}.test`;
+    await CensoHojaService.importar(csv([
+      ['Nombre', 'Apellidos', 'DNI', 'Fecha de nacimiento', 'Correo'],
+      ['Ana', `Gil ${e.marca}`, dni, '15/03/1980', correo],
+      ['Luis', `Gil ${e.marca}`, '', '10/10/1990', ''],
+    ]), e.meta);
+
+    const fichero = csv([
+      ['Nombre', 'Apellidos', 'DNI', 'Fecha de nacimiento', 'Correo'],
+      ['Otra', `Ruiz ${e.marca}`, dni, '01/01/1970', ''],
+      ['LUIS', `gil ${e.marca}`, '', '10/10/1990', ''],
+      // Los dos con el correo de una cuenta que ya existe: ninguno entra.
+      ['Pepe', `Sanz ${e.marca}`, '', '01/01/1960', correo.toUpperCase()],
+      ['Pepa', `Sanz ${e.marca}`, '', '01/01/1962', correo],
+      ['Nuevo', `Sanz ${e.marca}`, '', '01/01/1999', ''],
+    ]);
+    const previa = await CensoHojaService.previa(fichero);
+    assert.deepEqual(previa.yaEnLaBase.map((x) => x.fila), [2, 3, 4, 5]);
+    assert.match(previa.yaEnLaBase[0].motivo, /DNI/);
+    assert.match(previa.yaEnLaBase[1].motivo, /misma persona/i);
+    assert.match(previa.yaEnLaBase[2].motivo, /correo/);
+    assert.deepEqual(previa.errores, []);
+    assert.equal(previa.importables, 1);
+
+    await CensoHojaService.importar(fichero, e.meta);
+    assert.equal(await db.hermano.count({ where: { apellidos: { contains: e.marca } } }), 3);
+    assert.equal(await db.user.count({ where: { email: correo } }), 1);
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('importar: el titular de un correo compartido es el marcado, el que sale en el correo, el mayor o el primero, tenga DNI o no', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  const dominio = `${e.marca.toLowerCase()}.test`;
+  try {
+    const nie = nieNuevo();
+    const fichero = csv([
+      ['Nombre', 'Apellidos', 'DNI', 'Fecha de nacimiento', 'Correo', 'Titular'],
+      // Marcado: gana al mayor aunque sea más joven, y su NIE guarda su tipo.
+      ['Abuelo', `Marcado ${e.marca}`, '', '01/01/1950', `marcado@${dominio}`, ''],
+      ['Hija', `Marcado ${e.marca}`, nie, '01/01/1985', `marcado@${dominio}`, 'sí'],
+      // Por el correo: «luis.garcia» → Luis Garcia, no el mayor.
+      ['Paco', `Garcia ${e.marca}`, '', '01/01/1960', `luis.garcia@${dominio}`, ''],
+      ['Luis', `Garcia ${e.marca}`, '', '01/01/1990', `luis.garcia@${dominio}`, ''],
+      // Por la edad: ni marcado ni en el correo; el adulto, sin DNI, aunque venga después del niño.
+      ['Niño', `Mayor ${e.marca}`, '', '01/01/2015', `familia@${dominio}`, ''],
+      ['Madre', `Mayor ${e.marca}`, '', '01/01/1975', `familia@${dominio}`, ''],
+      // Por el orden: dos niños.
+      ['Primero', `Orden ${e.marca}`, '', '01/01/2015', `ninos@${dominio}`, ''],
+      ['Segundo', `Orden ${e.marca}`, '', '01/01/2016', `ninos@${dominio}`, ''],
+      // Un correo de una sola fila no es un grupo.
+      ['Solo', `Solo ${e.marca}`, '', '01/01/1980', `solo@${dominio}`, ''],
+    ]);
+    const previa = await CensoHojaService.previa(fichero);
+    assert.deepEqual(previa.grupos.map((g) => [g.titular.nombre.split(' ')[0], g.titular.porque, g.aCargo.length]), [
+      ['Hija', 'marcado', 1], ['Luis', 'correo', 1], ['Madre', 'mayor', 1], ['Primero', 'primero', 1],
+    ]);
+    assert.equal(previa.correosDeUnaFila, 1);
+    assert.equal(previa.conCuenta, 5);
+    assert.equal(previa.sinDni, 8);
+
+    await CensoHojaService.importar(fichero, e.meta);
+    const de = (nombre: string) => db.hermano.findFirstOrThrow({ where: { nombre, apellidos: { contains: e.marca } }, include: { user: true } });
+    const hija = await de('Hija');
+    assert.equal(hija.esTitular, true);
+    assert.deepEqual([hija.dni, hija.tipoDocumento, hija.user.dni, hija.user.tipoDocumento], [nie, 'NIE', nie, 'NIE']);
+    assert.equal((await de('Abuelo')).userId, hija.userId);
+    assert.equal((await de('Luis')).esTitular, true);
+    assert.equal((await de('Paco')).userId, (await de('Luis')).userId);
+    // Sin DNI también recibe cuenta, con el primer acceso pendiente (ahí pondrá su DNI).
+    const madre = await de('Madre');
+    assert.deepEqual([madre.esTitular, madre.user.dni, madre.user.primerAccesoPendiente, madre.user.email], [true, null, true, `familia@${dominio}`]);
+    assert.equal((await de('Niño')).userId, madre.userId);
+    assert.equal((await de('Primero')).esTitular, true);
+    assert.equal((await de('Segundo')).esTitular, false);
+    assert.equal((await de('Solo')).esTitular, true);
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('importar: puesto igualado con el catálogo de la salida principal, ropa antigua y sin numerar con el número oculto', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  const restaurar = await ponerNumeroVisible(false);
+  // Primera de las salidas con ropa, para que sea «la principal» aunque haya más.
+  const salida = await db.salida.create({
+    data: {
+      slug: `censo-${Date.now()}`, nombre: 'Salida de prueba del censo', fecha: 'MANUAL', conRopa: true, orden: -100_000,
+      puestos: [{ nombre: 'Nazareno de cirio', tunica: true, tocado: 'CAPIROTE', alturaHombro: false }],
+    },
+  });
+  try {
+    const { _max } = await db.hermano.aggregate({ _max: { numeroHermano: true } });
+    const conNumero = (_max.numeroHermano ?? 0) + 500;
+    const fichero = csv([
+      ['Nombre', 'Apellidos', 'Fecha de nacimiento', 'Puesto', 'Talla', 'Nº túnica', 'Capirote', 'DNI', 'Número'],
+      ['Ana', `Uno ${e.marca}`, '01/01/1980', 'nazareno DE cirio', 'L', '15', '7', dniNuevo(), ''],
+      ['Eva', `Dos ${e.marca}`, '01/01/1981', 'Costalero de lujo', '', '', '', '12345678A', String(conNumero)],
+    ]);
+    const previa = await CensoHojaService.previa(fichero);
+    assert.deepEqual([previa.numeracion, previa.conPuesto, previa.puestoFueraDeCatalogo, previa.sinDni, previa.sinNumero], ['no', 2, 1, 1, 1]);
+    assert.deepEqual(previa.avisos, [{ fila: 3, avisos: ['DNI «12345678A» no válido: entra sin DNI', 'El puesto «Costalero de lujo» no está en el catálogo: entra tal cual'] }]);
+
+    await CensoHojaService.importar(fichero, e.meta);
+    const ana = await db.hermano.findFirstOrThrow({ where: { nombre: 'Ana', apellidos: { contains: e.marca } } });
+    assert.deepEqual([ana.puesto, ana.tallaAntigua, ana.tunicaAntigua, ana.tocadoAntiguo, ana.numeroHermano], ['Nazareno de cirio', 'L', '15', '7', null]);
+    const eva = await db.hermano.findFirstOrThrow({ where: { nombre: 'Eva', apellidos: { contains: e.marca } } });
+    assert.deepEqual([eva.puesto, eva.dni, eva.numeroHermano], ['Costalero de lujo', null, conNumero]);
+  } finally {
+    await db.salida.delete({ where: { id: salida.id } });
+    await restaurar();
     await e.recoger();
   }
 });

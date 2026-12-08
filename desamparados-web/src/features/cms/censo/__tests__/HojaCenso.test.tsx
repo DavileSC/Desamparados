@@ -6,9 +6,18 @@ import HojaCenso from '../HojaCenso'
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 const PREVIA = {
-  filas: 5, importables: 3, conCuenta: 1, aCargo: 1, deBaja: 1, sinNumero: 2, domiciliadas: 1,
+  filas: 5, importables: 3, conCuenta: 1, aCargo: 1, deBaja: 1, sinNumero: 2, numeracion: 'no', domiciliadas: 1,
+  sinDni: 1, conPuesto: 2, puestoFueraDeCatalogo: 1,
   columnas: [{ titulo: 'Nombre', clave: 'nombre' }, { titulo: 'Observaciones', clave: null }],
   errores: [{ fila: 5, errores: ['Falta el nombre.'] }, { fila: 6, errores: ['El DNI 01234567L ya está en la fila 2.'] }],
+  avisos: [{ fila: 3, avisos: ['DNI «12345678A» no válido: entra sin DNI'] }],
+  yaEnLaBase: [{ fila: 7, nombre: 'Luis Gil', motivo: 'Su DNI 01234567L ya está en una ficha' }],
+  grupos: [{
+    correo: 'familia@ejemplo.test',
+    titular: { fila: 2, nombre: 'Ana Gil', porque: 'mayor' },
+    aCargo: [{ fila: 3, nombre: 'Marta Gil' }, { fila: 4, nombre: 'Luisito Gil' }],
+  }],
+  correosDeUnaFila: 1,
 }
 
 function api() {
@@ -50,7 +59,12 @@ describe('HojaCenso', () => {
     expect(within(ventana).getByText(/1 recibe su propia cuenta/)).toBeInTheDocument()
     expect(within(ventana).getByText(/1 trae el correo de otro hermano: queda en su cuenta/)).toBeInTheDocument()
     expect(within(ventana).getByText(/1 queda sin cuenta: se le da con «Darle cuenta propia»/)).toBeInTheDocument()
-    expect(within(ventana).getByText(/2 activos no traen número/)).toBeInTheDocument()
+    expect(within(ventana).getByText(/Sin número: lo pondrá Secretaría/)).toBeInTheDocument()
+    expect(within(ventana).getByText(/1 entra sin DNI/)).toBeInTheDocument()
+    expect(within(ventana).getByText('Fila 7 · Luis Gil — Su DNI 01234567L ya está en una ficha')).toBeInTheDocument()
+    expect(within(ventana).getByText(/Ya están en la web \(no entran\)/)).toBeInTheDocument()
+    expect(within(ventana).getByText(/familia@ejemplo.test:/)).toHaveTextContent('familia@ejemplo.test: Ana Gil (el mayor) · a cargo: Marta Gil, Luisito Gil')
+    expect(within(ventana).getByText('Fila 3: DNI «12345678A» no válido: entra sin DNI')).toBeInTheDocument()
     expect(within(ventana).getByText(/Columnas que no se usan: «Observaciones»/)).toBeInTheDocument()
     expect(within(ventana).getByText('Fila 5: Falta el nombre.')).toBeInTheDocument()
 

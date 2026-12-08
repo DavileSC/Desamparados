@@ -9,6 +9,16 @@ import VentanaFormulario from '../VentanaFormulario'
 const mensaje = (err: unknown, porDefecto: string) => (err instanceof Error ? err.message : porDefecto)
 const plural = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`)
 
+const PORQUE_TITULAR = {
+  marcado: 'marcado en la hoja',
+  correo: 'sale en el correo',
+  mayor: 'el mayor',
+  primero: 'el primero',
+} as const
+
+/** Las listas de un censo entero tienen cientos de filas: con alto máximo para que la ventana no crezca sin fin. */
+const LISTA_LARGA = { m: 0, mt: 0.5, pl: 2.5, maxHeight: 220, overflowY: 'auto' } as const
+
 const EXPORTACIONES = [
   { formato: 'xlsx', bajas: false, texto: 'Excel · solo activos' },
   { formato: 'xlsx', bajas: true, texto: 'Excel · con las bajas' },
@@ -90,8 +100,8 @@ export default function HojaCenso({ onImportado, onError }: Props) {
     >
       <Typography variant="body2" color="text.secondary">
         Un Excel (.xlsx) o un CSV con una fila de títulos: Nombre, Apellidos (o Primer y Segundo apellido), DNI, Fecha de
-        nacimiento, Correo, Teléfono, Dirección, Población, Código postal, Fecha de alta, Fecha de baja, Número, IBAN… Sirve
-        el que sale al exportar. Quien ya está en el censo no se vuelve a crear.
+        nacimiento, Correo, Teléfono, Dirección, Población, Código postal, Fecha de alta, Fecha de baja, Número, IBAN, Puesto,
+        Talla, Túnica, Capirote o faraona, Titular… Sirve el que sale al exportar. Quien ya está en la web no se vuelve a crear.
       </Typography>
       <Box>
         <Button component="label" variant="outlined" startIcon={<UploadFileIcon />}>
@@ -112,7 +122,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
           <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
             {previa.conCuenta > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.conCuenta, 'recibe', 'reciben')} su propia cuenta ({previa.conCuenta === 1 ? 'tiene' : 'tienen'} DNI y correo): {previa.conCuenta === 1 ? 'se le invita' : 'se les invita'} desde la pestaña «Primer acceso».
+                {plural(previa.conCuenta, 'recibe', 'reciben')} su propia cuenta ({previa.conCuenta === 1 ? 'lleva' : 'llevan'} el correo): {previa.conCuenta === 1 ? 'se le invita' : 'se les invita'} desde la pestaña «Primer acceso».
               </Typography>
             )}
             {previa.aCargo > 0 && (
@@ -127,7 +137,20 @@ export default function HojaCenso({ onImportado, onError }: Props) {
             )}
             {previa.sinNumero > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.sinNumero, 'activo no trae', 'activos no traen')} número: lo reciben a continuación del último, por antigüedad.
+                {previa.numeracion === 'no'
+                  ? `Sin número: lo pondrá Secretaría (${plural(previa.sinNumero, 'activo no lo trae', 'activos no lo traen')}).`
+                  : `${plural(previa.sinNumero, 'activo no trae', 'activos no traen')} número: lo reciben a continuación del último, por antigüedad.`}
+              </Typography>
+            )}
+            {previa.sinDni > 0 && (
+              <Typography component="li" variant="body2">
+                {plural(previa.sinDni, 'entra sin DNI', 'entran sin DNI')}: {previa.sinDni === 1 ? 'lo pone' : 'lo ponen'} al confirmar su primer acceso o en su ficha.
+              </Typography>
+            )}
+            {previa.conPuesto > 0 && (
+              <Typography component="li" variant="body2">
+                {plural(previa.conPuesto, 'trae puesto', 'traen puesto')}
+                {previa.puestoFueraDeCatalogo > 0 && ` (${previa.puestoFueraDeCatalogo} no ${previa.puestoFueraDeCatalogo === 1 ? 'está' : 'están'} en el catálogo)`}.
               </Typography>
             )}
             {previa.deBaja > 0 && <Typography component="li" variant="body2">{plural(previa.deBaja, 'entra de baja', 'entran de baja')}.</Typography>}
@@ -144,6 +167,35 @@ export default function HojaCenso({ onImportado, onError }: Props) {
             {plural(previa.errores.length, 'fila se queda', 'filas se quedan')} fuera. Corrígelas en el fichero y vuelve a importarlo: lo ya importado no se repite.
             <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 220, overflowY: 'auto' }}>
               {previa.errores.map((x) => <li key={x.fila}>Fila {x.fila}: {x.errores.join(' ')}</li>)}
+            </Box>
+          </Alert>
+        )}
+        {previa.yaEnLaBase.length > 0 && (
+          <Alert severity="info" icon={false}>
+            <strong>Ya están en la web (no entran)</strong>
+            <Box component="ul" sx={LISTA_LARGA}>
+              {previa.yaEnLaBase.map((x) => <li key={x.fila}>Fila {x.fila} · {x.nombre} — {x.motivo}</li>)}
+            </Box>
+          </Alert>
+        )}
+        {previa.grupos.length > 0 && (
+          <Alert severity="info" icon={false}>
+            <strong>Correos compartidos</strong>
+            <Box component="ul" sx={LISTA_LARGA}>
+              {previa.grupos.map((g) => (
+                <li key={g.correo}>
+                  {g.correo}: <strong>{g.titular.nombre}</strong> ({PORQUE_TITULAR[g.titular.porque]})
+                  {g.aCargo.length > 0 && ` · a cargo: ${g.aCargo.map((x) => x.nombre).join(', ')}`}
+                </li>
+              ))}
+            </Box>
+          </Alert>
+        )}
+        {previa.avisos.length > 0 && (
+          <Alert severity="info" icon={false}>
+            <strong>Avisos</strong> (la fila entra)
+            <Box component="ul" sx={LISTA_LARGA}>
+              {previa.avisos.map((x) => <li key={x.fila}>Fila {x.fila}: {x.avisos.join(' ')}</li>)}
             </Box>
           </Alert>
         )}

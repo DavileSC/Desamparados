@@ -387,17 +387,35 @@ export const exportarCenso = (formato: 'xlsx' | 'csv', bajas: boolean) =>
 export interface PreviaImportacionCenso {
   filas: number
   importables: number
-  /** Con DNI y un correo libre: reciben su propia cuenta. */
+  /** Titulares de un correo: reciben su propia cuenta, tengan DNI o no. */
   conCuenta: number
   /** Comparten el correo de quien recibe cuenta: cuelgan de ella. */
   aCargo: number
   deBaja: number
-  /** Activos sin número: lo reciben a continuación del último. */
+  /** Activos sin número en el fichero. */
   sinNumero: number
+  /** `automatica`: lo reciben a continuación del último; `no`: el número está oculto y lo pondrá Secretaría. */
+  numeracion: 'automatica' | 'no'
   domiciliadas: number
+  sinDni: number
+  conPuesto: number
+  puestoFueraDeCatalogo: number
   /** Cada título de la primera fila y qué dato es; `null` si no se reconoce. */
   columnas: { titulo: string; clave: string | null }[]
+  /** Lo que deja la fila fuera. */
   errores: { fila: number; errores: string[] }[]
+  /** Lo que se ha corregido o dejado sin rellenar, pero la fila entra. */
+  avisos: { fila: number; avisos: string[] }[]
+  /** Quien ya está en la base: no entra. */
+  yaEnLaBase: { fila: number; nombre: string; motivo: string }[]
+  /** Correos compartidos por dos filas o más, con quién lleva la cuenta. */
+  grupos: {
+    correo: string
+    titular: { fila: number; nombre: string; porque: 'marcado' | 'correo' | 'mayor' | 'primero' }
+    aCargo: { fila: number; nombre: string }[]
+  }[]
+  /** Correos con una sola fila (no son un grupo). */
+  correosDeUnaFila: number
 }
 
 const conFichero = (fichero: File) => {

@@ -23,6 +23,17 @@ describe('columnas', () => {
     assert.deepEqual(detectarColumnas(COLUMNAS_EXPORTACION.map(tituloDe)), COLUMNAS_EXPORTACION);
   });
 
+  test('las columnas de puesto, ropa antigua y titular, con sus alias', () => {
+    assert.deepEqual(
+      detectarColumnas(['Puesto procesión', 'Talla', 'Nº Túnica', 'Capirote o faraona', 'Principal']),
+      ['puesto', 'tallaAntigua', 'tunicaAntigua', 'tocadoAntiguo', 'titular'],
+    );
+    assert.deepEqual(
+      detectarColumnas(['Sitio', 'Talla antigua', 'Túnica antigua', 'Faraona', 'Titular']),
+      ['puesto', 'tallaAntigua', 'tunicaAntigua', 'tocadoAntiguo', 'titular'],
+    );
+  });
+
   test('una columna repetida vale la primera vez', () => {
     assert.deepEqual(detectarColumnas(['Teléfono', 'Tlf']), ['telefono', null]);
   });
@@ -57,9 +68,10 @@ describe('una fila', () => {
     const r = fila(['12', 'Ana María', 'García de la Vega', '1234567-l', '15/03/1990', 'Mujer', 'Ana@Ejemplo.ES', '01/01/2010', '', 'es91 2100 0418 4502 0005 1332', 'Activo']);
     assert.ok('ficha' in r);
     assert.deepEqual(r.ficha, {
-      fila: 2, nombre: 'Ana María', primerApellido: 'García de la Vega', segundoApellido: null, dni: '01234567L',
+      fila: 2, nombre: 'Ana María', primerApellido: 'García de la Vega', segundoApellido: null, dni: '01234567L', tipoDocumento: 'DNI',
       fechaNacimiento: '1990-03-15', sexo: 'MUJER', telefono: null, email: 'ana@ejemplo.es', direccion: null, poblacion: null,
       codigoPostal: null, provincia: null, fechaAlta: '2010-01-01', fechaBaja: null, iban: 'ES9121000418450200051332', numeroHermano: 12,
+      puesto: null, tallaAntigua: null, tunicaAntigua: null, tocadoAntiguo: null, titular: false, avisos: [],
     });
   });
 
@@ -72,17 +84,52 @@ describe('una fila', () => {
   test('junta todos los errores de la fila de una vez', () => {
     const r = fila(['doce', '', '', '12345678A', '', 'X', 'sin-arroba', '01/01/2030', '', 'ES00', '']);
     assert.ok('errores' in r);
+    // El DNI y el correo rotos ya no dejan fuera la fila: pasan a avisos.
     assert.deepEqual(r.errores, [
       'Falta el nombre.',
       'Faltan los apellidos.',
       'Falta la fecha de nacimiento.',
-      'El DNI «12345678A» no es válido (revisa la letra).',
-      'El correo «sin-arroba» no es válido.',
       'El sexo «X» no se entiende (Hombre o Mujer).',
       'La fecha de alta es posterior a hoy.',
       'La cuenta no es un IBAN válido (revisa los dígitos de control).',
       'El número «doce» no es un número de hermano.',
     ]);
+  });
+
+  test('un DNI o un correo inválidos entran sin él y con aviso', () => {
+    const r = fila(['', 'Luis', 'Pérez', '12345678A', '1980-01-01', '', 'sin-arroba', '', '', '', '']);
+    assert.ok('ficha' in r);
+    assert.deepEqual([r.ficha.dni, r.ficha.tipoDocumento, r.ficha.email], [null, null, null]);
+    assert.deepEqual(r.ficha.avisos, ['DNI «12345678A» no válido: entra sin DNI', 'Correo «sin-arroba» no válido: entra sin correo']);
+  });
+
+  test('un NIE se reconoce por su número y guarda su tipo', () => {
+    const r = fila(['', 'Luis', 'Pérez', 'x-1234567-l', '1980-01-01', '', '', '', '', '', '']);
+    assert.ok('ficha' in r);
+    assert.deepEqual([r.ficha.dni, r.ficha.tipoDocumento], ['X1234567L', 'NIE']);
+  });
+
+  test('el puesto, la ropa antigua y «titular»; lo largo se corta con aviso', () => {
+    const c = detectarColumnas(['Nombre', 'Apellidos', 'Fecha de nacimiento', 'Puesto', 'Talla', 'Túnica', 'Capirote', 'Titular']);
+    const largo = 'x'.repeat(45);
+    const r = leerFila(['Eva', 'Ruiz', '1970-01-01', ' Cirio ', 'L', '15', largo, 'Sí'], c, 2, HOY);
+    assert.ok('ficha' in r);
+    assert.deepEqual([r.ficha.puesto, r.ficha.tallaAntigua, r.ficha.tunicaAntigua, r.ficha.tocadoAntiguo, r.ficha.titular], ['Cirio', 'L', '15', 'x'.repeat(40), true]);
+    assert.equal(r.ficha.avisos.length, 1);
+    assert.match(r.ficha.avisos[0], /capirote o la faraona/);
+  });
+
+  test('«titular»: sí, x, 1 y true son sí; vacío, no y 0 son no; otra cosa, no con aviso', () => {
+    const c = detectarColumnas(['Nombre', 'Apellidos', 'Fecha de nacimiento', 'Titular']);
+    const lee = (v: string) => {
+      const r = leerFila(['Eva', 'Ruiz', '1970-01-01', v], c, 2, HOY);
+      assert.ok('ficha' in r);
+      return r.ficha;
+    };
+    for (const v of ['sí', 'Si', 'X', '1', 'TRUE']) assert.equal(lee(v).titular, true, v);
+    for (const v of ['', 'no', 'No', '0']) assert.deepEqual([lee(v).titular, lee(v).avisos], [false, []], v);
+    const raro = lee('quizá');
+    assert.deepEqual([raro.titular, raro.avisos.length], [false, 1]);
   });
 
   test('de baja, con su fecha; sin ella, error', () => {
@@ -99,23 +146,36 @@ describe('repeticiones dentro del fichero', () => {
   const ficha = (fila: number, cambios: Partial<FichaImportada>): FichaImportada => ({
     fila, nombre: 'Ana', primerApellido: 'Gil', segundoApellido: null, dni: null, fechaNacimiento: '1990-01-01', sexo: null,
     telefono: null, email: null, direccion: null, poblacion: null, codigoPostal: null, provincia: null,
-    fechaAlta: '2010-01-01', fechaBaja: null, iban: null, numeroHermano: null, ...cambios,
+    fechaAlta: '2010-01-01', fechaBaja: null, iban: null, numeroHermano: null, tipoDocumento: null,
+    puesto: null, tallaAntigua: null, tunicaAntigua: null, tocadoAntiguo: null, titular: false, avisos: [], ...cambios,
   });
 
-  test('el mismo DNI, el mismo número o la misma persona sin DNI: se queda la primera', () => {
+  test('el mismo DNI de la misma persona, el mismo número o la misma persona sin DNI: se queda la primera', () => {
     const { fichas, errores } = quitarRepetidas([
       ficha(2, { dni: '01234567L', numeroHermano: 1 }),
-      ficha(3, { dni: '01234567L', nombre: 'Otra' }),
+      ficha(3, { dni: '01234567L' }),
       ficha(4, { nombre: 'Luis', numeroHermano: 1 }),
       ficha(5, { nombre: 'Pepe' }),
       ficha(6, { nombre: 'PEPE' }),
     ]);
     assert.deepEqual(fichas.map((f) => f.fila), [2, 5]);
     assert.deepEqual(errores, [
-      { fila: 3, errores: ['El DNI 01234567L ya está en la fila 2.'] },
+      { fila: 3, errores: ['El DNI 01234567L ya está en la fila 2: parece la misma persona.'] },
       { fila: 4, errores: ['El número 1 ya está en la fila 2.'] },
       { fila: 6, errores: ['Parece la misma persona de la fila 5.'] },
     ]);
+  });
+});
+
+describe('un DNI repetido de otra persona', () => {
+  test('la segunda entra sin DNI y con aviso', () => {
+    const base = { fila: 2, nombre: 'Ana', primerApellido: 'Gil', segundoApellido: null, dni: '01234567L', tipoDocumento: 'DNI', fechaNacimiento: '1990-01-01', sexo: null,
+      telefono: null, email: null, direccion: null, poblacion: null, codigoPostal: null, provincia: null, fechaAlta: '2010-01-01', fechaBaja: null, iban: null,
+      numeroHermano: null, puesto: null, tallaAntigua: null, tunicaAntigua: null, tocadoAntiguo: null, titular: false, avisos: [] } as FichaImportada;
+    const { fichas, errores } = quitarRepetidas([base, { ...base, fila: 3, nombre: 'Luis' }]);
+    assert.deepEqual(errores, []);
+    assert.deepEqual(fichas.map((f) => [f.fila, f.dni, f.tipoDocumento]), [[2, '01234567L', 'DNI'], [3, null, null]]);
+    assert.deepEqual(fichas[1].avisos, ['El DNI 01234567L ya está en la fila 2: entra sin DNI']);
   });
 });
 

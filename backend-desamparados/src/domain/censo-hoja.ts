@@ -1,7 +1,7 @@
-import { type } from 'arktype';
-import { dni as dniSchema, esIbanValido, normalizarIban } from '../config/common';
+import { esIbanValido, normalizarIban } from '../config/common';
 import { componerApellidos, partirApellidos } from './apellidos';
 import { esDiaValido } from './contabilidad';
+import { documentoValido, normalizarDocumento, tipoPorElNumero, type TipoDocumento } from './documento-identidad';
 
 /**
  * El censo en una hoja de cálculo: las columnas que se exportan y las que se
@@ -35,6 +35,14 @@ const COLUMNAS = [
   { clave: 'fechaBaja', titulo: 'Fecha de baja', otros: ['baja', 'f baja', 'fecha baja'] },
   { clave: 'iban', titulo: 'IBAN', otros: ['cuenta', 'cuenta bancaria', 'ccc', 'numero de cuenta'] },
   { clave: 'estado', titulo: 'Estado', otros: ['situacion'] },
+  // Solo se leen al importar (el censo exportado no las trae). Ojo con «tunica»:
+  // la talla genérica de la ficha (`Hermano.tunica`) no se exporta con ese
+  // título, así que reimportar una exportación no la confunde con la antigua.
+  { clave: 'puesto', titulo: 'Puesto', otros: ['puesto procesion', 'puesto en el cortejo', 'sitio'] },
+  { clave: 'tallaAntigua', titulo: 'Talla antigua', otros: ['talla', 'talla tunica'] },
+  { clave: 'tunicaAntigua', titulo: 'Túnica antigua', otros: ['tunica', 'n tunica', 'numero tunica', 'num tunica'] },
+  { clave: 'tocadoAntiguo', titulo: 'Capirote o faraona', otros: ['capirote', 'faraona', 'tocado', 'n capirote', 'n faraona'] },
+  { clave: 'titular', titulo: 'Titular', otros: ['principal'] },
 ] as const;
 
 export type ClaveColumna = (typeof COLUMNAS)[number]['clave'];
@@ -48,7 +56,7 @@ export const COLUMNAS_EXPORTACION: ClaveColumna[] = [
 export const tituloDe = (clave: ClaveColumna) => COLUMNAS.find((c) => c.clave === clave)!.titulo;
 
 /** «F. de Alta» → «f de alta», «N.I.F.» → «nif»: sin tildes, sin puntos ni signos, en minúsculas. */
-function normalizarTitulo(texto: string): string {
+export function normalizarTitulo(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[º°ª.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
@@ -116,6 +124,8 @@ export interface FichaImportada {
   primerApellido: string;
   segundoApellido: string | null;
   dni: string | null;
+  /** Qué documento es `dni` (por el número: un NIE empieza por X, Y o Z); null sin DNI. */
+  tipoDocumento: Exclude<TipoDocumento, 'PASAPORTE'> | null;
   fechaNacimiento: string;
   sexo: 'HOMBRE' | 'MUJER' | null;
   telefono: string | null;
@@ -128,6 +138,15 @@ export interface FichaImportada {
   fechaBaja: string | null;
   iban: string | null;
   numeroHermano: number | null;
+  /** Tal como viene en la hoja: el servicio lo iguala con el catálogo de la salida principal. */
+  puesto: string | null;
+  tallaAntigua: string | null;
+  tunicaAntigua: string | null;
+  tocadoAntiguo: string | null;
+  /** Marcada «titular» en la hoja: lleva la cuenta de su correo si lo comparte. */
+  titular: boolean;
+  /** Lo que se ha corregido o dejado fuera de la fila sin rechazarla (la previa lo enseña). */
+  avisos: string[];
 }
 
 type ResultadoFila = { ficha: FichaImportada } | { fila: number; errores: string[] };
@@ -142,7 +161,14 @@ export function leerFila(valores: unknown[], columnas: (ClaveColumna | null)[], 
     return i === -1 ? undefined : valores[i];
   };
   const opcional = (clave: ClaveColumna, maximo = 150) => texto(celda(clave)).slice(0, maximo) || null;
+  /** Texto que cabe en una columna de `tope` caracteres; si se pasa, se corta y se avisa. */
+  const corto = (clave: ClaveColumna, tope: number, que: string) => {
+    const t = texto(celda(clave));
+    if (t.length > tope) avisos.push(`${que} «${t}» pasa de ${tope} caracteres: se corta.`);
+    return t.slice(0, tope) || null;
+  };
   const errores: string[] = [];
+  const avisos: string[] = [];
 
   const nombre = texto(celda('nombre'));
   if (!nombre) errores.push('Falta el nombre.');
@@ -156,16 +182,24 @@ export function leerFila(valores: unknown[], columnas: (ClaveColumna | null)[], 
   if (!fechaNacimiento) errores.push(texto(textoNacimiento) ? `La fecha de nacimiento «${texto(textoNacimiento)}» no se entiende.` : 'Falta la fecha de nacimiento.');
   else if (fechaNacimiento > hoy) errores.push('La fecha de nacimiento es posterior a hoy.');
 
+  // Un DNI mal escrito no deja fuera a la persona: entra sin él y se avisa
+  // (se completa luego en la ficha o en su primer acceso). La misma
+  // comprobación que `comprobarDocumento`, con el tipo deducido del número.
   const textoDni = texto(celda('dni'));
   let dni: string | null = null;
+  let tipoDocumento: FichaImportada['tipoDocumento'] = null;
   if (textoDni) {
-    const leido = dniSchema(textoDni);
-    if (leido instanceof type.errors) errores.push(`El DNI «${textoDni}» no es válido (revisa la letra).`);
-    else dni = leido;
+    const tipo = tipoPorElNumero(normalizarDocumento(textoDni));
+    const numero = normalizarDocumento(textoDni, tipo);
+    if (documentoValido(tipo, numero)) { dni = numero; tipoDocumento = tipo; }
+    else avisos.push(`DNI «${textoDni}» no válido: entra sin DNI`);
   }
 
-  const email = opcional('email')?.toLowerCase() ?? null;
-  if (email && !esCorreo(email)) errores.push(`El correo «${email}» no es válido.`);
+  let email = opcional('email')?.toLowerCase() ?? null;
+  if (email && !esCorreo(email)) {
+    avisos.push(`Correo «${email}» no válido: entra sin correo`);
+    email = null;
+  }
 
   const textoSexo = normalizarTitulo(texto(celda('sexo')));
   const sexo = textoSexo ? SEXOS[textoSexo] ?? null : null;
@@ -195,37 +229,55 @@ export function leerFila(valores: unknown[], columnas: (ClaveColumna | null)[], 
   const numeroHermano = textoNumero ? Number(textoNumero) : null;
   if (textoNumero && !(Number.isInteger(numeroHermano) && numeroHermano! > 0)) errores.push(`El número «${textoNumero}» no es un número de hermano.`);
 
+  const textoTitular = normalizarTitulo(texto(celda('titular')));
+  const titular = ['si', 'x', '1', 'true'].includes(textoTitular);
+  if (textoTitular && !titular && !['no', '0'].includes(textoTitular)) {
+    avisos.push(`«${texto(celda('titular'))}» en «Titular» no se entiende (sí o no): se toma como no.`);
+  }
+
   if (errores.length > 0) return { fila, errores };
   return {
     ficha: {
       fila, nombre: nombre.slice(0, 100), primerApellido: apellidos.primerApellido!, segundoApellido: apellidos.segundoApellido,
-      dni, fechaNacimiento: fechaNacimiento!, sexo,
+      dni, tipoDocumento, fechaNacimiento: fechaNacimiento!, sexo,
       telefono: opcional('telefono', 30), email, direccion: opcional('direccion', 191), poblacion: opcional('poblacion', 100),
       codigoPostal: opcional('codigoPostal', 10), provincia: opcional('provincia', 100),
       fechaAlta: fechaAlta!, fechaBaja, iban, numeroHermano,
+      puesto: corto('puesto', 100, 'El puesto'),
+      tallaAntigua: corto('tallaAntigua', 40, 'La talla'),
+      tunicaAntigua: corto('tunicaAntigua', 40, 'La túnica'),
+      tocadoAntiguo: corto('tocadoAntiguo', 40, 'El capirote o la faraona'),
+      titular, avisos,
     },
   };
 }
 
 /**
- * Las repeticiones dentro del propio fichero: el mismo DNI o el mismo número
- * dos veces, o la misma persona sin DNI (nombre, apellidos y nacimiento). La
- * segunda aparición es la que se queda fuera.
+ * Las repeticiones dentro del propio fichero. El mismo número, o la misma
+ * persona (nombre, apellidos y nacimiento) con el mismo DNI o sin él: la
+ * segunda aparición se queda fuera. El mismo DNI en dos personas distintas
+ * (un hijo con el DNI de su padre, un error de tecleo) no deja fuera a la
+ * segunda: entra sin DNI, con aviso, y se corrige en su ficha.
  */
 export function quitarRepetidas(fichas: FichaImportada[]): { fichas: FichaImportada[]; errores: { fila: number; errores: string[] }[] } {
-  const dnis = new Map<string, number>();
+  const dnis = new Map<string, { fila: number; persona: string }>();
   const numeros = new Map<number, number>();
   const personas = new Map<string, number>();
   const buenas: FichaImportada[] = [];
   const errores: { fila: number; errores: string[] }[] = [];
-  for (const f of fichas) {
-    const persona = `${normalizarTitulo(f.nombre)}|${normalizarTitulo(`${f.primerApellido} ${f.segundoApellido ?? ''}`)}|${f.fechaNacimiento}`;
-    const motivo = f.dni && dnis.has(f.dni) ? `El DNI ${f.dni} ya está en la fila ${dnis.get(f.dni)}.`
+  for (const original of fichas) {
+    let f = original;
+    const persona = clavePersona(f.nombre, `${f.primerApellido} ${f.segundoApellido ?? ''}`, f.fechaNacimiento);
+    const delDni = f.dni ? dnis.get(f.dni) : undefined;
+    const motivo = delDni && delDni.persona === persona ? `El DNI ${f.dni} ya está en la fila ${delDni.fila}: parece la misma persona.`
       : f.numeroHermano && numeros.has(f.numeroHermano) ? `El número ${f.numeroHermano} ya está en la fila ${numeros.get(f.numeroHermano)}.`
         : !f.dni && personas.has(persona) ? `Parece la misma persona de la fila ${personas.get(persona)}.`
           : null;
     if (motivo) { errores.push({ fila: f.fila, errores: [motivo] }); continue; }
-    if (f.dni) dnis.set(f.dni, f.fila);
+    if (delDni) {
+      f = { ...f, dni: null, tipoDocumento: null, avisos: [...f.avisos, `El DNI ${f.dni} ya está en la fila ${delDni.fila}: entra sin DNI`] };
+    }
+    if (f.dni) dnis.set(f.dni, { fila: f.fila, persona });
     if (f.numeroHermano) numeros.set(f.numeroHermano, f.fila);
     personas.set(persona, f.fila);
     buenas.push(f);
