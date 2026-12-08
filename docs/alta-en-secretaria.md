@@ -83,4 +83,16 @@ Decidido por el usuario el 08-12 (noche): el primer acceso pedirá aceptar la
 privacidad y decir sí o no a publicar sus fotos (y las de los menores a su
 cargo). Hoy solo enseña «Publicar fotos: Sí/No» sin dejar cambiarlo. Modelo:
 `CompletarAltaPage` y `alta-familiar.schema.ts` (`aceptarPolitica: 'true'`,
-`autorizaImagen?`). Plan en el traspaso; falta el «adelante».
+`autorizaImagen?`). **A todos** los que hacen el primer acceso (también
+el censo importado), con «adelante» del 08-12, para una sesión nueva.
+
+Plan aprobado:
+
+- Casilla obligatoria «He leído y acepto la política de privacidad» (con
+  enlace) y «¿Podemos publicar fotos en las que aparezcas?» Sí/No sin nada
+  marcado; con menores a su cargo, la misma pregunta por ellos.
+- La API exige `aceptarPolitica: 'true'` en `confirmar` y guarda
+  `autorizaImagen` en su ficha titular (si la tiene) y en las de los menores;
+  la aceptación queda en la auditoría de la confirmación. Sin migración.
+- Mismos textos y validación que «Completar alta». Pruebas en los dos lados
+  (sin aceptar, 400; las fotos se guardan; tutor sin ficha propia).
