@@ -6,7 +6,7 @@ import { Alert, Box, FormControl, FormHelperText, Grid, TextField, Typography } 
 import { bajoLaBarra } from '../../../components/barra/estilos'
 import { ThemeProvider } from '@mui/material/styles'
 import MetaDePagina from '../../../components/MetaDePagina'
-import { useBlocker, useSearchParams } from 'react-router-dom'
+import { Link, useBlocker, useSearchParams } from 'react-router-dom'
 import ContenedorDePagina from '../../../components/ContenedorDePagina'
 import { Revela } from '../../../components/SeccionAnimada'
 import Boton from '../../../components/Boton'
@@ -28,6 +28,7 @@ import { temaTarjeta, FILETE_TARJETA, TARJETA } from './temaTarjeta'
 import ProcesoAlta from './ProcesoAlta'
 import SolicitudRecibida from './SolicitudRecibida'
 import EleccionCamino from './EleccionCamino'
+import { sinYaSoyHermano, useYaSoyHermano } from './modoYaSoyHermano'
 import {
   AccesoDeFamiliar, Casilla, ListaFamilia, PantallaFamiliar, TextoPolitica,
 } from './PasoFamilia'
@@ -78,6 +79,7 @@ export default function HazteHermanoPage() {
   // frase de entrada las nombra en genérico, o no las nombra.
   const conSalidas = useModulos().activo('procesion')
   const nombreEnMenu = 'Hazte hermano'
+  const yaSoyHermano = useYaSoyHermano()
   const [camino, setCamino] = useState<Camino | null>(null)
   const [enviada, setEnviada] = useState<Enviada | null>(null)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
@@ -283,6 +285,7 @@ export default function HazteHermanoPage() {
         menores: menoresDelAlta.length ? menoresDelAlta.map(menorParaLaApi) : undefined,
         adultos: adultosDelAlta.length ? adultosDelAlta.map(adultoParaLaApi) : undefined,
         comentarioAdicional: data.comentarioAdicional,
+        ...(yaSoyHermano ? { diceQueYaEsHermano: true } : {}),
       })
       setEnviada({
         nombre: data.nombre.trim(),
@@ -379,7 +382,7 @@ export default function HazteHermanoPage() {
   const contenido = () => {
     switch (pasoActual.clave) {
       case 'camino':
-        return <EleccionCamino valor={camino} onElegir={elegirCamino} />
+        return <EleccionCamino valor={camino} onElegir={elegirCamino} yaSoyHermano={yaSoyHermano} />
 
       case 'datos':
         return (
@@ -580,7 +583,7 @@ export default function HazteHermanoPage() {
   return (
     <>
       <MetaDePagina
-        titulo={nombreEnMenu}
+        titulo={yaSoyHermano ? 'Date de alta en la web' : nombreEnMenu}
         descripcion={`Solicita tu alta como hermano ${deLaCorporacion()} de ${site.titular}. Rellena la solicitud y Secretaría la revisa.`}
       />
 
@@ -612,14 +615,31 @@ export default function HazteHermanoPage() {
             }}
           >
             <Revela sx={{ gridArea: 'intro' }}>
-              <Typography component="span" sx={ceja}>Solicitud de ingreso</Typography>
+              <Typography component="span" sx={ceja}>{yaSoyHermano ? 'Ya soy hermano' : 'Solicitud de ingreso'}</Typography>
               <Typography
                 id="hazte-hermano-titulo"
                 component="h1"
                 sx={{ fontFamily: SERIF, fontSize: 'clamp(38px, 4.4vw, 60px)', lineHeight: 1.05, letterSpacing: '-0.02em', mb: { xs: 1.5, md: 2.5 } }}
               >
-                {nombreEnMenu}
+                {yaSoyHermano ? 'Date de alta en la web' : nombreEnMenu}
               </Typography>
+              {yaSoyHermano ? (
+                <>
+                  <Typography sx={{ fontSize: { xs: 15, md: 17 }, lineHeight: { xs: 1.6, md: 1.7 }, color: 'text.secondary', maxWidth: '44ch' }}>
+                    Si ya eres hermano pero aún no entras en la web, rellena tus datos como los tiene Secretaría. Los cotejan con el censo y te avisan por correo cuando tu cuenta esté lista.
+                  </Typography>
+                  {/* Es el mismo formulario: se quita la marca y lo ya escrito se queda,
+                      que borrarlo sin avisar a mitad de la solicitud sería perderlo. */}
+                  <Box
+                    component={Link}
+                    to={{ search: sinYaSoyHermano(params) }}
+                    sx={{ display: 'inline-block', mt: 1.5, minHeight: 44, lineHeight: '44px', fontSize: 14, fontWeight: 600, color: GOLD, textDecoration: 'underline', textUnderlineOffset: 4 }}
+                  >
+                    ¿Aún no eres hermano? Pide el ingreso
+                  </Box>
+                </>
+              ) : (
+                <>
               <Typography sx={{ display: { xs: 'none', md: 'block' }, fontSize: 17, lineHeight: 1.7, color: 'text.secondary', maxWidth: '44ch' }}>
                 Ser hermano es acompañar a {site.titular} todo el año: en los
                 cultos{conSalidas ? ', en sus salidas procesionales' : ''} y en la labor de caridad y
@@ -629,6 +649,8 @@ export default function HazteHermanoPage() {
               <Typography sx={{ display: { xs: 'block', md: 'none' }, fontSize: 15, lineHeight: 1.6, color: 'text.secondary' }}>
                 Unos minutos y pocas preguntas en cada pantalla.
               </Typography>
+                </>
+              )}
             </Revela>
 
             <Revela orden={1} sx={{ gridArea: 'tarjeta' }}>

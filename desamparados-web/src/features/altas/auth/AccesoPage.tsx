@@ -12,6 +12,7 @@ import { MOVIL_ESTRECHO, MOVIL_MEDIO, MOVIL_MINIMO } from './pantallaDeAcceso'
 import FormularioAccesoHermano from './FormularioAccesoHermano'
 import { useAuthStore, type AuthUser } from './store'
 import { site } from '../../../config/site'
+import { RUTA_YA_SOY_HERMANO } from '../public/modoYaSoyHermano'
 import { useModulos } from '../../../hooks/useModulos'
 
 export default function AccesoPage() {
@@ -69,24 +70,28 @@ export default function AccesoPage() {
   }
 
   // Sin el alta por la web, «Hazte hermano» no existe: no hay segunda puerta, y
-  // la del formulario se queda sola y más estrecha, sin el «Ya soy hermano».
+  // la del formulario se queda sola y más estrecha, sin el «Ya tengo cuenta».
   const conAlta = activo('alta-web')
   const segundaPuerta = conAlta && dosPuertas
 
   // Lo mismo en su puerta (ordenador) que al pie del formulario (móvil); al
-  // pie, algo más pequeño, que el protagonista es el formulario.
+  // pie, algo más pequeño, que el protagonista es el formulario. Los dos
+  // botones llevan al mismo formulario de alta; solo cambian sus textos.
   const alta = (alPie: boolean) => (
     <>
-      {!alPie && <Typography component="p" sx={ANTETITULO}>Aún no lo soy</Typography>}
+      {!alPie && <Typography component="p" sx={ANTETITULO}>Aún no tengo cuenta</Typography>}
       <Typography component="h2" sx={{ fontFamily: CORMORANT, fontWeight: 600, fontSize: alPie ? 22 : 34, lineHeight: 1.1, mb: alPie ? 1.25 : 1.5, ...(alPie && { [MOVIL_MINIMO]: { display: 'none' } }) }}>
-        ¿Aún no eres hermano?
+        {alPie ? '¿Aún no tienes cuenta? Regístrate' : 'Regístrate'}
       </Typography>
-      {/* Al pie, en un móvil que no da para todo, sobra la explicación: el botón ya lo dice. */}
+      {/* Al pie, en un móvil que no da para todo, sobra la explicación: los botones ya lo dicen. */}
       <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.6, mb: alPie ? 2 : 3, ...(alPie && { [MOVIL_MEDIO]: { display: 'none' } }) }}>
-        Pide el alta desde la web; se formaliza en la Secretaría y allí se activa tu acceso.
+        Date de alta en la web. Secretaría revisa tus datos y te avisa por correo cuando puedas entrar.
       </Typography>
-      {/* Granate como «Entrar»: es la acción de su puerta, y el velo crema se perdía sobre la foto. */}
-      <Boton href="/hazte-hermano">Hazte hermano</Boton>
+      {/* Granate como «Entrar» el que más se usa; el otro, con borde. Apilados al pie, a lo ancho. */}
+      <Box sx={{ display: 'flex', flexDirection: alPie ? 'column' : 'row', flexWrap: 'wrap', gap: 1.5, '& .MuiButton-root': alPie ? { width: '100%' } : {} }}>
+        <Boton href={RUTA_YA_SOY_HERMANO}>Ya soy hermano</Boton>
+        <Boton appVariant="outline" href="/hazte-hermano">Quiero hacerme hermano</Boton>
+      </Box>
     </>
   )
 
@@ -116,7 +121,7 @@ export default function AccesoPage() {
           {/* Sobre la foto, los campos llevan fondo propio y más oscuro que el
               velo: la letra que se escribe se lee igual pase por donde pase. */}
           <Box sx={{ maxWidth: 420, width: '100%', '& .MuiOutlinedInput-root': { backgroundColor: alfa(FONDO, 0.6) } }}>
-            {segundaPuerta && <Typography component="p" sx={ANTETITULO}>Ya soy hermano</Typography>}
+            {segundaPuerta && <Typography component="p" sx={ANTETITULO}>Ya tengo cuenta</Typography>}
             <Typography variant="h3" component="h1" sx={{ mb: 1, fontSize: { xs: '26px', md: '34px' }, [MOVIL_MINIMO]: { mb: 0.5 } }}>
               Acceso hermanos
             </Typography>

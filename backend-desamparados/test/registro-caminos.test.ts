@@ -56,6 +56,15 @@ describe('lo que acepta el esquema del alta', () => {
     assert.ok(!valida({ usuario: { ...usuario, tipoDocumento: 'DNI', dni: 'X1234567L' }, menores: [{ nombre: 'Martín', parentesco: 'HIJO', fechaNacimiento: '2019-06-30' }] }), 'un NIE no vale como DNI');
   });
 
+  test('«dice que ya es hermano» es un sí o un no, y puede faltar', () => {
+    const titular = { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' };
+    assert.ok(valida({ usuario, titular }));
+    assert.ok(valida({ usuario, titular, diceQueYaEsHermano: true }));
+    assert.ok(valida({ usuario, titular, diceQueYaEsHermano: false }));
+    assert.ok(!valida({ usuario, titular, diceQueYaEsHermano: 'si' }));
+    assert.ok(!valida({ usuario, titular, diceQueYaEsHermano: 1 }));
+  });
+
   test('un parentesco inventado no cuela', () => {
     assert.ok(!valida({ usuario, menores: [{ nombre: 'Martín', parentesco: 'VECINO', fechaNacimiento: '2019-06-30' }] }));
   });
@@ -121,6 +130,18 @@ describe('el alta contra la base de datos', () => {
     assert.equal(fichas[0].esTitular, true);
     assert.equal(fichas[0].activo, false, 'la ficha nace pendiente');
     assert.equal(fichas[0].parentesco, null, 'la suya no es hija de nadie');
+  });
+
+  test('«dice que ya es hermano» se guarda en la cuenta de quien manda el alta, y sin él es false', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const titular = { sexo: 'HOMBRE', estadoCivil: 'SOLTERO', fechaBautismo: '1986-12-28' } as const;
+    const conMarca = nuevoCorreo('dice-que-si');
+    const sinMarca = nuevoCorreo('dice-que-no');
+    await RegistroService.registerUser({ usuario: adulto(conMarca, nuevoDni()), titular, diceQueYaEsHermano: true });
+    await RegistroService.registerUser({ usuario: adulto(sinMarca, nuevoDni()), titular });
+    const de = (email: string) => db.user.findUnique({ where: { email }, select: { diceQueYaEsHermano: true } });
+    assert.equal((await de(conMarca))!.diceQueYaEsHermano, true);
+    assert.equal((await de(sinMarca))!.diceQueYaEsHermano, false);
   });
 
   test('camino 2: con dos menores salen tres fichas, y solo una es la del titular', async (t) => {

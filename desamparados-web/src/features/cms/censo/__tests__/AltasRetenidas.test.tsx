@@ -8,7 +8,7 @@ import type { AltaRetenida } from '../../../../lib/api/hermanos'
 const RETENIDA: AltaRetenida = {
   id: 7,
   creadaEl: '2026-11-09T10:00:00.000Z',
-  nombre: 'Javier', apellidos: 'Ruiz Montes', email: 'javier@ejemplo.es', telefono: '661223344',
+  nombre: 'Javier', apellidos: 'Ruiz Montes', email: 'javier@ejemplo.es', telefono: '661223344', diceQueYaEsHermano: false,
   personas: [
     { quien: 'adulto', nombre: 'Javier', apellidos: 'Ruiz Montes', dni: '12345678Z', fechaNacimiento: '1986-11-03', seHaceHermano: true },
     { quien: 0, nombre: 'Luis', apellidos: 'Ruiz Pérez', dni: null, fechaNacimiento: '2013-01-01', seHaceHermano: true },
@@ -20,6 +20,14 @@ const RETENIDA: AltaRetenida = {
 }
 
 describe('AltasRetenidas', () => {
+  it('marca a quien dice que ya es hermano, y solo a él', () => {
+    const { unmount } = renderWithProviders(<AltasRetenidas retenidas={[RETENIDA]} ocupado={false} onTramitar={vi.fn()} onDescartar={vi.fn()} />)
+    expect(screen.queryByText('Dice que ya es hermano')).not.toBeInTheDocument()
+    unmount()
+    renderWithProviders(<AltasRetenidas retenidas={[{ ...RETENIDA, diceQueYaEsHermano: true }]} ocupado={false} onTramitar={vi.fn()} onDescartar={vi.fn()} />)
+    expect(screen.getByText('Dice que ya es hermano')).toBeInTheDocument()
+  })
+
   it('dice con quién choca el DNI y solo deja tramitar con el DNI corregido', async () => {
     // Se rompe si se puede tramitar sin corregir el DNI (el servidor lo pararía
     // con un 409 sin sentido) o si el aviso deja de decir a quién mirar.

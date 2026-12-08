@@ -96,6 +96,8 @@ export interface DocumentosDelAltaDto extends DocumentosDePersona {
  * `menores` (no se hace hermano: su cuenta existe para gestionarlos).
  */
 export interface RegisterDto {
+  /** Lo que dice quien se registra («Ya soy hermano»); Secretaría lo coteja con el censo. */
+  diceQueYaEsHermano?: boolean;
   // DATOS DE CUENTA (OBLIGATORIOS)
   usuario: {
     email: string;

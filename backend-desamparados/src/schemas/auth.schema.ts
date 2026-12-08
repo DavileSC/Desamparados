@@ -202,7 +202,10 @@ export const registerSchema = type({
         // El campo trampa para robots. Se admite y se ignora: quien lo rellena
         // recibe la misma respuesta que una persona, pero no se le crea nada.
         // Con tope de longitud para que no sirva de cubo donde volcar texto.
-        "comentarioAdicional?": "string <= 200"
+        "comentarioAdicional?": "string <= 200",
+        // «Ya soy hermano» del acceso: quien se registra dice que ya figura en
+        // el censo. Es lo que dice él, no algo comprobado; solo orienta a Secretaría.
+        "diceQueYaEsHermano?": "boolean"
     }
 });
 

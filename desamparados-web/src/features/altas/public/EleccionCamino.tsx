@@ -36,10 +36,18 @@ const OPCIONES: { camino: Camino; titulo: string; descripcion: string; icono: ty
   },
 ]
 
-export default function EleccionCamino({ valor, onElegir }: { valor: Camino | null; onElegir: (camino: Camino) => void }) {
+/** Lo mismo, para quien llegó por «Ya soy hermano»: ya lo es, y lo que se crea es su cuenta. */
+const DESCRIPCION_YA_SOY_HERMANO: Record<Camino, string> = {
+  HERMANO: 'Tu cuenta, con tu documento y tu correo.',
+  HERMANO_Y_MENORES: 'Tú y los de casa que también son hermanos, cada adulto con su cuenta.',
+  SOLO_MENORES: 'Es hermano y llevarás su ficha desde tu cuenta.',
+}
+
+export default function EleccionCamino({ valor, onElegir, yaSoyHermano = false }: { valor: Camino | null; onElegir: (camino: Camino) => void; yaSoyHermano?: boolean }) {
   return (
     <Box role="radiogroup" aria-labelledby="paso-titulo" sx={{ display: 'grid', gap: 1.5 }}>
-      {OPCIONES.map(({ camino, titulo, descripcion, icono: Icono }) => {
+      {OPCIONES.map(({ camino, titulo, descripcion: descripcionDeSiempre, icono: Icono }) => {
+        const descripcion = yaSoyHermano ? DESCRIPCION_YA_SOY_HERMANO[camino] : descripcionDeSiempre
         const elegido = valor === camino
         return (
           <Box

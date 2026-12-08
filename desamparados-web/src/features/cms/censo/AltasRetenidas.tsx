@@ -3,6 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/ma
 import { Link } from 'react-router-dom'
 import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
 import type { AltaRetenida, ConQuienChoca, DnisCorregidos, QuienEnLaRetenida } from '../../../lib/api/hermanos'
+import MarcaDiceQueYaEsHermano from './MarcaDiceQueYaEsHermano'
 
 const dia = (iso: string) => new Date(iso).toLocaleDateString('es-ES')
 
@@ -84,7 +85,10 @@ export default function AltasRetenidas({
             <Paper key={retenida.id} variant="outlined" sx={{ p: 2.5, borderColor: 'warning.main' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
                 <Box>
-                  <Typography>{retenida.nombre} {retenida.apellidos}</Typography>
+                  <Typography>
+                    {retenida.nombre} {retenida.apellidos}
+                    {retenida.diceQueYaEsHermano && <> <MarcaDiceQueYaEsHermano /></>}
+                  </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {retenida.email} · {retenida.telefono} · la envió el {dia(retenida.creadaEl)}
                   </Typography>

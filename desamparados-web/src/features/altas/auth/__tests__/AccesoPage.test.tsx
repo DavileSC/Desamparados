@@ -103,22 +103,43 @@ describe('AccesoPage (acceso de hermanos)', () => {
     expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument()
   })
 
-  it('sin el alta por la web no ofrece «Hazte hermano»', () => {
+  it('sin el alta por la web no ofrece «Regístrate»', () => {
     montar(['area-hermanos'])
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Hazte hermano' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ya soy hermano' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Quiero hacerme hermano' })).not.toBeInTheDocument()
     // Sin segunda puerta, la primera no se presenta como una de dos.
-    expect(screen.queryByText('Ya soy hermano')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ya tengo cuenta')).not.toBeInTheDocument()
   })
 
   it('con el alta por la web, sí: en el móvil, al pie del mismo panel que el formulario', () => {
     // jsdom no tiene ancho de pantalla: `useMediaQuery` da el móvil.
     montar(['area-hermanos', 'alta-web'])
-    expect(screen.getByRole('link', { name: 'Hazte hermano' })).toHaveAttribute('href', '/hazte-hermano')
-    expect(screen.getByRole('heading', { level: 2, name: '¿Aún no eres hermano?' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ya soy hermano' })).toHaveAttribute('href', '/hazte-hermano?ya-soy-hermano=1')
+    expect(screen.getByRole('link', { name: 'Quiero hacerme hermano' })).toHaveAttribute('href', '/hazte-hermano')
+    expect(screen.getByRole('heading', { level: 2, name: '¿Aún no tienes cuenta? Regístrate' })).toBeInTheDocument()
     // Un solo panel: no se presenta como la primera de dos puertas.
-    expect(screen.queryByText('Ya soy hermano')).not.toBeInTheDocument()
-    expect(screen.queryByText('Aún no lo soy')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ya tengo cuenta')).not.toBeInTheDocument()
+    expect(screen.queryByText('Aún no tengo cuenta')).not.toBeInTheDocument()
+  })
+
+  it('en el ordenador, dos puertas: «Ya tengo cuenta» y «Regístrate» con sus dos botones', () => {
+    const original = window.matchMedia
+    window.matchMedia = ((consulta: string) => ({
+      matches: true, media: consulta, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      montar(['area-hermanos', 'alta-web'])
+      expect(screen.getByText('Ya tengo cuenta')).toBeInTheDocument()
+      expect(screen.getByText('Aún no tengo cuenta')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Regístrate' })).toBeInTheDocument()
+      expect(screen.getByText('Date de alta en la web. Secretaría revisa tus datos y te avisa por correo cuando puedas entrar.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ya soy hermano' })).toHaveAttribute('href', '/hazte-hermano?ya-soy-hermano=1')
+      expect(screen.getByRole('link', { name: 'Quiero hacerme hermano' })).toHaveAttribute('href', '/hazte-hermano')
+    } finally {
+      window.matchMedia = original
+    }
   })
 
   it('el formulario va en un único <main>, como el aviso de área apagada', () => {

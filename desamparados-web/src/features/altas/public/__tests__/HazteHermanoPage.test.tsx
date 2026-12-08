@@ -235,6 +235,63 @@ describe('HazteHermanoPage', () => {
     expect(router.state.location.pathname).toBe('/hazte-hermano')
   })
 
+  /** La página en su ruta, para llegar con un parámetro como lo hace el acceso. */
+  const montarEn = (url: string) => {
+    const router = createMemoryRouter([{ path: '/hazte-hermano', element: <HazteHermanoPage /> }], { initialEntries: [url] })
+    render(<QueryClientProvider client={crearQueryClientDePruebas()}><ThemeProvider theme={theme}><RouterProvider router={router} /></ThemeProvider></QueryClientProvider>)
+    return router
+  }
+
+  it('con «?ya-soy-hermano=1» cambian los textos, y sin él son los de siempre', async () => {
+    montarEn('/hazte-hermano?ya-soy-hermano=1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Date de alta en la web' })).toBeInTheDocument()
+    expect(screen.getByText('Ya soy hermano')).toBeInTheDocument()
+    expect(screen.queryByText('Solicitud de ingreso')).not.toBeInTheDocument()
+    expect(screen.getByText(/Si ya eres hermano pero aún no entras en la web, rellena tus datos como los tiene Secretaría\. Los cotejan con el censo y te avisan por correo cuando tu cuenta esté lista\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '¿Aún no eres hermano? Pide el ingreso' })).toHaveAttribute('href', '/hazte-hermano')
+    expect(screen.getByText('Tu cuenta, con tu documento y tu correo.')).toBeInTheDocument()
+    expect(screen.getByText('Tú y los de casa que también son hermanos, cada adulto con su cuenta.')).toBeInTheDocument()
+    expect(screen.getByText('Es hermano y llevarás su ficha desde tu cuenta.')).toBeInTheDocument()
+  })
+
+  it('sin el parámetro no sale nada del modo «ya soy hermano»', async () => {
+    montarEn('/hazte-hermano')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hazte hermano' })).toBeInTheDocument()
+    expect(screen.getByText('Solicitud de ingreso')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Pide el ingreso/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Tu alta, con tu documento y tu correo.')).toBeInTheDocument()
+  })
+
+  it('el parámetro sobrevive al cambiar de paso y el envío lleva diceQueYaEsHermano', async () => {
+    const fetchFalso = vi.fn().mockResolvedValue(respuesta({ fichas: 1, message: 'ok' }, 201))
+    vi.stubGlobal('fetch', fetchFalso)
+    const router = montarEn('/hazte-hermano?ya-soy-hermano=1')
+    const u = usuario()
+    await elegir(u, SOLO_YO)
+    await rellenarDatos(u)
+    await continuar(u)
+    expect(router.state.location.search).toContain('ya-soy-hermano=1')
+    expect(router.state.location.search).toContain('paso=2')
+    await rellenar(u, DOMICILIO)
+    await continuar(u)
+    await continuar(u)
+    await continuar(u)
+    await rellenarAcceso(u)
+    await enviar(u)
+    await waitFor(() => expect(fetchFalso).toHaveBeenCalled())
+    expect(cuerpoDe(fetchFalso).diceQueYaEsHermano).toBe(true)
+  }, 30_000)
+
+  it('sin el parámetro, el envío no lleva diceQueYaEsHermano', async () => {
+    const fetchFalso = vi.fn().mockResolvedValue(respuesta({ fichas: 1, message: 'ok' }, 201))
+    vi.stubGlobal('fetch', fetchFalso)
+    renderWithProviders(<HazteHermanoPage />, { routerDeDatos: true })
+    const u = await rellenarTodo()
+    await enviar(u)
+    await waitFor(() => expect(fetchFalso).toHaveBeenCalled())
+    expect(cuerpoDe(fetchFalso).diceQueYaEsHermano).toBeUndefined()
+  }, 30_000)
+
   it('manda el documento y el teléfono normalizados, con su tipo', async () => {
     const fetchFalso = vi.fn().mockResolvedValue(respuesta({ fichas: 1, message: 'ok' }, 201))
     vi.stubGlobal('fetch', fetchFalso)

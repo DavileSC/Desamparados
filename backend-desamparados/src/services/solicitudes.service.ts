@@ -70,7 +70,7 @@ export class SolicitudesService {
         where,
         select: {
           id: true, email: true, dni: true, tipoDocumento: true, nombre: true, apellidos: true, telefono: true,
-          direccion: true, poblacion: true, codigoPostal: true, active: true, createdAt: true, role: true,
+          direccion: true, poblacion: true, codigoPostal: true, active: true, createdAt: true, role: true, diceQueYaEsHermano: true,
           hermanos: {
             where: FICHA_PENDIENTE,
             select: HERMANO_SAFE_SELECT

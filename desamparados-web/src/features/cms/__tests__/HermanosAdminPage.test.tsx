@@ -193,6 +193,12 @@ describe('HermanosAdminPage', () => {
     return llamadas
   }
 
+  it('una solicitud de quien dice que ya es hermano lleva su marca', async () => {
+    responderCenso(censoVacio, [{ ...solicitud, diceQueYaEsHermano: true }, { ...solicitud, id: 4, nombre: 'Pablo', diceQueYaEsHermano: false }])
+    renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
+    expect(await screen.findAllByText('Dice que ya es hermano')).toHaveLength(1)
+  })
+
   it('rechazar pregunta antes de borrar', async () => {
     const user = userEvent.setup()
     const llamadas = servidorSolicitudes()

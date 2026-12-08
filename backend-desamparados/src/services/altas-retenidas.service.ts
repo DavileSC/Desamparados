@@ -74,6 +74,7 @@ export class AltasRetenidasService {
         apellidos: datos.usuario.apellidos,
         email: datos.usuario.email,
         telefono: datos.usuario.telefono,
+        diceQueYaEsHermano: datos.diceQueYaEsHermano === true,
         // Quiénes trae el alta: el adulto (hermano o solo quien apunta), los
         // menores y los otros adultos (`familiar-<posición>`).
         personas: [

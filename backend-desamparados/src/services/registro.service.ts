@@ -104,7 +104,7 @@ export class RegistroService {
    * varias personas de una vez.
    */
   static async registerUser(
-    { usuario, titular, menores = [], adultos = [], pago, documentos = {} }: RegisterDto,
+    { usuario, titular, menores = [], adultos = [], pago, documentos = {}, diceQueYaEsHermano }: RegisterDto,
     meta: MetaDeAuditoria = {},
   ): Promise<{ fichas: number; message: string; creada: boolean; retenida: boolean }> {
     if (!titular && menores.length === 0) {
@@ -160,7 +160,7 @@ export class RegistroService {
     adultos = libres.adultos;
     documentos = { ...documentos, adultos: libres.documentos };
     const choques = await this.buscarChoquesDeDni({ usuario, titular, menores, adultos });
-    if (choques.length > 0) return this.retener({ usuario, titular, menores, adultos, pago, documentos }, choques, meta, confirmacion);
+    if (choques.length > 0) return this.retener({ usuario, titular, menores, adultos, pago, documentos, diceQueYaEsHermano }, choques, meta, confirmacion);
 
     // Los bcrypt, fuera de la transacción: son lo lento.
     const [contrasena, contrasenasAdultos] = await Promise.all([
@@ -169,7 +169,7 @@ export class RegistroService {
     ]);
     let result;
     try {
-      result = await this.crearCuentaYFichas({ usuario, titular, menores, adultos, pago, documentos }, contrasena, new Date(), contrasenasAdultos);
+      result = await this.crearCuentaYFichas({ usuario, titular, menores, adultos, pago, documentos, diceQueYaEsHermano }, contrasena, new Date(), contrasenasAdultos);
     } catch (error) {
       // Otra alta con el mismo correo o DNI que entró entre la comprobación y
       // la transacción: el índice único la para, y se contesta igual que a
@@ -227,7 +227,7 @@ export class RegistroService {
    * `contrasenasAdultos`, las de `contrasenasDeAdultos`, una por adulto.
    */
   static async crearCuentaYFichas(
-    { usuario, titular, menores = [], adultos = [], pago, documentos = {} }: Omit<RegisterDto, 'usuario'> & { usuario: Omit<RegisterDto['usuario'], 'password'> },
+    { usuario, titular, menores = [], adultos = [], pago, documentos = {}, diceQueYaEsHermano }: Omit<RegisterDto, 'usuario'> & { usuario: Omit<RegisterDto['usuario'], 'password'> },
     hashedPassword: string, enviadaEl: Date = new Date(), contrasenasAdultos?: string[],
   ) {
     const domiciliada = pago?.forma === 'DOMICILIACION';
@@ -272,7 +272,9 @@ export class RegistroService {
           telefono: usuario.telefono,
           direccion: usuario.direccion,
           poblacion: usuario.poblacion,
-          codigoPostal: usuario.codigoPostal
+          codigoPostal: usuario.codigoPostal,
+          // Solo la cuenta de quien manda la solicitud; la de los otros adultos nace sin ella.
+          diceQueYaEsHermano: diceQueYaEsHermano ?? false,
         },
       });
 
@@ -535,7 +537,7 @@ export class RegistroService {
    * los motivos, sin DNI ni correo en claro.
    */
   private static async retener(
-    { usuario: { password, ...usuario }, titular, menores = [], adultos = [], pago, documentos = {} }: Omit<RegisterDto, 'comentarioAdicional'>,
+    { usuario: { password, ...usuario }, titular, menores = [], adultos = [], pago, documentos = {}, diceQueYaEsHermano }: Omit<RegisterDto, 'comentarioAdicional'>,
     choques: ChoqueDeDni[], meta: MetaDeAuditoria,
     confirmacion: Parameters<typeof EmailService.enviarConfirmacionRegistro>[2],
   ) {
@@ -550,7 +552,7 @@ export class RegistroService {
     const retenida = await db.altaRetenida.create({
       data: {
         // Por JSON: lo que no vino (undefined) no se guarda.
-        datos: JSON.parse(JSON.stringify({ usuario, titular, menores, adultos: adultosSinContrasena, pago, documentos })) as Prisma.InputJsonValue,
+        datos: JSON.parse(JSON.stringify({ usuario, titular, menores, adultos: adultosSinContrasena, pago, documentos, diceQueYaEsHermano })) as Prisma.InputJsonValue,
         password: contrasena,
         choques: choques as unknown as Prisma.InputJsonValue,
         passwordsAdultos: passwordsAdultos as Prisma.InputJsonValue,

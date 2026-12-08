@@ -83,6 +83,8 @@ export interface PendingRequest {
   active?: boolean
   /** Con un cargo (no `USER`), la cuenta nunca se borra al rechazar: solo sus fichas pendientes. */
   role?: string
+  /** Entró por «Ya soy hermano»: lo dice él, Secretaría lo coteja con el censo. */
+  diceQueYaEsHermano: boolean
   hermanos: AdminBrother[]
   /**
    * Los adultos que apuntó en la misma solicitud, cada uno con su cuenta. Se
@@ -176,6 +178,7 @@ export interface AltaRetenida {
   apellidos: string
   email: string
   telefono: string
+  diceQueYaEsHermano: boolean
   personas: { quien: QuienEnLaRetenida; nombre: string; apellidos: string; dni: string | null; fechaNacimiento: string | null; seHaceHermano: boolean }[]
   choques: { quien: QuienEnLaRetenida; motivo: 'dni_de_cuenta' | 'dni_en_el_censo' | 'dni_de_menor_en_el_censo' | 'dni_de_adulto_de_la_familia'; dni: string; con: ConQuienChoca }[]
 }

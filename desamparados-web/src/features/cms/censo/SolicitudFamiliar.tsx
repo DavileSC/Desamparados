@@ -4,6 +4,7 @@ import { urlDocumentoPrivado } from '../../../lib/api/cliente'
 import type { AdminBrother, EstadoDelInvitado, FamiliarInvitado, PendingRequest } from '../../../lib/api/hermanos'
 import { NOMBRE_CARGO } from '../../../app/cmsNavegacion'
 import { NOMBRE_DOCUMENTO } from '../../../lib/validacion/identidad'
+import MarcaDiceQueYaEsHermano from './MarcaDiceQueYaEsHermano'
 
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES') : '—')
 
@@ -94,6 +95,7 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
         <Box sx={{ minWidth: 0 }}>
           <Typography id={`solicitud-${solicitud.id}`} component="h3" sx={{ fontWeight: 600 }}>
             Familia de {solicitud.nombre} {solicitud.apellidos}
+            {solicitud.diceQueYaEsHermano && <> <MarcaDiceQueYaEsHermano /></>}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
             {origen} · enviada el {fecha(solicitud.createdAt)} · {solicitud.email} · {nuevas}

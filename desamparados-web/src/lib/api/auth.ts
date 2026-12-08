@@ -130,6 +130,8 @@ interface RegistroData extends DocumentosAlta {
   adultos?: AdultoAlta[]
   /** Campo trampa: escondido en el formulario, solo lo rellena un robot. */
   comentarioAdicional?: string
+  /** Entró por «Ya soy hermano»: lo dice él, Secretaría lo coteja con el censo. */
+  diceQueYaEsHermano?: boolean
 }
 
 /** Los dos apellidos, y los dos juntos: el servidor compone los suyos desde los sueltos. */
@@ -298,6 +300,8 @@ export function register(data: RegistroData) {
     // algo, su ausencia distinguiría a la persona del robot y la trampa
     // dejaría de estar escondida.
     comentarioAdicional: data.comentarioAdicional ?? '',
+    // En el nivel superior, no en `usuario`: es de la solicitud, no de la persona.
+    ...(data.diceQueYaEsHermano ? { diceQueYaEsHermano: true } : {}),
   }
 
   // Lo mismo se haya creado el alta o no: si el correo o un documento ya

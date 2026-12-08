@@ -198,6 +198,10 @@ model User {
   // Sin fecha, Solicitudes lo enseña «esperando sus datos» y no se aprueba:
   // lo que es suyo no lo acepta quien lo apuntó.
   altaCompletadaEn       DateTime?
+  // «Ya soy hermano» en el formulario de alta: lo que dice quien se registra,
+  // sin comprobar. Solo se enseña en Solicitudes, para que Secretaría lo coteje
+  // con el censo; no va al perfil ni a ninguna otra respuesta.
+  diceQueYaEsHermano     Boolean           @default(false)
 
   // --- JUNTA DE GOBIERNO ---
   esJuntaDeGobierno Boolean @default(false)

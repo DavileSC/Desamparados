@@ -125,6 +125,26 @@ describe('altas retenidas por un DNI ya registrado', () => {
     await assert.rejects(AltasRetenidasService.tramitar(vista.id, {}), /ya no está/);
   });
 
+  test('«dice que ya es hermano» viaja en la retenida y se guarda al tramitarla', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const dniOcupado = nuevoDni();
+    await RegistroService.registerUser(alta(nuevoCorreo('ocupa'), dniOcupado));
+    const email = nuevoCorreo('retenida-dice');
+    const r = await RegistroService.registerUser({ ...alta(email, dniOcupado), diceQueYaEsHermano: true });
+    assert.equal(r.retenida, true);
+
+    const { retenidas } = await SolicitudesService.getSolicitudesPendientes();
+    const vista = retenidas.find((v) => v.email === email);
+    assert.ok(vista);
+    assert.equal(vista.diceQueYaEsHermano, true);
+
+    await AltasRetenidasService.tramitar(vista.id, { adulto: nuevoDni() });
+    const cuenta = await db.user.findUnique({ where: { email }, select: { diceQueYaEsHermano: true } });
+    assert.equal(cuenta!.diceQueYaEsHermano, true);
+    const { data } = await SolicitudesService.getSolicitudesPendientes({ limit: '100' });
+    assert.equal(data.find((s) => s.email === email)!.diceQueYaEsHermano, true, 'Solicitudes lo devuelve');
+  });
+
   test('se descarta con sus documentos, y las que nadie atiende caducan', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const dniOcupado = nuevoDni();
