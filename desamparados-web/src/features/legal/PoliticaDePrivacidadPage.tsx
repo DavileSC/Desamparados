@@ -184,8 +184,7 @@ export default function PoliticaDePrivacidadPage() {
           dado.
         </P>
         <P>
-          {activo('area-hermanos') ? 'Desde el área de hermanos se pueden descargar los propios datos y cerrar la cuenta. ' : ''}
-          También puede escribirse a {derechos}, acreditando la identidad. {mayuscula(laCorporacion())}{' '}
+          Se piden escribiendo a {derechos}, acreditando la identidad. {mayuscula(laCorporacion())}{' '}
           {segunLaCorporacion('contesta', 'contestan')} en el plazo de un mes. Si no se está conforme con la respuesta, puede
           reclamarse ante la <EnlaceFuera a="https://www.aepd.es">Agencia Española de Protección de Datos</EnlaceFuera>.
         </P>

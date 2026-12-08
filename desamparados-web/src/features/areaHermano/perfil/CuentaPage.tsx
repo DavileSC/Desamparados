@@ -7,12 +7,12 @@ import SeccionAnimada from '../../../components/SeccionAnimada'
 import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
 import { useAvisoAlCerrarLaPestana } from '../../../hooks/useAvisoAlCerrarLaPestana'
 import ApartadoContrasena from './ApartadoContrasena'
-import { ApartadoMisDatos } from './MisDerechos'
 import { site } from '../../../config/site'
 
 /**
- * Lo de la cuenta, no de una ficha: los avisos en el móvil, la contraseña y
- * los derechos sobre los datos. Era la última pestaña de «Mi perfil»; desde el
+ * Lo de la cuenta, no de una ficha: la contraseña. Descargar los datos y
+ * borrar la cuenta se quitaron el 08-12-2026 por decisión del Grupo: se piden
+ * por correo (lo dice la política de privacidad). Era la última pestaña de «Mi perfil»; desde el
  * 16-10-2026 tiene su sitio en el menú, encima de «Cerrar sesión», y el perfil
  * se queda con la ficha.
  */
@@ -40,7 +40,6 @@ export default function CuentaPage() {
           <Typography variant="h3" component="h1" sx={{ mb: 3 }}>Cuenta y contraseña</Typography>
           <Box sx={{ maxWidth: 760, display: 'grid', gap: 2 }}>
             <ApartadoContrasena onSucio={setSucio} />
-            <ApartadoMisDatos />
           </Box>
         </ContenedorDePagina>
       </SeccionAnimada>

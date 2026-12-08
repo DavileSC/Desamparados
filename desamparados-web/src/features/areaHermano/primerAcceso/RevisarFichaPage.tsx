@@ -15,7 +15,6 @@ import { useAuthStore } from '../../altas/auth/store'
 import { cerrarSesion } from '../../altas/auth/session'
 import { useModulos } from '../../../hooks/useModulos'
 import { CuotaYPago, type Revision } from '../perfil/apartados'
-import MisDerechos from '../perfil/MisDerechos'
 import { deLaCorporacion } from '../../../domain/articulos'
 import { MAYORIA_DE_EDAD, aniosCumplidos } from '../../altas/public/schema'
 import { designTokens } from '../../../theme'
@@ -398,17 +397,6 @@ export default function RevisarFichaPage() {
               <Button onClick={() => ir(indice - 1)} sx={{ alignSelf: 'flex-start', color: 'text.secondary', textTransform: 'none', letterSpacing: 0, fontSize: 15, px: 0.5 }}>
                 ← Atrás
               </Button>
-            )}
-            {/* Llevarse los datos o borrar la cuenta no espera a completar la
-                ficha: pedir antes el DNI o el IBAN para poder irse sería
-                condicionar un derecho del RGPD (el servidor deja pasar las dos). */}
-            {!hecho && (
-              <Box component="aside" aria-label="Tus datos y tu cuenta" sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-                <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-                  ¿Prefieres no seguir? Sin terminar la revisión puedes descargar tus datos o borrar tu cuenta.
-                </Typography>
-                <MisDerechos />
-              </Box>
             )}
           </Box>
         </Box>
