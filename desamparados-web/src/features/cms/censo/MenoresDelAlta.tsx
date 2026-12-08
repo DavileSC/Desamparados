@@ -141,6 +141,9 @@ export default function MenoresDelAlta({ menores, onCambiar, sugeridos, conAdult
                 fullWidth required={obligatorio} label={`${numero}: número del documento`} value={m.dni}
                 onChange={(e) => cambiar(m.clave, { dni: e.target.value })}
                 error={mal}
+                // Arriba y en pequeño, como nacimiento y sexo: grande, a 390 px
+                // «Menor 1: número del documento» no cabía y se cortaba.
+                slotProps={{ inputLabel: { shrink: true } }}
                 helperText={mal ? ESPERADO_DOCUMENTO[m.tipoDocumento] : obligatorio ? `Obligatorio desde los ${EDAD_DEL_DOCUMENTO} años.` : `Obligatorio desde los ${EDAD_DEL_DOCUMENTO} años; antes, si lo tiene.`}
               />
             </Box>
