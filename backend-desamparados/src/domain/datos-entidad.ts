@@ -152,11 +152,15 @@ export interface DatosDeContacto {
   sede: Sede;
   redes: DatosEntidad['redes'];
   privacidad: DatosEntidad['privacidad'];
+  /** Las webs amigas del pie (la diócesis, la orden): no vienen en el fichero, se ponen en el CMS. */
+  enlaces: EnlaceDeInteres[];
 }
+
+export interface EnlaceDeInteres { texto: string; url: string }
 
 /** Los del fichero: con ellos se siembra la base y se arranca hasta leerla. */
 export const contactoDelFichero = (): DatosDeContacto => structuredClone({
-  secretaria: datos.secretaria, sede: datos.sede, redes: datos.redes, privacidad: datos.privacidad,
+  secretaria: datos.secretaria, sede: datos.sede, redes: datos.redes, privacidad: datos.privacidad, enlaces: [],
 });
 
 // La dirección de Secretaría sale de la sede: estaba escrita dos veces en el

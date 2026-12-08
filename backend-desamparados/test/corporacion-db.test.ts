@@ -113,6 +113,22 @@ describe('los datos de la corporación', () => {
     assert.equal(malaRed.status, 400);
     assert.deepEqual((await pedir('/corporacion')).cuerpo, antes);
   });
+
+  test('los enlaces de interés se guardan, se publican y no se pierden si no se mandan', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const enlaces = [{ texto: 'Diócesis de Málaga', url: 'https://diocesismalaga.es/' }];
+    assert.equal((await pedir('/cms/corporacion', { rol: 'SECRETARIA', metodo: 'PUT', cuerpo: { ...NUEVOS, enlaces } })).status, 200);
+    assert.deepEqual((await pedir('/corporacion')).cuerpo.enlaces, enlaces);
+    // El asistente de primer arranque guarda sin ellos: no los borra.
+    assert.equal((await pedir('/cms/corporacion', { rol: 'SECRETARIA', metodo: 'PUT', cuerpo: NUEVOS })).status, 200);
+    assert.deepEqual((await pedir('/corporacion')).cuerpo.enlaces, enlaces);
+
+    const sinHttps = await pedir('/cms/corporacion', { rol: 'ADMIN', metodo: 'PUT', cuerpo: { ...NUEVOS, enlaces: [{ texto: 'Diócesis', url: 'diocesismalaga.es' }] } });
+    assert.equal(sinHttps.status, 400);
+    const sinTexto = await pedir('/cms/corporacion', { rol: 'ADMIN', metodo: 'PUT', cuerpo: { ...NUEVOS, enlaces: [{ texto: ' ', url: 'https://diocesismalaga.es/' }] } });
+    assert.equal(sinTexto.status, 400);
+    assert.deepEqual((await pedir('/corporacion')).cuerpo.enlaces, enlaces);
+  });
 });
 
 // WP11: el teléfono se guarda sin el +34, que la web antepone en los datos

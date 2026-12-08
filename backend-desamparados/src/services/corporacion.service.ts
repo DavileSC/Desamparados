@@ -19,6 +19,7 @@ function completar(guardado: Partial<DatosDeContacto>): DatosDeContacto {
     sede: { ...base.sede, ...guardado.sede },
     redes: { ...base.redes, ...guardado.redes },
     privacidad: { ...base.privacidad, ...guardado.privacidad },
+    enlaces: guardado.enlaces ?? base.enlaces,
   };
 }
 
@@ -60,9 +61,11 @@ export class CorporacionService {
     return cargando;
   }
 
-  static async guardar(nuevos: DatosDeContacto, meta: MetaDeAuditoria): Promise<DatosDeContacto> {
+  static async guardar(nuevos: Omit<DatosDeContacto, 'enlaces'> & Partial<Pick<DatosDeContacto, 'enlaces'>>, meta: MetaDeAuditoria): Promise<DatosDeContacto> {
     const antes = await CorporacionService.leer();
-    const datos = completar(nuevos);
+    // Sin enlaces en lo que llega (el asistente de primer arranque no los
+    // pide), se quedan los que había: no se borran por no mandarlos.
+    const datos = completar({ ...nuevos, enlaces: nuevos.enlaces ?? antes.enlaces });
     await db.configuracion.upsert({
       where: { key: CLAVE },
       update: { value: JSON.stringify(datos) },

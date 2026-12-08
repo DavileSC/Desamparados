@@ -61,7 +61,7 @@ export function crearQueryClientDePruebas(modulos?: readonly string[], nombresEn
  */
 export function sembrarContacto(queryClient: QueryClient) {
   queryClient.setQueryDefaults(CLAVE_CORPORACION, { gcTime: Infinity, staleTime: Infinity })
-  queryClient.setQueryData(CLAVE_CORPORACION, { secretaria: DATOS.secretaria, sede: DATOS.sede, redes: DATOS.redes, privacidad: DATOS.privacidad })
+  queryClient.setQueryData(CLAVE_CORPORACION, { secretaria: DATOS.secretaria, sede: DATOS.sede, redes: DATOS.redes, privacidad: DATOS.privacidad, enlaces: [] })
 }
 
 /**

@@ -25,6 +25,14 @@ const telefono = type('string').pipe((v) => v.trim().replace(PREFIJO_ESPANA, '')
   })
   .to('string <= 30').pipe((v) => v || null).or('null');
 
+const obligatorio = (max: number) => type('string').pipe((v) => v.trim()).to(`0 < string <= ${max}`);
+const enlaceObligatorio = type('string').pipe((v) => v.trim())
+  .narrow((v, ctx) => /^https:\/\/\S+$/.test(v) || ctx.mustBe('una dirección que empiece por https://'))
+  .to('string <= 300');
+
+/** Como mucho seis en el pie: más, y dejan de ser «de interés» para ser una lista. */
+export const MAX_ENLACES_DE_INTERES = 6;
+
 /** Sistema → Datos de la corporación: todo de una vez, como lo enseña la pantalla. */
 export const corporacionSchema = type({
   body: {
@@ -32,16 +40,13 @@ export const corporacionSchema = type({
     sede: { nombre: texto(120), calle: texto(160), codigoPostal: texto(10), localidad: texto(80) },
     redes: { facebook: enlace, instagram: enlace, x: enlace, tiktok: enlace, youtube: enlace },
     privacidad: { emailDerechos: correo },
+    "enlaces?": type({ texto: obligatorio(60), url: enlaceObligatorio }).array().atMostLength(MAX_ENLACES_DE_INTERES),
   },
 });
 
 // La identidad, con las reglas del fichero de la instalación
 // (shared/datos-entidad.mjs): lo obligatorio no puede ir vacío, y lo pendiente
 // (denominación, domicilio, normas) vacío es null y su apartado no sale.
-const obligatorio = (max: number) => type('string').pipe((v) => v.trim()).to(`0 < string <= ${max}`);
-const enlaceObligatorio = type('string').pipe((v) => v.trim())
-  .narrow((v, ctx) => /^https:\/\/\S+$/.test(v) || ctx.mustBe('una dirección que empiece por https://'))
-  .to('string <= 300');
 // Con su letra o dígito de control: un NIF mal escrito saldría publicado en el
 // aviso legal y, por el Modelo 182, en lo que se presenta a Hacienda.
 const nif = type('string').pipe((v) => normalizarNif(v.trim()))

@@ -125,6 +125,20 @@ export default function PieDePagina() {
                 ))}
               </Box>
             )}
+
+            {/* Las webs amigas (la diócesis, la orden): fuera de la web, más bajas que los destacados. */}
+            {(contacto?.enlaces ?? []).length > 0 && (
+              <Box component="nav" aria-label="Enlaces de interés" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 2.5, rowGap: 0.75 }}>
+                <Typography component="span" sx={{ color: 'text.secondary', fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase' }}>De interés</Typography>
+                {contacto!.enlaces.map(({ texto, url }) => (
+                  <MuiLink key={url} href={url} target="_blank" rel="noopener noreferrer" sx={{ ...enlace, fontSize: 13 }}>
+                    {texto}
+                    <NorthEastIcon sx={{ fontSize: 12, ml: 0.5, verticalAlign: '-1px' }} />
+                    <Box component="span" sx={visualmenteOculto}>(se abre en otra pestaña)</Box>
+                  </MuiLink>
+                ))}
+              </Box>
+            )}
           </Box>
 
           {/* Contacto y redes */}

@@ -13,7 +13,11 @@ export interface DatosDeContacto {
   sede: Sede
   redes: Record<Red, string | null>
   privacidad: { emailDerechos: string | null }
+  /** Las webs amigas que enseña el pie (la diócesis, la orden). Solo se ponen en el CMS. */
+  enlaces: EnlaceDeInteres[]
 }
+
+export interface EnlaceDeInteres { texto: string; url: string }
 
 export const CLAVE_CORPORACION = ['corporacion'] as const
 /** Identidad y marca, del CMS: la comparten su ficha y el asistente. */

@@ -16,6 +16,7 @@ const DATOS = {
   sede: { nombre: 'Parroquia de Prueba', calle: 'Calle Mayor, 1', codigoPostal: '29001', localidad: 'Málaga' },
   redes: { facebook: 'https://facebook.com/ejemplo', instagram: null, x: null, tiktok: null, youtube: null },
   privacidad: { emailDerechos: null },
+  enlaces: [{ texto: 'Diócesis de Málaga', url: 'https://diocesismalaga.es/' }],
 }
 
 /** El servidor: devuelve los datos y, al guardar, lo que le mandan (o el error que se le diga). */
@@ -102,5 +103,24 @@ describe('Datos de la corporación', () => {
     const sede = screen.getByRole('region', { name: 'Sede' })
     expect(await within(sede).findByText('demasiado largo', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(/sede\.codigoPostal/)
+  })
+
+  it('los enlaces de interés: uno a medias no se guarda, y completo viaja con los demás', async () => {
+    const enviado = servidor()
+    const usuario = userEvent.setup()
+    renderWithProviders(<DatosCorporacionPage />, { routerDeDatos: true })
+
+    expect(await screen.findByRole('textbox', { name: 'Texto del enlace 1' }, { timeout: 5000 })).toHaveValue('Diócesis de Málaga')
+    // Con uno puesto, sale una casilla vacía más, no las seis.
+    expect(screen.queryByRole('textbox', { name: 'Texto del enlace 3' })).not.toBeInTheDocument()
+    await usuario.type(screen.getByRole('textbox', { name: 'Texto del enlace 2' }), 'Pasionistas')
+    expect(screen.getByText('Falta la dirección.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+    const direcciones = screen.getAllByRole('textbox', { name: 'Dirección' })
+    await usuario.type(direcciones[1], 'https://pasionistas-scor.com/')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(enviado()).not.toBeNull())
+    expect(enviado()!.cuerpo.enlaces).toEqual([...DATOS.enlaces, { texto: 'Pasionistas', url: 'https://pasionistas-scor.com/' }])
   })
 })
