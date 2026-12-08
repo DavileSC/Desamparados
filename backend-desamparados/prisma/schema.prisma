@@ -120,7 +120,9 @@ model User {
 
   // PERFIL DEL RESPONSABLE (ADMIN FIX)
   // Al tener estos datos aquí, el Admin puede loguearse sin ser Hermano.
-  dni          String  @unique
+  /// Obligatorio salvo en la cuenta importada del censo antiguo que no traía
+  /// documento: puede estar a null solo hasta su primer acceso (docs/notas-del-proyecto.md).
+  dni          String? @unique
   /// Qué documento es `dni`: el número va en esa columna sea cual sea.
   tipoDocumento TipoDocumento @default(DNI)
   nombre       String

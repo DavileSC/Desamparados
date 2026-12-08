@@ -271,6 +271,41 @@ describe('RevisarFichaPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Cuota y pago' })).toHaveFocus()
   })
 
+  it('el titular sin documento escribe un NIE o un pasaporte con su tipo, y se guarda con él', async () => {
+    const usuario = userEvent.setup()
+    const simulado = responder([ficha(1, 'Ana', { dni: null }), hijo(2, 'Bruno')])
+    renderWithProviders(<RevisarFichaPage />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Tus datos' })
+    expect(screen.getByText(/Tu documento lo necesitas para entrar en tu cuenta/)).toBeInTheDocument()
+    // Con el tipo en DNI, un NIE no vale.
+    await usuario.type(screen.getByRole('textbox', { name: /Número/ }), 'X1234567L{Enter}')
+    expect(await screen.findByText(/Revisa el DNI/)).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('combobox', { name: /Documento/ }))
+    await usuario.click(await screen.findByRole('option', { name: 'NIE' }))
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(cuerposPut(simulado)).toEqual([['1', { dni: 'X1234567L', tipoDocumento: 'NIE' }]]))
+  })
+
+  it('un familiar de 14 años o más sin documento se marca como pendiente; uno más pequeño, no', async () => {
+    const usuario = userEvent.setup()
+    const anio = new Date().getFullYear()
+    responder([
+      ficha(1, 'Ana'),
+      hijo(2, 'Bruno', { parentesco: 'HIJO', fechaNacimiento: `${anio - 15}-01-01T00:00:00.000Z` }),
+      hijo(3, 'Clara', { parentesco: 'HIJO', fechaNacimiento: `${anio - 10}-01-01T00:00:00.000Z` }),
+    ])
+    renderWithProviders(<RevisarFichaPage />)
+    await pasarFichaPropia(usuario)
+
+    await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
+    expect(within(screen.getByRole('article', { name: /Bruno/ })).getByText('Falta: DNI o NIE')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: /Clara/ })).getByText('Listo')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Están bien, seguir' })).toBeDisabled()
+  })
+
   it('lo que falta se guarda con Intro, y cada aviso va en su campo', async () => {
     const usuario = userEvent.setup()
     const simulado = responder([ficha(1, 'Ana', { telefono: null, poblacion: null })])

@@ -29,6 +29,7 @@ Se lee solo el apartado que toca, no el fichero entero.
 - 18. Cada sección de la portada mide una pantalla (al maquetar la portada)
 - 19. El alta familiar: un adulto apuntado por otro tiene su propia cuenta (al tocar el alta familiar)
 - 19 bis. Documento de identidad: DNI, NIE o pasaporte (al validar documentos de identidad)
+- 19 ter. Cuenta sin DNI hasta el primer acceso (al tocar `User.dni`, el importador o el primer acceso)
 
 ---
 
@@ -1055,7 +1056,7 @@ el censo o en la ficha de un menor) no se pierde: se guarda en
 `AltaRetenida` y sale en Hermanos → Solicitudes con el aviso de con quién
 choca. Secretaría comprueba quién es y la tramita con el DNI corregido (pasa a
 ser una solicitud normal, por `RegistroService.crearCuentaYFichas`) o la
-descarta. No se crea la cuenta antes porque `User.dni` es obligatorio y único.
+descarta. No se crea la cuenta antes porque `User.dni` es único y, en un alta, obligatorio.
 Un **correo** que ya es de una cuenta sigue sin guardarse: solo se avisa a ese
 buzón (`ALTA_NO_TRAMITADA`).
 
@@ -1216,3 +1217,22 @@ Desde el 03-12-2026 el número sigue en la columna `dni` de `User` y de
   dejó la migración `tipo_documento_y_alta_rehecha` las filas de antes. Al
   emancipar, en la mesa de procesión y en la ficha propia, el tipo viaja con
   el número.
+
+## 19 ter. Cuenta sin DNI hasta el primer acceso
+
+El DNI sigue siendo obligatorio en todo registro. La única excepción es la
+cuenta que crea el importador del censo viejo cuando el fichero no lo traía:
+`User.dni` es `null` y `primerAccesoPendiente` es `true`. **Invariante:
+`User.dni === null` implica primer acceso pendiente** (salvo cuentas internas,
+como la de custodia, que ya llevan uno relleno). Por eso `User.dni` es
+`String?` y todo lo que lo lea tiene que admitir `null`.
+
+- `confirmar` (primer acceso) no termina sin documento en la ficha titular, y
+  lo copia a `User.dni` y `User.tipoDocumento`. `User.dni` y `Hermano.dni` son
+  columnas distintas que no se sincronizan en ningún otro momento (solo al
+  crear la cuenta). Si ese documento ya es de otra cuenta, 409 sin decir de
+  quién; el choque queda en la auditoría.
+- Las fichas a cargo con **14 años o más** también necesitan documento para
+  confirmar (`EDAD_DEL_DOCUMENTO_OBLIGATORIO`, en `domain/ficha-obligatoria.ts`
+  y su espejo en la web); las de menos, opcional. Sin fecha de nacimiento no se
+  exige.

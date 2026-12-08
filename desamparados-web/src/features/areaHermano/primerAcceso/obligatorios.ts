@@ -1,5 +1,7 @@
 import LISTA from '../../../../../shared/ficha-obligatoria.json'
 import type { ApiProfile } from '../../../lib/api/perfil'
+import { aniosCumplidos } from '../../altas/public/schema'
+import { aDia } from '../perfil/etiquetas'
 
 /**
  * Lo que una ficha no puede tener vacío para confirmarla en el primer acceso:
@@ -43,8 +45,20 @@ export function faltanDeLaCuota(ficha: ApiProfile): CampoDeFicha[] {
   return faltan
 }
 
-/** Los de quien cuelga de la cuenta, parentesco incluido. */
-export const faltanDelFamiliar = (ficha: ApiProfile) => lista.familiar.filter((c) => estaVacio(ficha, c.campo))
+/**
+ * Desde esta edad el documento es obligatorio en la ficha de un familiar al
+ * confirmar el primer acceso (lo mismo que exige el servidor); antes, opcional.
+ */
+export const EDAD_DEL_DOCUMENTO_OBLIGATORIO = 14
+
+/** Los de quien cuelga de la cuenta, parentesco incluido, y el documento si ya tiene 14 años. */
+export function faltanDelFamiliar(ficha: ApiProfile): CampoDeFicha[] {
+  const faltan = lista.familiar.filter((c) => estaVacio(ficha, c.campo))
+  if (estaVacio(ficha, 'dni') && ficha.fechaNacimiento && aniosCumplidos(aDia(ficha.fechaNacimiento)) >= EDAD_DEL_DOCUMENTO_OBLIGATORIO) {
+    faltan.push(lista.titular.find((c) => c.campo === 'dni')!)
+  }
+  return faltan
+}
 
 /** Lo que puede añadir si quiere y aún no tiene. */
 export const opcionalesVacios = (ficha: ApiProfile) => lista.opcionalesDelTitular.filter((c) => estaVacio(ficha, c.campo))

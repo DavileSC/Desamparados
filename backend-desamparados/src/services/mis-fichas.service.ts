@@ -182,6 +182,9 @@ export class MisFichasService {
       select: { nombre: true, dni: true, tipoDocumento: true, apellidos: true, telefono: true, email: true, direccion: true, poblacion: true, codigoPostal: true, hermanos: { where: { esTitular: true }, select: { id: true }, take: 1 } },
     });
     if (!cuenta) throw new NotFoundError(HERMANO_ERRORS.MANAGER_NOT_FOUND);
+    // Sin documento la cuenta está en su primer acceso, que bloquea el área: aquí
+    // no debería llegar, pero que no sea un 400 que parezca un fallo del formulario.
+    if (cuenta.dni === null) throw new HttpError('Termina primero tu primer acceso: tu cuenta aún no tiene documento.', 409);
     if (data.dni !== cuenta.dni) throw new HttpError('Para tu propia ficha hace falta tu DNI, el mismo de la cuenta.');
     if (cuenta.hermanos.length > 0) throw new HttpError('Ya tienes tu ficha en esta cuenta.', 409);
 

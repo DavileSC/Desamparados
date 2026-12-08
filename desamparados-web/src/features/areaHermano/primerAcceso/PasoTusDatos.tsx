@@ -82,6 +82,12 @@ export default function PasoTusDatos({ ficha, onGuardada, onSi, cambiado }: {
                 : 'El censo no traía esos datos y la Secretaría los necesita. Rellénalos y guarda para seguir.'}
             </Typography>
           </Box>
+          {/* Sin documento no se entra: el que escribas aquí es el de tu cuenta. */}
+          {faltan.some((c) => c.campo === 'dni') && (
+            <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+              Tu documento lo necesitas para entrar en tu cuenta: es el que figurará en ella y con el que Secretaría te identifica.
+            </Typography>
+          )}
           <CamposDeFicha key={faltan.map((c) => c.campo).join()} ficha={ficha} campos={faltan} onGuardada={onGuardada} />
         </TarjetaCristal>
       )}

@@ -17,12 +17,13 @@ import db from '../config/db';
 import { HttpError, NotFoundError } from '../utils/error.handle';
 import { generateToken } from '../utils/jwt.handle.js';
 import { respuestaPaginada, sanearPaginacion } from '../domain/paginacion.js';
-import { enUnaFrase, faltanEnLaFicha } from '../domain/ficha-obligatoria.js';
+import { enUnaFrase, faltanEnElPrimerAcceso } from '../domain/ficha-obligatoria.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service.js';
 import { AreaHermanosApagadaError, AuthService } from './auth.service.js';
 import { cuentaDeCustodia } from './censo-hoja.service.js';
 import { EmailService } from './email.service.js';
 import { ModulosService } from './modulos.service.js';
+import { contarIntentoDeDni } from './mis-fichas.service.js';
 
 /** Dos semanas: es un correo que mucha gente abre días después. */
 const VALIDEZ_INVITACION_HORAS = 14 * 24;
@@ -142,6 +143,13 @@ function procesarCola(): Promise<void> {
  */
 const enLaFrase = (c: { campo: string; etiqueta: string }) => (c.campo === 'parentesco' ? { ...c, etiqueta: 'el parentesco' } : c);
 
+/** Para salir de la transacción cuando el documento ya es de otra cuenta. */
+class DocumentoOcupado extends Error {
+  constructor(readonly cuenta: number) {
+    super('documento ocupado');
+  }
+}
+
 export class PrimerAccesoService {
   // --- CMS --------------------------------------------------------------------
 
@@ -256,11 +264,11 @@ export class PrimerAccesoService {
     const cuenta = await db.user.findUnique({
       where: { id: userId },
       select: {
-        primerAccesoPendiente: true,
+        primerAccesoPendiente: true, dni: true,
         hermanos: {
           where: { activo: true },
           select: {
-            id: true, esTitular: true, nombre: true, apellidos: true, primerApellido: true, dni: true, fechaNacimiento: true,
+            id: true, esTitular: true, nombre: true, apellidos: true, primerApellido: true, dni: true, tipoDocumento: true, fechaNacimiento: true,
             sexo: true, estadoCivil: true, fechaBautismo: true, email: true, telefono: true, direccion: true,
             codigoPostal: true, poblacion: true, parentesco: true,
             formaPagoPref: true, iban: true, titularidadCuenta: true, titularCuenta: true,
@@ -273,7 +281,7 @@ export class PrimerAccesoService {
     if (!cuenta.primerAccesoPendiente) return { confirmada: true };
     const conCuotas = await ModulosService.activo('cuotas-en-linea');
     for (const ficha of cuenta.hermanos) {
-      const faltan = faltanEnLaFicha(ficha, conCuotas);
+      const faltan = faltanEnElPrimerAcceso(ficha, conCuotas);
       if (faltan.length === 0) continue;
       const de = ficha.esTitular ? 'tu ficha' : `la ficha de ${ficha.nombre}`;
       throw new HttpError(`Faltan datos obligatorios en ${de}: ${enUnaFrase(faltan.map(enLaFrase))}.`, 409, {
@@ -281,8 +289,39 @@ export class PrimerAccesoService {
       });
     }
 
-    await db.user.update({ where: { id: userId }, data: { primerAccesoPendiente: false, fichaConfirmadaEn: new Date() } });
-    await AuditoriaService.log(ACCIONES_AUDITORIA.PRIMER_ACCESO_CONFIRMAR, meta, 'user', userId, { fichas: cuenta.hermanos.length });
+    // La cuenta importada sin documento lo toma de su ficha titular, que ya ha
+    // pasado por la comprobación de arriba. `User.dni` y `Hermano.dni` son
+    // columnas distintas: esta es la única vez, además de al crear, que se copian.
+    const titular = cuenta.hermanos.find((f) => f.esTitular);
+    const poneElDocumento = cuenta.dni === null && !!titular?.dni;
+    // Sin ficha titular activa no hay de dónde sacarlo, y la cuenta no puede
+    // quedar confirmada sin documento.
+    if (cuenta.dni === null && !poneElDocumento) throw new HttpError('Falta tu documento de identidad. Escribe a Secretaría para revisarlo.', 409);
+    const datos = { primerAccesoPendiente: false, fichaConfirmadaEn: new Date() };
+    if (poneElDocumento) {
+      await contarIntentoDeDni(userId);
+      try {
+        await db.$transaction(async (tx) => {
+          const otra = await tx.user.findFirst({ where: { dni: titular!.dni!, id: { not: userId } }, select: { id: true } });
+          if (otra) throw new DocumentoOcupado(otra.id);
+          await tx.user.update({ where: { id: userId }, data: { ...datos, dni: titular!.dni!, tipoDocumento: titular!.tipoDocumento ?? 'DNI' } });
+        });
+      } catch (error) {
+        const choque = error instanceof DocumentoOcupado || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002');
+        if (!choque) throw error;
+        // El choque queda en la auditoría, con la cuenta que ya lo tiene, para
+        // que Secretaría lo resuelva; a quien confirma no se le dice de quién es.
+        await AuditoriaService.log(ACCIONES_AUDITORIA.FAMILIAR_DNI_OCUPADO, meta, 'user', userId, {
+          alConfirmarElPrimerAcceso: true, ...(error instanceof DocumentoOcupado ? { cuentaConEseDocumento: error.cuenta } : {}),
+        });
+        throw new HttpError('No podemos terminar con ese documento. Escribe a Secretaría para revisarlo.', 409);
+      }
+    } else {
+      await db.user.update({ where: { id: userId }, data: datos });
+    }
+    await AuditoriaService.log(ACCIONES_AUDITORIA.PRIMER_ACCESO_CONFIRMAR, meta, 'user', userId, {
+      fichas: cuenta.hermanos.length, ...(poneElDocumento ? { documentoDeLaCuenta: true } : {}),
+    });
     return { confirmada: true };
   }
 

@@ -202,7 +202,7 @@ export default function AccesosAdminPage() {
               }}
             >
               <Typography component="span" sx={{ display: 'block' }}>{c.nombre} {c.apellidos}</Typography>
-              <Typography component="span" variant="body2" color="text.secondary">{c.email} · {c.dni}</Typography>
+              <Typography component="span" variant="body2" color="text.secondary">{[c.email, c.dni].filter(Boolean).join(" · ")}</Typography>
             </Box>
           ))}
           {candidatos.length === 0 && (

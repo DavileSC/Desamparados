@@ -2,7 +2,10 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Alert, Box, CircularProgress, MenuItem, TextField } from '@mui/material'
 import Boton from '../../../components/Boton'
 import { actualizarFicha, type ApiProfile, type CambiosDeFicha } from '../../../lib/api/perfil'
-import { esCodigoPostalValido, esDniValido, esTelefonoValido, esTextoValido, normalizarTelefono } from '../../../lib/validacion/identidad'
+import {
+  AYUDA_DOCUMENTO, ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, esCodigoPostalValido, esTelefonoValido, esTextoValido,
+  normalizarTelefono, type TipoDocumento,
+} from '../../../lib/validacion/identidad'
 import { ErrorDeApi } from '../../../lib/api/cliente'
 import { ESTADO_CIVIL, SEXO, aDia } from '../perfil/etiquetas'
 import { aniosCumplidos } from '../../altas/public/schema'
@@ -12,9 +15,10 @@ import type { CampoDeFicha } from './obligatorios'
 const EMAIL = /^[^\s@,;<>()":\\[\]]+@[^\s@,;<>()":\\[\]]+\.[^\s@,;<>()":\\[\]]+$/
 
 /** Qué le pasa a un valor escrito, o null si vale. Va bajo su campo: no repite la etiqueta. */
-function problemaDe({ campo, tipo }: CampoDeFicha, valor: string, ficha: ApiProfile): string | null {
+function problemaDe({ campo, tipo }: CampoDeFicha, valor: string, ficha: ApiProfile, documento: TipoDocumento): string | null {
   const v = valor.trim()
-  if (tipo === 'dni') return esDniValido(v) ? null : 'La letra no corresponde con el número.'
+  // El servidor admite NIE y pasaporte además del DNI: se valida según el tipo elegido.
+  if (tipo === 'dni') return documentoValido(documento, v) ? null : `${ESPERADO_DOCUMENTO[documento]}.`
   if (tipo === 'telefono') return esTelefonoValido(v) ? null : 'Tiene que tener 9 cifras.'
   if (tipo === 'codigoPostal') return esCodigoPostalValido(v) ? null : 'Tiene que tener 5 cifras.'
   if (tipo === 'correo') return EMAIL.test(v) ? null : 'Revisa el correo: falta algo o sobra un espacio.'
@@ -43,6 +47,7 @@ export default function CamposDeFicha({ ficha, campos, opcionales = false, onGua
   onGuardada: (ficha: ApiProfile) => void
 }) {
   const [valores, setValores] = useState<Record<string, string>>({})
+  const [documento, setDocumento] = useState<TipoDocumento>('DNI')
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
@@ -62,7 +67,7 @@ export default function CamposDeFicha({ ficha, campos, opcionales = false, onGua
     const fallos: Record<string, string> = {}
     for (const c of campos) {
       const valor = valores[c.campo] ?? ''
-      const problema = valor.trim() === '' ? (opcionales ? null : 'Falta este dato.') : problemaDe(c, valor, ficha)
+      const problema = valor.trim() === '' ? (opcionales ? null : 'Falta este dato.') : problemaDe(c, valor, ficha, documento)
       if (problema) fallos[c.campo] = problema
     }
     if (Object.keys(fallos).length > 0) { marcar(fallos); return }
@@ -71,6 +76,8 @@ export default function CamposDeFicha({ ficha, campos, opcionales = false, onGua
       const valor = valores[c.campo].trim()
       return [c.campo, c.tipo === 'telefono' ? normalizarTelefono(valor) : valor]
     })) as CambiosDeFicha
+    // El tipo viaja con el número: sin él el servidor lo tomaría por DNI.
+    if (cambios.dni) cambios.tipoDocumento = documento
     setGuardando(true); setErrores({})
     try {
       const { data } = await actualizarFicha(ficha.id, cambios)
@@ -108,6 +115,16 @@ export default function CamposDeFicha({ ficha, campos, opcionales = false, onGua
               <TextField key={c.campo} select {...comun}>
                 {Object.entries(opciones).map(([valor, texto]) => <MenuItem key={valor} value={valor}>{texto}</MenuItem>)}
               </TextField>
+            )
+          }
+          if (c.tipo === 'dni') {
+            return (
+              <Box key={c.campo} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '9rem minmax(0, 1fr)' }, gap: 2, gridColumn: { sm: '1 / -1' } }}>
+                <TextField select label="Documento" name="tipoDocumento" value={documento} onChange={(e) => setDocumento(e.target.value as TipoDocumento)} fullWidth>
+                  {TIPOS_DOCUMENTO.map((t) => <MenuItem key={t} value={t}>{NOMBRE_DOCUMENTO[t]}</MenuItem>)}
+                </TextField>
+                <TextField {...comun} label="Número" helperText={fallo || AYUDA_DOCUMENTO[documento]} />
+              </Box>
             )
           }
           return (

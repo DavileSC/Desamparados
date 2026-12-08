@@ -18,7 +18,7 @@ export interface MiembroDelStaff {
   role: CargoCms
   nombre: string
   apellidos: string
-  dni: string
+  dni: string | null
   telefono: string
 }
 
@@ -27,7 +27,7 @@ export interface CandidatoACargo {
   id: number
   nombre: string
   apellidos: string
-  dni: string
+  dni: string | null
   email: string
 }
 

@@ -8,6 +8,7 @@ import {
   normalizarIban, normalizarTelefono, type TipoDocumento,
 } from '../../../lib/validacion/identidad'
 import { aniosCumplidos } from '../../altas/public/schema'
+import { EDAD_DEL_DOCUMENTO_OBLIGATORIO } from '../primerAcceso/obligatorios'
 import { useAuthStore } from '../../altas/auth/store'
 import Apartado, { Dato, Rejilla } from './Apartado'
 import { enfocarCampo } from './enfocarCampo'
@@ -197,6 +198,10 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
       if (apellido) return ['primerApellido', apellido]
       // El titular entró con su DNI y no puede quedarse sin él; un menor pequeño no tiene.
       if (!aCargo && !v.dni.trim()) return ['dni', 'Tu ficha necesita el número de tu documento.']
+      // En la revisión del primer acceso, desde los 14 años el familiar también lo necesita para poder confirmar.
+      if (aCargo && revision && v.fechaNacimiento && aniosCumplidos(v.fechaNacimiento) >= EDAD_DEL_DOCUMENTO_OBLIGATORIO && !v.dni.trim()) {
+        return ['dni', `Con ${EDAD_DEL_DOCUMENTO_OBLIGATORIO} años o más hace falta su documento.`]
+      }
       // Solo si lo ha cambiado: uno del censo con la letra mal no debe impedir
       // guardar lo demás (se le marca en rojo para que lo corrija cuando pueda).
       if (documentoCambiado(v) && v.dni.trim() && !documentoValido(v.tipoDocumento, v.dni)) return ['dni', ESPERADO_DOCUMENTO[v.tipoDocumento]]
@@ -253,7 +258,7 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
           <Campo nombre="segundoApellido" etiqueta="Segundo apellido" valor={v.segundoApellido} onCambiar={a.campo('segundoApellido')} error={a.errorDe('segundoApellido')} />
           <Opciones nombre="tipoDocumento" etiqueta="Documento" valor={v.tipoDocumento} onCambiar={(t) => a.campo('tipoDocumento')((t || 'DNI') as TipoDocumento)} opciones={NOMBRE_DOCUMENTO} />
           <Campo
-            nombre="dni" etiqueta="Número" valor={v.dni} onCambiar={a.campo('dni')} obligatorio={!aCargo}
+            nombre="dni" etiqueta="Número" valor={v.dni} onCambiar={a.campo('dni')} obligatorio={!aCargo || (!!revision && edad !== null && edad >= EDAD_DEL_DOCUMENTO_OBLIGATORIO)}
             error={a.errorDe('dni') ?? (dniGuardadoMal ? `${ESPERADO_DOCUMENTO[tipoGuardado]}. Corrígelo cuando puedas.` : undefined)}
             ayuda={aCargo ? 'Si ya lo tiene' : undefined}
           />

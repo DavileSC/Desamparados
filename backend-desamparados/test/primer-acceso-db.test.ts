@@ -65,7 +65,8 @@ async function escenario() {
     nombre: 'Antonio', esTitular: true, primerApellido: 'Ruiz', dni: cuenta.dni, estadoCivil: 'CASADO',
     fechaBautismo: new Date(Date.UTC(1980, 2, 1)), codigoPostal: '29012', poblacion: 'Málaga',
   });
-  const hija = await ficha({ nombre: 'Lucía', esTitular: false });
+  // Menor de 14: sin documento sigue pudiendo confirmar (la regla del documento es de 14 en adelante).
+  const hija = await ficha({ nombre: 'Lucía', esTitular: false, fechaNacimiento: new Date(Date.UTC(new Date().getUTCFullYear() - 10, 5, 1)) });
   const custodiaAntes = await db.user.findUnique({ where: { email: CUENTA_CENSO_IMPORTADO.email }, select: { id: true } });
   const recoger = async () => {
     await db.hermano.deleteMany({ where: { id: { in: [titular.id, hija.id] } } });
@@ -445,4 +446,91 @@ test('las rutas del primer acceso piden su sesión', async (t) => {
   } finally {
     await e.recoger();
   }
+});
+
+const confirmar = (cookie: string) => pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie });
+
+test('confirmar con la cuenta sin documento lo copia de la ficha titular, con su tipo', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
+    await db.user.update({ where: { id: e.cuenta.id }, data: { dni: null } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { dni: 'X1234567L', tipoDocumento: 'NIE' } });
+    assert.equal((await confirmar(e.sesionHermano)).status, 200);
+    const cuenta = await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } });
+    assert.equal(cuenta.dni, 'X1234567L');
+    assert.equal(cuenta.tipoDocumento, 'NIE');
+    assert.equal(cuenta.primerAccesoPendiente, false);
+    const registro = await db.auditLog.findFirst({ where: { userId: e.cuenta.id, action: ACCIONES_AUDITORIA.PRIMER_ACCESO_CONFIRMAR } });
+    assert.ok(JSON.stringify(registro?.detalles).includes('documentoDeLaCuenta'));
+    assert.ok(!JSON.stringify(registro?.detalles).includes('X1234567L'), 'el número no va a la auditoría');
+  } finally { await e.recoger(); }
+});
+
+test('confirmar sin documento en la ficha titular de una cuenta sin documento da 409 con dni', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
+    await db.user.update({ where: { id: e.cuenta.id }, data: { dni: null } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { dni: null, tipoDocumento: null } });
+    const r = await confirmar(e.sesionHermano);
+    assert.equal(r.status, 409);
+    const cuerpo = await r.json() as { fichaIncompleta: { campos: string[]; esTitular: boolean } };
+    assert.deepEqual(cuerpo.fichaIncompleta.campos, ['dni']);
+    assert.equal(cuerpo.fichaIncompleta.esTitular, true);
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } })).primerAccesoPendiente, true);
+  } finally { await e.recoger(); }
+});
+
+test('un documento que ya es de otra cuenta no termina el primer acceso y no delata a nadie', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  const otra = await crearUsuarioPrueba(Role.USER);
+  try {
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
+    await db.user.update({ where: { id: e.cuenta.id }, data: { dni: null } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { dni: otra.dni } });
+    const r = await confirmar(e.sesionHermano);
+    assert.equal(r.status, 409);
+    const { error } = await r.json() as { error: string };
+    assert.ok(!error.includes(otra.dni!) && !error.includes(otra.email));
+    assert.match(error, /Escribe a Secretaría/);
+    const cuenta = await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } });
+    assert.equal(cuenta.primerAccesoPendiente, true);
+    assert.equal(cuenta.dni, null);
+  } finally {
+    await db.auditLog.deleteMany({ where: { userId: otra.id } });
+    await e.recoger();
+    await borrarUsuarioPrueba(otra.id);
+  }
+});
+
+test('el familiar de 14 años o más necesita documento para confirmar; el de menos, no', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    const anio = new Date().getUTCFullYear();
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO', fechaNacimiento: new Date(Date.UTC(anio - 15, 0, 1)) } });
+    const r = await confirmar(e.sesionHermano);
+    assert.equal(r.status, 409);
+    const cuerpo = await r.json() as { fichaIncompleta: { id: number; campos: string[] } };
+    assert.equal(cuerpo.fichaIncompleta.id, e.hija.id);
+    assert.deepEqual(cuerpo.fichaIncompleta.campos, ['dni']);
+
+    await db.hermano.update({ where: { id: e.hija.id }, data: { fechaNacimiento: new Date(Date.UTC(anio - 10, 0, 1)) } });
+    assert.equal((await confirmar(e.sesionHermano)).status, 200);
+  } finally { await e.recoger(); }
+});
+
+test('una cuenta que ya tiene documento no lo cambia al confirmar', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { dni: '12345678Z' } });
+    assert.equal((await confirmar(e.sesionHermano)).status, 200);
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } })).dni, e.cuenta.dni);
+  } finally { await e.recoger(); }
 });

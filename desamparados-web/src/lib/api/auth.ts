@@ -382,7 +382,7 @@ export interface DatosAltaInvitada {
   nombre: string
   primerApellido: string
   segundoApellido: string
-  dni: string
+  dni: string | null
   email: string
   fechaNacimiento: string | null
   /** Lo que ya escribió quien le apuntó (desde el 03-12-2026 se pide en el alta). */

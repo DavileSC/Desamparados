@@ -434,6 +434,8 @@ describe('dar de baja y reactivar', () => {
     assert.equal(esCuentaAnonimizada({ email: 'anon-7@eliminado.local', dni: 'ELIMINADO-7' }), true);
     assert.equal(esCuentaAnonimizada({ email: 'rocio@ejemplo.es', dni: 'ELIMINADO-7' }), true);
     assert.equal(esCuentaAnonimizada({ email: 'rocio@ejemplo.es', dni: '20000001R' }), false);
+    // La cuenta importada sin documento aún no es una anonimizada.
+    assert.equal(esCuentaAnonimizada({ email: 'rocio@ejemplo.es', dni: null }), false);
   });
 });
 

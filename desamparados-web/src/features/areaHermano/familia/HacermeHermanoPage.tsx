@@ -177,10 +177,10 @@ export default function HacermeHermanoPage() {
   const casilla = { slotProps: { typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }, sx: { alignItems: 'flex-start' } } as const
   const hermanoA = sexo === 'MUJER' ? 'hermana' : 'hermano'
 
-  // Sin DNI en la cuenta no hay con qué saber que la ficha es suya; con ficha, ya está hecho.
+  // Sin documento la cuenta está en su primer acceso y el área bloqueada: esto es por si llega; con ficha, ya está hecho.
   const noPuede = datos && (datos.yaTieneFicha
     ? 'Ya tienes tu ficha en esta cuenta: la ves en «Mi familia».'
-    : !datos.dni ? 'Tu cuenta no tiene DNI, y es con lo que se sabe que la ficha es tuya. Pídele a Secretaría que lo añada.' : null)
+    : !datos.dni ? 'Tu cuenta aún no tiene documento. Termina primero la revisión de tu ficha, que te lo pide.' : null)
 
   return (
     <>
@@ -303,7 +303,7 @@ export default function HacermeHermanoPage() {
                                   {[nombre, primerApellido, segundoApellido].map((t) => t.trim()).filter(Boolean).join(' ')}
                                 </Typography>
                                 <Typography sx={{ fontSize: 14, color: 'text.secondary', overflowWrap: 'anywhere' }}>
-                                  {`${datos.dni} · ${datos.email} · cuota ${formaPago === 'DOMICILIACION' ? 'domiciliada' : 'en Secretaría'}`}
+                                  {`${datos.dni ?? 'sin documento'} · ${datos.email} · cuota ${formaPago === 'DOMICILIACION' ? 'domiciliada' : 'en Secretaría'}`}
                                 </Typography>
                               </Box>
                             </Grid>

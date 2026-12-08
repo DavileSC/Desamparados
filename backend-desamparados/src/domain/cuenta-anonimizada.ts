@@ -10,8 +10,8 @@
 export const DOMINIO_CUENTA_ELIMINADA = '@eliminado.local';
 export const PREFIJO_DNI_ELIMINADO = 'ELIMINADO-';
 
-export function esCuentaAnonimizada(cuenta: { email: string; dni: string }): boolean {
+export function esCuentaAnonimizada(cuenta: { email: string; dni: string | null }): boolean {
   // Basta con una de las dos marcas: ningún correo real acaba en `.local` y
   // ningún DNI válido empieza por letras.
-  return cuenta.email.endsWith(DOMINIO_CUENTA_ELIMINADA) || cuenta.dni.startsWith(PREFIJO_DNI_ELIMINADO);
+  return cuenta.email.endsWith(DOMINIO_CUENTA_ELIMINADA) || (cuenta.dni?.startsWith(PREFIJO_DNI_ELIMINADO) ?? false);
 }

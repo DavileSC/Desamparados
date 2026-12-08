@@ -431,7 +431,7 @@ export class RegistroService {
    * `quienApunta` es la cuenta que manda la solicitud: su DNI y su correo no
    * valen para otro.
    */
-  static comprobarFamilia(quienApunta: { dni: string; email: string }, menores: MenorAltaDto[], adultos: AdultoAltaDto[]) {
+  static comprobarFamilia(quienApunta: { dni: string | null; email: string }, menores: MenorAltaDto[], adultos: AdultoAltaDto[]) {
     for (const menor of menores) {
       comprobarEsMenor(new Date(menor.fechaNacimiento), menor.nombre);
       comprobarBautismoDelAlta(menor.nombre, menor.fechaNacimiento, menor.fechaBautismo);
@@ -446,7 +446,7 @@ export class RegistroService {
     if (new Set(dnis).size !== dnis.length) {
       throw new HttpError('Has repetido el mismo DNI en dos personas de la solicitud.');
     }
-    if (dnis.includes(quienApunta.dni.toUpperCase())) {
+    if (quienApunta.dni && dnis.includes(quienApunta.dni.toUpperCase())) {
       throw new HttpError('Has puesto tu propio DNI en uno de tus familiares.');
     }
     const correos = adultos.map((a) => a.email.trim().toLowerCase());
