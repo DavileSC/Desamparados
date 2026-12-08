@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Box, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material'
 import { bajoElVelo, desktopMq } from '../barra/estilos'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import PauseIcon from '@mui/icons-material/Pause'
@@ -40,7 +40,9 @@ const SITIO_AHORA = 0.03
 /** El recorrido entero, con aire abajo: ahí van el play y los botones de la cámara. */
 const MARGEN_ENTERO = { top: 48, right: 48, left: 48, bottom: 88 }
 
-type Camara = 'sigue' | 'entero'
+/** «sitio»: la ha llevado a un sitio de interés quien lo ha pulsado, y se
+ *  queda allí hasta que elija otra cámara; no la mueve ni el trono. */
+type Camara = 'sigue' | 'entero' | 'sitio'
 
 /** Lo que ocupa el recorrido en el mapa. */
 function cajaDe(linea: Coordenada[]) {
@@ -94,6 +96,8 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
   /** Los sitios ya alcanzados, y el que el trono acaba de alcanzar (−1 si ninguno). */
   const [sitiosPasados, setSitiosPasados] = useState(enConstructor ? sitios.length : 0)
   const [sitioAhora, setSitioAhora] = useState(-1)
+  /** El sitio de interés que se ha pulsado para verlo en el mapa (−1 si ninguno). */
+  const [sitioVisto, setSitioVisto] = useState(-1)
   const [listo, setListo] = useState(false)
   const [error, setError] = useState(false)
 
@@ -327,8 +331,8 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
     return () => { marcas.forEach((x) => x.marca.remove()); marcasSitios.current = [] }
   }, [listo, posicionesSitios, linea, hechos])
   useEffect(() => {
-    marcasSitios.current.forEach((el, i) => { el.style.boxShadow = i === sitioAhora ? `0 0 0 6px ${alfa(MARCA.acento, 0.25)}, 0 0 16px ${alfa(MARCA.acento, 0.6)}` : 'none' })
-  }, [sitioAhora, listo, posicionesSitios])
+    marcasSitios.current.forEach((el, i) => { el.style.boxShadow = i === sitioAhora || i === sitioVisto ? `0 0 0 6px ${alfa(MARCA.acento, 0.25)}, 0 0 16px ${alfa(MARCA.acento, 0.6)}` : 'none' })
+  }, [sitioAhora, sitioVisto, listo, posicionesSitios])
 
   // Primera pintura: el trono en la salida (en el constructor, el recorrido entero).
   useEffect(() => {
@@ -377,6 +381,8 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
     if (!listo || !m || !mapaVivo(m)) return
     const duracion = reducir ? 0 : 1200
     planoHasta.current = performance.now() + duracion
+    // Al sitio lo lleva `verSitio`: aquí no hay a dónde ir.
+    if (camara === 'sitio') return
     if (camara === 'entero') {
       m.fitBounds(cajaDe(linea), { padding: MARGEN_ENTERO, pitch: 0, bearing: 0, duration: duracion })
     } else {
@@ -401,6 +407,21 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
     centro.current = linea[0]
     if (camaraActual.current === 'sigue') mapa.current?.jumpTo({ center: linea[0] })
   }
+
+  // Al pulsar un sitio de interés, la cámara va a él de cerca. En el móvil la
+  // lista de sitios queda debajo del mapa: sin subir, no se vería moverse.
+  const cajaMapa = useRef<HTMLDivElement>(null)
+  const verSitio = (i: number) => {
+    const m = mapa.current
+    setSitioVisto(i)
+    setCamara('sitio')
+    cajaMapa.current?.scrollIntoView({ block: 'nearest', behavior: reducir ? 'auto' : 'smooth' })
+    if (!listo || !m || !mapaVivo(m)) return
+    const duracion = reducir ? 0 : 1200
+    planoHasta.current = performance.now() + duracion
+    m.easeTo({ center: tramoHasta(linea, posicionesSitios[i], hechos).at(-1)!, ...CAMARA_CERCA, duration: duracion })
+  }
+  const elegirCamara = (valor: Camara) => { setSitioVisto(-1); setCamara(valor) }
 
   const actual = alcanzada >= 0 ? filas[alcanzada] : null
   // Sin ninguna hora, «hora por confirmar» en cada calle recargaba la lista:
@@ -427,8 +448,9 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
       }}
     >
       <Box
+        ref={cajaMapa}
         sx={{
-          position: 'relative', zIndex: 3,
+          position: 'relative', zIndex: 3, scrollMarginTop: { xs: 72, md: 96 }, [desktopMq]: { scrollMarginTop: bajoElVelo(16) },
           height: ALTO_MAPA, minHeight: ALTO_MINIMO,
           mb: { xs: 2, md: 0 }, overflow: 'hidden', border: '1px solid rgba(204, 196, 201, 0.14)', backgroundColor: '#0b0a0c',
           // El reconocimiento a OpenStreetMap que pide su licencia (ODbL): siempre
@@ -457,6 +479,13 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
             En directo · posición de las {enCalle.hora}
           </Box>
         )}
+        {/* En directo no hay botones de cámara: sin este, quien mira un sitio no volvería al trono. */}
+        {listo && enCalle && camara === 'sitio' && (
+          <Button size="small" onClick={() => elegirCamara('sigue')}
+            sx={{ position: 'absolute', left: 12, bottom: { xs: 30, sm: 12 }, backgroundColor: GRANATE, color: '#fff', textTransform: 'none', letterSpacing: 0, '&:hover': { backgroundColor: MARCA.principalOscuro } }}>
+            Volver al cortejo
+          </Button>
+        )}
         {listo && !enCalle && (
           <Box sx={{ position: 'absolute', left: 12, bottom: { xs: 30, sm: 12 }, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', maxWidth: 'calc(100% - 24px)' }}>
             <Tooltip title={reproduciendo ? 'Pausa' : 'Ver el recorrido andando solo'}>
@@ -472,7 +501,7 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
             </Tooltip>
             <ToggleButtonGroup
               exclusive size="small" value={camara}
-              onChange={(_, valor: Camara | null) => valor && setCamara(valor)}
+              onChange={(_, valor: Camara | null) => valor && elegirCamara(valor)}
               aria-label="Qué enseña la cámara"
               sx={{
                 backgroundColor: 'rgba(7, 6, 8, .85)',
@@ -531,7 +560,7 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
       </Box>
       </Box>
     </Box>
-    {sitios.length > 0 && <SitiosDeInteres sitios={sitios} pasados={enConstructor ? sitios.length : sitiosPasados} ahora={sitioAhora} />}
+    {sitios.length > 0 && <SitiosDeInteres sitios={sitios} pasados={enConstructor ? sitios.length : sitiosPasados} ahora={sitioAhora} visto={sitioVisto} onVer={verSitio} />}
     </Box>
   )
 }
@@ -541,7 +570,9 @@ export default function RecorridoEnMapa({ bloque, enUso = 'habitual', onSinMapa 
  * mapa), su hora aproximada y lo que pasa allí. El que el trono acaba de
  * alcanzar se marca en oro; los ya pasados se apagan.
  */
-function SitiosDeInteres({ sitios, pasados, ahora }: { sitios: SitioDelRecorrido[]; pasados: number; ahora: number }) {
+function SitiosDeInteres({ sitios, pasados, ahora, visto, onVer }: {
+  sitios: SitioDelRecorrido[]; pasados: number; ahora: number; visto: number; onVer: (i: number) => void
+}) {
   return (
     <Box component="section" aria-label="Sitios de interés" sx={{ mt: 3 }}>
       <Typography component="h3" sx={{ fontSize: 11, fontWeight: 600, letterSpacing: '.14em', textTransform: 'uppercase', color: '#a9a3a7', mb: 1.25 }}>
@@ -549,11 +580,14 @@ function SitiosDeInteres({ sitios, pasados, ahora }: { sitios: SitioDelRecorrido
       </Typography>
       <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.25, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
         {sitios.map((sitio, i) => (
-          <Box component="li" key={`${sitio.lugar}-${i}`} sx={{
-            display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', columnGap: 1.25, alignItems: 'start',
+          <Box component="li" key={`${sitio.lugar}-${i}`} sx={{ display: 'grid' }}>
+          <ButtonBase onClick={() => onVer(i)} aria-pressed={i === visto} aria-label={`Ver ${sitio.lugar} en el mapa`} sx={{
+            display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', columnGap: 1.25, alignItems: 'start', justifyItems: 'start', textAlign: 'left',
             px: 1.5, py: 1.25, backgroundColor: 'rgba(26, 24, 27, 0.72)', borderRadius: '6px',
-            border: '1px solid', borderColor: i === ahora ? GOLD : 'transparent',
-            opacity: i < pasados && i !== ahora ? 0.55 : 1, transition: 'opacity .4s ease, border-color .4s ease',
+            border: '1px solid', borderColor: i === ahora || i === visto ? GOLD : 'transparent',
+            opacity: i < pasados && i !== ahora && i !== visto ? 0.55 : 1, transition: 'opacity .4s ease, border-color .4s ease',
+            '&:hover': { borderColor: alfa(GOLD, 0.5) },
+            '&.Mui-focusVisible': { outline: `2px solid ${GOLD}`, outlineOffset: 2 },
           }}>
             <Box aria-hidden="true" sx={{ width: 26, height: 26, borderRadius: '50%', border: `2px solid ${GOLD}`, color: GOLD, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>{i + 1}</Box>
             <Box sx={{ minWidth: 0 }}>
@@ -562,6 +596,7 @@ function SitiosDeInteres({ sitios, pasados, ahora }: { sitios: SitioDelRecorrido
                 {[sitio.hora && `Hacia las ${sitio.hora}`, sitio.nota].filter(Boolean).join(' · ')}
               </Typography>
             </Box>
+          </ButtonBase>
           </Box>
         ))}
       </Box>
