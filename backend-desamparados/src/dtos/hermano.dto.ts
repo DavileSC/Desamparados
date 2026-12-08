@@ -68,6 +68,9 @@ export interface UpdateAdminHermanoDto extends UpdateHermanoDto {
   tunica?: string;
   alturaHombro?: number;
   puesto?: string;
+  tallaNueva?: string | null;
+  tunicaNueva?: string | null;
+  tocadoNuevo?: string | null;
   esTitular?: boolean;
   numeroHermano?: number;
   fechaAlta?: string;

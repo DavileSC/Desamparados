@@ -41,6 +41,14 @@ export interface AdminBrother {
   tunica: string | null
   alturaHombro: number | null
   puesto: string | null
+  /** La ropa del año pasado, de la importación: solo se lee. */
+  tallaAntigua?: string | null
+  tunicaAntigua?: string | null
+  tocadoAntiguo?: string | null
+  /** La numeración nueva: la rellena Secretaría o la mesa. */
+  tallaNueva?: string | null
+  tunicaNueva?: string | null
+  tocadoNuevo?: string | null
   // El resto de la ficha, sin datos bancarios (el censo no los ve).
   primerApellido: string | null
   segundoApellido: string | null
@@ -261,6 +269,9 @@ export interface DatosDeFichaDeHermano {
   tunica?: string
   alturaHombro?: number
   puesto?: string
+  tallaNueva?: string | null
+  tunicaNueva?: string | null
+  tocadoNuevo?: string | null
   fechaAlta?: string
   /**
    * Solo para CORREGIR la fecha de una ficha que ya está de baja. La ficha no

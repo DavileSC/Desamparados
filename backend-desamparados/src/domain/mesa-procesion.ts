@@ -104,6 +104,11 @@ export function tunicaParaSuTalla(alturaCm: number | null, libres: TunicaLibre[]
  * la última vez, que ya estará lavado; si nunca salió, túnica propia si su
  * ficha lo dice. El cíngulo, según la túnica. La mesa lo ve rellenado y
  * cambia lo que haga falta.
+ *
+ * Quien nunca ha sacado papeleta y trae números de ropa nueva en su ficha
+ * (Secretaría los apunta al renumerar) los lleva ya puestos: el número escrito
+ * es más concreto que la talla o que «tiene túnica propia». Con papeleta
+ * anterior no se tocan: manda lo que llevó la última vez.
  */
 export function propuestaDeRopa(entrada: {
   anterior: PapeletaAnterior | null;
@@ -116,29 +121,44 @@ export function propuestaDeRopa(entrada: {
    * se le propone la de su talla. Sin ellas, como siempre.
    */
   ropero?: { libres: TunicaLibre[]; alturaHombro: number | null };
+  /** Los números de la ficha para este año, sin papeleta anterior que los contradiga. */
+  ropaNueva?: { tunica: string | null; tocado: string | null };
+  /**
+   * El tocado del puesto propuesto según el catálogo de la salida. `undefined`:
+   * puesto desconocido (se supone capirote); `null`: el puesto no lleva tocado.
+   */
+  tocadoDelPuesto?: 'CAPIROTE' | 'FARAONA' | null;
 }): Propuesta {
-  const { anterior, prestadas, tieneTunicaPropia, puestoDeLaFicha, ropero } = entrada;
+  const { anterior, prestadas, tieneTunicaPropia, puestoDeLaFicha, ropero, ropaNueva, tocadoDelPuesto } = entrada;
   const prestada = (tipo: string) => prestadas.find((p) => p.tipo === tipo)?.numero ?? null;
 
   let tunica: Propuesta['tunica'];
   const tunicaEnCasa = prestada('TUNICA');
+  const tunicaNueva = anterior === null ? ropaNueva?.tunica || null : null;
   if (tunicaEnCasa) tunica = { origen: 'ROPERO', numero: tunicaEnCasa };
+  else if (tunicaNueva) tunica = { origen: 'ROPERO', numero: tunicaNueva };
   else if (anterior?.origenTunica === 'PROPIA' || (!anterior?.numTunicaAsignada && tieneTunicaPropia)) tunica = { origen: 'PROPIA', numero: null };
   else if (anterior?.origenTunica === 'NINGUNA') tunica = { origen: 'NINGUNA', numero: null };
   else tunica = { origen: 'ROPERO', numero: anterior?.numTunicaAsignada ?? null };
 
   const anteriorLibre = tunica.numero !== null && ropero?.libres.some((t) => t.numero === tunica.numero);
-  if (ropero && tunica.origen === 'ROPERO' && !tunicaEnCasa && !anteriorLibre) {
+  // La túnica nueva escrita no se cambia por la de su talla: el número manda.
+  if (ropero && tunica.origen === 'ROPERO' && !tunicaEnCasa && !tunicaNueva && !anteriorLibre) {
     const deSuTalla = tunicaParaSuTalla(ropero.alturaHombro, ropero.libres);
     // Sin ninguna de su talla, se deja la de antes (la mesa verá que no está libre) o el hueco.
     if (deSuTalla) tunica = { origen: 'ROPERO', numero: deSuTalla.numero, porTalla: true };
   }
 
+  // El tocado nuevo va a la faraona o al capirote según lo que lleve el puesto.
+  const tocadoNuevo = anterior === null && tocadoDelPuesto !== null ? ropaNueva?.tocado || null : null;
+  const tipoTocado = tocadoDelPuesto === 'FARAONA' ? 'FARAONA' : 'CAPIROTE';
+  const nuevoPara = (tipo: 'CAPIROTE' | 'FARAONA') => (tocadoNuevo && tipoTocado === tipo ? tocadoNuevo : null);
+
   return {
     puesto: anterior?.puesto ?? puestoDeLaFicha ?? '',
     tunica,
-    capirote: prestada('CAPIROTE') ?? anterior?.numCapiroteAsignado ?? null,
-    faraona: prestada('FARAONA') ?? anterior?.numFaraonaAsignada ?? null,
+    capirote: prestada('CAPIROTE') ?? anterior?.numCapiroteAsignado ?? nuevoPara('CAPIROTE'),
+    faraona: prestada('FARAONA') ?? anterior?.numFaraonaAsignada ?? nuevoPara('FARAONA'),
     cingulo: CINGULO_SEGUN_TUNICA[tunica.origen],
   };
 }

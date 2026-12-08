@@ -381,6 +381,17 @@ model Hermano {
   // Talla genérica para previsión (Ej: "L", "42", "Niño 10")
   tunica String?
 
+  // Ropa de nazareno, antigua y nueva. Los «antiguos» vienen de la importación
+  // del censo (la numeración del año pasado, tal como venga en el fichero) y no
+  // se editan; los «nuevos» los rellena Secretaría o la mesa de procesión.
+  // «Tocado» es el nº de capirote o de faraona.
+  tallaAntigua  String? @db.VarChar(40)
+  tunicaAntigua String? @db.VarChar(40)
+  tocadoAntiguo String? @db.VarChar(40)
+  tallaNueva    String? @db.VarChar(40)
+  tunicaNueva   String? @db.VarChar(40)
+  tocadoNuevo   String? @db.VarChar(40)
+
   // TALLAJE FÍSICO (Hombres de Trono)
   // Medida en cm desde suelo a hombro para cuadrar el varal (Ej: 165)
   alturaHombro Int?

@@ -109,6 +109,33 @@ describe('HermanoEditPage', () => {
     expect(screen.getByLabelText('Talla de túnica')).toBeInTheDocument()
   })
 
+  it('enseña la ropa del año pasado y manda la nueva (vacía = null)', async () => {
+    const user = userEvent.setup()
+    responder({ ...ficha, tallaAntigua: '1,45', tunicaAntigua: '145-31', tocadoAntiguo: '135', tunicaNueva: '150-12' })
+    montar()
+    await screen.findByDisplayValue('Rocío')
+    expect(screen.getByText('Del año pasado: talla 1,45 · túnica 145-31 · capirote o faraona 135')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nº de túnica nueva')).toHaveValue('150-12')
+
+    await user.type(screen.getByLabelText('Talla nueva'), '1,50')
+    await user.clear(screen.getByLabelText('Nº de túnica nueva'))
+    const enviar = vi.fn().mockResolvedValue(new Response(JSON.stringify(ficha), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    vi.stubGlobal('fetch', enviar)
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    const [, opciones] = await vi.waitFor(() => { expect(enviar).toHaveBeenCalled(); return enviar.mock.calls[0] })
+    const cuerpo = JSON.parse(opciones.body as string)
+    expect(cuerpo).toMatchObject({ tallaNueva: '1,50', tunicaNueva: null, tocadoNuevo: null })
+    expect(cuerpo).not.toHaveProperty('tunicaAntigua')
+  })
+
+  it('sin ropa del año pasado no hay esa línea', async () => {
+    responder(ficha)
+    montar()
+    await screen.findByDisplayValue('Rocío')
+    expect(screen.queryByText(/Del año pasado/)).not.toBeInTheDocument()
+  })
+
   it('no enseña el listado del censo mientras se edita', async () => {
     responder(ficha)
     montar()

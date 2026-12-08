@@ -28,7 +28,7 @@ import { anioDeLaMesa, cuotasQueCuentan, pendienteDe } from './zonas.service.js'
 import { CON_CINGULO_SIN_DEVOLVER, cingulosSinDevolverDe, prestarCinguloEnTransaccion, recuentoDeCingulos, type CinguloEnMesa } from './cingulos.js';
 import { avisarALaMesa } from './avisos-mesa.js';
 import { enmascararEmail } from '../../utils/log-privacidad.js';
-import { conceptoDeSalida, requisitosParaRecoger } from '../../domain/salidas.js';
+import { conceptoDeSalida, requisitosParaRecoger, tocadoDelPuesto } from '../../domain/salidas.js';
 import { cuotaDe } from './plazo.service.js';
 import { exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
 import { esCuentaDeCustodia } from '../../domain/cuenta-de-custodia.js';
@@ -246,6 +246,8 @@ export class MesaService {
         fechaNacimiento: true, sexo: true, telefono: true, email: true, dni: true, numeroHermano: true,
         activo: true, fechaBaja: true, userId: true, esTitular: true,
         tieneTunicaPropia: true, alturaHombro: true, puesto: true,
+        tallaAntigua: true, tunicaAntigua: true, tocadoAntiguo: true,
+        tallaNueva: true, tunicaNueva: true, tocadoNuevo: true,
         prendas: {
           where: { estado: EstadoPrenda.PRESTADA },
           orderBy: [{ tipo: 'asc' }, { numero: 'asc' }],
@@ -307,6 +309,8 @@ export class MesaService {
       prestadas: prendas,
       tieneTunicaPropia: h.tieneTunicaPropia,
       puestoDeLaFicha: h.puesto,
+      ropaNueva: { tunica: h.tunicaNueva, tocado: h.tocadoNuevo },
+      tocadoDelPuesto: tocadoDelPuesto(salida.puestos, anterior?.puesto ?? h.puesto),
       // En las salidas sin ropa se va de traje: no hay túnica que buscar.
       ...(salida.conRopa && { ropero: { libres: await tunicasLibres(db, year, salida.id), alturaHombro: h.alturaHombro } }),
     });

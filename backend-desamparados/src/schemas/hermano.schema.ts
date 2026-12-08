@@ -7,12 +7,22 @@ import { pagoSchema, titularSchema } from './auth.schema';
 // PIEZAS REUTILIZABLES (No exportadas directamente)
 // ==========================================
 
+// La ropa nueva (talla, nº de túnica, nº de capirote o faraona): texto corto que
+// puede vaciarse. Los «antiguos» no están aquí a propósito: solo los carga la
+// importación del censo.
+export const ropaNuevaSchema = {
+    "tallaNueva?": type("string <= 40").matching(/^[^<>]*$/).or("null"),
+    "tunicaNueva?": type("string <= 40").matching(/^[^<>]*$/).or("null"),
+    "tocadoNuevo?": type("string <= 40").matching(/^[^<>]*$/).or("null"),
+} as const;
+
 // Datos comunes para procesionar (Privilegio Cofrade)
 const datosProcesionSchema = type({
     "tieneTunicaPropia?": "boolean",
     "tunica?": "string",
     "alturaHombro?": "number",
-    "puesto?": "string"
+    "puesto?": "string",
+    ...ropaNuevaSchema
 });
 
 const diaOpcional = type("string").matching(/^\d{4}-\d{2}-\d{2}$/).describe("una fecha AAAA-MM-DD").or("null");

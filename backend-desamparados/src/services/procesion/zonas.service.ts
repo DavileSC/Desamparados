@@ -25,6 +25,7 @@ import {
 } from '@prisma/client';
 import db from '../../config/db.js';
 import { HttpError, NotFoundError } from '../../utils/error.handle.js';
+import { diferenciasFicha } from '../../domain/cambios-ficha.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from '../auditoria.service.js';
 import { conceptoDeReemision, exigirSinReemision, idCategoriaIngresos } from '../recibos/comunes.js';
 import { idsReemitidos } from '../../domain/reemisiones.js';
@@ -32,7 +33,7 @@ import { estadosCobrablesCon, MENSAJE_REMESADO_EN_MANO } from '../../domain/reci
 import { diaMadrid, inicioDiaMadrid } from '../../domain/contabilidad.js';
 import { alturaHombroEnCm, CINGULO_SEGUN_TUNICA, normalizarNumeroPrenda, propuestaDeRopa, type Origen } from '../../domain/mesa-procesion.js';
 import {
-  notaDePerdon, pendienteDeLaSalida, requisitosParaRecoger, tipoReciboDe, type CuotaDelHermano,
+  notaDePerdon, pendienteDeLaSalida, requisitosParaRecoger, tipoReciboDe, tocadoDelPuesto, type CuotaDelHermano,
 } from '../../domain/salidas.js';
 import { exigirProximaFecha, exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
 import { PapeletasService, type SolicitudConRecibo } from './papeletas.service.js';
@@ -86,6 +87,8 @@ export interface CobroEnMesa {
   metodoPago: Exclude<MetodoPago, 'DOMICILIACION'>;
 }
 
+const CAMPOS_ROPA_NUEVA = ['tallaNueva', 'tunicaNueva', 'tocadoNuevo'] as const;
+
 export interface EntregaEnMesa {
   solicitudId: number;
   puesto?: string;
@@ -97,6 +100,9 @@ export interface EntregaEnMesa {
   /** Sin decir nada, el que va con la túnica (ver CINGULO_SEGUN_TUNICA). */
   cingulo?: CinguloEnMesa;
   alturaHombro?: string;
+  tallaNueva?: string | null;
+  tunicaNueva?: string | null;
+  tocadoNuevo?: string | null;
   observaciones?: string;
 }
 
@@ -441,6 +447,18 @@ export class ZonasService {
       if (alturaHombro !== undefined) ficha.alturaHombro = alturaHombro;
       if (origen === 'PROPIA') ficha.tieneTunicaPropia = true;
       if (origen === 'ROPERO') ficha.tieneTunicaPropia = false;
+      // La ropa nueva solo se escribe si viene y cambia; lo que cambia se audita
+      // al terminar, como `corregirFicha`.
+      let cambiosRopa: ReturnType<typeof diferenciasFicha> = null;
+      const pedidosNuevos = Object.fromEntries(CAMPOS_ROPA_NUEVA.flatMap((campo) => {
+        const valor = dto[campo];
+        return valor === undefined ? [] : [[campo, valor?.trim() || null]];
+      }));
+      if (Object.keys(pedidosNuevos).length > 0) {
+        const fichaAntes = await tx.hermano.findUniqueOrThrow({ where: { id: s.hermanoId }, select: { tallaNueva: true, tunicaNueva: true, tocadoNuevo: true } });
+        cambiosRopa = diferenciasFicha(fichaAntes, pedidosNuevos);
+        if (cambiosRopa) Object.assign(ficha, Object.fromEntries(Object.keys(cambiosRopa.despues).map((c) => [c, pedidosNuevos[c]])));
+      }
       if (Object.keys(ficha).length > 0) await tx.hermano.update({ where: { id: s.hermanoId }, data: ficha });
 
       const papeleta = await PapeletasService.crearPapeletaEnTransaccion(tx, s, {
@@ -456,16 +474,23 @@ export class ZonasService {
         puestoPedido: s.puesto, puesto: papeleta.puesto, origenTunica: papeleta.origenTunica,
         numTunicaAsignada: papeleta.numTunicaAsignada, numCapiroteAsignado: papeleta.numCapiroteAsignado, numFaraonaAsignada: papeleta.numFaraonaAsignada,
         cingulo: papeleta.cingulo,
+        cambiosRopa,
       };
     });
 
+    const { cambiosRopa, ...entregado } = resultado;
     if (!repetida) {
+      if (cambiosRopa) {
+        await AuditoriaService.log(ACCIONES_AUDITORIA.HERMANO_ACTUALIZAR, meta ?? {}, 'hermano', resultado.hermanoId, {
+          origen: 'mesa de la procesión', ...cambiosRopa,
+        } as Prisma.InputJsonValue);
+      }
       await AuditoriaService.log(ACCIONES_AUDITORIA.PAPELETA_ENTREGAR, meta ?? {}, 'papeleta', resultado.papeletaId, {
-        despues: { ...resultado, ...(alturaHombro !== undefined && { alturaHombro }) },
+        despues: { ...entregado, ...(alturaHombro !== undefined && { alturaHombro }) },
       });
       avisarALaMesa({ que: 'entregado', hermanoId: resultado.hermanoId, salidaId: resultado.salidaId });
     }
-    return { ...resultado, repetida };
+    return { ...entregado, repetida };
   }
 
   // =================================================================
@@ -644,7 +669,7 @@ export class ZonasService {
         cita: { select: { turno: { select: { id: true, fecha: true } } } },
         hermano: {
           select: {
-            id: true, nombre: true, apellidos: true, fechaNacimiento: true, alturaHombro: true, tieneTunicaPropia: true, puesto: true,
+            id: true, nombre: true, apellidos: true, fechaNacimiento: true, alturaHombro: true, tieneTunicaPropia: true, puesto: true, tunicaNueva: true, tocadoNuevo: true,
             prendas: { where: { estado: 'PRESTADA' }, select: { tipo: true, numero: true, talla: true } },
             papeletas: {
               where: { salidaId: salida.id, year: { lt: year } }, orderBy: { year: 'desc' }, take: 1,
@@ -666,6 +691,8 @@ export class ZonasService {
         prestadas: s.hermano.prendas,
         tieneTunicaPropia: s.hermano.tieneTunicaPropia,
         puestoDeLaFicha: s.puesto,
+        ropaNueva: { tunica: s.hermano.tunicaNueva, tocado: s.hermano.tocadoNuevo },
+        tocadoDelPuesto: tocadoDelPuesto(salida.puestos, anterior?.puesto ?? s.puesto),
       });
     });
     const apartadas = new Set(sinRopero.flatMap((p) => (p.tunica.numero ? [p.tunica.numero] : [])));
@@ -677,6 +704,8 @@ export class ZonasService {
         prestadas: s.hermano.prendas,
         tieneTunicaPropia: s.hermano.tieneTunicaPropia,
         puestoDeLaFicha: s.puesto,
+        ropaNueva: { tunica: s.hermano.tunicaNueva, tocado: s.hermano.tocadoNuevo },
+        tocadoDelPuesto: tocadoDelPuesto(salida.puestos, anterior?.puesto ?? s.puesto),
         // La de antes cuenta como libre para él si lo está: la ha apartado arriba.
         ropero: { libres: [...quedan, ...libres.filter((t) => t.numero === sinRopero[i].tunica.numero)], alturaHombro: s.hermano.alturaHombro },
       });

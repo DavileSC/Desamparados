@@ -113,6 +113,7 @@ const sinBancarios = USER_EDITABLE_FIELDS.filter(
 export const ADMIN_EDITABLE_FIELDS = [
   ...sinBancarios,
   'tieneTunicaPropia', 'tunica', 'alturaHombro', 'puesto',
+  'tallaNueva', 'tunicaNueva', 'tocadoNuevo',
   'esTitular', 'numeroHermano',
   'fechaAlta', 'fechaBaja',
   // La jura y quién lo presentó los lleva Secretaría: el hermano los ve y no los toca.
@@ -132,6 +133,8 @@ export const HERMANO_SAFE_SELECT = {
   // de alguien que no es su padre se gestiona distinto (autorización aparte).
   parentesco: true,
   tieneTunicaPropia: true, tunica: true, alturaHombro: true, puesto: true,
+  tallaAntigua: true, tunicaAntigua: true, tocadoAntiguo: true,
+  tallaNueva: true, tunicaNueva: true, tocadoNuevo: true,
   // El resto de la ficha, sin los datos bancarios.
   primerApellido: true, segundoApellido: true, sexo: true, estadoCivil: true,
   profesion: true, lugarNacimiento: true, telefonoFijo: true, email2: true,
@@ -244,6 +247,13 @@ export function prepareUpdateData(
     // Solo valores primitivos: un objeto aquí sería un intento de escritura anidada
     if (value !== null && typeof value === 'object') continue;
     cleanedData[field] = value;
+  }
+
+  // La ropa nueva vaciada se guarda como null, no como texto en blanco: así
+  // «sin número» es una sola cosa para la mesa y para la auditoría.
+  for (const campo of ['tallaNueva', 'tunicaNueva', 'tocadoNuevo']) {
+    const valor = cleanedData[campo];
+    if (typeof valor === 'string') cleanedData[campo] = valor.trim() === '' ? null : valor.trim();
   }
 
   // Del día escrito al instante que se guarda (ver instanteDeDia): el alta y la

@@ -466,6 +466,27 @@ describe('MesaProcesionPage · Túnicas', () => {
     expect(llamadas.some((l) => l.metodo === 'GET' && l.url.endsWith('/procesion/admin/papeletas/99/pdf'))).toBe(true)
   })
 
+  it('enseña la ropa del año pasado y manda solo la ropa nueva que cambia', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({
+      ficha: { ...apuntado, tallaAntigua: '1,45', tunicaAntigua: '145-31', tocadoAntiguo: '135', tunicaNueva: '150-12' },
+      respuestas: { '/mesa/entregar': { papeletaId: 99, puesto: 'Nazareno', numTunicaAsignada: '140-107', repetida: false } },
+    })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    expect(await screen.findByText('Del año pasado: talla 1,45 · túnica 145-31 · capirote o faraona 135')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Túnica nueva' })).toHaveValue('150-12')
+    await user.type(screen.getByRole('textbox', { name: 'Talla nueva' }), '1,50')
+    await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
+
+    await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
+    const cuerpo = post(llamadas, '/mesa/entregar')[0].cuerpo as Record<string, unknown>
+    expect(cuerpo).toMatchObject({ tallaNueva: '1,50' })
+    expect(cuerpo).not.toHaveProperty('tunicaNueva')
+    expect(cuerpo).not.toHaveProperty('tocadoNuevo')
+  })
+
   it('quien ya ocupa el puesto con cupo no cuenta dos veces: lo ve en su cupo, sin aviso', async () => {
     const user = userEvent.setup()
     servidor({ salidas: [conCupos, salidaRosario], apuntados: conNazareno, ficha: { ...apuntado, solicitud: { ...SOLICITUD, puesto: 'Nazareno' } } })

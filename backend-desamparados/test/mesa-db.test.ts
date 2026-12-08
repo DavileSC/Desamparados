@@ -174,6 +174,40 @@ test('inscribir crea la solicitud, sin papeleta ni recibo; sin nada que pagar va
   }
 });
 
+test('la entrega guarda la ropa nueva en la ficha y la audita; sin cambios, no', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const h = await e.hermano();
+    const r = await e.inscribir(h.id, { puesto: 'Trono' });
+    const hecha = await e.entregar(r.solicitudId, { tunicaNueva: '150-12', tocadoNuevo: ' ' });
+    const ficha = await db.hermano.findUniqueOrThrow({ where: { id: h.id } });
+    assert.equal(ficha.tunicaNueva, '150-12');
+    assert.equal(ficha.tocadoNuevo, null, 'en blanco queda sin dato');
+    assert.equal('cambiosRopa' in hecha, false);
+    const apuntes = await db.auditLog.findMany({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
+    assert.equal(apuntes.length, 1);
+    assert.deepEqual((apuntes[0].detalles as { despues: unknown }).despues, { tunicaNueva: '150-12' });
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('la entrega con la misma ropa nueva que ya tiene no deja auditoría', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const h = await e.hermano();
+    await db.hermano.update({ where: { id: h.id }, data: { tunicaNueva: '150-12' } });
+    const r = await e.inscribir(h.id, { puesto: 'Trono' });
+    await e.entregar(r.solicitudId, { tunicaNueva: '150-12' });
+    const apuntes = await db.auditLog.count({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
+    assert.equal(apuntes, 0);
+  } finally {
+    await e.recoger();
+  }
+});
+
 test('quien se apuntó en su área sin puesto lo recibe en Túnicas: sin él no recoge', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();

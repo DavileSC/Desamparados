@@ -40,6 +40,18 @@ export function puestoDeLaLista(puestos: unknown, puesto: string, actual?: strin
 }
 
 /**
+ * El tocado que lleva un puesto según el catálogo de la salida: `undefined` si
+ * el puesto va vacío o no está en la lista (se desconoce), `null` si está y no
+ * lleva tocado.
+ */
+export function tocadoDelPuesto(puestos: unknown, puesto: string | null | undefined): PuestoDelCatalogo['tocado'] | undefined {
+  if (!puesto?.trim()) return undefined;
+  const lista = Array.isArray(puestos) ? (puestos as PuestoDelCatalogo[]) : [];
+  const encontrado = lista.find((p) => p.nombre.localeCompare(puesto.trim(), 'es', { sensitivity: 'base' }) === 0);
+  return encontrado ? encontrado.tocado : undefined;
+}
+
+/**
  * El puesto con el que se apunta quien pide la papeleta desde su área, donde
  * ya no se elige: el de su última papeleta de la salida o, sin ella, el de su
  * ficha (lo que propone también la mesa), si sigue en el catálogo. Null si no

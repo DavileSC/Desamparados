@@ -94,6 +94,47 @@ describe('la ropa que se propone', () => {
   });
 });
 
+describe('la ropa nueva de la ficha', () => {
+  const sinNada = { anterior: null, prestadas: [], tieneTunicaPropia: false, puestoDeLaFicha: null };
+  const anterior = {
+    puesto: 'Nazareno', numTunicaAsignada: '140-107', numCapiroteAsignado: '150',
+    numFaraonaAsignada: null, origenTunica: 'ROPERO' as const,
+  };
+
+  test('sin papeleta anterior, la túnica nueva va por delante de la propia y de la de su talla', () => {
+    const ropaNueva = { tunica: '145-40', tocado: null };
+    assert.deepEqual(propuestaDeRopa({ ...sinNada, ropaNueva }).tunica, { origen: 'ROPERO', numero: '145-40' });
+    assert.deepEqual(propuestaDeRopa({ ...sinNada, ropaNueva, tieneTunicaPropia: true }).tunica, { origen: 'ROPERO', numero: '145-40' });
+    const ropero = { libres: [{ numero: '146-03', talla: null }], alturaHombro: 146 };
+    assert.deepEqual(propuestaDeRopa({ ...sinNada, ropaNueva, ropero }).tunica, { origen: 'ROPERO', numero: '145-40' });
+  });
+
+  test('el tocado nuevo va a faraona, a capirote o a ninguno según el puesto', () => {
+    const ropaNueva = { tunica: null, tocado: '77' };
+    const p = (tocadoDelPuesto?: 'CAPIROTE' | 'FARAONA' | null) => propuestaDeRopa({ ...sinNada, ropaNueva, tocadoDelPuesto });
+    assert.deepEqual([p('FARAONA').faraona, p('FARAONA').capirote], ['77', null]);
+    assert.deepEqual([p('CAPIROTE').faraona, p('CAPIROTE').capirote], [null, '77']);
+    assert.deepEqual([p(undefined).faraona, p(undefined).capirote], [null, '77']);
+    assert.deepEqual([p(null).faraona, p(null).capirote], [null, null]);
+  });
+
+  test('con papeleta anterior se ignora lo nuevo', () => {
+    const p = propuestaDeRopa({ ...sinNada, anterior, ropaNueva: { tunica: '145-40', tocado: '77' }, tocadoDelPuesto: 'FARAONA' });
+    assert.deepEqual(p.tunica, { origen: 'ROPERO', numero: '140-107' });
+    assert.equal(p.capirote, '150');
+    assert.equal(p.faraona, null);
+  });
+
+  test('lo que tiene prestado en casa manda sobre lo nuevo', () => {
+    const p = propuestaDeRopa({
+      ...sinNada, ropaNueva: { tunica: '145-40', tocado: '77' }, tocadoDelPuesto: 'CAPIROTE',
+      prestadas: [{ tipo: 'TUNICA', numero: '145-31' }, { tipo: 'CAPIROTE', numero: '12' }],
+    });
+    assert.deepEqual(p.tunica, { origen: 'ROPERO', numero: '145-31' });
+    assert.equal(p.capirote, '12');
+  });
+});
+
 describe('la túnica de su talla', () => {
   const libres = [
     { numero: '140-12', talla: null },

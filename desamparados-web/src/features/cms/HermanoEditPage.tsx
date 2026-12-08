@@ -11,6 +11,7 @@ import { PARENTESCOS } from '../../lib/api/auth'
 import { ESTADO_CIVIL, SEXO } from '../areaHermano/perfil/etiquetas'
 import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../lib/validacion/identidad'
 import { site } from '../../config/site'
+import { lineaDelAnioPasado } from '../../lib/ropaAntigua'
 
 const PARENTESCO = Object.fromEntries(PARENTESCOS.map((p) => [p.value, p.label]))
 
@@ -75,6 +76,7 @@ type Formulario = {
   fechaJura: string; presentadoPor: string; presentadoPor2: string; fechaBautismo: string; lugarBautismo: string; parroquiaBautismo: string
   fechaMedalla: string; tratamiento: string
   tieneTunicaPropia: boolean; tunica: string; alturaHombro: string; puesto: string
+  tallaNueva: string; tunicaNueva: string; tocadoNuevo: string
 }
 
 /** Lo opcional vacío viaja como `null`: así se borra en el servidor. */
@@ -99,6 +101,7 @@ const desdeFicha = (f: AdminBrother & { parentesco?: string | null }): Formulari
   ...camposDeEstado(f),
   tieneTunicaPropia: f.tieneTunicaPropia, tunica: f.tunica ?? '',
   alturaHombro: f.alturaHombro?.toString() ?? '', puesto: f.puesto ?? '',
+  tallaNueva: f.tallaNueva ?? '', tunicaNueva: f.tunicaNueva ?? '', tocadoNuevo: f.tocadoNuevo ?? '',
 })
 
 export default function HermanoEditPage() {
@@ -217,6 +220,9 @@ export default function HermanoEditPage() {
         tunica: form.tunica,
         ...(form.alturaHombro ? { alturaHombro: Number(form.alturaHombro) } : {}),
         puesto: form.puesto,
+        tallaNueva: opcional(form.tallaNueva),
+        tunicaNueva: opcional(form.tunicaNueva),
+        tocadoNuevo: opcional(form.tocadoNuevo),
       })
       navegar(volverAlListado)
     } catch (e: unknown) {
@@ -286,6 +292,7 @@ export default function HermanoEditPage() {
 
   const estado = estadoDe(ficha)
   const nombreCompleto = `${ficha.nombre} ${ficha.apellidos}`
+  const anioPasado = lineaDelAnioPasado(ficha)
   const cuentaSuprimida = esCuentaSuprimida(ficha)
   const mayorDeEdad = aniosCumplidos(ficha.fechaNacimiento) >= MAYORIA_DE_EDAD
   const hoy = hoyDia()
@@ -430,6 +437,10 @@ export default function HermanoEditPage() {
                   {texto('puesto', 'Puesto en el cortejo')}
                   {texto('tunica', 'Talla de túnica')}
                   {texto('alturaHombro', 'Altura de hombro (cm)', 'number')}
+                  {anioPasado && <Typography variant="body2" color="text.secondary">{anioPasado}</Typography>}
+                  {texto('tallaNueva', 'Talla nueva')}
+                  {texto('tunicaNueva', 'Nº de túnica nueva')}
+                  {texto('tocadoNuevo', 'Nº de capirote o faraona nueva')}
                   <FormControlLabel
                     control={<Switch checked={form.tieneTunicaPropia} onChange={(e) => campo('tieneTunicaPropia', e.target.checked)} />}
                     label="Tiene túnica propia"

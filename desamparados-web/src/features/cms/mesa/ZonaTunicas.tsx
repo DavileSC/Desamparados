@@ -11,6 +11,7 @@ import { ropaSinDevolver } from './formato'
 import { AvisoSituacion, CampoPuesto, type Aviso } from './piezas'
 import { alturaEnMetros, puestoDelCatalogo } from './formato'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
+import { lineaDelAnioPasado } from '../../../lib/ropaAntigua'
 
 type Tocado = 'CAPIROTE' | 'FARAONA' | 'NINGUNO'
 
@@ -60,6 +61,10 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
   const quedanCingulos = ficha.cingulos.enElRopero
   const [cingulo, setCingulo] = useState<CinguloEnMesa>(() => cinguloInicial(ficha.propuesta.cingulo, quedanCingulos, traeCingulo))
   const [altura, setAltura] = useState(alturaEnMetros(ficha.alturaHombro))
+  // La numeración nueva de la ficha: se manda solo lo que se cambia.
+  const [tallaNueva, setTallaNueva] = useState(ficha.tallaNueva ?? '')
+  const [tunicaNueva, setTunicaNueva] = useState(ficha.tunicaNueva ?? '')
+  const [tocadoNuevo, setTocadoNuevo] = useState(ficha.tocadoNuevo ?? '')
   const [observaciones, setObservaciones] = useState(solicitud?.observaciones ?? '')
   const [crear, setCrear] = useState<Record<TipoRopa, boolean>>({ TUNICA: false, CAPIROTE: false, FARAONA: false })
   const [bloqueos, setBloqueos] = useState<Record<TipoRopa, boolean>>({ TUNICA: false, CAPIROTE: false, FARAONA: false })
@@ -112,6 +117,9 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
         observaciones: observaciones.trim(),
         ...(altura.trim() && { alturaHombro: altura.trim() }),
         ...(!sinRopa && {
+          ...(tallaNueva.trim() !== (ficha.tallaNueva ?? '') && { tallaNueva: tallaNueva.trim() }),
+          ...(tunicaNueva.trim() !== (ficha.tunicaNueva ?? '') && { tunicaNueva: tunicaNueva.trim() }),
+          ...(tocadoNuevo.trim() !== (ficha.tocadoNuevo ?? '') && { tocadoNuevo: tocadoNuevo.trim() }),
           origenTunica: origen,
           ...(origen === 'ROPERO' && tunica.trim() && { numTunicaAsignada: tunica.trim() }),
           ...(tocado === 'CAPIROTE' && capirote.trim() && { numCapiroteAsignado: capirote.trim() }),
@@ -200,6 +208,15 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
       : null
   const campoCingulo = <CampoCingulo valor={cingulo} onCambiar={setCingulo} quedan={quedanCingulos} sinGastar={traeCingulo} />
 
+  // Discreto, en la última fila: tres campos pequeños que en el móvil caben en una fila.
+  const ropaNueva = (
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
+      <TextField size="small" label="Talla nueva" value={tallaNueva} onChange={(e) => setTallaNueva(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
+      <TextField size="small" label="Túnica nueva" value={tunicaNueva} onChange={(e) => setTunicaNueva(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
+      <TextField size="small" label="Capirote o faraona nuevo" value={tocadoNuevo} onChange={(e) => setTocadoNuevo(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
+    </Box>
+  )
+
   // [izquierda, derecha]; con la derecha a null, la de la izquierda ocupa la fila entera.
   type Fila = [ReactNode, ReactNode | null]
   const filas: Fila[] = [[campoPuesto, campoAltura]]
@@ -208,10 +225,12 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
     filas.push([tunicaOrigen, tocadoElegido])
     if (tunicaNumero || tocadoNumero) filas.push([tunicaNumero, tocadoNumero ?? <span key="hueco" />])
     filas.push([campoCingulo, campoObservaciones])
+    filas.push([ropaNueva, null])
   } else {
     // Sin tocado (los de trono): el cíngulo sube al lado de la túnica.
     filas.push([tunicaOrigen, campoCingulo])
     filas.push([tunicaNumero ?? <span key="hueco" />, campoObservaciones])
+    filas.push([ropaNueva, null])
   }
 
   // Los botones de túnica, tocado y cíngulo, en una línea: partidos en dos, la ficha crecía media pantalla.
@@ -237,6 +256,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
           Tiene sin devolver: {ropaSinDevolver(ficha.prendas, ficha.cingulosSinDevolver.length)}. Que lo traiga: se le cambia por lo de este año.
         </Alert>
       )}
+      {!sinRopa && lineaDelAnioPasado(ficha) && <Typography variant="body2" color="text.secondary">{lineaDelAnioPasado(ficha)}</Typography>}
       {((solicitud.puesto && puesto.trim() !== solicitud.puesto) || (!sinRopa && ficha.anterior)) && (
         <Typography variant="body2" color="text.secondary">
           {solicitud.puesto && puesto.trim() !== solicitud.puesto && `Pidió: ${solicitud.puesto}. `}

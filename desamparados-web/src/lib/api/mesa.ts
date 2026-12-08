@@ -151,6 +151,13 @@ export interface FichaDeMesa {
   /** En centímetros. */
   alturaHombro: number | null
   puesto: string | null
+  /** La ropa del año pasado (de la importación) y la numeración nueva de la ficha. */
+  tallaAntigua?: string | null
+  tunicaAntigua?: string | null
+  tocadoAntiguo?: string | null
+  tallaNueva?: string | null
+  tunicaNueva?: string | null
+  tocadoNuevo?: string | null
   /** El slug de la salida. */
   salida: string
   year: number
@@ -451,6 +458,10 @@ interface Entrega {
   crearPrendas?: TipoRopa[]
   cingulo?: CinguloEnMesa
   alturaHombro?: string
+  /** Solo los que cambian respecto a la ficha; vacío la deja sin dato. */
+  tallaNueva?: string
+  tunicaNueva?: string
+  tocadoNuevo?: string
   observaciones?: string
   clave: string
 }
