@@ -325,6 +325,17 @@ describe('un acto con la hora por definir', () => {
     assert.equal(data.find((e) => e.id === acto.id)?.horaPorDefinir, true, 'la lectura pública trae la marca');
   });
 
+  test('se crea sin fecha de fin, como lo manda el formulario del CMS', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const res = await enviar('POST', '', {
+      title: `${marca} sin fin`, type: 'CULTO', startDate: '2091-02-25T19:00:00.000Z', endDate: null,
+    });
+    assert.equal(res.status, 201);
+    const acto = await res.json() as Acto;
+    creados.push(acto.id);
+    assert.equal(acto.endDate, null);
+  });
+
   test('al ponerle hora, deja de estar por definir', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const id = creados[0];
