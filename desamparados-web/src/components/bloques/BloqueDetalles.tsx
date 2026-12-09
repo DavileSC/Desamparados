@@ -56,19 +56,23 @@ function Detalle({ detalle, numero, total, fotoALaDerecha, nivel, compacto }: De
     <Box component="li" sx={{
       display: 'grid', alignItems: 'center',
       // Bandas alternas apenas más claras: separan un detalle de otro sin filete.
-      ...(compacto && { height: { md: 270 }, bgcolor: numero % 2 === 1 ? 'rgba(255, 255, 255, 0.035)' : 'transparent' }),
+      ...(compacto && { minHeight: { md: 270 }, bgcolor: numero % 2 === 1 ? 'rgba(255, 255, 255, 0.035)' : 'transparent' }),
       gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: !visible ? 'minmax(0, 1fr)' : fotoALaDerecha ? 'minmax(0, 5fr) minmax(0, 7fr)' : 'minmax(0, 7fr) minmax(0, 5fr)' },
       gridTemplateAreas: { xs: visible ? '"foto" "texto"' : '"texto"', md: !visible ? '"texto"' : fotoALaDerecha ? '"texto foto"' : '"foto texto"' },
     }}>
-      {visible && (
-        <Box component="img" {...propsDeFoto(detalle.foto.url, compacto ? '(min-width: 900px) 620px, 100vw' : '(min-width: 900px) 60vw, 100vw', alFallar)} alt={detalle.foto.alt} loading="lazy" decoding="async"
-          sx={{
-            gridArea: 'foto', display: 'block', width: '100%', objectFit: 'cover', objectPosition: posicionDe(detalle.encuadre),
-            ...(compacto
-              ? { height: { xs: 220, md: '100%' } }
-              : { aspectRatio: '1 / 1', maxHeight: { md: '86vh' } }),
-          }} />
-      )}
+      {visible && (compacto ? (
+        // La foto va en absoluto dentro de su recuadro: con `height: 100%` en la
+        // rejilla tomaba su alto natural y se salía de la banda, encima de la
+        // siguiente (09-12-2026, visto en la web real). Así la banda mide 270 px
+        // o lo que pida el texto, y la foto se recorta a ella.
+        <Box sx={{ gridArea: 'foto', alignSelf: 'stretch', position: 'relative', overflow: 'hidden', minHeight: { xs: 220, md: 270 } }}>
+          <Box component="img" {...propsDeFoto(detalle.foto.url, '(min-width: 900px) 620px, 100vw', alFallar)} alt={detalle.foto.alt} loading="lazy" decoding="async"
+            sx={{ position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%', objectFit: 'cover', objectPosition: posicionDe(detalle.encuadre) }} />
+        </Box>
+      ) : (
+        <Box component="img" {...propsDeFoto(detalle.foto.url, '(min-width: 900px) 60vw, 100vw', alFallar)} alt={detalle.foto.alt} loading="lazy" decoding="async"
+          sx={{ gridArea: 'foto', display: 'block', width: '100%', objectFit: 'cover', objectPosition: posicionDe(detalle.encuadre), aspectRatio: '1 / 1', maxHeight: { md: '86vh' } }} />
+      ))}
       <Box sx={{
         gridArea: 'texto', minWidth: 0, maxWidth: compacto ? 520 : 560,
         ...(compacto
