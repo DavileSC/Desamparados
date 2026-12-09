@@ -80,3 +80,22 @@ párrafos.
    que lo diga el usuario.
 
 Reparto: lo escribe un implementer (Sonnet) con esta hoja; el líder revisa.
+
+## Después: la D (09-12-2026, tarde, con «adelante» para una sesión nueva)
+
+Ya desplegado: fotos enteras (`contain`), en círculo y del alto de la pantalla
+(`cf8f36ea`, `ca5c8958`). El usuario eligió luego la **D** del lienzo
+(«D · Flechas blancas sin círculo y sin número» y «D en el móvil, flechas
+blancas»):
+
+- **Escritorio:** las flechas salen de debajo y van a los lados de la foto,
+  entre ella y las vecinas: blancas, sin círculo, finas (36 px, trazo 1,25,
+  opacidad 0,85), con una zona de pulsar de 48 × 72. **Fuera el contador**
+  «01 / 07». La fila de nombres sigue arriba. Lo que dejan libre las flechas
+  de abajo va a la foto (en una pantalla de 552 px, de ~250 × 311 a ~301 × 376:
+  recalcular `ANCHO` en `DetallesUnaAUna.tsx`).
+- **Móvil:** las mismas flechas sobre la foto, a media altura y pegadas a sus
+  bordes, con una sombra suave (`drop-shadow`) para fotos claras; sin
+  contador. En el diálogo del texto a pantalla completa, igual: sin contador.
+- Las pruebas que buscan el contador o «Pieza anterior/siguiente» bajo la foto
+  se ajustan; los nombres accesibles de las flechas se quedan.
