@@ -466,7 +466,7 @@ entero) de cada envío, sin clave ajena a la cuenta: borrar la cuenta no se
 las lleva. `deleteOwnAccount` retira lo pendiente (`retirarPendientes` de
 `correos/cola.ts`, que además cierra el comunicado que se queda sin nada) y
 anonimiza lo enviado. Una tabla nueva que guarde una dirección o un aparato de
-la persona entra ahí y en «Descargar mis datos» (`exportMisDatos`), o la
+la persona entra ahí y en la exportación de sus datos (`exportMisDatos`, hoy sin ruta), o la
 supresión se queda a medias sin que nada falle. Lo mismo con los contadores
 de la entrada, las redes confiadas y los rebotes (`FalloDeAcceso`,
 `RedConfiada`, `CorreoQueRebota`): guardan el correo en claro, y los borra

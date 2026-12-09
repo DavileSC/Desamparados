@@ -297,9 +297,3 @@ export const cambiarContrasenaSchema = type({
         nueva: password
     }
 });
-
-export const deleteAccountSchema = type({
-    body: {
-        password: type("string >= 1").describe("tu contraseña actual")
-    }
-});

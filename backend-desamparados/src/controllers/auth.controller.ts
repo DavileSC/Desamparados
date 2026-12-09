@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { MENSAJE_ALTA, RegistroService } from '../services/registro.service';
 import { DobleFactorService } from '../services/doble-factor.service';
-import { MisDatosService } from '../services/mis-datos.service';
 import { AuthService, AreaHermanosApagadaError, CuentaSinCmsError, Testigo2FACaducadoError } from '../services/auth.service';
 import { handleHttp } from '../utils/error.handle';
 import { RegisterDto, LoginDto } from '../dtos/auth.dto';
@@ -255,17 +254,6 @@ export class AuthController {
     res.status(204).end();
   }
 
-  // =================================================================
-  //  RGPD: DATOS PROPIOS (Acceso y Supresión)
-  // =================================================================
-
-  /** Derecho de acceso (art. 15 RGPD): exporta todos los datos personales. */
-  static exportMisDatos = manejar('Error exportando tus datos', async (req, res) => {
-    const userId = req.user!.id;
-    const data = await MisDatosService.exportMisDatos(userId, AuditoriaService.metaFromReq(req));
-    res.status(200).json(data);
-  });
-
   /**
    * Cambiar la contraseña con la sesión abierta. Cierra todas las sesiones de
    * la cuenta y vuelve a dar una a las áreas que traía este navegador (las
@@ -288,23 +276,5 @@ export class AuthController {
     const resultado = await AuthService.cambiarContrasena(userId, actual, nueva, sesiones, AuditoriaService.metaFromReq(req));
     for (const s of resultado.sesiones) ponerCookieSesion(res, s.area, s.token, s.role, s.recordarme);
     res.status(200).json({ message: resultado.message });
-  });
-
-  /** Derecho de supresión (art. 17 RGPD): anonimiza la cuenta. Requiere contraseña. */
-  static deleteOwnAccount = manejar('Error eliminando la cuenta', async (req, res) => {
-    const userId = req.user!.id;
-    const { password } = req.body;
-    // El área efectiva se saca de req.sesiones y no de req.user.origen: la
-    // tarea 4 dejó req.user por defecto como hermano ?? cms, así que un
-    // cargo con las dos cookies abiertas (esta ruta no lleva checkRole,
-    // porque también la usan los hermanos) mandaba origen 'hermanos' al
-    // servicio aunque tuviera sesión de CMS válida, y el borrado RGPD de su
-    // propia cuenta de staff salía rechazado por error. Mirar si hay sesión
-    // de CMS DE ESTE MISMO usuario es la misma garantía de antes ("esta
-    // persona tiene sesión de CMS en este navegador"), ni más permisiva ni
-    // más estricta.
-    const origen: 'cms' | 'hermanos' = req.sesiones.cms?.id === userId ? 'cms' : 'hermanos';
-    const result = await MisDatosService.deleteOwnAccount(userId, password, origen, AuditoriaService.metaFromReq(req));
-    res.status(200).json(result);
   });
 }

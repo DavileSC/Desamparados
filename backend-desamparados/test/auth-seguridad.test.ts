@@ -18,6 +18,7 @@ import { cifrarSecretoTotp, leerSecretoTotp } from '../src/utils/cifrado-totp.js
 import { crearUsuarioPrueba, borrarUsuarioPrueba, PASSWORD_PRUEBA } from './fixtures/usuarios.js';
 import { DobleFactorService } from '../src/services/doble-factor.service.js';
 import { RegistroService } from '../src/services/registro.service.js';
+import { MisDatosService } from '../src/services/mis-datos.service.js';
 import { consumirCodigoDeRespaldo } from '../src/services/auth/codigos-2fa.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 
@@ -202,8 +203,9 @@ test('el rescate apaga el 2FA, cierra sus sesiones y queda auditado con el antes
     assert.equal(estado?.twoFactorEnabled, false);
     assert.equal(estado?.twoFactorSecret, null);
     // /auth/me ya no da 401 (responde 200 siempre, tarea 7): la sesión muerta
-    // se comprueba contra una ruta que sigue exigiendo sesión de verdad.
-    assert.equal((await peticion('/auth/mis-datos', sesionObjetivo, 'GET')).status, 401, 'sus sesiones abiertas deben caer');
+    // se comprueba contra una ruta que sigue exigiendo sesión de verdad. Viva,
+    // el panel daría 403 (ya sin 2FA); solo el 401 dice que la sesión cayó.
+    assert.equal((await peticion('/panel', sesionObjetivo, 'GET')).status, 401, 'sus sesiones abiertas deben caer');
 
     const registro = await db.auditLog.findFirst({
       where: { action: '2FA_RESET_ADMIN', entityType: 'user', entityId: String(objetivo.id) },
@@ -626,7 +628,7 @@ test('cerrar sesión revoca el token en todos los dispositivos y deja entrar al 
   // /auth/me responde 200 siempre desde la tarea 7 (aunque el token esté
   // muerto): para comprobar de verdad si una sesión sigue viva hace falta una
   // ruta que exija authenticateToken de verdad.
-  const sesionViva = (cookie: string) => peticion('/auth/mis-datos', cookie, 'GET');
+  const sesionViva = (cookie: string) => peticion('/hermanos/mis-perfiles', cookie, 'GET');
 
   try {
     const movil = await entrar();
@@ -648,15 +650,14 @@ test('cerrar sesión revoca el token en todos los dispositivos y deja entrar al 
 });
 
 // ---------------------------------------------------------------------------
-//  A9: borrar la propia cuenta
+//  A9: borrar la propia cuenta (sin ruta desde el 09-12: se prueba el servicio)
 // ---------------------------------------------------------------------------
 
 test('un cargo no puede borrar su cuenta desde una sesión del área de hermanos', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const staff = await crearUsuarioPrueba(Role.TESORERIA);
   try {
-    const res = await peticion('/auth/mi-cuenta', cookieSesion(staff.id, Role.TESORERIA, 'hermanos'), 'DELETE', { password: PASSWORD_PRUEBA });
-    assert.equal(res.status, 403);
+    await assert.rejects(MisDatosService.deleteOwnAccount(staff.id, PASSWORD_PRUEBA, 'hermanos'), conEstado(403));
     const sigue = await db.user.findUnique({ where: { id: staff.id }, select: { active: true, email: true } });
     assert.equal(sigue?.active, true);
     assert.equal(sigue?.email, staff.email);
@@ -686,11 +687,7 @@ test('un ADMIN con otros administradores activos sí puede borrarse desde el CMS
     const activos = await db.user.count({ where: { role: Role.ADMIN, active: true } });
     if (activos < 2) return t.skip('la base de desarrollo no tiene otro ADMIN activo: este sería el último');
 
-    // Como en la web: el botón está en el área de hermanos, y a una cuenta del
-    // equipo se le pide además la sesión del CMS abierta en el mismo navegador.
-    const lasDos = `${cookieSesion(admin.id, Role.ADMIN)}; ${cookieSesion(admin.id, Role.ADMIN, 'hermanos')}`;
-    const res = await peticion('/auth/mi-cuenta', lasDos, 'DELETE', { password: PASSWORD_PRUEBA });
-    assert.equal(res.status, 200);
+    await MisDatosService.deleteOwnAccount(admin.id, PASSWORD_PRUEBA, 'cms');
     const despues = await db.user.findUnique({ where: { id: admin.id }, select: { active: true, email: true } });
     assert.equal(despues?.active, false);
     assert.equal(despues?.email, `anon-${admin.id}@eliminado.local`);

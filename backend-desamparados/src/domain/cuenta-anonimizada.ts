@@ -1,8 +1,8 @@
 /**
  * Cómo se reconoce una cuenta anonimizada por el derecho de supresión (art. 17
- * RGPD, `DELETE /auth/mi-cuenta`).
+ * RGPD, `MisDatosService.deleteOwnAccount`).
  *
- * El esquema no tiene una columna que lo diga: `AuthService.deleteOwnAccount`
+ * El esquema no tiene una columna que lo diga: `MisDatosService.deleteOwnAccount`
  * sobrescribe el correo con `anon-<id>@eliminado.local` y el DNI con
  * `ELIMINADO-<id>`. Si ese formato cambia allí, tiene que cambiar aquí; por eso
  * vive en un solo sitio y con test (test/censo-altas-bajas.test.ts).

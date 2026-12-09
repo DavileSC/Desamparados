@@ -1,6 +1,6 @@
 /**
  * Supresión de datos personales en los `detalles` de la auditoría (art. 17
- * RGPD, `DELETE /auth/mi-cuenta`).
+ * RGPD, `MisDatosService.deleteOwnAccount`).
  *
  * La cuenta se anonimiza, pero los registros de auditoría de sus fichas
  * (HERMANO_ACTUALIZAR, FAMILIAR_ACTUALIZAR, EMANCIPACION...) guardan el antes

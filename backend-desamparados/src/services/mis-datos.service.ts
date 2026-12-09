@@ -30,6 +30,12 @@ const CONTACTO_FUERA = {
  * base de datos y la supresión anonimiza sin romper la contabilidad— que no
  * tienen nada que ver con entrar ni con darse de alta, y que estaban en medio
  * del servicio del acceso.
+ *
+ * Desde el 09-12-2026 no tienen ruta: la web dejó de ofrecerlos y la política
+ * de privacidad dice que se piden por correo. Se quedan porque son lo único
+ * que hace la supresión completa (cola de correos, auditoría, documentos,
+ * sesiones); el día que Secretaría atienda una petición desde el CMS, se
+ * llama a esto, no se reescribe.
  */
 export class MisDatosService {
 

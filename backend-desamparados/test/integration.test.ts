@@ -274,12 +274,12 @@ test('contacto rechaza un cuerpo inválido antes de intentar enviar correo', asy
 // Ninguno de estos necesita base de datos: el middleware corta antes de llegar.
 
 test('sin cookie, una ruta privada responde 401', async () => {
-  const res = await fetch(`${baseUrl}/api/auth/mis-datos`);
+  const res = await fetch(`${baseUrl}/api/panel`);
   assert.equal(res.status, 401);
 });
 
 test('la cabecera Authorization ya no autentica', async () => {
-  const res = await fetch(`${baseUrl}/api/auth/mis-datos`, {
+  const res = await fetch(`${baseUrl}/api/panel`, {
     headers: { Authorization: `Bearer ${generateToken(1, 'ADMIN')}` }
   });
   assert.equal(res.status, 401);
@@ -288,7 +288,7 @@ test('la cabecera Authorization ya no autentica', async () => {
 // El caso critico: el testigo del 2FA identifica a un usuario, pero no puede
 // servir de sesion. Falla antes de tocar la base de datos, asi que no la necesita.
 test('el testigo de 2FA no sirve como cookie de sesion', async () => {
-  const res = await fetch(`${baseUrl}/api/auth/mis-datos`, {
+  const res = await fetch(`${baseUrl}/api/panel`, {
     headers: { Cookie: `${COOKIE_CMS}=${generatePending2FAToken(1)}` }
   });
   assert.equal(res.status, 401);

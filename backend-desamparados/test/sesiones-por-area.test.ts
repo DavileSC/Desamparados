@@ -19,7 +19,7 @@ import db from '../src/config/db.js';
 import { validateSessionAgainstDb } from '../src/middleware/session.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS, COOKIE_HERMANO } from '../src/utils/cookies.js';
-import { crearUsuarioPrueba, borrarUsuarioPrueba, PASSWORD_PRUEBA } from './fixtures/usuarios.js';
+import { crearUsuarioPrueba, borrarUsuarioPrueba, crearMenorPendiente, PASSWORD_PRUEBA } from './fixtures/usuarios.js';
 import { Role } from '@prisma/client';
 import { sinDb } from './fixtures/sin-db.js';
 import { encenderModulos } from './fixtures/modulos.js';
@@ -167,7 +167,7 @@ test('sin ninguna cookie, las rutas con sesión dan 401', async (t) => {
 // Antes caían a la del CMS si faltaba la del área. En el ordenador de
 // Secretaría, con el CMS abierto, la sesión de un hermano caducaba sin 401
 // (la web no se enteraba) y sus pantallas pasaban a enseñar las fichas de la
-// secretaria; «Descargar mis datos» bajaba las de ella.
+// secretaria.
 
 /** Las rutas propias del área de hermanos, una de cada router. */
 const RUTAS_DEL_AREA: { ruta: string; method?: string; body?: unknown }[] = [
@@ -178,8 +178,6 @@ const RUTAS_DEL_AREA: { ruta: string; method?: string; body?: unknown }[] = [
   { ruta: '/api/procesion/mis-papeletas' },
   { ruta: '/api/recibos/mis-recibos' },
   { ruta: '/api/recibos/mis-recibos/certificados' },
-  { ruta: '/api/auth/mis-datos' },
-  { ruta: '/api/auth/mi-cuenta', method: 'DELETE', body: { password: 'contraseña-incorrecta-de-prueba' } },
 ];
 
 const pedirConCookie = (r: { ruta: string; method?: string; body?: unknown }, cookie: string) => fetch(`${baseUrl}${r.ruta}`, {
@@ -219,10 +217,6 @@ test('con la cookie del área, las rutas propias del área atienden', async (t) 
       const res = await pedirConCookie(r, cookie);
       assert.equal(res.status, 200, `GET ${r.ruta}`);
     }
-    // El borrado llega a comprobar la contraseña: el 401 es suyo, no de la sesión.
-    const borrar = await pedirConCookie(RUTAS_DEL_AREA.find((r) => r.method === 'DELETE')!, cookie);
-    assert.equal(borrar.status, 401);
-    assert.notEqual((await borrar.json() as { error?: string }).error, 'NO_TOKEN_PROVIDED');
   } finally {
     await restaurar();
   }
@@ -237,9 +231,15 @@ test('con las dos cookies de cuentas distintas, el área usa la suya', async (t)
     creados.push(secretaria.id, hermano.id);
     const cookie = `${COOKIE_CMS}=${generateToken(secretaria.id, Role.SECRETARIA, false, 'cms')}; `
       + `${COOKIE_HERMANO}=${generateToken(hermano.id, Role.USER, false, 'hermanos')}`;
-    const datos = await fetch(`${baseUrl}/api/auth/mis-datos`, { headers: { cookie } });
-    assert.equal(datos.status, 200);
-    assert.equal((await datos.json() as { usuario: { id: number } }).usuario.id, hermano.id);
+    // Solo el hermano tiene ficha: si el área cayera a la sesión del CMS, saldría vacía.
+    const ficha = await crearMenorPendiente(hermano.id, { nombre: 'Ana', fechaNacimiento: '2015-01-01' });
+    try {
+      const perfiles = await fetch(`${baseUrl}/api/hermanos/mis-perfiles`, { headers: { cookie } });
+      assert.equal(perfiles.status, 200);
+      assert.deepEqual((await perfiles.json() as { data: { id: number }[] }).data.map((f) => f.id), [ficha.id]);
+    } finally {
+      await db.hermano.deleteMany({ where: { id: ficha.id } });
+    }
   } finally {
     await restaurar();
   }
@@ -339,52 +339,6 @@ test('/auth/me devuelve las dos sesiones de quien tiene las dos', async (t) => {
   assert.equal(cuerpo.cms.origen, 'cms');
   assert.equal(cuerpo.hermano.id, user.id);
   assert.equal(cuerpo.hermano.origen, 'hermanos');
-});
-
-// --- Arreglo obligatorio: el borrado RGPD deduce el área de req.sesiones ---
-//
-// La tarea 4 dejó req.user por defecto como hermano ?? cms. La ruta de
-// /mi-cuenta no lleva checkRole (también la usan los hermanos), así que un
-// cargo con las dos cookies abiertas mandaba origen 'hermanos' al servicio,
-// que rechaza el borrado de una cuenta de staff si no viene desde el CMS.
-// Estos dos tests fijan que el controlador mira req.sesiones.cms (del mismo
-// usuario) y no req.user.origen: con las dos cookies pasa el guardián de área
-// y llega hasta la contraseña; con solo la de hermanos lo sigue rechazando.
-// La contraseña es incorrecta a propósito, para no dejar un usuario de
-// prueba anonimizado: lo que distingue los dos casos es el código de estado
-// (401 por contraseña frente a 403 por área), no si el borrado se completa.
-
-test('una cuenta de staff con las dos cookies llega a comprobar la contraseña (área efectiva: cms)', async (t) => {
-  if (!dbDisponible) return t.skip(sinDb(motivoSinDb));
-  const user = await crearUsuarioPrueba(Role.TESORERIA);
-  creados.push(user.id);
-  const cms = generateToken(user.id, Role.TESORERIA, false, 'cms');
-  const hermano = generateToken(user.id, Role.TESORERIA, false, 'hermanos');
-
-  const respuesta = await fetch(`${baseUrl}/api/auth/mi-cuenta`, {
-    method: 'DELETE',
-    headers: { cookie: `${COOKIE_CMS}=${cms}; ${COOKIE_HERMANO}=${hermano}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'contraseña-incorrecta-de-prueba' }),
-  });
-  assert.equal(respuesta.status, 401, 'con sesión de CMS, el rechazo es por contraseña, no por área');
-});
-
-test('una cuenta de staff con solo la cookie de hermanos no puede pedir su borrado RGPD (área efectiva: hermanos)', async (t) => {
-  if (!dbDisponible) return t.skip(sinDb(motivoSinDb));
-  const user = await crearUsuarioPrueba(Role.TESORERIA);
-  creados.push(user.id);
-  const hermano = generateToken(user.id, Role.TESORERIA, false, 'hermanos');
-
-  const respuesta = await fetch(`${baseUrl}/api/auth/mi-cuenta`, {
-    method: 'DELETE',
-    headers: { cookie: `${COOKIE_HERMANO}=${hermano}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'contraseña-incorrecta-de-prueba' }),
-  });
-  assert.equal(respuesta.status, 403, 'sin sesión de CMS, el área efectiva es hermanos y el servicio lo rechaza');
-  assert.equal(
-    (await respuesta.json()).error,
-    'Esta cuenta es del equipo del CMS: para eliminarla, entra por el acceso del CMS.'
-  );
 });
 
 // --- Tarea 8: cerrar sesión afecta solo a su área ---

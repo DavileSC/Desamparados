@@ -112,9 +112,6 @@ test('con el primer acceso pendiente, la revisión sí se abre', async (t) => {
     const corregir = await pedir(`/api/hermanos/mis-perfiles/${e.titular.id}`, { metodo: 'PUT', cookie: e.sesionHermano, cuerpo: { poblacion: 'Torremolinos' } });
     assert.equal(corregir.status, 200);
 
-    // Los derechos del RGPD no esperan a la ficha: descargar los datos se abre ya.
-    assert.equal((await pedir('/api/auth/mis-datos', { cookie: e.sesionHermano })).status, 200);
-
     // Confirmar es de la revisión: con la ficha completa, abre el resto.
     assert.equal((await pedir('/api/hermanos/primer-acceso/confirmar', { metodo: 'POST', cookie: e.sesionHermano, cuerpo: { aceptarPolitica: true, autorizaImagen: false, autorizaImagenMenores: false } })).status, 200);
 
@@ -157,19 +154,6 @@ test('una cuenta del equipo con el primer acceso pendiente sigue entrando al CMS
     assert.equal(res.status, 200);
     // Solo con la del área, el CMS sigue cerrado como siempre.
     assert.equal((await pedir('/api/hermanos/admin/primer-acceso', { cookie: e.sesionHermano })).status, 403);
-  } finally {
-    await e.recoger();
-  }
-});
-
-test('borrar la cuenta (RGPD) se abre con el primer acceso pendiente', async (t) => {
-  if (!dbDisponible) { t.skip(SIN_DB); return; }
-  const e = await escenario();
-  try {
-    // Con la contraseña equivocada: basta con ver que llega al servicio (400/401) y no se queda en el 403.
-    const res = await pedir('/api/auth/mi-cuenta', { metodo: 'DELETE', cookie: e.sesionHermano, cuerpo: { password: 'no-es-la-buena-1A' } });
-    assert.notEqual(res.status, 403);
-    assert.notEqual((await res.json() as { error?: string }).error, PRIMER_ACCESO_PENDIENTE);
   } finally {
     await e.recoger();
   }

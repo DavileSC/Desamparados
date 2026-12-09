@@ -15,6 +15,7 @@ import { ponerTransporte } from '../src/services/correos/envio.js';
 import { EmailService } from '../src/services/email.service.js';
 import { AvisosPersonalesService } from '../src/services/avisos-personales.service.js';
 import { recordarCitas } from '../src/services/procesion/recordatorio-citas.service.js';
+import { MisDatosService } from '../src/services/mis-datos.service.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba, PASSWORD_PRUEBA } from './fixtures/usuarios.js';
 import { encenderModulos } from './fixtures/modulos.js';
 import { idDeSalida } from './fixtures/salidas.js';
@@ -173,13 +174,12 @@ test('al borrar la cuenta se va lo que esperaba en la cola y su dirección del r
     await db.correoEnCola.create({ data: { lote: 'prueba-supresion', titulo: 'Prueba', userId: ana.id, para: ana.email, asunto: 'Aviso', html: '<p>Ana Prueba</p>', uso: 'prueba' } });
     await db.correoEnCola.create({ data: { lote: 'prueba-supresion', titulo: 'Prueba', userId: ana.id, para: ana.email, asunto: 'Aviso', html: '<p>Ana Prueba</p>', uso: 'prueba', estado: 'ENVIADO', enviadoEl: new Date() } });
 
-    // Antes de irse, «Descargar mis datos» trae también los comunicados (art. 15).
-    const datos = await (await pedir('/auth/mis-datos', ana.cookie)).json() as { comunicadosRecibidos: { comunicado: { asunto: string } }[]; pagosEnLinea: unknown[] };
+    // Antes de irse, la exportación de sus datos trae también los comunicados (art. 15).
+    const datos = await MisDatosService.exportMisDatos(ana.id);
     assert.deepEqual(datos.comunicadosRecibidos.map((c) => c.comunicado.asunto).sort(), ['Boletín anterior', 'Boletín de prueba']);
     assert.deepEqual(datos.pagosEnLinea, []);
 
-    const res = await pedir('/auth/mi-cuenta', ana.cookie, 'DELETE', { password: PASSWORD_PRUEBA });
-    assert.equal(res.status, 200, await res.clone().text());
+    await MisDatosService.deleteOwnAccount(ana.id, PASSWORD_PRUEBA, 'hermanos');
 
     assert.equal(await db.comunicadoEnvio.count({ where: { userId: ana.id, estado: 'PENDIENTE' } }), 0, 'el boletín pendiente ya no sale');
     assert.equal((await db.comunicado.findUniqueOrThrow({ where: { id: comunicado.id } })).estado, 'ENVIADO', 'y el comunicado no se queda «enviándose»');
