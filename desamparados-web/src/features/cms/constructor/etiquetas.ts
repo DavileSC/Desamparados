@@ -59,7 +59,7 @@ const ETIQUETA_VALOR: Record<string, string> = {
   pequeno: 'Pequeño', mediano: 'Mediano',
   anillos: 'Anillos entrelazados', foco: 'En foco', enfoque: 'Se enfoca al leerla', fila: 'En una fila',
   horas: 'Horas en grande', muestras: 'Muestras de color', diptico: 'Díptico, de dos en dos con su pie', catalogo: 'Catálogo, todas a la vista',
-  pared: 'Pared, doce casillas', dosLados: 'Dos lados, seis meses a cada lado',
+  pared: 'Pared, doce casillas', dosLados: 'Dos lados, seis meses a cada lado', unMes: 'Un mes cada vez, a toda la pantalla',
 }
 
 /**

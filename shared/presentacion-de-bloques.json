@@ -472,7 +472,8 @@
       "disposicion": {
         "valores": [
           "pared",
-          "dosLados"
+          "dosLados",
+          "unMes"
         ]
       }
     }

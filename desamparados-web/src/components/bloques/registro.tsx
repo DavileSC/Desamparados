@@ -185,6 +185,8 @@ export const pintaSuTitulo = (bloque: Bloque) =>
   || (bloque.tipo === 'anillos' && valorDe(bloque, 'disposicion') === 'foco')
   // La nota lleva el título dentro, a la izquierda del texto.
   || (bloque.tipo === 'llamada' && valorDe(bloque, 'estilo') === 'nota')
+  // Un mes cada vez lo lleva en la columna del texto, sobre el nombre del mes.
+  || (bloque.tipo === 'calendarioDePared' && valorDe(bloque, 'disposicion') === 'unMes')
   // La ficha lo lleva a la izquierda de los datos.
   || (bloque.tipo === 'datos' && valorDe(bloque, 'disposicion') === 'ficha')
   // El papel lo lleva dentro de la hoja, con su tinta.

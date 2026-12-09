@@ -884,6 +884,8 @@ const mesDeCalendarioSchema = type({
   foto: sinFoto.or(rutaImagenPublica),
   fotoAlt: DESCRIPCION,
   tono: "'normal' | 'destacado' | 'crema'",
+  // Solo lo pinta «Un mes cada vez»; opcional para que lo ya guardado siga valiendo.
+  'relato?': texto(topes.relato),
 });
 
 const calendarioDeParedSchema = type({

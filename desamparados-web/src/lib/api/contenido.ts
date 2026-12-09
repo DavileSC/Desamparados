@@ -209,7 +209,7 @@ export interface BloqueCita extends BloqueBase { tipo: 'cita'; texto: string; au
 export interface NotaAlMargen { dato: string; texto: string }
 export interface BloqueNotasAlMargen extends BloqueBase { tipo: 'notasAlMargen'; html: string; notas: NotaAlMargen[] }
 /** Un mes del calendario de pared. Sin título, la casilla va tenue, con su línea si la tiene. */
-export interface MesDeCalendario { titulo: string; texto: string; foto: string; fotoAlt: string; tono: 'normal' | 'destacado' | 'crema' }
+export interface MesDeCalendario { titulo: string; texto: string; foto: string; fotoAlt: string; tono: 'normal' | 'destacado' | 'crema'; relato?: string }
 /** Siempre doce meses, de enero a diciembre: el nombre sale de la posición. */
 export interface BloqueCalendarioDePared extends BloqueBase { tipo: 'calendarioDePared'; meses: MesDeCalendario[] }
 /** Un turno de la conversación: la pregunta, la respuesta y, si se quiere, etiquetas en píldora y un botón. */

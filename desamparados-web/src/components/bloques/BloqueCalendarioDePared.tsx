@@ -5,6 +5,7 @@ import type { BloqueCalendarioDePared as Datos, MesDeCalendario } from '../../li
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { MARCA, alfa } from '../../theme/marca'
+import CalendarioUnMes from './CalendarioUnMes'
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
@@ -22,6 +23,7 @@ const TINTA_CREMA = '#2a1418'
  * Es una lista ordenada: el lector de pantalla oye los doce meses en orden.
  */
 export default function BloqueCalendarioDePared({ bloque }: { bloque: Datos }) {
+  if (valorDe(bloque, 'disposicion') === 'unMes') return <CalendarioUnMes bloque={bloque} />
   if (valorDe(bloque, 'disposicion') === 'dosLados') return <DosLados bloque={bloque} />
   return (
     <Box component="ol" sx={{

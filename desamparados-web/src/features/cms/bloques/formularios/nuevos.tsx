@@ -431,6 +431,8 @@ export function FormularioCalendarioDePared({ bloque, onCambio }: Props<BloqueCa
           </TextField>
           <CampoImagen valor={mes.foto} onCambio={(foto) => cambiar(i, { foto })} etiqueta={`Foto de ${NOMBRES_DE_MES[i].toLowerCase()}`}
             ayuda="Opcional. En «Pared» ocupa la casilla entera, velada por abajo; en «Dos lados» va al borde de la fila." />
+          <CampoTexto etiqueta={`Relato de ${NOMBRES_DE_MES[i].toLowerCase()}`} valor={mes.relato ?? ''} onCambio={(relato) => cambiar(i, { relato })} multilinea
+            ayuda="Opcional. Solo sale en «Un mes cada vez», debajo de la línea. Una línea en blanco separa párrafos." maxLength={topes.relato} />
           {mes.foto !== '' && (
             <CampoTexto etiqueta="Descripción de la foto" valor={mes.fotoAlt} onCambio={(fotoAlt) => cambiar(i, { fotoAlt })}
               ayuda="Lo que se ve, en una frase." maxLength={topes.descripcion} />

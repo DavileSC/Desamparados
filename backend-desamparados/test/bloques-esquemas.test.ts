@@ -660,6 +660,14 @@ describe('bloque de calendario de pared', () => {
     assert.ok(falla('calendarioDePared', { ...CALENDARIO, meses: [{ ...MES, tono: 'rojo' }, ...CALENDARIO.meses.slice(1)] }));
   });
 
+  test('el relato del mes es opcional, llega hasta su tope y no lo pasa; «unMes» es una disposición válida', () => {
+    const con = (relato: string) => ({ ...CALENDARIO, meses: [{ ...MES, relato }, ...CALENDARIO.meses.slice(1)] });
+    assert.ok(!falla('calendarioDePared', con('Un párrafo.\n\nOtro párrafo.')));
+    assert.ok(!falla('calendarioDePared', con('a'.repeat(topes.relato))));
+    assert.ok(falla('calendarioDePared', con('a'.repeat(topes.relato + 1))));
+    assert.equal(problemaDeBloque({ ...CALENDARIO, presentacion: { disposicion: 'unMes' } }), null);
+  });
+
   test('la disposición «dosLados» (y la de siempre, «pared») pasan; otra o una ajena, no', () => {
     assert.equal(problemaDeBloque({ ...CALENDARIO, presentacion: { disposicion: 'pared' } }), null);
     assert.equal(problemaDeBloque({ ...CALENDARIO, presentacion: { disposicion: 'dosLados', fondo: 'oscuro' } }), null);
