@@ -36,6 +36,7 @@ import {
   getContenido, guardarContenido, versionActualDePagina, PAGINA_CAMBIADA,
   type Bloque, type CabeceraPagina, type PaginaDeBloques, type SlugContenido,
 } from '../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../lib/api/subida'
 
 const AVISO_SIN_TITULO = 'La página se ha quedado sin título. Ponle uno antes de guardar.'
 
@@ -378,7 +379,7 @@ export default function PaginaAdminPage() {
                 ayuda="Frase bajo el título." maxLength={topes.descripcion} />
               <CampoImagen valor={cabecera.foto} onCambio={(foto) => cambiarCabecera({ foto }, 'foto')}
                 etiqueta="Foto de cabecera"
-                ayuda="JPG, PNG o WebP de hasta 5 MB, apaisada y de al menos 1600 px de ancho. Ocupa todo el ancho arriba de la página, con el título encima de su parte de abajo. Sin foto, la banda queda en granate oscuro." apaisada />
+                ayuda={`JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB, apaisada y de al menos 1600 px de ancho. Ocupa todo el ancho arriba de la página, con el título encima de su parte de abajo. Sin foto, la banda queda en granate oscuro.`} apaisada />
               {cabecera.foto !== '' && (
                 <Box sx={{ px: 1 }}>
                   <Typography id="encuadre-cabecera" variant="body2" gutterBottom>Encuadre</Typography>

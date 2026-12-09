@@ -18,7 +18,7 @@ import LinkOffIcon from '@mui/icons-material/LinkOff'
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined'
 import UndoIcon from '@mui/icons-material/Undo'
 import RedoIcon from '@mui/icons-material/Redo'
-import { subirImagenPublica } from '../../lib/api/subida'
+import { subirImagenPublica, MAX_BYTES_FOTO, MEGAS_FOTO } from '../../lib/api/subida'
 import { estaVacio } from './editor/vacio'
 import { MarcarHuecos, estiloDeHueco } from './huecos'
 import EditorCompleto from './editor/EditorCompleto'
@@ -26,7 +26,6 @@ import EditorCompleto from './editor/EditorCompleto'
 const AYUDA_DEL_EDITOR = 'Escribe con normalidad. Usa los botones para dar formato: no hace falta saber HTML.'
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES = 5 * 1024 * 1024
 
 const inputOculto = {
   position: 'absolute', width: '1px', height: '1px', overflow: 'hidden',
@@ -173,8 +172,8 @@ function EditorSencillo({
       setErrorImagen('La foto tiene que ser JPG, PNG o WebP.')
       return
     }
-    if (archivo.size > MAX_BYTES) {
-      setErrorImagen('La foto no puede pasar de 5 MB.')
+    if (archivo.size > MAX_BYTES_FOTO) {
+      setErrorImagen(`La foto no puede pasar de ${MEGAS_FOTO} MB.`)
       return
     }
     try {

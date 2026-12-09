@@ -304,8 +304,8 @@ describe('fotos sin metadatos (C5)', () => {
 });
 
 describe('topes de tamaño (C2)', () => {
-  test('los topes son 5 MB para fotos y 20 MB para PDF', () => {
-    assert.equal(MAX_BYTES_IMAGEN, 5 * 1024 * 1024);
+  test('los topes son 15 MB para fotos y 20 MB para PDF', () => {
+    assert.equal(MAX_BYTES_IMAGEN, 15 * 1024 * 1024);
     assert.equal(MAX_BYTES_PDF, 20 * 1024 * 1024);
   });
 
@@ -332,13 +332,23 @@ describe('topes de tamaño (C2)', () => {
     assert.equal((await subir(Buffer.from('<html>no soy un pdf</html>'), 'falso.pdf', 'application/octet-stream')).status, 400);
   });
 
-  test('una foto de más de 5 MB se rechaza con 413 y no se queda en disco', async (t) => {
+  // Lo que pesa una foto tal cual sale de una cámara: entra, y se guarda reducida.
+  test('una foto de 12 MB se acepta y se publica mucho más ligera', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const pesada = Buffer.concat([await fotoDeMovil(), Buffer.alloc(12 * 1024 * 1024, 0)]);
+    const res = await subir(pesada, 'camara.jpg', 'image/jpeg');
+    assert.equal(res.status, 201, await res.clone().text());
+    const { data } = await res.json() as { data: { filename: string } };
+    assert.ok((await readFile(path.join(almacenPublico, data.filename))).length < 1024 * 1024);
+  });
+
+  test('una foto de más de 15 MB se rechaza con 413 y no se queda en disco', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const antes = await ficherosEnAlmacen();
     const grande = Buffer.concat([await fotoDeMovil(), Buffer.alloc(MAX_BYTES_IMAGEN, 0)]);
     const res = await subir(grande, 'grande.jpg', 'image/jpeg');
     assert.equal(res.status, 413);
-    assert.match(((await res.json()) as { error: string }).error, /5 MB/);
+    assert.match(((await res.json()) as { error: string }).error, /15 MB/);
     assert.deepEqual(await ficherosEnAlmacen(), antes);
   });
 

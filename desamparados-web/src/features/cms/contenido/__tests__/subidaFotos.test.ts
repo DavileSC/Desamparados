@@ -32,11 +32,11 @@ describe('subirFotos', () => {
 
   it('las que no son fotos o pesan demasiado no se envían, y dice por qué', async () => {
     const simulado = servidor()
-    const { rutas, fallos } = await subirFotos([foto('a.jpg'), foto('b.heic', 'image/heic'), foto('c.png', 'image/png', 6 * 1024 * 1024)], 30)
+    const { rutas, fallos } = await subirFotos([foto('a.jpg'), foto('b.heic', 'image/heic'), foto('c.png', 'image/png', 16 * 1024 * 1024)], 30)
     expect(rutas).toEqual(['/storage/public/a.jpg'])
     expect(fallos).toEqual([
       { nombre: 'b.heic', motivo: 'tiene que ser JPG, PNG o WebP' },
-      { nombre: 'c.png', motivo: 'pesa más de 5 MB' },
+      { nombre: 'c.png', motivo: 'pesa más de 15 MB' },
     ])
     expect(simulado).toHaveBeenCalledTimes(1)
   })

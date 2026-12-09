@@ -13,7 +13,7 @@ import {
   guardarRetablo, traerRetablo,
   type AjustesRetablo, type CuentaAtras, type CuentaDeHoy, type OpcionesRetablo, type TiempoCalculado, type TiempoDelRetablo,
 } from '../../lib/api/panel'
-import { subirImagenPublica } from '../../lib/api/subida'
+import { subirImagenPublica, MAX_BYTES_FOTO, MEGAS_FOTO } from '../../lib/api/subida'
 import { CLAVE_PANEL_HOY } from '../../app/usePanelDeHoy'
 import { FOTO_POR_DEFECTO } from './inicio/Retablo'
 import { ORO_CLARO } from './inicio/estiloRetablo'
@@ -24,7 +24,6 @@ import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { useAhora } from '../../hooks/useAhora'
 
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES = 5 * 1024 * 1024
 const DE_SIEMPRE = { foto: null, x: 50, y: 30 }
 /** Los tiempos que caben además del de todo el año: el tope del servidor. */
 const MAX_TIEMPOS = 8
@@ -229,7 +228,7 @@ export default function AjustesInicioPage() {
     if (!archivo) return
     setErrorFoto(null)
     if (!TIPOS.includes(archivo.type)) return setErrorFoto('La foto tiene que ser JPG, PNG o WebP.')
-    if (archivo.size > MAX_BYTES) return setErrorFoto('La foto pesa más de 5 MB. Redúcela antes de subirla.')
+    if (archivo.size > MAX_BYTES_FOTO) return setErrorFoto(`La foto pesa más de ${MEGAS_FOTO} MB. Redúcela antes de subirla.`)
     setSubiendo(true)
     try {
       const ruta = await subirImagenPublica(archivo)

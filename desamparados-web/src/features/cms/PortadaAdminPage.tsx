@@ -26,10 +26,11 @@ import { site } from '../../config/site'
 import { deLaCorporacion } from '../../domain/articulos'
 import { useModulos } from '../../hooks/useModulos'
 import CuentaAtrasDeSalida from '../inicio/CuentaAtrasDeSalida'
+import { MEGAS_FOTO } from '../../lib/api/subida'
 
 export { MAX_FOTOS_PORTADA }
 
-const AYUDA_FOTO = 'JPG, PNG o WebP apaisado, de al menos 1920 píxeles de ancho y hasta 5 MB.'
+const AYUDA_FOTO = `JPG, PNG o WebP apaisado, de al menos 1920 píxeles de ancho y hasta ${MEGAS_FOTO} MB.`
 const AYUDA_FOTO_AGENDA = `${AYUDA_FOTO} Va detrás del calendario a todo lo ancho, desenfocada y oscurecida para que no le quite protagonismo. `
   + 'Sin foto, el bloque queda sobre fondo oscuro liso. Al cambiarla y guardar, la anterior se borra del servidor salvo que la use algo más.'
 const AYUDA_FOTO_SABADO = `${AYUDA_FOTO} Ocupa el fondo del bloque a todo lo ancho; sin ella, el fondo queda oscuro. `

@@ -8,6 +8,7 @@ import CampoImagen from '../../CampoImagen'
 import ListaEditable from './ListaEditable'
 import type { Props } from './comunes'
 import type { BloqueCronologia, HitoHistoria, TonoHito } from '../../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../../lib/api/subida'
 
 const TONOS: { valor: TonoHito; nombre: string }[] = [
   { valor: 'ninguno', nombre: 'Ninguno' },
@@ -97,7 +98,7 @@ export function FormularioCronologia({ bloque, onCambio }: Props<BloqueCronologi
             />
             <CampoImagen
               etiqueta={`Foto del hito ${n}`}
-              ayuda="JPG, PNG o WebP apaisado, de hasta 5 MB. Sale dentro del hito, debajo de su texto."
+              ayuda={`JPG, PNG o WebP apaisado, de hasta ${MEGAS_FOTO} MB. Sale dentro del hito, debajo de su texto.`}
               apaisada
               valor={hito.foto.url}
               onCambio={(url) => cambiarFoto({ url })}

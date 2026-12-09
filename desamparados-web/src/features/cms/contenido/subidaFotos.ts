@@ -1,8 +1,7 @@
-import { subirImagenPublica } from '../../../lib/api/subida'
+import { subirImagenPublica, MAX_BYTES_FOTO, MEGAS_FOTO } from '../../../lib/api/subida'
 
 /** Los mismos límites que la subida del servidor (upload.middleware.ts): se avisa antes de enviar. */
 export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES_FOTO = 5 * 1024 * 1024
 
 /** Cuántas fotos suben a la vez: más no acaba antes, porque el servidor analiza cada una. */
 const A_LA_VEZ = 3
@@ -10,7 +9,7 @@ const A_LA_VEZ = 3
 /** Por qué no se puede subir una foto, o `null` si vale. */
 function problemaDeFoto(archivo: File): string | null {
   if (!TIPOS_FOTO.includes(archivo.type)) return 'tiene que ser JPG, PNG o WebP'
-  if (archivo.size > MAX_BYTES_FOTO) return 'pesa más de 5 MB'
+  if (archivo.size > MAX_BYTES_FOTO) return `pesa más de ${MEGAS_FOTO} MB`
   return null
 }
 

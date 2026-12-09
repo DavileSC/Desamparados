@@ -3,12 +3,11 @@ import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
-import { subirImagenPublica } from '../../../lib/api/subida'
+import { subirImagenPublica, MAX_BYTES_FOTO, MEGAS_FOTO } from '../../../lib/api/subida'
 import { normalizarVideo } from '../../../../../shared/video.mjs'
 import CampoVideo from '../CampoVideo'
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES = 5 * 1024 * 1024
 
 const inputOculto = {
   position: 'absolute', width: '1px', height: '1px', overflow: 'hidden',
@@ -26,7 +25,7 @@ function SubirFoto({ ruta, alSubir, rotulo }: { ruta: string; alSubir: (ruta: st
     if (!archivo) return
     setError(null)
     if (!TIPOS_IMAGEN.includes(archivo.type)) return setError('La foto tiene que ser JPG, PNG o WebP.')
-    if (archivo.size > MAX_BYTES) return setError('La foto no puede pasar de 5 MB.')
+    if (archivo.size > MAX_BYTES_FOTO) return setError(`La foto no puede pasar de ${MEGAS_FOTO} MB.`)
     setSubiendo(true)
     try {
       alSubir(await subirImagenPublica(archivo))

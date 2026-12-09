@@ -11,6 +11,7 @@ import ListaEditable from './ListaEditable'
 import { valorDe } from '../../../../components/bloques/presentacion'
 import type { Props } from './comunes'
 import type { BloqueCarrusel, DatoDePieza, PiezaDeCarrusel } from '../../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../../lib/api/subida'
 
 const PIEZA_NUEVA: PiezaDeCarrusel = { familia: '', titulo: '', texto: '', foto: { url: '', alt: '', pie: '' }, datos: [] }
 
@@ -43,7 +44,7 @@ export function FormularioCarrusel({ bloque, onCambio }: Props<BloqueCarrusel>) 
           <>
             <CampoImagen
               etiqueta={`Foto de la pieza ${n}${catalogo ? ' (opcional)' : ''}`}
-              ayuda="JPG, PNG o WebP de hasta 5 MB. Se recorta para llenar su hueco: mejor con la pieza en el centro y sobre fondo liso."
+              ayuda={`JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB. Se recorta para llenar su hueco: mejor con la pieza en el centro y sobre fondo liso.`}
               valor={pieza.foto.url}
               onCambio={(url) => cambiarFoto({ url })}
             />

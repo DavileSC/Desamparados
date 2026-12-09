@@ -26,12 +26,13 @@ import type {
   BloqueDescargas, BloqueMapa, BloqueCuentaAtras, BotonDeBloque, BloqueDibujo, NombreDeDibujo, BloqueAnillos, FinDeAnillo,
   BloquePuertas, Puerta, BloquePrograma, BloqueRelacion, BloqueNotasAlMargen, BloqueCalendarioDePared, MesDeCalendario, BloqueConversacion, BloquePliegue, BloqueDetalles, DetalleDeImagen,
 } from '../../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../../lib/api/subida'
 
 export function FormularioFotoTexto({ bloque, onCambio }: Props<BloqueFotoTexto>) {
   return (
     <Stack spacing={2}>
       <CampoImagen valor={bloque.url} onCambio={(url) => onCambio({ url })} etiqueta="Foto" apaisada
-        ayuda="JPG, PNG o WebP de hasta 5 MB. En el móvil va encima del texto." />
+        ayuda={`JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB. En el móvil va encima del texto.`} />
       <CampoTexto etiqueta="Descripción de la foto" valor={bloque.alt} onCambio={(alt) => onCambio({ alt })}
         ayuda="Lo que se ve, en una frase. Es lo que oye quien usa un lector de pantalla." maxLength={topes.descripcion} />
       <CampoTexto etiqueta="Pie de foto" valor={bloque.pie} onCambio={(pie) => onCambio({ pie })}

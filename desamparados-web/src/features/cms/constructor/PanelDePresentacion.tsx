@@ -6,6 +6,7 @@ import { AYUDA_OPCION, ETIQUETA_OPCION, etiquetaDeValor, ordenDeValores } from '
 import { opcionesSinEfecto } from './opcionesSinEfecto'
 import { aAncla } from './utilidades'
 import type { Bloque, Presentacion } from '../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../lib/api/subida'
 
 /** Las comunes que van en «Franja y aire»; `oculto` va en «Cuándo se ve». */
 const DE_FRANJA = ['fondo', 'ancho', 'espacio', 'alineacionTitulo', 'separador']
@@ -89,7 +90,7 @@ export default function PanelDePresentacion({ bloque, ruta, onCambio }: {
         {comunes.map(([clave, opcion]) => control(clave, opcion))}
         {valorDe(bloque, 'fondo') === 'foto' && (
           <CampoImagen valor={libreDe(bloque, 'fondoFoto')} onCambio={(ruta) => libre('fondoFoto', ruta)} etiqueta="Foto del fondo" apaisada
-            ayuda="JPG, PNG o WebP grande y apaisado, de hasta 5 MB. Se ve muy velada, detrás del bloque." />
+            ayuda={`JPG, PNG o WebP grande y apaisado, de hasta ${MEGAS_FOTO} MB. Se ve muy velada, detrás del bloque.`} />
         )}
       </Seccion>
 

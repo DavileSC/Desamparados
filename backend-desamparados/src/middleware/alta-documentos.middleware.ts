@@ -4,7 +4,7 @@ import fs from 'fs/promises';
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { fileTypeFromBuffer } from 'file-type';
-import { MAX_BYTES_IMAGEN, privateStorageDir } from './upload.middleware.js';
+import { privateStorageDir } from './upload.middleware.js';
 import { conExtensionWebp, FOTO_SIN_SESION, FotoDemasiadoGrande, prepararFoto } from '../controllers/subida.controller.js';
 import { scanBufferClamav } from '../utils/clamd.js';
 import { MAXIMO_ADULTOS_POR_ALTA, MAXIMO_MENORES_POR_ALTA } from '../schemas/auth.schema.js';
@@ -39,12 +39,16 @@ import type { DocumentosDelAltaDto } from '../dtos/auth.dto.js';
  */
 
 const MAX_BYTES_CERTIFICADO = 10 * 1024 * 1024;
+// La foto de carné del alta se queda en 5 MB aunque las del CMS admitan más:
+// la envía cualquiera sin sesión, y foto y certificado de cada ficha tienen que
+// caber en los 40 MB por envío de nginx (la web los reduce antes, `reducirFoto`).
+const MAX_BYTES_FOTO_ALTA = 5 * 1024 * 1024;
 
 /** Lo que admite cada campo: tipos reales (los que ve file-type) y extensiones. */
 const DOCUMENTOS = {
   foto: {
     tipos: { 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'] } as Record<string, string[]>,
-    tope: MAX_BYTES_IMAGEN,
+    tope: MAX_BYTES_FOTO_ALTA,
     formato: 'La foto tiene que ser JPG o PNG.',
     pesada: 'La foto pesa más de 5 MB. Redúcela antes de adjuntarla.',
   },

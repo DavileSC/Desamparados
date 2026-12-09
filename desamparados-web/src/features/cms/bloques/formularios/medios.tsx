@@ -15,6 +15,7 @@ import { FOTO_NUEVA, VIDEO_NUEVO } from '../../contenido/medios'
 import ListaEditable from './ListaEditable'
 import type { Props } from './comunes'
 import type { BloqueFoto, BloqueGaleria } from '../../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../../lib/api/subida'
 
 export function FormularioFoto({ bloque, onCambio }: Props<BloqueFoto>) {
   return (
@@ -23,7 +24,7 @@ export function FormularioFoto({ bloque, onCambio }: Props<BloqueFoto>) {
         valor={bloque.url}
         onCambio={(url) => onCambio({ url })}
         etiqueta="Foto"
-        ayuda="JPG, PNG o WebP apaisado, de hasta 5 MB."
+        ayuda={`JPG, PNG o WebP apaisado, de hasta ${MEGAS_FOTO} MB.`}
         apaisada
       />
       <CampoTexto

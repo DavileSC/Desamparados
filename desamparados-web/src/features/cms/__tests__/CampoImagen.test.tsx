@@ -48,7 +48,7 @@ describe('CampoImagen', () => {
     expect(onCambio).toHaveBeenCalledWith('')
   })
 
-  it('rechaza en el navegador lo que no es una imagen o pasa de 5 MB, sin llamar al servidor', async () => {
+  it('rechaza en el navegador lo que no es una imagen o pasa de 15 MB, sin llamar al servidor', async () => {
     // Se rompe si el aviso llega tarde: el servidor lo rechazaría igual, pero tras subir 20 MB.
     const espia = vi.fn()
     vi.stubGlobal('fetch', espia)
@@ -56,8 +56,8 @@ describe('CampoImagen', () => {
     const usuario = userEvent.setup({ applyAccept: false })
     renderWithProviders(<CampoImagen valor="" onCambio={onCambio} />)
 
-    await usuario.upload(screen.getByLabelText(/subir foto/i), new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'grande.jpg', { type: 'image/jpeg' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/5 MB/)
+    await usuario.upload(screen.getByLabelText(/subir foto/i), new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'grande.jpg', { type: 'image/jpeg' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/15 MB/)
 
     await usuario.upload(screen.getByLabelText(/subir foto/i), new File(['%PDF'], 'boletin.pdf', { type: 'application/pdf' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/JPG, PNG o WebP/i)

@@ -21,6 +21,7 @@ import { crearEvento, traerEvento, actualizarEvento, invalidarAgendaPublica, typ
 import { site } from '../../config/site'
 import { useAhora } from '../../hooks/useAhora'
 import { useContacto } from '../../hooks/useContacto'
+import { MEGAS_FOTO } from '../../lib/api/subida'
 
 /** El formulario: día y hora por separado, que es como se piensa un acto. */
 interface Formulario {
@@ -322,7 +323,7 @@ export default function AgendaEditPage() {
                     valor={form.fotoCartel}
                     onCambio={(ruta) => campo('fotoCartel', ruta)}
                     etiqueta="Foto del cartel"
-                    ayuda={`Sin foto, sale la ${form.type === 'PROCESION' ? 'de la procesión' : 'de la Titular'}. JPG, PNG o WebP de hasta 5 MB. Al quitarla o cambiarla y guardar, la anterior se borra del servidor.`}
+                    ayuda={`Sin foto, sale la ${form.type === 'PROCESION' ? 'de la procesión' : 'de la Titular'}. JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB. Al quitarla o cambiarla y guardar, la anterior se borra del servidor.`}
                     apilada
                   />
                 </>}

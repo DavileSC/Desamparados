@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import topesVideo from '../../../shared/topes-video.json' with { type: 'json' };
+import topesFoto from '../../../shared/topes-foto.json' with { type: 'json' };
 
 export const publicStorageDir = path.join(process.cwd(), 'storage', 'public');
 export const privateStorageDir = path.join(process.cwd(), 'storage', 'private');
@@ -19,12 +20,15 @@ for (const directory of [publicStorageDir, privateStorageDir, carpetaDeSubidas])
   if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
 }
 
-// Tope por tipo real del archivo. Un boletín o un anuario en PDF pasa sin
-// esfuerzo de 5 MB; una foto para la web no tiene por qué. Multer solo sabe
-// poner un tope por petición, así que corta en el mayor (el del PDF) y el
-// controlador aplica el de imagen cuando ya conoce el tipo real.
-// Si se cambia MAX_BYTES_PDF, hay que subir también `client_max_body_size` en nginx.
-export const MAX_BYTES_IMAGEN = 5 * 1024 * 1024;
+// Tope por tipo real del archivo. Multer solo sabe poner un tope por petición,
+// así que corta en el mayor (el del PDF) y el controlador aplica el de imagen
+// cuando ya conoce el tipo real. El de las fotos (15 MB desde el 09-12-2026)
+// es el de una foto tal cual sale de una cámara: se reduce al guardarla, así
+// que lo publicado pesa mucho menos. Lo comparte la web (`shared/topes-foto.json`).
+// Si alguno pasa de 20 MB, hay que subir también `client_max_body_size` de
+// `/api/upload/` en nginx (25 MB) y `StreamMaxLength` de ClamAV (25 MB).
+export const MAX_BYTES_IMAGEN = topesFoto.maxBytes;
+export const MEGAS_IMAGEN = Math.round(MAX_BYTES_IMAGEN / 1024 / 1024);
 export const MAX_BYTES_PDF = 20 * 1024 * 1024;
 
 function createStorage(directory: string) {

@@ -2,12 +2,11 @@ import { useId, useState, type ChangeEvent } from 'react'
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
-import { subirImagenPublica } from '../../lib/api/subida'
+import { subirImagenPublica, MAX_BYTES_FOTO, MEGAS_FOTO } from '../../lib/api/subida'
 import { useAlDia } from '../../hooks/useAlDia'
 
 // Los mismos límites que la subida del servidor (upload.middleware.ts): se avisa antes de enviar.
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES = 5 * 1024 * 1024
 
 // El input queda oculto a la vista pero no a la accesibilidad: lo activa su etiqueta, que es el botón.
 const inputOculto = {
@@ -50,7 +49,7 @@ export default function CampoImagen({
   etiqueta = 'Foto de la noticia',
   // Lo de quitar o cambiar no es solo de la ficha: al guardar, el servidor
   // borra la foto anterior si nada más la usa (backend: utils/ficheros-publicos.ts).
-  ayuda = 'JPG, PNG o WebP de hasta 5 MB. Se verá en la portada y en la ficha de la noticia. Al quitarla o cambiarla y guardar, la anterior se borra del servidor.',
+  ayuda = `JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB. Se verá en la portada y en la ficha de la noticia. Al quitarla o cambiarla y guardar, la anterior se borra del servidor.`,
   apaisada = false,
   sinQuitar = false,
   apilada = false,
@@ -74,8 +73,8 @@ export default function CampoImagen({
       setError('La foto tiene que ser JPG, PNG o WebP.')
       return
     }
-    if (archivo.size > MAX_BYTES) {
-      setError('La foto pesa más de 5 MB. Redúcela antes de subirla.')
+    if (archivo.size > MAX_BYTES_FOTO) {
+      setError(`La foto pesa más de ${MEGAS_FOTO} MB. Redúcela antes de subirla.`)
       return
     }
     setSubiendo(true)

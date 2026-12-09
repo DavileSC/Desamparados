@@ -5,7 +5,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import sharp, { type Sharp } from 'sharp';
 import { scanBufferClamav } from '../utils/clamd.js';
-import { MAX_BYTES_IMAGEN, privateStorageDir, publicStorageDir } from '../middleware/upload.middleware.js';
+import { MAX_BYTES_IMAGEN, MEGAS_IMAGEN, privateStorageDir, publicStorageDir } from '../middleware/upload.middleware.js';
 import { esUsoDeVideo, leerMp4, problemaDelVideo, topesDeVideo } from '../domain/mp4.js';
 import { enFilaDeFotos } from '../utils/fila-de-fotos.js';
 import { ANCHOS_VARIANTES, nombreDeVariante } from '../domain/variantes-de-foto.js';
@@ -56,7 +56,7 @@ const CALIDAD_WEBP = 82;
  *  - `smartSubsample`: los bordes entre colores fuertes (el granate sobre
  *    blanco) no se emborronan.
  *  - Si la primera codificación pesa más que el original, se prueba otra más
- *    ajustada y se queda la más ligera. El tope de 5 MB lo vuelve a comprobar
+ *    ajustada y se queda la más ligera. El tope de las fotos lo vuelve a comprobar
  *    quien llama sobre el resultado.
  *
  * Exportado para probarlo sin pasar por HTTP y para el script que pasa a WebP
@@ -197,7 +197,7 @@ export class SubidaController {
       // Validación doble: Multer puede rechazar por tipo o tamaño antes de llegar aquí
       if (!file) {
         return res.status(400).json({
-            error: 'No has subido ningún archivo o el formato no es válido (fotos JPG, PNG o WebP de hasta 5 MB, o PDF de hasta 20 MB).'
+            error: `No has subido ningún archivo o el formato no es válido (fotos JPG, PNG o WebP de hasta ${MEGAS_IMAGEN} MB, o PDF de hasta 20 MB).`
         });
       }
 
@@ -239,7 +239,7 @@ export class SubidaController {
       if (esImagen && file.size > MAX_BYTES_IMAGEN) {
         await fs.unlink(filePath);
         return res.status(413).json({
-            error: 'La foto pesa más de 5 MB. Redúcela antes de subirla.'
+            error: `La foto pesa más de ${MEGAS_IMAGEN} MB. Redúcela antes de subirla.`
         });
       }
 
@@ -292,12 +292,12 @@ export class SubidaController {
               error: 'No se ha podido procesar la foto. Comprueba que no está dañada y vuelve a subirla.'
           });
         }
-        // Una foto de casi 5 MB que al recodificarla pasa del tope no se sirve:
+        // Una foto casi en el tope que al recodificarla lo pasa no se sirve:
         // el tope es por lo que se publica, no por lo que se sube.
         if (limpia.length > MAX_BYTES_IMAGEN) {
           await fs.unlink(filePath);
           return res.status(413).json({
-              error: 'La foto, una vez preparada para la web, pasa de 5 MB. Redúcela antes de subirla.'
+              error: `La foto, una vez preparada para la web, pasa de ${MEGAS_IMAGEN} MB. Redúcela antes de subirla.`
           });
         }
         // Sale siempre en WebP: se guarda con su extensión y el original se va.

@@ -1,4 +1,13 @@
+import topesFoto from '../../../../shared/topes-foto.json'
 import { llamarApi } from './cliente'
+
+/**
+ * El tope de una foto subida, el mismo que aplica el servidor
+ * (`shared/topes-foto.json`). Se sube grande y el servidor la reduce: así
+ * vale la foto tal cual sale de la cámara, sin pasarla antes por otro programa.
+ */
+export const MAX_BYTES_FOTO = topesFoto.maxBytes
+export const MEGAS_FOTO = Math.round(MAX_BYTES_FOTO / 1024 / 1024)
 
 interface RespuestaSubida {
   message: string
@@ -18,7 +27,7 @@ async function subirArchivoPublico(archivo: File): Promise<string> {
   return `/storage/public/${encodeURIComponent(respuesta.data.filename)}`
 }
 
-/** Una foto (JPG, PNG o WebP de hasta 5 MB). El servidor la guarda sin sus metadatos. */
+/** Una foto (JPG, PNG o WebP de hasta `MEGAS_FOTO` MB). El servidor la guarda sin sus metadatos. */
 export function subirImagenPublica(archivo: File): Promise<string> {
   return subirArchivoPublico(archivo)
 }

@@ -8,6 +8,7 @@ import CampoImagen from '../../CampoImagen'
 import ListaEditable from './ListaEditable'
 import type { Props } from './comunes'
 import type { BloqueFotoFija, PasoFotoFija } from '../../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../../lib/api/subida'
 
 const PASO_NUEVO: PasoFotoFija = { titulo: '', texto: '', foto: { url: '', alt: '', pie: '' } }
 
@@ -46,7 +47,7 @@ export function FormularioFotoFija({ bloque, onCambio }: Props<BloqueFotoFija>) 
             />
             <CampoImagen
               etiqueta={`Foto de la parte ${n}`}
-              ayuda="JPG, PNG o WebP de hasta 5 MB. Se recorta para llenar su hueco: mejor con el motivo en el centro."
+              ayuda={`JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB. Se recorta para llenar su hueco: mejor con el motivo en el centro.`}
               valor={paso.foto.url}
               onCambio={(url) => cambiarFoto({ url })}
             />

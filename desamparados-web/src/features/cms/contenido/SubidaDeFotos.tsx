@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type DragEvent } from 'react'
 import { Alert, Box, Button, LinearProgress, Stack, Typography } from '@mui/material'
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined'
 import { TIPOS_FOTO, subirFotos, type ResultadoSubida } from './subidaFotos'
+import { MEGAS_FOTO } from '../../../lib/api/subida'
 
 // El input queda oculto a la vista pero no a la accesibilidad: lo activa su etiqueta, que es el botón.
 const inputOculto = {
@@ -77,7 +78,7 @@ export default function SubidaDeFotos({ hueco, onSubidas, otrasAcciones }: Props
           {otrasAcciones}
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
-          {lleno ? 'La galería está llena.' : 'Puedes elegir varias fotos a la vez, o arrastrarlas aquí. JPG, PNG o WebP de hasta 5 MB cada una.'}
+          {lleno ? 'La galería está llena.' : `Puedes elegir varias fotos a la vez, o arrastrarlas aquí. JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB cada una.`}
         </Typography>
         {subiendo && (
           <Box sx={{ mt: 1.5 }} aria-live="polite">

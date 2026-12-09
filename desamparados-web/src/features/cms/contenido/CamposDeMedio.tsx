@@ -6,6 +6,7 @@ import CampoVideo from '../CampoVideo'
 import { esVideoPropio } from '../../../lib/videoPropio'
 import CampoTexto from './CampoTexto'
 import type { MedioGaleria } from '../../../lib/api/contenido'
+import { MEGAS_FOTO } from '../../../lib/api/subida'
 
 /**
  * Los campos de un medio de galería: la foto (o la dirección del vídeo y su
@@ -62,7 +63,7 @@ export default function CamposDeMedio({ medio, onCambio, etiquetaDireccion = 'Di
             valor={medio.portada}
             onCambio={(portada) => onCambio({ portada })}
             etiqueta="Foto de portada del vídeo"
-            ayuda="JPG, PNG o WebP apaisado, de hasta 5 MB. Es lo que se ve antes de darle al play: así nadie se descarga el vídeo solo por abrir la página."
+            ayuda={`JPG, PNG o WebP apaisado, de hasta ${MEGAS_FOTO} MB. Es lo que se ve antes de darle al play: así nadie se descarga el vídeo solo por abrir la página.`}
             apaisada
           />
         </>
@@ -80,7 +81,7 @@ export default function CamposDeMedio({ medio, onCambio, etiquetaDireccion = 'Di
             valor={medio.portada}
             onCambio={(portada) => onCambio({ portada })}
             etiqueta="Foto de portada del vídeo"
-            ayuda="JPG, PNG o WebP apaisado, de hasta 5 MB. Es lo que se ve antes de darle al play, en vez de pedirle la miniatura a YouTube."
+            ayuda={`JPG, PNG o WebP apaisado, de hasta ${MEGAS_FOTO} MB. Es lo que se ve antes de darle al play, en vez de pedirle la miniatura a YouTube.`}
             apaisada
           />
         </>
@@ -89,7 +90,7 @@ export default function CamposDeMedio({ medio, onCambio, etiquetaDireccion = 'Di
           valor={medio.url}
           onCambio={(url) => onCambio({ url })}
           etiqueta="Foto"
-          ayuda="JPG, PNG o WebP apaisado, de hasta 5 MB."
+          ayuda={`JPG, PNG o WebP apaisado, de hasta ${MEGAS_FOTO} MB.`}
           apaisada
         />
       )}

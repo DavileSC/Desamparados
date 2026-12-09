@@ -5,7 +5,7 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { useEditorState, type Editor } from '@tiptap/react'
 import type { BloqueDeUso } from '../../../../lib/api/emails'
-import { subirImagenPublica } from '../../../../lib/api/subida'
+import { subirImagenPublica, MAX_BYTES_FOTO, MEGAS_FOTO } from '../../../../lib/api/subida'
 import CampoEnlace from './CampoEnlace'
 import { bloqueActual, cambiarAtributos, convertirTexto, moverBloque, quitarBloque } from './acciones'
 
@@ -15,7 +15,6 @@ const NOMBRES: Record<string, string> = {
 }
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES = 5 * 1024 * 1024
 
 const inputOculto = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
@@ -61,7 +60,7 @@ export default function PanelDeLaPieza({ editor, bloques }: Props) {
     if (!archivo) return
     setErrorFoto(null)
     if (!TIPOS_IMAGEN.includes(archivo.type)) { setErrorFoto('La foto tiene que ser JPG, PNG o WebP.'); return }
-    if (archivo.size > MAX_BYTES) { setErrorFoto('La foto pesa más de 5 MB.'); return }
+    if (archivo.size > MAX_BYTES_FOTO) { setErrorFoto(`La foto pesa más de ${MEGAS_FOTO} MB.`); return }
     setSubiendo(true)
     try {
       cambiar({ src: await subirImagenPublica(archivo) })

@@ -41,6 +41,7 @@ import { VistaInstagram, VistaX } from './redes/VistasPrevias'
 import { VentanaConectarInstagram, VentanaConectarX } from './redes/Conexiones'
 import MenuDePlantillas from './redes/MenuDePlantillas'
 import { avisoDeHuecosDeLaWeb, cambiosDeLaPlantilla, hayAlgoEscrito, type PestanaDePlantilla } from './redes/plantillas'
+import { MEGAS_FOTO } from '../../lib/api/subida'
 
 /** El tope del extracto: el de su columna en la base, que la API también comprueba. */
 const EXTRACTO_MAXIMO = topes.extractoNoticia
@@ -437,7 +438,7 @@ function FichaDeNoticia({ cuentaIg, cuentaX }: { cuentaIg: EstadoInstagram | und
                     etiqueta="Foto de la noticia"
                     valor={form.imagenUrl ?? ''}
                     onCambio={(ruta) => campo('imagenUrl', ruta)}
-                    ayuda="JPG, PNG o WebP de hasta 5 MB. Obligatoria para publicar. Mejor apaisada: la web la recorta de varias formas."
+                    ayuda={`JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB. Obligatoria para publicar. Mejor apaisada: la web la recorta de varias formas.`}
                   />
                   {form.imagenUrl && (
                     <Box sx={{ mt: 2 }}>
