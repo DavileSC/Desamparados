@@ -29,7 +29,9 @@ describe('el ajuar una a una, en escritorio', () => {
     expect(screen.getByRole('button', { name: 'Siguiente: La saya' })).toBeInTheDocument()
     // En círculo: la primera ya tiene a la última a su izquierda.
     expect(screen.getByRole('button', { name: 'Anterior: El manto' })).toBeInTheDocument()
-    expect(screen.getByText('01')).toBeInTheDocument()
+    // Sin contador «01 / 07»: las flechas van a los lados de la foto.
+    expect(screen.queryByText(/\/ 0\d/)).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Pieza anterior' })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Pieza anterior' })).toBeEnabled()
   })
 
@@ -95,6 +97,7 @@ describe('el ajuar una a una, en el móvil', () => {
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).getByRole('heading', { name: 'El rostro' })).toBeInTheDocument()
     expect(within(dialogo).getByText('Segundo párrafo.')).toBeInTheDocument()
+    expect(within(dialogo).queryByText(/\/ 0\d/)).toBeNull()
 
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Pieza siguiente' }))
     expect(await within(dialogo).findByText('Bordada en oro.')).toBeInTheDocument()

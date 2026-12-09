@@ -18,16 +18,16 @@ const FILETE = 'rgba(204, 196, 201, 0.22)'
  */
 export const VELO = 'rgba(14, 13, 15, 0.8)'
 export const TEXTO_DEL_VELO = '#ece9e4'
-const dos = (n: number) => String(n).padStart(2, '0')
 /**
- * El ancho de la pieza sale del alto de la pantalla: la foto, el índice y las
- * flechas caben enteros (en un portátil de 14" quedan ~550 px de alto y a
- * 480 px de ancho la foto pedía 600). Lo que se resta es la barra fija más el
- * índice y las flechas; en el móvil no hay índice y la barra es más baja.
+ * El ancho de la pieza sale del alto de la pantalla: la foto y el índice caben
+ * enteros (en un portátil de 14" quedan ~550 px de alto y a 480 px de ancho la
+ * foto pedía 600). Lo que se resta es la barra fija más el índice; las flechas
+ * van a los lados (escritorio) o sobre la foto (móvil), no debajo, y por eso no
+ * restan alto. En el móvil no hay índice y la barra es más baja.
  */
 const ANCHO = {
-  xs: 'clamp(220px, calc((100svh - 180px) * 0.8), 480px)',
-  md: 'clamp(240px, calc((100svh - 240px) * 0.8), 480px)',
+  xs: 'clamp(220px, calc((100svh - 120px) * 0.8), 480px)',
+  md: 'clamp(240px, calc((100svh - 176px) * 0.8), 480px)',
 }
 
 /**
@@ -38,8 +38,10 @@ const ANCHO = {
  * desplazamiento) y la página no salta.
  *
  * La mecánica de pasar (flechas, teclado, dedo solo en táctil, «reducir
- * movimiento» con solo fundido) es la de `CronologiaUnaAUna`. En el móvil
- * «Leer» abre el texto a pantalla completa, con las mismas flechas.
+ * movimiento» con solo fundido) es la de `CronologiaUnaAUna`. Las flechas son
+ * blancas y sin círculo: a los lados de la foto en escritorio y sobre ella en
+ * el móvil; no hay contador de piezas. En el móvil «Leer» abre el texto a
+ * pantalla completa, con las mismas flechas.
  *
  * Se anima solo con transform y opacidad: el velo y el cambio de pieza.
  */
@@ -128,9 +130,10 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
 
       <Box {...deslizar} sx={{
         '--ancho': ANCHO, display: 'grid', alignItems: 'center', justifyContent: 'center', touchAction: 'pan-y',
-        gridTemplateColumns: { xs: '16px minmax(0, var(--ancho)) 16px', md: 'minmax(0, 1fr) minmax(0, var(--ancho)) minmax(0, 1fr)' }, columnGap: { xs: 0.5, md: 5, lg: 7 },
+        gridTemplateColumns: { xs: '16px minmax(0, var(--ancho)) 16px', md: 'minmax(0, 1fr) 48px minmax(0, var(--ancho)) 48px minmax(0, 1fr)' }, columnGap: { xs: 0.5, md: 3.5 },
       }}>
         <Vecina pieza={anterior} donde="Anterior" onClick={() => pasar(-1)} />
+        {escritorio && <FlechaBlanca lado="anterior" variante="lateral" onClick={() => pasar(-1)} desactivada={total < 2} />}
         {/* `clip` y no `hidden`: el velo cerrado espera debajo (translateY) y, con `hidden`, el marco se podía
             desplazar por dentro; al llevar el foco a «Leer» la foto se subía y dejaba una franja vacía. */}
         <Box aria-live="polite" sx={{ minWidth: 0, position: 'relative', aspectRatio: '4 / 5', overflow: 'clip', bgcolor: '#17151a' }}>
@@ -172,8 +175,9 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
                   </Box>
                 </>
               ) : (
-                // Sin foto el texto se ve directamente, sin velo ni «Leer».
-                <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', p: { xs: 2.5, md: 4 }, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                // Sin foto el texto se ve directamente, sin velo ni «Leer». En el móvil, con margen a los
+                // lados para que las flechas, que van sobre el marco, no tapen las líneas.
+                <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', p: { xs: 2.5, md: 4 }, px: { xs: 7, md: 4 }, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <Typography component={nivel} sx={{ fontFamily: SERIF, fontWeight: 600, fontSize: { xs: 26, md: 30 }, lineHeight: 1.1, mb: 2, color: TEXTO_DEL_VELO }}>{pieza.titulo}</Typography>
                   {parrafos.map((p, j) => (
                     <Typography key={j} sx={{ color: TEXTO_DEL_VELO, fontSize: 16, lineHeight: 1.7, mb: 1.5, '&:last-of-type': { mb: 0 } }}>{p}</Typography>
@@ -182,6 +186,14 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
               )}
             </m.div>
           </AnimatePresence>
+
+          {/* En el móvil las flechas van sobre la foto, por encima del degradado del pie; en escritorio, a los lados. */}
+          {!escritorio && (
+            <>
+              <FlechaBlanca lado="anterior" variante="sobreFoto" onClick={() => pasar(-1)} desactivada={total < 2} />
+              <FlechaBlanca lado="siguiente" variante="sobreFoto" onClick={() => pasar(1)} desactivada={total < 2} />
+            </>
+          )}
 
           {/* El velo: fuera de la pieza animada para que siga abierto al pasar de una a otra. */}
           {escritorio && visible && (
@@ -209,13 +221,8 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
             </Box>
           )}
         </Box>
+        {escritorio && <FlechaBlanca lado="siguiente" variante="lateral" onClick={() => pasar(1)} desactivada={total < 2} />}
         <Vecina pieza={siguiente} donde="Siguiente" onClick={() => pasar(1)} />
-      </Box>
-
-      <Box sx={{ mt: { xs: 2, md: 2.5 }, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-        <Flecha etiqueta="Pieza anterior" onClick={() => pasar(-1)} desactivada={total < 2}>←</Flecha>
-        <Contador actual={actual} total={total} />
-        <Flecha etiqueta="Pieza siguiente" onClick={() => pasar(1)} desactivada={total < 2}>→</Flecha>
       </Box>
 
       {!escritorio && (
@@ -247,22 +254,13 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
               ))}
             </Box>
             <Box sx={{ position: 'relative', borderTop: `1px solid ${FILETE}`, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              <Flecha etiqueta="Pieza anterior" onClick={() => pasar(-1)} desactivada={total < 2}>←</Flecha>
-              <Contador actual={actual} total={total} />
-              <Flecha etiqueta="Pieza siguiente" onClick={() => pasar(1)} desactivada={total < 2}>→</Flecha>
+              <FlechaBlanca lado="anterior" variante="barra" onClick={() => pasar(-1)} desactivada={total < 2} />
+              <FlechaBlanca lado="siguiente" variante="barra" onClick={() => pasar(1)} desactivada={total < 2} />
             </Box>
           </Box>
         </Dialog>
       )}
     </Box>
-  )
-}
-
-function Contador({ actual, total }: { actual: number; total: number }) {
-  return (
-    <Typography component="p" sx={{ m: 0, fontSize: 13, letterSpacing: '0.18em', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-      <Box component="span" sx={{ color: 'text.primary' }}>{dos(actual + 1)}</Box> / {dos(total)}
-    </Typography>
   )
 }
 
@@ -293,14 +291,29 @@ function Vecina({ pieza, donde, onClick }: { pieza: DetalleDeImagen | undefined;
   )
 }
 
-function Flecha({ etiqueta, onClick, desactivada, children }: { etiqueta: string; onClick: () => void; desactivada: boolean; children: string }) {
+/**
+ * La flecha blanca, sin círculo. «lateral» va entre la foto y las vecinas
+ * (escritorio); «sobreFoto» va dentro del marco de la foto (móvil), con una
+ * sombra para que se vea también sobre fotos claras; «barra» es la del diálogo.
+ */
+function FlechaBlanca({ lado, variante, onClick, desactivada }: {
+  lado: 'anterior' | 'siguiente'; variante: 'lateral' | 'sobreFoto' | 'barra'; onClick: () => void; desactivada: boolean
+}) {
+  const izquierda = lado === 'anterior'
+  const lateral = variante === 'lateral'
+  const sobreFoto = variante === 'sobreFoto'
+  const pegada = sobreFoto ? { [izquierda ? 'left' : 'right']: 8 } : {}
   return (
-    <ButtonBase aria-label={etiqueta} onClick={onClick} disabled={desactivada} sx={{
-      width: 44, height: 44, fontSize: 22, fontWeight: 300, color: 'text.secondary', transition: 'color .3s ease',
-      '&:hover': { color: 'text.primary' }, '&.Mui-disabled': { opacity: 0.3 },
+    <ButtonBase aria-label={izquierda ? 'Pieza anterior' : 'Pieza siguiente'} onClick={onClick} disabled={desactivada} sx={{
+      width: lateral ? 48 : 44, height: lateral ? 72 : 44, color: '#fff', opacity: 0.85, transition: 'opacity .3s ease',
+      '&:hover': { opacity: 1 }, '&.Mui-disabled': { opacity: 0.3 },
       '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: 2 },
+      ...(sobreFoto && { position: 'absolute', top: '50%', mt: '-22px', zIndex: 2, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.7))', ...pegada }),
     }}>
-      <span aria-hidden="true">{children}</span>
+      <svg width={lateral ? 36 : 30} height={lateral ? 36 : 30} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth={lateral ? 1.25 : 1.5} aria-hidden="true">
+        <path d={izquierda ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'} />
+      </svg>
     </ButtonBase>
   )
 }
