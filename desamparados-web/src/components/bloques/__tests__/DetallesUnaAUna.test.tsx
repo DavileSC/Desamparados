@@ -27,9 +27,18 @@ describe('el ajuar una a una, en escritorio', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'El rostro' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Leer' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: 'Siguiente: La saya' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Anterior:/ })).not.toBeInTheDocument()
+    // En círculo: la primera ya tiene a la última a su izquierda.
+    expect(screen.getByRole('button', { name: 'Anterior: El manto' })).toBeInTheDocument()
     expect(screen.getByText('01')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pieza anterior' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pieza anterior' })).toBeEnabled()
+  })
+
+  it('da la vuelta: de la primera hacia atrás va a la última y de la última hacia delante, a la primera', async () => {
+    conPantalla(true); pintar()
+    fireEvent.click(screen.getByRole('button', { name: 'Pieza anterior' }))
+    expect(await screen.findByRole('heading', { name: 'El manto' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Pieza siguiente' }))
+    expect(await screen.findByRole('heading', { name: 'El rostro' })).toBeInTheDocument()
   })
 
   it('pasa con las flechas, con el índice de nombres y con el teclado', async () => {

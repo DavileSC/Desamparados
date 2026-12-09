@@ -19,6 +19,16 @@ const FILETE = 'rgba(204, 196, 201, 0.22)'
 export const VELO = 'rgba(14, 13, 15, 0.8)'
 export const TEXTO_DEL_VELO = '#ece9e4'
 const dos = (n: number) => String(n).padStart(2, '0')
+/**
+ * El ancho de la pieza sale del alto de la pantalla: la foto, el índice y las
+ * flechas caben enteros (en un portátil de 14" quedan ~550 px de alto y a
+ * 480 px de ancho la foto pedía 600). Lo que se resta es la barra fija más el
+ * índice y las flechas; en el móvil no hay índice y la barra es más baja.
+ */
+const ANCHO = {
+  xs: 'clamp(220px, calc((100svh - 180px) * 0.8), 480px)',
+  md: 'clamp(240px, calc((100svh - 240px) * 0.8), 480px)',
+}
 
 /**
  * El ajuar de la Sagrada titular, una pieza a la vez (09-12-2026): la foto a
@@ -60,10 +70,21 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
     setSentido(destino > actual ? 1 : -1)
     setActivo(destino)
   }
+  // En círculo (09-12-2026, a petición del usuario): la primera pieza ya tiene
+  // vecina a los dos lados y se puede empezar hacia cualquiera de ellos.
+  const vuelta = (n: number) => (n + total) % total
+  const pasar = (paso: 1 | -1) => {
+    if (total < 2) return
+    setSentido(paso)
+    setActivo(vuelta(actual + paso))
+  }
+  // Con dos piezas la anterior y la siguiente son la misma: se enseña solo a la derecha.
+  const anterior = total > 2 ? bloque.detalles[vuelta(actual - 1)] : undefined
+  const siguiente = total > 1 ? bloque.detalles[vuelta(actual + 1)] : undefined
   const cerrar = () => { devolverFoco.current = true; setLeyendo(false) }
   const teclas = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowRight') { ir(actual + 1); e.preventDefault(); e.stopPropagation() }
-    else if (e.key === 'ArrowLeft') { ir(actual - 1); e.preventDefault(); e.stopPropagation() }
+    if (e.key === 'ArrowRight') { pasar(1); e.preventDefault(); e.stopPropagation() }
+    else if (e.key === 'ArrowLeft') { pasar(-1); e.preventDefault(); e.stopPropagation() }
     else if (e.key === 'Escape' && leyendo) { cerrar(); e.stopPropagation() }
   }
   // Solo el dedo: con el ratón se pasa con las flechas o pulsando los lados.
@@ -72,22 +93,24 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
     if (inicio.current === null) return
     const recorrido = e.clientX - inicio.current
     inicio.current = null
-    if (Math.abs(recorrido) > DESLIZ) ir(actual + (recorrido < 0 ? 1 : -1))
+    if (Math.abs(recorrido) > DESLIZ) pasar(recorrido < 0 ? 1 : -1)
   }
   const deslizar = { onPointerDown: empieza, onPointerUp: acaba, onPointerCancel: () => { inicio.current = null } }
 
   // Al abrir el velo el foco va a su título; al cerrarlo, de vuelta a «Leer».
   // Va en un efecto porque el velo cerrado es `inert` hasta que el render lo abre.
+  // Sin desplazar la página: el foco solo cambia de sitio dentro de la pieza, y
+  // dejar que el navegador la moviera hacía saltar la página al abrir y cerrar.
   useEffect(() => {
-    if (velo && escritorio) tituloDelVelo.current?.focus()
-    else if (devolverFoco.current && escritorio) { devolverFoco.current = false; leer.current?.focus() }
+    if (velo && escritorio) tituloDelVelo.current?.focus({ preventScroll: true })
+    else if (devolverFoco.current && escritorio) { devolverFoco.current = false; leer.current?.focus({ preventScroll: true }) }
   }, [velo, escritorio])
 
   return (
     <Box onKeyDown={teclas} sx={{ maxWidth: 1180, mx: 'auto' }}>
       {escritorio && (
         <Box component="ol" aria-label={bloque.titulo || 'Piezas del ajuar'} sx={{
-          listStyle: 'none', m: 0, p: 0, mb: 4, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 3.5, rowGap: 1,
+          listStyle: 'none', m: 0, p: 0, mb: 3, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 3.5, rowGap: 1,
         }}>
           {bloque.detalles.map((d, i) => (
             <Box component="li" key={i}>
@@ -104,10 +127,10 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
       )}
 
       <Box {...deslizar} sx={{
-        display: 'grid', alignItems: 'center', touchAction: 'pan-y',
-        gridTemplateColumns: { xs: '16px minmax(0, 1fr) 16px', md: 'minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr)' }, columnGap: { xs: 0.5, md: 5, lg: 7 },
+        '--ancho': ANCHO, display: 'grid', alignItems: 'center', justifyContent: 'center', touchAction: 'pan-y',
+        gridTemplateColumns: { xs: '16px minmax(0, var(--ancho)) 16px', md: 'minmax(0, 1fr) minmax(0, var(--ancho)) minmax(0, 1fr)' }, columnGap: { xs: 0.5, md: 5, lg: 7 },
       }}>
-        <Vecina pieza={bloque.detalles[actual - 1]} donde="Anterior" onClick={() => ir(actual - 1)} />
+        <Vecina pieza={anterior} donde="Anterior" onClick={() => pasar(-1)} />
         {/* `clip` y no `hidden`: el velo cerrado espera debajo (translateY) y, con `hidden`, el marco se podía
             desplazar por dentro; al llevar el foco a «Leer» la foto se subía y dejaba una franja vacía. */}
         <Box aria-live="polite" sx={{ minWidth: 0, position: 'relative', aspectRatio: '4 / 5', overflow: 'clip', bgcolor: '#17151a' }}>
@@ -183,13 +206,13 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
             </Box>
           )}
         </Box>
-        <Vecina pieza={bloque.detalles[actual + 1]} donde="Siguiente" onClick={() => ir(actual + 1)} />
+        <Vecina pieza={siguiente} donde="Siguiente" onClick={() => pasar(1)} />
       </Box>
 
-      <Box sx={{ mt: { xs: 3, md: 4 }, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-        <Flecha etiqueta="Pieza anterior" onClick={() => ir(actual - 1)} desactivada={actual === 0}>←</Flecha>
+      <Box sx={{ mt: { xs: 2, md: 2.5 }, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+        <Flecha etiqueta="Pieza anterior" onClick={() => pasar(-1)} desactivada={total < 2}>←</Flecha>
         <Contador actual={actual} total={total} />
-        <Flecha etiqueta="Pieza siguiente" onClick={() => ir(actual + 1)} desactivada={actual === total - 1}>→</Flecha>
+        <Flecha etiqueta="Pieza siguiente" onClick={() => pasar(1)} desactivada={total < 2}>→</Flecha>
       </Box>
 
       {!escritorio && (
@@ -197,7 +220,7 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
         <Dialog fullScreen open={leyendo} onClose={cerrar} disableRestoreFocus transitionDuration={reducir ? 0 : undefined}
           aria-labelledby={`${idVelo}-titulo`}
           // El foco vuelve a «Leer» cuando el diálogo ya se ha ido: antes, MUI aún lo tiene y lo suelta en el cuerpo al desmontarse.
-          slotProps={{ paper: { sx: { bgcolor: '#0e0d0f', backgroundImage: 'none' } }, transition: { onExited: () => { if (devolverFoco.current) { devolverFoco.current = false; leer.current?.focus() } } } }}>
+          slotProps={{ paper: { sx: { bgcolor: '#0e0d0f', backgroundImage: 'none' } }, transition: { onExited: () => { if (devolverFoco.current) { devolverFoco.current = false; leer.current?.focus({ preventScroll: true }) } } } }}>
           <Box onKeyDown={teclas} {...deslizar} sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', touchAction: 'pan-y' }}>
             {visible && (
               // La foto de fondo, desenfocada y acercada: es decoración, el texto manda.
@@ -221,9 +244,9 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
               ))}
             </Box>
             <Box sx={{ position: 'relative', borderTop: `1px solid ${FILETE}`, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              <Flecha etiqueta="Pieza anterior" onClick={() => ir(actual - 1)} desactivada={actual === 0}>←</Flecha>
+              <Flecha etiqueta="Pieza anterior" onClick={() => pasar(-1)} desactivada={total < 2}>←</Flecha>
               <Contador actual={actual} total={total} />
-              <Flecha etiqueta="Pieza siguiente" onClick={() => ir(actual + 1)} desactivada={actual === total - 1}>→</Flecha>
+              <Flecha etiqueta="Pieza siguiente" onClick={() => pasar(1)} desactivada={total < 2}>→</Flecha>
             </Box>
           </Box>
         </Dialog>
@@ -242,8 +265,8 @@ function Contador({ actual, total }: { actual: number; total: number }) {
 
 /**
  * La pieza de al lado, apagada. En escritorio es su foto entera; en el móvil,
- * un borde de 16 px que deja ver que hay más. Sin pieza (al principio o al
- * final) el hueco se queda vacío para que la del centro no se mueva.
+ * un borde de 16 px que deja ver que hay más. Sin vecina (un bloque de una o
+ * dos piezas) el hueco se queda vacío para que la del centro no se mueva.
  */
 function Vecina({ pieza, donde, onClick }: { pieza: DetalleDeImagen | undefined; donde: 'Anterior' | 'Siguiente'; onClick: () => void }) {
   const { visible, alFallar } = useFotoQueFalla(pieza?.foto.url)
@@ -252,7 +275,7 @@ function Vecina({ pieza, donde, onClick }: { pieza: DetalleDeImagen | undefined;
   return (
     <ButtonBase onClick={onClick} aria-label={`${donde}: ${pieza.titulo}`} sx={{
       display: 'block', position: 'relative', overflow: 'hidden', opacity: 0.38, transition: 'opacity .3s ease',
-      alignSelf: 'center', justifySelf: { md: izquierda ? 'end' : 'start' }, width: '100%', maxWidth: { md: 300 },
+      alignSelf: 'center', justifySelf: { md: izquierda ? 'end' : 'start' }, width: '100%', maxWidth: { md: 'calc(var(--ancho) * 0.625)' },
       aspectRatio: { md: '4 / 5' }, height: { xs: '80%', md: 'auto' },
       '&:hover': { opacity: 0.7 }, '&:focus-visible': { opacity: 0.7, outline: `2px solid ${GOLD}`, outlineOffset: 2 },
     }}>
