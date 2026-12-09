@@ -59,6 +59,13 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
   // Una sola marca para el velo de escritorio y para el diálogo del móvil: si
   // se estaba leyendo y se gira el móvil, se sigue leyendo.
   const [leyendo, setLeyendo] = useState(false)
+  // La foto de la pieza a pantalla completa, sin acercar y sin pasar de pieza.
+  const [ampliada, setAmpliada] = useState(false)
+  const botonFoto = useRef<HTMLButtonElement>(null)
+  const devolverFotoFoco = useRef(false)
+  // Un deslizamiento acaba también en un «click» en algunos navegadores: este
+  // marcador evita que pasar de pieza abra la foto.
+  const deslizado = useRef(false)
   const total = bloque.detalles.length
   // El bloque puede llegar con menos piezas después de editarlo.
   const actual = Math.min(activo, total - 1)
@@ -84,19 +91,23 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
   // Con dos piezas la anterior y la siguiente son la misma: se enseña solo a la derecha.
   const anterior = total > 2 ? bloque.detalles[vuelta(actual - 1)] : undefined
   const siguiente = total > 1 ? bloque.detalles[vuelta(actual + 1)] : undefined
+  const abrirFoto = () => { if (deslizado.current) { deslizado.current = false; return } setAmpliada(true) }
+  const cerrarFoto = () => { devolverFotoFoco.current = true; setAmpliada(false) }
   const cerrar = () => { devolverFoco.current = true; setLeyendo(false) }
   const teclas = (e: KeyboardEvent) => {
+    // Con la foto ampliada no se pasa de pieza, tampoco si la flecha llega antes de que el foco entre en el diálogo.
+    if (ampliada) return
     if (e.key === 'ArrowRight') { pasar(1); e.preventDefault(); e.stopPropagation() }
     else if (e.key === 'ArrowLeft') { pasar(-1); e.preventDefault(); e.stopPropagation() }
     else if (e.key === 'Escape' && leyendo) { cerrar(); e.stopPropagation() }
   }
   // Solo el dedo: con el ratón se pasa con las flechas o pulsando los lados.
-  const empieza = (e: PointerEvent) => { if (e.pointerType !== 'mouse') inicio.current = e.clientX }
+  const empieza = (e: PointerEvent) => { deslizado.current = false; if (e.pointerType !== 'mouse') inicio.current = e.clientX }
   const acaba = (e: PointerEvent) => {
     if (inicio.current === null) return
     const recorrido = e.clientX - inicio.current
     inicio.current = null
-    if (Math.abs(recorrido) > DESLIZ) pasar(recorrido < 0 ? 1 : -1)
+    if (Math.abs(recorrido) > DESLIZ) { deslizado.current = true; pasar(recorrido < 0 ? 1 : -1) }
   }
   const deslizar = { onPointerDown: empieza, onPointerUp: acaba, onPointerCancel: () => { inicio.current = null } }
 
@@ -147,6 +158,9 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
               transition={{ duration: reducir ? 0.15 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
               {visible ? (
                 <>
+                  <ButtonBase ref={botonFoto} onClick={abrirFoto} tabIndex={velo ? -1 : 0} aria-haspopup="dialog"
+                    aria-label={`Ver la foto ampliada: ${pieza.titulo}`}
+                    sx={{ position: 'absolute', inset: 0, display: 'block', cursor: 'zoom-in', '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: -4 } }}>
                   {/* Entera, no recortada (09-12-2026, decidido por el usuario): son piezas de orfebrería y
                       bordado, y el recorte a 4:5 cortaba la ráfaga o el corazón. Lo que sobra queda en el fondo
                       oscuro del marco. Solo si el CMS fija `acercar` en una pieza se ve la parte que interesa. */}
@@ -154,6 +168,7 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
                     x={pieza.encuadre?.x} y={pieza.encuadre?.y} acercar={pieza.encuadre?.acercar}
                     // Acercada mientras se lee, con transform y no con el tamaño: la foto no cambia de caja.
                     agrandada={velo && !reducir} transicion={reducir ? 'none' : 'transform .5s cubic-bezier(.22,1,.36,1)'} />
+                  </ButtonBase>
                   <Box sx={{
                     position: 'absolute', left: 0, right: 0, bottom: 0, px: { xs: 2, md: 3 }, pb: { xs: 2, md: 3 }, pt: 9,
                     background: 'linear-gradient(180deg, transparent, rgba(14, 13, 15, 0.82))',
@@ -259,6 +274,26 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
           </Box>
         </Dialog>
       )}
+
+      {/* La foto original a pantalla completa. Sin flechas: pasar de pieza solo se hace fuera. El diálogo
+          está en el árbol de React de la pieza, y por eso se frenan aquí las flechas del teclado. */}
+      <Dialog fullScreen open={ampliada} onClose={cerrarFoto} disableRestoreFocus transitionDuration={reducir ? 0 : undefined}
+        // En el diálogo entero y no en su contenido: al abrirse, el foco lo tiene el papel de MUI, que está por fuera.
+        onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation() }}
+        aria-label={`Foto ampliada: ${pieza.titulo}`}
+        slotProps={{ paper: { sx: { bgcolor: '#0e0d0f', backgroundImage: 'none' } }, transition: { onExited: () => { if (devolverFotoFoco.current) { devolverFotoFoco.current = false; botonFoto.current?.focus({ preventScroll: true }) } } } }}>
+        <Box onClick={(e) => { if (e.target === e.currentTarget) cerrarFoto() }}
+          sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto', p: { xs: 1, md: 3 } }}>
+          <ButtonBase onClick={cerrarFoto} aria-label="Cerrar" sx={{
+            position: 'fixed', top: 8, right: 8, zIndex: 1, width: 48, height: 48, fontSize: 22, color: TEXTO_DEL_VELO, bgcolor: 'rgba(14, 13, 15, 0.6)',
+            '&:focus-visible': { outline: `2px solid ${GOLD}`, outlineOffset: 2 },
+          }}>
+            <span aria-hidden="true">✕</span>
+          </ButtonBase>
+          {/* La original, entera: no lleva el `acercar` del CMS. `pinch-zoom` deja ampliar con dos dedos. */}
+          <Box component="img" src={pieza.foto.url} alt={pieza.foto.alt} sx={{ display: 'block', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', touchAction: 'pinch-zoom' }} />
+        </Box>
+      </Dialog>
     </Box>
   )
 }

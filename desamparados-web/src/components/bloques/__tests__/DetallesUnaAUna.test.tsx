@@ -96,6 +96,54 @@ describe('el ajuar una a una, en escritorio', () => {
   })
 })
 
+describe('la foto ampliada', () => {
+  const abrir = () => fireEvent.click(screen.getByRole('button', { name: 'Ver la foto ampliada: El rostro' }))
+
+  it('un clic abre la foto original, sin acercar, sin flechas; Esc y ✕ la cierran y el foco vuelve', async () => {
+    conPantalla(true)
+    pintar({ ...bloque, detalles: [{ ...pieza('El rostro', 'x'), encuadre: { x: 50, y: 50, acercar: 200 } }, ...bloque.detalles.slice(1)] })
+    const boton = screen.getByRole('button', { name: 'Ver la foto ampliada: El rostro' })
+    boton.focus()
+    abrir()
+    const dialogo = await screen.findByRole('dialog')
+    const foto = within(dialogo).getByRole('img', { name: 'Foto de El rostro' })
+    expect(foto).toHaveAttribute('src', '/images/ajuar/El rostro.webp')
+    expect(foto.style.width).toBe('')
+    expect(within(dialogo).queryByRole('button', { name: /Pieza/ })).toBeNull()
+
+    fireEvent.keyDown(within(dialogo).getByRole('button', { name: 'Cerrar' }), { key: 'ArrowRight' })
+    // Con el diálogo abierto el resto de la página queda oculto a los lectores: de ahí `hidden`.
+    expect(screen.getByRole('heading', { name: 'El rostro', hidden: true })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'La saya', hidden: true })).toBeNull()
+
+    fireEvent.keyDown(within(dialogo).getByRole('button', { name: 'Cerrar' }), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(boton).toHaveFocus())
+
+    abrir()
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(boton).toHaveFocus())
+    expect(screen.getByRole('heading', { name: 'El rostro' })).toBeInTheDocument()
+  })
+
+  it('un deslizamiento de más de 50 px pasa de pieza y no abre la foto; uno corto, sí', async () => {
+    conPantalla(false); pintar()
+    const boton = screen.getByRole('button', { name: 'Ver la foto ampliada: El rostro' })
+    fireEvent.pointerDown(boton, { pointerType: 'touch', clientX: 200 })
+    fireEvent.pointerUp(boton, { pointerType: 'touch', clientX: 100 })
+    fireEvent.click(boton)
+    expect(await screen.findByRole('heading', { name: 'La saya' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    const otro = screen.getByRole('button', { name: 'Ver la foto ampliada: La saya' })
+    fireEvent.pointerDown(otro, { pointerType: 'touch', clientX: 200 })
+    fireEvent.pointerUp(otro, { pointerType: 'touch', clientX: 190 })
+    fireEvent.click(otro)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+})
+
 describe('el ajuar una a una, en el móvil', () => {
   it('sin el índice de nombres, y «Leer» abre el texto a pantalla completa', async () => {
     conPantalla(false); pintar()
