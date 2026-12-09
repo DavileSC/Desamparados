@@ -352,13 +352,16 @@ function Flecha({ etiqueta, onClick, claro = false, children }: { etiqueta: stri
 
 /**
  * El catálogo (Enseres e insignias, 06-12-2026): todas las piezas a la vista,
- * una por fila y entre filetes. A la izquierda el nombre, con la foto debajo si
- * la tiene; en medio la historia entera, y a la derecha la cartela. Para
- * piezas con mucho que contar y pocas fotos: el pase esconde el texto y pide
- * una foto por pieza.
+ * una por fila y entre filetes. A la izquierda la foto, en medio el nombre con
+ * la historia entera debajo, y a la derecha la cartela. Para piezas con mucho
+ * que contar y pocas fotos: el pase esconde el texto y pide una foto por pieza.
+ *
+ * La foto ocupa el alto que tenga la fila, sin marcarlo (09-12-2026): antes iba
+ * en 4:5 bajo el nombre, y era ella la que daba el alto, con 150-250 px vacíos
+ * bajo cada historia. Ahora cada pieza mide lo que su texto o su cartela.
  *
  * Por debajo de la tableta apaisada, todo en una columna y en el orden de
- * lectura: nombre, foto, historia y cartela.
+ * lectura: nombre, foto, historia y cartela (de ahí las áreas de la rejilla).
  */
 function Catalogo({ bloque }: { bloque: Datos }) {
   return (
@@ -366,12 +369,16 @@ function Catalogo({ bloque }: { bloque: Datos }) {
       {bloque.piezas.map((pieza, i) => (
         // Clave posicional: una pieza no tiene identificador.
         <Box component="li" key={i} sx={{
-          display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '220px minmax(0, 1fr) 220px', lg: '260px minmax(0, 1fr) 260px' },
-          gap: { xs: 2.5, md: 5, lg: 6 }, py: { xs: 4, md: 5 },
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '200px minmax(0, 1fr) 220px', lg: '220px minmax(0, 1fr) 240px' },
+          // La segunda fila se lleva lo que sobre: el nombre no se separa de su historia.
+          gridTemplateRows: { md: 'auto 1fr' },
+          gridTemplateAreas: { xs: '"nombre" "foto" "historia" "cartela"', md: '"foto nombre cartela" "foto historia cartela"' },
+          columnGap: { md: 5, lg: 6 }, rowGap: { xs: 2.5, md: 1.75 }, py: { xs: 4, md: 5 },
           borderTop: '1px solid rgba(204, 196, 201, 0.2)',
           '&:first-of-type': { pt: { xs: 3, md: 4 } }, '&:last-of-type': { pb: 0 },
         }}>
-          <Box>
+          <Box sx={{ gridArea: 'nombre' }}>
             {pieza.familia !== '' && (
               <Typography component="span" sx={{ display: 'block', mb: 1, fontSize: 11, letterSpacing: '0.22em', textTransform: 'uppercase', color: ORO_SUAVE }}>
                 {pieza.familia}
@@ -380,24 +387,31 @@ function Catalogo({ bloque }: { bloque: Datos }) {
             <Typography component="h3" sx={{ fontFamily: SERIF, fontWeight: 300, fontSize: { xs: 26, md: 28 }, lineHeight: 1.2, m: 0, textWrap: 'balance' }}>
               {pieza.titulo}
             </Typography>
-            {pieza.foto.url !== '' && (
-              <Box component="figure" sx={{ m: 0, mt: 2.5, maxWidth: { xs: 420, md: 'none' } }}>
-                <FotoAmpliable url={pieza.foto.url} alt={pieza.foto.alt} pie={pieza.foto.pie}>
-                  <Box component="img" {...propsDeFoto(pieza.foto.url, '(min-width: 900px) 260px, 100vw')} alt={pieza.foto.alt} loading="lazy" decoding="async"
-                    sx={{ display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', borderRadius: '6px' }} />
-                </FotoAmpliable>
-                {pieza.foto.pie !== '' && (
-                  <Box component="figcaption" sx={{ mt: 1, fontSize: 12, color: 'text.secondary' }}>{pieza.foto.pie}</Box>
-                )}
-              </Box>
-            )}
           </Box>
-          {pieza.texto !== '' ? (
-            <Typography sx={{ fontSize: 16, lineHeight: 1.75, color: 'text.secondary', whiteSpace: 'pre-line' }}>{pieza.texto}</Typography>
-            // Sin historia, el hueco de en medio sigue ahí en el ordenador para que la cartela no salte de columna.
-          ) : <Box sx={{ display: { xs: 'none', md: 'block' } }} />}
+          {pieza.foto.url !== '' && (
+            <Box component="figure" sx={{
+              gridArea: 'foto', m: 0, maxWidth: { xs: 420, md: 'none' },
+              // En el ordenador, la foto llena su columna de arriba abajo: el botón
+              // que la amplía y la imagen salen del flujo para no dar ellos el alto.
+              // Con un mínimo, para que una pieza de dos líneas no la deje en una tira.
+              position: { md: 'relative' }, minHeight: { md: 220 },
+              '& > button': { position: { md: 'absolute' }, inset: { md: 0 }, height: { md: '100%' } },
+            }}>
+              <FotoAmpliable url={pieza.foto.url} alt={pieza.foto.alt} pie={pieza.foto.pie}>
+                <Box component="img" {...propsDeFoto(pieza.foto.url, '(min-width: 900px) 240px, 100vw')} alt={pieza.foto.alt} loading="lazy" decoding="async"
+                  sx={{ display: 'block', width: '100%', height: { md: '100%' }, aspectRatio: { xs: '4 / 5', md: 'auto' }, objectFit: 'cover', borderRadius: '6px' }} />
+              </FotoAmpliable>
+              {/* En el ordenador, el pie se ve al ampliarla: debajo le robaría alto a la foto. */}
+              {pieza.foto.pie !== '' && (
+                <Box component="figcaption" sx={{ display: { md: 'none' }, mt: 1, fontSize: 12, color: 'text.secondary' }}>{pieza.foto.pie}</Box>
+              )}
+            </Box>
+          )}
+          {pieza.texto !== '' && (
+            <Typography sx={{ gridArea: 'historia', fontSize: 16, lineHeight: 1.75, color: 'text.secondary', whiteSpace: 'pre-line' }}>{pieza.texto}</Typography>
+          )}
           {pieza.datos.length > 0 && (
-            <Box component="dl" sx={{ m: 0, pt: { md: 0.75 } }}>
+            <Box component="dl" sx={{ gridArea: 'cartela', m: 0, pt: { md: 0.75 } }}>
               {pieza.datos.map((dato, d) => (
                 <Box key={d} sx={{ mb: 2.25, '&:last-of-type': { mb: 0 } }}>
                   <Typography component="dt" sx={etiquetaDorada}>{dato.etiqueta}</Typography>

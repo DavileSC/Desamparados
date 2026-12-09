@@ -1,5 +1,6 @@
 // Las migraciones del 09-12-2026 de contenido de producción: los cuatro sitios
-// de interés del recorrido y los tres estandartes de Enseres. Se ejecuta su
+// de interés del recorrido, los tres estandartes de Enseres y el trono a dos
+// columnas. Se ejecuta su
 // propio SQL, no una copia, sobre las filas `recorrido` y `patrimonio` (que se
 // restauran al terminar).
 import assert from 'node:assert/strict';
@@ -18,6 +19,7 @@ const sentencias = (carpeta: string) =>
 const migrar = (lista: string[]) => db.$transaction(async (tx) => { for (const s of lista) await tx.$executeRawUnsafe(s); });
 const SITIOS = sentencias('20270108100000_recorrido_sitios_de_interes');
 const ESTANDARTES = sentencias('20270109100000_enseres_estandartes');
+const TRONO = sentencias('20270110100000_trono_a_dos_columnas');
 
 type Bloque = Record<string, unknown> & { tipo: string };
 let dbDisponible = false;
@@ -94,6 +96,35 @@ test('enseres: sin catálogo o sin sitio para tres más, no se toca', async (t) 
     await guardar('patrimonio', bloques);
     const guardado = await leer('patrimonio');
     await migrar(ESTANDARTES);
+    assert.deepEqual(await leer('patrimonio'), guardado);
+  }
+});
+
+const textoDelTrono = (presentacion: Record<string, string>): Bloque => ({
+  tipo: 'texto', titulo: '', presentacion,
+  html: '<p>El trono de Nuestra Señora de los Desamparados procede de la Archicofradía de los Dolores de San Juan, que en 2015 cedió el antiguo trono.</p><p>Su historia.</p>',
+});
+
+test('trono: de estrecho a dos columnas con ancho normal, solo su texto, y no se repite', async (t) => {
+  if (!dbDisponible || antes.get('patrimonio') == null) return t.skip(SIN_DB);
+  const otroEstrecho = { ...texto, presentacion: { ancho: 'estrecho' } };
+  await guardar('patrimonio', [otroEstrecho, catalogo(1), textoDelTrono({ ancho: 'estrecho' })]);
+  await migrar(TRONO);
+  const bloques = await leer('patrimonio');
+  assert.deepEqual(bloques[2].presentacion, { columnas: '2' });
+  assert.deepEqual(bloques[0], otroEstrecho, 'otro texto estrecho de la página no se toca');
+  assert.equal(problemaDeBloque(bloques[2]), null);
+
+  await migrar(TRONO);
+  assert.deepEqual(await leer('patrimonio'), bloques);
+});
+
+test('trono: si su texto ya se cambió de forma en el CMS, o no está, no se toca', async (t) => {
+  if (!dbDisponible || antes.get('patrimonio') == null) return t.skip(SIN_DB);
+  for (const bloques of [[texto], [textoDelTrono({})], [textoDelTrono({ ancho: 'ancho' })], [textoDelTrono({ ancho: 'estrecho', columnas: '1' })]]) {
+    await guardar('patrimonio', bloques);
+    const guardado = await leer('patrimonio');
+    await migrar(TRONO);
     assert.deepEqual(await leer('patrimonio'), guardado);
   }
 });
