@@ -466,6 +466,14 @@
           "compacto"
         ]
       }
+    },
+    "calendarioDePared": {
+      "disposicion": {
+        "valores": [
+          "pared",
+          "dosLados"
+        ]
+      }
     }
   },
   "iconosDeTarjeta": [
