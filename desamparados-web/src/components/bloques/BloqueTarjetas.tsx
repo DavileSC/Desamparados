@@ -477,6 +477,13 @@ function Indice({ bloque }: { bloque: Datos }) {
  * entera con la etiqueta («Octubre») y el título encima, abajo y velados. Sin
  * foto, la tarjeta se queda en oscuro con su texto. Encaja al soltar el dedo
  * y, con el teclado, la tira se recorre con las flechas al darle el foco.
+ *
+ * Los textos van en filas compartidas (09-12-2026): la tira es una rejilla de
+ * cuatro filas (foto, etiqueta, título, descripción) y cada tarjeta las hereda
+ * con `subgrid`. Así las etiquetas, los títulos y las descripciones empiezan a
+ * la misma altura en todas, y la tarjeta crece con su texto en vez de cortarlo:
+ * con el alto fijo de antes (9:16), cada texto se pegaba abajo a su manera y
+ * las descripciones largas se salían por el borde.
  */
 function Historias({ bloque }: { bloque: Datos }) {
   const enlaceVivo = useEnlaceVivo()
@@ -485,19 +492,21 @@ function Historias({ bloque }: { bloque: Datos }) {
       listStyle: 'none', m: 0, p: 0, pb: 1.5, maxWidth: anchoMaximo(bloque, 'none'), mx: 'auto',
       // `safe center`: si caben, la tira queda centrada; si no, empieza en la
       // primera y se desliza, sin que el centrado deje fotos fuera de alcance.
-      display: 'flex', justifyContent: 'safe center', gap: 2, overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
+      display: 'grid', gridAutoFlow: 'column', justifyContent: 'safe center', columnGap: 2, overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
+      // En el ordenador se reparten el ancho (06-12-2026): con pocas, un ancho
+      // fijo las dejaba pegadas a la izquierda con un hueco al lado. El mínimo
+      // hace que, si son muchas, la tira vuelva a deslizarse, y el máximo evita
+      // que dos o tres salgan enormes. La primera fila es la foto sola.
+      gridAutoColumns: { xs: '200px', md: 'minmax(220px, 340px)' },
+      gridTemplateRows: { xs: '190px auto auto auto', md: '340px auto auto auto' },
       '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 4 },
     }}>
       {bloque.tarjetas.map((tarjeta, indice) => {
         const enlace = tarjeta.enlace && enlaceVivo(tarjeta.enlace) ? tarjeta.enlace : ''
         return (
-          // En el ordenador se reparten el ancho (06-12-2026): con pocas, un
-          // ancho fijo las dejaba pegadas a la izquierda con un hueco al lado.
-          // El mínimo hace que, si son muchas, la tira vuelva a deslizarse, y
-          // el máximo evita que dos o tres salgan enormes.
-          <Box component="li" key={indice} sx={{ flex: { xs: '0 0 200px', md: '1 1 0' }, minWidth: { md: 220 }, maxWidth: { md: 340 }, scrollSnapAlign: 'start' }}>
+          <Box component="li" key={indice} sx={{ ...FILAS_HEREDADAS, scrollSnapAlign: 'start' }}>
             {enlace ? (
-              <Box component={Link} to={enlace} sx={{ display: 'block', textDecoration: 'none', color: 'inherit', borderRadius: '18px', '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 3 } }}>
+              <Box component={Link} to={enlace} sx={{ ...FILAS_HEREDADAS, textDecoration: 'none', color: 'inherit', borderRadius: '18px', '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 3 } }}>
                 <Historia tarjeta={tarjeta} />
               </Box>
             ) : <Historia tarjeta={tarjeta} />}
@@ -508,24 +517,27 @@ function Historias({ bloque }: { bloque: Datos }) {
   )
 }
 
+/** Cada capa entre la tira y el texto ocupa las cuatro filas y se las pasa a la siguiente. */
+const FILAS_HEREDADAS = { gridRow: '1 / span 4', display: 'grid', gridTemplateRows: 'subgrid' } as const
+
 function Historia({ tarjeta }: { tarjeta: TarjetaEnlace }) {
   const { visible, alFallar } = useFotoQueFalla(tarjeta.foto ?? '')
   return (
     <Box sx={{
-      position: 'relative', overflow: 'hidden', isolation: 'isolate', aspectRatio: '9 / 16', borderRadius: '18px',
-      backgroundColor: '#161417', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', p: 2.25, color: '#fff',
+      ...FILAS_HEREDADAS, position: 'relative', overflow: 'hidden', isolation: 'isolate', borderRadius: '18px',
+      backgroundColor: '#161417', px: 2.25, pb: 2.25, color: '#fff',
     }}>
       {visible && (
         <>
           <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '340px', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
             sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: -2 }} />
-          <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(to top, rgba(7,6,8,.9), rgba(7,6,8,0) 55%)' }} />
+          <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(to top, rgba(7,6,8,.92) 35%, rgba(7,6,8,0) 70%)' }} />
         </>
       )}
-      <Etiqueta tarjeta={tarjeta} sx={{ color: MARCA.acento, mb: 0.75 }} />
-      <Typography component="h3" sx={{ fontFamily: SERIF, fontSize: { xs: 20, md: 24 }, lineHeight: 1.1, fontWeight: 600 }}>{tarjeta.titulo}</Typography>
+      <Etiqueta tarjeta={tarjeta} sx={{ gridRow: 2, alignSelf: 'end', color: MARCA.acento, mb: 0.75 }} />
+      <Typography component="h3" sx={{ gridRow: 3, fontFamily: SERIF, fontSize: { xs: 20, md: 24 }, lineHeight: 1.1, fontWeight: 600 }}>{tarjeta.titulo}</Typography>
       {tarjeta.descripcion && (
-        <Typography sx={{ fontSize: 13, lineHeight: 1.45, mt: 0.75, color: 'rgba(255,255,255,0.8)' }}>{tarjeta.descripcion}</Typography>
+        <Typography sx={{ gridRow: 4, fontSize: 13, lineHeight: 1.45, mt: 0.75, color: 'rgba(255,255,255,0.8)' }}>{tarjeta.descripcion}</Typography>
       )}
     </Box>
   )
