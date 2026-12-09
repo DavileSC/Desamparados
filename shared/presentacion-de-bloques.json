@@ -452,6 +452,14 @@
           "catalogo"
         ]
       }
+    },
+    "calendarioDePared": {
+      "disposicion": {
+        "valores": [
+          "pared",
+          "dosLados"
+        ]
+      }
     }
   },
   "iconosDeTarjeta": [

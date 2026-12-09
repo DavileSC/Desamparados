@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ArkErrors } from 'arktype';
 import topes from '../../shared/topes-contenido.json' with { type: 'json' };
-import { esquemaDeBloque } from '../src/schemas/bloques.schema.js';
+import { esquemaDeBloque, problemaDeBloque } from '../src/schemas/bloques.schema.js';
 import { TIPOS_BLOQUE } from '../src/domain/bloques.js';
 
 type Tipo = 'texto' | 'foto' | 'galeria' | 'tarjetas' | 'llamada' | 'datos' | 'itinerario'
@@ -658,6 +658,22 @@ describe('bloque de calendario de pared', () => {
     assert.ok(falla('calendarioDePared', { ...CALENDARIO, meses: [...CALENDARIO.meses, MES] }));
     assert.ok(falla('calendarioDePared', { ...CALENDARIO, meses: [{ ...MES, foto: '/images/cabeceras/cera.webp' }, ...CALENDARIO.meses.slice(1)] }));
     assert.ok(falla('calendarioDePared', { ...CALENDARIO, meses: [{ ...MES, tono: 'rojo' }, ...CALENDARIO.meses.slice(1)] }));
+  });
+
+  test('la disposición «dosLados» (y la de siempre, «pared») pasan; otra o una ajena, no', () => {
+    assert.equal(problemaDeBloque({ ...CALENDARIO, presentacion: { disposicion: 'pared' } }), null);
+    assert.equal(problemaDeBloque({ ...CALENDARIO, presentacion: { disposicion: 'dosLados', fondo: 'oscuro' } }), null);
+    assert.ok(problemaDeBloque({ ...CALENDARIO, presentacion: { disposicion: 'tres' } }));
+    assert.ok(problemaDeBloque({ ...CALENDARIO, presentacion: { columnas: '2' } }));
+  });
+
+  test('en «dosLados» un mes sin foto pasa, y uno con foto sigue pidiendo su descripción', () => {
+    const dosLados = { presentacion: { disposicion: 'dosLados' } };
+    assert.ok(!falla('calendarioDePared', { ...CALENDARIO, ...dosLados }));
+    const conFoto = { ...MES, foto: '/images/cabeceras/cera.webp', fotoAlt: 'La cera' };
+    assert.ok(!falla('calendarioDePared', { ...CALENDARIO, ...dosLados, meses: [conFoto, ...CALENDARIO.meses.slice(1)] }));
+    assert.ok(falla('calendarioDePared', { ...CALENDARIO, ...dosLados, meses: [{ ...conFoto, fotoAlt: ' ' }, ...CALENDARIO.meses.slice(1)] }));
+    assert.ok(falla('calendarioDePared', { ...CALENDARIO, ...dosLados, meses: [{ ...conFoto, foto: 'https://ajena.example/x.jpg' }, ...CALENDARIO.meses.slice(1)] }));
   });
 });
 

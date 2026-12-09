@@ -412,7 +412,7 @@ export function FormularioCalendarioDePared({ bloque, onCambio }: Props<BloqueCa
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Lo que pasa cada mes. Un mes sin título sale tenue, con su línea si la tiene. Los meses grandes, en granate y con foto.
+        Lo que pasa cada mes. Un mes sin título sale tenue, con su línea si la tiene (en «Dos lados», esa línea hace de título). Los meses grandes, en granate y con foto; en la disposición «Dos lados», el título va en oro y la foto es opcional (sin ella, el mes sale solo con texto).
       </Typography>
       {bloque.meses.map((mes, i) => (
         <Stack key={NOMBRES_DE_MES[i]} spacing={1.5} sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
@@ -423,11 +423,11 @@ export function FormularioCalendarioDePared({ bloque, onCambio }: Props<BloqueCa
             helperText="Opcional, como «La Virgen sale por el barrio»." slotProps={{ htmlInput: { maxLength: topes.descripcion } }} />
           <TextField select label="Cómo se ve" value={mes.tono} onChange={(e) => cambiar(i, { tono: e.target.value as MesDeCalendario['tono'] })} size="small" fullWidth>
             <MenuItem value="normal">Normal</MenuItem>
-            <MenuItem value="destacado">Destacado, en granate</MenuItem>
+            <MenuItem value="destacado">Destacado (granate; en «Dos lados», título en oro)</MenuItem>
             <MenuItem value="crema">Nota, en crema</MenuItem>
           </TextField>
           <CampoImagen valor={mes.foto} onCambio={(foto) => cambiar(i, { foto })} etiqueta={`Foto de ${NOMBRES_DE_MES[i].toLowerCase()}`}
-            ayuda="Opcional. Ocupa la casilla entera, velada por abajo." />
+            ayuda="Opcional. En «Pared» ocupa la casilla entera, velada por abajo; en «Dos lados» va al borde de la fila." />
           {mes.foto !== '' && (
             <CampoTexto etiqueta="Descripción de la foto" valor={mes.fotoAlt} onCambio={(fotoAlt) => cambiar(i, { fotoAlt })}
               ayuda="Lo que se ve, en una frase." maxLength={topes.descripcion} />

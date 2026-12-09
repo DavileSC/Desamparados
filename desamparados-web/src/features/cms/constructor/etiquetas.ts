@@ -58,6 +58,7 @@ const ETIQUETA_VALOR: Record<string, string> = {
   pequeno: 'Pequeño', mediano: 'Mediano',
   anillos: 'Anillos entrelazados', foco: 'En foco', enfoque: 'Se enfoca al leerla', fila: 'En una fila',
   horas: 'Horas en grande', muestras: 'Muestras de color', diptico: 'Díptico, de dos en dos con su pie', catalogo: 'Catálogo, todas a la vista',
+  pared: 'Pared, doce casillas', dosLados: 'Dos lados, seis meses a cada lado',
 }
 
 export const etiquetaDeValor = (valor: string): string => ETIQUETA_VALOR[valor] ?? valor
@@ -118,7 +119,7 @@ export const FICHA_DE_BLOQUE: Record<string, FichaDeBloque> = {
   detalles: { nombre: 'Detalle a detalle', descripcion: 'Una foto a pantalla y su texto, uno tras otro y alternando el lado: para acercarse a una imagen poco a poco.' },
   pliegue: { nombre: 'Sección plegable', descripcion: 'Un título que abre y cierra los bloques que le siguen, hasta la siguiente sección plegable. Solo una abierta a la vez.' },
   conversacion: { nombre: 'Conversación', descripcion: 'Preguntas y respuestas como en un chat, para lo que alguien se pregunta antes de venir.' },
-  calendarioDePared: { nombre: 'Calendario de pared', descripcion: 'El año en doce casillas, una por mes, con lo que pasa en cada uno.' },
+  calendarioDePared: { nombre: 'Calendario de pared', descripcion: 'El año en doce casillas, o en dos columnas (de enero a junio y de julio a diciembre), con lo que pasa en cada mes.' },
   programa: { nombre: 'Programa', descripcion: 'Los cultos del año mes a mes, con el próximo marcado solo y su fecha de la Agenda.' },
   puertas: { nombre: 'Dos puertas', descripcion: 'Dos paneles para dos lectores, como «Necesito ayuda» y «Quiero ayudar», con sus datos y un botón.' },
   anillos: { nombre: 'Tres fines', descripcion: 'Tres fines que van juntos: en anillos entrelazados, o en foco, una palabra nítida y las otras dos desenfocadas.' },
