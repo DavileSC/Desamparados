@@ -75,10 +75,17 @@ const portadaSchema = type({
     imagenAlt: DESCRIPCION,
   },
   publicaciones: { boton: ETIQUETA, marcaDeAgua: ETIQUETA },
-  // Lo opaco que es el fondo del menú del móvil y la tableta, en %: por debajo
-  // de 100 deja ver la foto de detrás. No baja de 40: con menos, las letras del
-  // menú se pierden sobre una foto clara.
-  menuMovil: { opacidad: '40 <= number.integer <= 100' },
+  // El fondo del menú del móvil y la tableta. `opacidad`, en %: por debajo de
+  // 100 deja ver la foto de detrás; no baja de 40, porque con menos las letras
+  // del menú se pierden sobre una foto clara. `foto` es esa foto, siempre la
+  // misma al abrirlo (vacía, se ve la de la página que haya debajo) y `encuadre`
+  // el punto de ella que queda a la vista, de 0 a 100 en cada eje. Opcionales:
+  // las portadas guardadas antes no los llevan.
+  menuMovil: {
+    opacidad: '40 <= number.integer <= 100',
+    'foto?': sinFoto.or(rutaImagenPublica),
+    'encuadre?': { x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100' },
+  },
 });
 
 /**

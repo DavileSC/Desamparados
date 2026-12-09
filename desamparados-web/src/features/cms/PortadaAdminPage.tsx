@@ -371,10 +371,10 @@ export default function PortadaAdminPage() {
         {/* No es un bloque de la portada, pero lo que se ve detrás al abrir el menú es su cabecera. */}
         <SeccionPlegable titulo="Menú del móvil">
           <FondoDelMenuMovil
-            valor={textos.menuMovil.opacidad}
-            onCambio={(opacidad) => cambiarMenuMovil({ opacidad })}
-            foto={filas[0]?.url}
-            encuadres={filas[0]?.encuadres}
+            menu={textos.menuMovil}
+            onCambio={cambiarMenuMovil}
+            fotoDeCabecera={filas[0]?.url}
+            encuadresDeCabecera={filas[0]?.encuadres}
           />
         </SeccionPlegable>
       </PantallaEdicion>

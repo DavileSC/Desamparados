@@ -66,8 +66,12 @@ export interface TextosPortada {
   }
   sabadoDePasion: { ceja: string; titulo: string; parrafo: string; enlace: string; destino: string; imagenUrl: string; imagenAlt: string }
   publicaciones: { boton: string; marcaDeAgua: string }
-  /** `opacidad`: lo opaco del fondo del menú del móvil y la tableta, de 40 a 100 (%). Vale para toda la web. */
-  menuMovil: { opacidad: number }
+  /**
+   * `opacidad`: lo opaco del fondo del menú del móvil y la tableta, de 40 a 100 (%). Vale para toda la web.
+   * `foto`: la que se ve siempre detrás al abrirlo; vacía, la de la página que haya debajo.
+   * `encuadre`: qué punto de ella queda a la vista (0 a 100 en cada eje).
+   */
+  menuMovil: { opacidad: number; foto?: string; encuadre?: Punto }
 }
 
 export interface Portada {

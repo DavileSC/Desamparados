@@ -340,6 +340,59 @@ describe('BarraDeNavegacion en móvil', () => {
     await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-menu-abierto'))
   })
 
+  it('con foto propia, la pone detrás del panel con su encuadre y deja los textos de la página', async () => {
+    // Se rompe si la foto no se pinta, si ignora el encuadre o si se sigue
+    // apagando lo de la página que ya queda tapado.
+    const textos = textosDePrueba()
+    textos.menuMovil = { opacidad: 80, foto: '/storage/public/0123456789abcdef0123456789abcdef.webp', encuadre: { x: 30, y: 70 } }
+    responderPortada(textos)
+    const user = userEvent.setup()
+    renderWithProviders(<BarraDeNavegacion />)
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+
+    const menu = await screen.findByRole('navigation', { name: 'Menú' })
+    await waitFor(() => expect(menu.parentElement?.querySelector('img')).not.toBeNull())
+    const foto = menu.parentElement!.querySelector('img')!
+    expect(foto).toHaveAttribute('src', '/storage/public/0123456789abcdef0123456789abcdef.webp')
+    expect(foto).toHaveStyle({ objectPosition: '30% 70%' })
+    expect(document.documentElement).not.toHaveAttribute('data-menu-abierto')
+  })
+
+  it('sin foto propia no pinta ninguna y sigue apagando los textos de la página', async () => {
+    const textos = textosDePrueba()
+    textos.menuMovil = { opacidad: 80, foto: '' }
+    responderPortada(textos)
+    const user = userEvent.setup()
+    renderWithProviders(<BarraDeNavegacion />)
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+
+    const menu = await screen.findByRole('navigation', { name: 'Menú' })
+    expect(menu.parentElement?.querySelector('img')).toBeNull()
+    await waitFor(() => expect(document.documentElement).toHaveAttribute('data-menu-abierto'))
+  })
+
+  it('si la foto del menú falla, se quita y vuelve a lo de antes', async () => {
+    const textos = textosDePrueba()
+    textos.menuMovil = { opacidad: 80, foto: '/storage/public/ffffffffffffffffffffffffffffffff.webp' }
+    responderPortada(textos)
+    const user = userEvent.setup()
+    renderWithProviders(<BarraDeNavegacion />)
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+
+    const menu = await screen.findByRole('navigation', { name: 'Menú' })
+    const foto = await waitFor(() => {
+      const img = menu.parentElement?.querySelector('img')
+      expect(img).not.toBeNull()
+      return img!
+    })
+    // La primera caída quita el srcset (la copia reducida puede faltar); la segunda es la original.
+    fireEvent.error(foto)
+    const aun = menu.parentElement?.querySelector('img')
+    if (aun) fireEvent.error(aun)
+    await waitFor(() => expect(menu.parentElement?.querySelector('img')).toBeNull())
+    expect(document.documentElement).toHaveAttribute('data-menu-abierto')
+  })
+
   it('al pie, el acceso de hermanos y las redes', async () => {
     const user = userEvent.setup()
     renderWithProviders(<BarraDeNavegacion />)

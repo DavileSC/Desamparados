@@ -156,3 +156,31 @@ test('la opacidad del menú del móvil va de 40 a 100, entera, y sin ella se pon
   const { menuMovil: _, ...vieja } = portada;
   assert.equal((mezclarConDefectos('portada', vieja) as typeof portada).menuMovil.opacidad, 97, 'una portada guardada antes, con la de partida');
 });
+
+// La foto fija del menú y su encuadre: opcionales (las portadas de antes no los
+// llevan) y, si están, una ruta pública y un punto de 0 a 100.
+test('la foto del menú del móvil admite vacía o una ruta pública, y su encuadre va de 0 a 100', () => {
+  const portada = porDefecto('portada') as { menuMovil: Record<string, unknown> };
+  const con = (menuMovil: unknown) => valida('portada', { ...portada, menuMovil });
+  const foto = '/storage/public/0123456789abcdef0123456789abcdef.webp';
+  assert.ok(con({ opacidad: 97 }), 'sin foto ni encuadre, como las portadas de antes');
+  assert.ok(con({ opacidad: 97, foto: '', encuadre: { x: 50, y: 50 } }), 'los valores por defecto');
+  assert.ok(con({ opacidad: 80, foto, encuadre: { x: 0, y: 100 } }));
+  for (const mala of ['https://ejemplo.org/a.webp', 'javascript:alert(1)', '/etc/passwd', '/storage/privado/a.webp']) {
+    assert.ok(!con({ opacidad: 97, foto: mala }), mala);
+  }
+  for (const mal of [{ x: -1, y: 50 }, { x: 50, y: 101 }, { x: 50.5, y: 50 }, { x: 50 }]) {
+    assert.ok(!con({ opacidad: 97, foto, encuadre: mal }), JSON.stringify(mal));
+  }
+});
+
+test('al leer, los valores por defecto conservan la foto y el encuadre del menú del móvil', () => {
+  // Si faltaran en los valores por defecto, `mezclar` los tiraría al guardar.
+  const portada = porDefecto('portada') as { menuMovil: Record<string, unknown> };
+  const foto = '/storage/public/0123456789abcdef0123456789abcdef.webp';
+  const guardada = { ...portada, menuMovil: { opacidad: 70, foto, encuadre: { x: 20, y: 80 } } };
+  const leida = mezclarConDefectos('portada', guardada) as typeof portada;
+  assert.deepEqual(leida.menuMovil, guardada.menuMovil);
+  const { menuMovil: _, ...vieja } = portada;
+  assert.deepEqual((mezclarConDefectos('portada', vieja) as typeof portada).menuMovil, { opacidad: 97, foto: '', encuadre: { x: 50, y: 50 } });
+});

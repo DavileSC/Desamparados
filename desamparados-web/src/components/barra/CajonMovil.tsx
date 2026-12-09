@@ -29,6 +29,8 @@ import { CORMORANT } from '../../features/actualidad/agenda/letraAlmanaque'
 import { MARCA } from '../../theme/marca'
 import { designTokens } from '../../theme'
 import { useTextosPortada } from '../../features/inicio/useContenidoPortada'
+import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
+import { propsDeFoto } from '../../lib/fotoSubida'
 
 /** La curva de las capas: arranca y frena con suavidad, como una cortina. */
 const CURVA_CAPA = [0.76, 0, 0.24, 1] as const
@@ -180,15 +182,22 @@ function Panel({ alCerrar }: { alCerrar: () => void }) {
   const { activo } = useModulos()
   // Mientras sale, las rayas vuelven a su sitio a la vez que se van las capas.
   const presente = useIsPresent()
-  const opacidad = useTextosPortada().menuMovil?.opacidad ?? 97
-  // Con el menú abierto, lo que va escrito sobre una foto se apaga (`.sobre-la-foto`,
-  // index.css): por detrás del panel translúcido solo se ve la foto, sin letras que
-  // se pisen con las del menú. Vuelve en cuanto empieza a cerrarse.
+  const { opacidad = 97, foto, encuadre } = useTextosPortada().menuMovil ?? {}
+  const { visible: conFoto, alFallar } = useFotoQueFalla(foto)
+  // La foto se pide al abrir (este componente se monta en cada apertura), no en
+  // cada carga de página. Hasta que llega, la capa es de la tinta del panel y la
+  // foto entra con un fundido: sin él, aparecería de golpe a mitad de la cortina.
+  const [cargada, setCargada] = useState(false)
+  // Con el menú abierto y sin foto propia, lo que va escrito sobre la foto de la
+  // página se apaga (`.sobre-la-foto`, index.css): por detrás del panel translúcido
+  // solo se ve la foto, sin letras que se pisen con las del menú. Con foto propia
+  // la página de debajo queda tapada del todo y no hace falta; si esa foto falla,
+  // se vuelve a esto. Vuelve en cuanto empieza a cerrarse.
   useEffect(() => {
-    if (!presente) return
+    if (!presente || conFoto) return
     document.documentElement.setAttribute('data-menu-abierto', '')
     return () => document.documentElement.removeAttribute('data-menu-abierto')
-  }, [presente])
+  }, [presente, conFoto])
   const estaActiva = (entrada: EntradaMenu) => seccionActiva(location.pathname, entrada)
   const [seccionesAbiertas, setSeccionesAbiertas] = useState<Record<string, boolean>>(() => {
     const seccionActual = menu.find((entrada) => entrada.href !== '/' && estaActiva(entrada))
@@ -226,6 +235,30 @@ function Panel({ alCerrar }: { alCerrar: () => void }) {
         {CAPAS.slice(0, -1).map((color, i) => (
           <Box key={color} component={m.div} variants={cortina} custom={i} sx={{ position: 'absolute', inset: 0, bgcolor: color }} />
         ))}
+        {/* La foto fija del menú: entra con el panel (mismas variantes) y va por debajo de él, que es el translúcido. */}
+        {conFoto && foto && (
+          <Box component={m.div} variants={capa} custom={CAPAS.length - 1} aria-hidden="true" sx={{ position: 'absolute', inset: 0, bgcolor: TINTA, overflow: 'hidden' }}>
+            <Box
+              component="img"
+              {...propsDeFoto(foto, '100vw', alFallar)}
+              // Una foto ya en caché puede estar completa antes de que React enganche `onLoad`.
+              ref={(img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth) setCargada(true) }}
+              onLoad={() => setCargada(true)}
+              alt=""
+              decoding="async"
+              sx={{
+                display: 'block',
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: `${encuadre?.x ?? 50}% ${encuadre?.y ?? 50}%`,
+                opacity: cargada ? 1 : 0,
+                transition: 'opacity .35s ease',
+                '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+              }}
+            />
+          </Box>
+        )}
         <Box
           component={m.nav}
           aria-label="Menú"
