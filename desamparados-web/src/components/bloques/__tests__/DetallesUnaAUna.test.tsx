@@ -22,6 +22,13 @@ const pintar = (b: Bloque = bloque) => renderWithProviders(<BloquesDePagina bloq
 afterEach(() => vi.restoreAllMocks())
 
 describe('el ajuar una a una, en escritorio', () => {
+  it('sin `acercar` la foto se ve entera, sin colocarla a mano', () => {
+    conPantalla(true); pintar()
+    const foto = screen.getByRole('img', { name: 'Foto de El rostro' })
+    expect(foto).toHaveStyle({ objectFit: 'contain', width: '100%', height: '100%' })
+    expect(foto.style.left).toBe('')
+  })
+
   it('enseña una pieza con su título y «Leer», y las vecinas al lado', () => {
     conPantalla(true); pintar()
     expect(screen.getByRole('heading', { level: 2, name: 'El rostro' })).toBeInTheDocument()

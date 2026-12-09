@@ -20,12 +20,14 @@ const limitar = (valor: number) => Math.round(Math.min(100, Math.max(0, valor)))
  * la imagen casi siempre; con el teclado, los dos deslizadores. Debajo, los
  * dos recortes tal como saldrán.
  */
-export default function EncuadreDeFoto({ foto, valor, onCambio, recortes = RECORTES_DE_NOTICIA }: {
+export default function EncuadreDeFoto({ foto, valor, onCambio, recortes = RECORTES_DE_NOTICIA, ayuda = 'Pulsa en la foto lo que debe verse siempre: la web la recorta de distintas formas.' }: {
   foto: string
   valor: Encuadre
   onCambio: (encuadre: Encuadre) => void
   /** Los recortes que hace la web de esta foto; por defecto, los de una noticia. */
   recortes?: readonly RecorteDeFoto[]
+  /** La frase de arriba, cuando el punto marcado no significa «lo que no debe recortarse». */
+  ayuda?: string
 }) {
   const marco = useRef<HTMLDivElement>(null)
 
@@ -38,7 +40,7 @@ export default function EncuadreDeFoto({ foto, valor, onCambio, recortes = RECOR
   return (
     <Stack spacing={1.5}>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        Pulsa en la foto lo que debe verse siempre: la web la recorta de distintas formas.
+        {ayuda}
       </Typography>
       <Box
         ref={marco}

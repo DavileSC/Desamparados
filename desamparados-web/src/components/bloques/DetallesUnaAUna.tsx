@@ -6,6 +6,7 @@ import { parrafosDe, type BloqueDetalles as Datos, type DetalleDeImagen } from '
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { posicionDe } from '../../lib/encuadre'
+import FotoAcercada from './FotoAcercada'
 import { alfa, MARCA } from '../../theme/marca'
 
 /** Lo que hay que deslizar el dedo para pasar de pieza (el mismo tope que la cronología una a una). */
@@ -146,15 +147,13 @@ export default function DetallesUnaAUna({ bloque, nivel }: { bloque: Datos; nive
               transition={{ duration: reducir ? 0.15 : 0.35, ease: [0.22, 1, 0.36, 1] }}>
               {visible ? (
                 <>
-                  <Box component="img" {...propsDeFoto(pieza.foto.url, '(min-width: 900px) 480px, 100vw', alFallar)} alt={pieza.foto.alt} decoding="async"
-                    sx={{
-                      // Entera, no recortada (09-12-2026, decidido por el usuario): son piezas de orfebrería y
-                      // bordado, y el recorte a 4:5 cortaba la ráfaga o el corazón. Lo que sobra queda en el fondo
-                      // oscuro del marco, y por eso el encuadre del CMS no se aplica aquí.
-                      display: 'block', width: '100%', height: '100%', objectFit: 'contain',
-                      // Acercada mientras se lee, con transform y no con el tamaño: la foto no cambia de caja.
-                      transform: velo && !reducir ? 'scale(1.06)' : 'none', transition: reducir ? 'none' : 'transform .5s cubic-bezier(.22,1,.36,1)',
-                    }} />
+                  {/* Entera, no recortada (09-12-2026, decidido por el usuario): son piezas de orfebrería y
+                      bordado, y el recorte a 4:5 cortaba la ráfaga o el corazón. Lo que sobra queda en el fondo
+                      oscuro del marco. Solo si el CMS fija `acercar` en una pieza se ve la parte que interesa. */}
+                  <FotoAcercada url={pieza.foto.url} alt={pieza.foto.alt} sizes="(min-width: 900px) 480px, 100vw" alFallar={alFallar}
+                    x={pieza.encuadre?.x} y={pieza.encuadre?.y} acercar={pieza.encuadre?.acercar}
+                    // Acercada mientras se lee, con transform y no con el tamaño: la foto no cambia de caja.
+                    agrandada={velo && !reducir} transicion={reducir ? 'none' : 'transform .5s cubic-bezier(.22,1,.36,1)'} />
                   <Box sx={{
                     position: 'absolute', left: 0, right: 0, bottom: 0, px: { xs: 2, md: 3 }, pb: { xs: 2, md: 3 }, pt: 9,
                     background: 'linear-gradient(180deg, transparent, rgba(14, 13, 15, 0.82))',

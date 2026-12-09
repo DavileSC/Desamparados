@@ -749,6 +749,11 @@ describe('el encuadre de la foto de un detalle', () => {
     assert.ok(falla('detalles', con({ x: 50 })));
     assert.ok(falla('detalles', con({ x: 50.5, y: 50 })));
   });
+
+  test('acercar es opcional y va de 100 a 300, entero', () => {
+    for (const acercar of [100, 300, 140]) assert.ok(!falla('detalles', con({ x: 50, y: 50, acercar })), `acercar ${acercar}`);
+    for (const acercar of [99, 301, 1.5]) assert.ok(falla('detalles', con({ x: 50, y: 50, acercar })), `acercar ${acercar}`);
+  });
 });
 
 describe('bloque de datos en ficha', () => {

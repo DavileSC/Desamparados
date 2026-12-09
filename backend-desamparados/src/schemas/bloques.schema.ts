@@ -956,7 +956,9 @@ const detalleSchema = type({
   // Qué punto de la foto queda a la vista al recortarla (0-100 en cada eje),
   // como en las noticias. Opcional: sin él, la foto se centra. En el tamaño
   // compacto la foto es muy apaisada y el recorte importa.
-  'encuadre?': { x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100' },
+  // `acercar` es el porcentaje de zoom del tamaño «una a una» (100 = foto entera):
+  // el punto (x, y) es el que queda en el centro al acercar.
+  'encuadre?': { x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100', 'acercar?': '100 <= number.integer <= 300' },
 });
 
 const detallesSchema = type({

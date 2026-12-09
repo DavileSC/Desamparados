@@ -4,9 +4,10 @@
  * mapa, cuenta atrás y espacio. Aquí va solo el contenido; cómo se ven se
  * elige en la pestaña «Presentación».
  */
-import { useState } from 'react'
-import { Alert, Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
+import { useId, useState } from 'react'
+import { Alert, Box, Button, FormControlLabel, MenuItem, Slider, Stack, Switch, TextField, Typography } from '@mui/material'
 import { valorDe } from '../../../../components/bloques/presentacion'
+import FotoAcercada from '../../../../components/bloques/FotoAcercada'
 import topes from '../../../../../../shared/topes-contenido.json'
 import EditorTexto from '../../EditorTexto'
 import CampoImagen from '../../CampoImagen'
@@ -511,24 +512,65 @@ const RECORTES_DE_DETALLE = [
 ] as const
 
 /** El encuadre de la foto de un detalle, plegado: la mayoría de las fotos no lo necesitan. */
-function EncuadreDelDetalle({ detalle, cambiar }: { detalle: DetalleDeImagen; cambiar: (cambio: Partial<DetalleDeImagen>) => void }) {
+function EncuadreDelDetalle({ detalle, cambiar, unaAUna }: {
+  detalle: DetalleDeImagen; cambiar: (cambio: Partial<DetalleDeImagen>) => void; unaAUna: boolean
+}) {
   const [abierto, setAbierto] = useState(false)
+  const idAcercar = useId()
   if (detalle.foto.url === '') return null
+  const encuadre = detalle.encuadre ?? ENCUADRE_CENTRADO
+  // Mover el punto no puede borrar el zoom que ya tenía.
+  const mover = (punto: { x: number; y: number }) => cambiar({ encuadre: { ...detalle.encuadre, ...punto } })
+  const acercar = detalle.encuadre?.acercar ?? 100
   return (
     <Stack spacing={1}>
       <Button size="small" color="inherit" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}>
         {abierto ? 'Cerrar el encuadre' : 'Encuadrar la foto'}
       </Button>
       {abierto && (
-        <EncuadreDeFoto foto={detalle.foto.url} valor={detalle.encuadre ?? ENCUADRE_CENTRADO} recortes={RECORTES_DE_DETALLE}
-          onCambio={(encuadre) => cambiar({ encuadre })} />
+        <>
+          <EncuadreDeFoto foto={detalle.foto.url} valor={encuadre} onCambio={mover}
+            recortes={unaAUna ? [] : RECORTES_DE_DETALLE}
+            ayuda={unaAUna ? 'Pulsa en la foto el punto que debe quedar en el centro al acercarla. Sin acercar, la foto se ve entera.' : undefined} />
+          {unaAUna && (
+            <Stack spacing={1.5}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', columnGap: 2, alignItems: 'center' }}>
+                <Typography id={idAcercar} variant="body2">Acercar</Typography>
+                <Slider size="small" aria-labelledby={idAcercar} value={acercar / 100} min={1} max={3} step={0.1}
+                  // Se guarda el entero (140) y no el decimal: 1,4 × 100 en coma flotante no es 140 exacto.
+                  onChange={(_, v) => cambiar({ encuadre: { ...encuadre, acercar: Math.round((v as number) * 100) } })}
+                  getAriaValueText={(v) => `${v.toLocaleString('es-ES')}×`} />
+                <Typography variant="body2" sx={{ minWidth: 40, textAlign: 'right' }}>{`${(acercar / 100).toLocaleString('es-ES')}×`}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-end' }}>
+                {VISTAS_DEL_AJUAR.map((vista) => (
+                  <Box key={vista.nombre} sx={{ width: vista.ancho }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>{vista.nombre}</Typography>
+                    <Box sx={{ position: 'relative', aspectRatio: '4 / 5', bgcolor: '#17151a', borderRadius: 0.5, overflow: 'hidden' }}>
+                      <Box sx={{ position: 'absolute', inset: 0 }}>
+                        <FotoAcercada url={detalle.foto.url} alt="" sizes="160px" x={encuadre.x} y={encuadre.y} acercar={acercar} />
+                      </Box>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            </Stack>
+          )}
+        </>
       )}
     </Stack>
   )
 }
 
+/** El marco del ajuar es 4:5 en escritorio y en el móvil; lo que cambia es el ancho (aquí, a escala). */
+const VISTAS_DEL_AJUAR = [
+  { nombre: 'Escritorio', ancho: 160 },
+  { nombre: 'Móvil', ancho: 110 },
+] as const
+
 /** Cada detalle con su foto, obligatoria; el lado lo pone la web, alternando. */
 export function FormularioDetalles({ bloque, onCambio }: Props<BloqueDetalles>) {
+  const unaAUna = valorDe(bloque, 'tamano') === 'unaAUna'
   return (
     <ListaEditable elementos={bloque.detalles} onCambio={(detalles) => onCambio({ detalles })}
       nuevo={() => ({ titulo: '', texto: '', foto: { url: '', alt: '' } })} nombre="Detalle" maximo={topes.detallesPorBloque}
@@ -536,7 +578,7 @@ export function FormularioDetalles({ bloque, onCambio }: Props<BloqueDetalles>) 
         <>
           <CampoImagen valor={detalle.foto.url} onCambio={(url) => cambiar({ foto: { ...detalle.foto, url } })} etiqueta={`Foto del detalle ${i + 1}`}
             ayuda="Se recorta según el tamaño del bloque: cuadrada en «Grande», apaisada en «Compacto» (elige el punto en «Encuadrar la foto»). La primera va a la izquierda, la segunda a la derecha, y así." />
-          <EncuadreDelDetalle detalle={detalle} cambiar={cambiar} />
+          <EncuadreDelDetalle detalle={detalle} cambiar={cambiar} unaAUna={unaAUna} />
           <CampoTexto etiqueta="Descripción de la foto" valor={detalle.foto.alt} onCambio={(alt) => cambiar({ foto: { ...detalle.foto, alt } })}
             ayuda="Lo que se ve, en una frase. Es lo que oye quien usa un lector de pantalla." maxLength={topes.descripcion} />
           <TextField label="Título" value={detalle.titulo} onChange={(e) => cambiar({ titulo: e.target.value })} size="small" fullWidth

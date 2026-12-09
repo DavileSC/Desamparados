@@ -219,7 +219,9 @@ export interface BloqueConversacion extends BloqueBase { tipo: 'conversacion'; n
 /** Sección plegable: abre y cierra los bloques que le siguen, hasta el siguiente pliegue. */
 export interface BloquePliegue extends BloqueBase { tipo: 'pliegue'; resumen: string }
 /** Un detalle: su título, un texto corto (párrafos con línea en blanco) y su foto, obligatoria. */
-export interface DetalleDeImagen { titulo: string; texto: string; foto: { url: string; alt: string }; encuadre?: { x: number; y: number } }
+/** Como el de las noticias, más `acercar` (100-300, % de zoom; solo lo usa «una a una»). */
+export interface EncuadreDeDetalle { x: number; y: number; acercar?: number }
+export interface DetalleDeImagen { titulo: string; texto: string; foto: { url: string; alt: string }; encuadre?: EncuadreDeDetalle }
 export interface BloqueDetalles extends BloqueBase { tipo: 'detalles'; detalles: DetalleDeImagen[] }
 /** Un vídeo suelto: las mismas reglas que uno de la galería. */
 export interface BloqueVideo extends BloqueBase { tipo: 'video'; url: string; portada: string; alt: string; pie: string }
