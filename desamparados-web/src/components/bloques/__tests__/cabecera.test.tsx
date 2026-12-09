@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithProviders } from '../../../test/test-utils'
 import CabeceraASangre from '../CabeceraASangre'
-import { cejaDePagina, srcSetDeCabecera } from '../cabecera'
+import { cejaDePagina, posicionDeFoco, srcSetDeCabecera } from '../cabecera'
 import CATALOGO from '../../../../../shared/paginas-publicas.json'
 import POR_DEFECTO from '../../../../../shared/contenido-por-defecto.json'
 import type { PaginaDeBloques } from '../../../lib/api/contenido'
@@ -33,6 +33,19 @@ describe('cejaDePagina', () => {
       .filter((p) => !['contacto', 'publicaciones', 'sagrada-titular'].includes(p.slug))
       .filter((p) => cejaDePagina(p.slug, p.nombre).length === 0)
     expect(sinCeja.map((p) => p.slug)).toEqual([])
+  })
+})
+
+describe('posicionDeFoco', () => {
+  it('mide con la caja contenedora y acota los dos ejes para no dejar hueco', () => {
+    const p = posicionDeFoco({ x: 62, y: 28 }, 0.75, '94px')
+    const [x, y] = [p.slice(0, p.indexOf(') ') + 1), p.slice(p.indexOf(') ') + 2)]
+    expect(x).toBe('clamp(100cqw - max(100cqw, 100cqh / 0.75), 50cqw - 0.62 * max(100cqw, 100cqh / 0.75), 0px)')
+    expect(y).toBe('clamp(100cqh - max(100cqh, 100cqw * 0.75), 94px + 0.35 * (100cqh - 94px) - 0.28 * max(100cqh, 100cqw * 0.75), 0px)')
+  })
+
+  it('sin barra que tape, el foco va al tercio de arriba de toda la banda', () => {
+    expect(posicionDeFoco({ x: 50, y: 50 }, 1, '0px')).toContain('0px + 0.35 * (100cqh - 0px)')
   })
 })
 
@@ -73,6 +86,20 @@ describe('CabeceraASangre', () => {
     const foto = screen.getByAltText(props.fotoAlt)
     expect(foto).toHaveAttribute('srcset', expect.stringContaining('insignias-de-noche-1000.webp'))
     expect(getComputedStyle(foto).objectPosition).toBe('50% 45%')
+  })
+
+  it('con foco, la foto se recorta con él una vez conocida su proporción; antes, con el encuadre', () => {
+    renderWithProviders(<CabeceraASangre {...props} foco={{ x: 62, y: 28 }} />)
+    const foto = screen.getByAltText(props.fotoAlt)
+    expect(getComputedStyle(foto).objectPosition).toBe('50% 45%')
+    // jsdom no decodifica imágenes: se le da el tamaño que traería el navegador.
+    Object.defineProperty(foto, 'naturalWidth', { value: 1920 })
+    Object.defineProperty(foto, 'naturalHeight', { value: 1440 })
+    fireEvent.load(foto)
+    const posicion = getComputedStyle(foto).objectPosition
+    expect(posicion).toContain('0.62')
+    expect(posicion).toContain('0.28')
+    expect(posicion).toContain('cqh')
   })
 
   it('sin descripción, la foto es adorno; sin foto, no hay imagen rota', () => {

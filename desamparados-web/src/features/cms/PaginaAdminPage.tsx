@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, CircularProgress, Dialog, Divider, IconButton, Paper, Slider, Snackbar, Stack, Tooltip, Typography, useMediaQuery,
+  Alert, Box, Button, CircularProgress, Dialog, Divider, IconButton, Paper, Snackbar, Stack, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
@@ -27,7 +27,7 @@ import { useDeshacer } from './constructor/useDeshacer'
 import { conClave, sinClave, type Fila } from './bloques/filas'
 import { NOMBRE_BLOQUE, bloqueNuevo, problemaDeBloque, problemaDePresentacion } from './bloques/formularios'
 import { libreDe } from '../../components/bloques/presentacion'
-import { ENCUADRE_POR_DEFECTO } from '../../components/bloques/cabecera'
+import SelectorDeFoco from './SelectorDeFoco'
 import { paginaPublica } from '../../app/cmsNavegacion'
 import { ErrorDeApi } from '../../lib/api/cliente'
 import { site } from '../../config/site'
@@ -382,22 +382,8 @@ export default function PaginaAdminPage() {
                 ayuda={`JPG, PNG o WebP de hasta ${MEGAS_FOTO} MB, apaisada y de al menos 1600 px de ancho. Ocupa todo el ancho arriba de la página, con el título encima de su parte de abajo. Sin foto, la banda queda en granate oscuro.`} apaisada />
               {cabecera.foto !== '' && (
                 <Box sx={{ px: 1 }}>
-                  <Typography id="encuadre-cabecera" variant="body2" gutterBottom>Encuadre</Typography>
-                  {/* Sangrado: los rótulos de los extremos van centrados en ellos y se salían de la tarjeta. */}
-                  <Box sx={{ px: 3 }}>
-                    <Slider
-                      aria-labelledby="encuadre-cabecera"
-                      value={cabecera.encuadre ?? ENCUADRE_POR_DEFECTO}
-                      onChange={(_, valor) => cambiarCabecera({ encuadre: valor as number }, 'encuadre')}
-                      min={0} max={100} step={5}
-                      marks={[{ value: 0, label: 'Arriba' }, { value: 50, label: 'Centro' }, { value: 100, label: 'Abajo' }]}
-                      getAriaValueText={(v) => `${v} %`}
-                    />
-                  </Box>
-                  {/* En bloque: suelta, la ayuda tomaba el interlineado del texto grande de alrededor. */}
-                  <Typography variant="caption" component="p" color="text.secondary">
-                    La banda recorta la foto: apaisada en el ordenador y vertical en el móvil. Elige qué parte se queda a la vista; en la vista en vivo se ve al momento.
-                  </Typography>
+                  <SelectorDeFoco foto={cabecera.foto} foco={cabecera.foco} encuadre={cabecera.encuadre}
+                    onCambio={(foco) => cambiarCabecera({ foco }, 'foco')} />
                 </Box>
               )}
               <CampoTexto etiqueta="Descripción de la foto" valor={cabecera.fotoAlt}

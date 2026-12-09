@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ArkErrors } from 'arktype';
 import topes from '../../shared/topes-contenido.json' with { type: 'json' };
-import { esquemaDeBloque, problemaDeBloque } from '../src/schemas/bloques.schema.js';
+import { cabeceraSchema, esquemaDeBloque, problemaDeBloque } from '../src/schemas/bloques.schema.js';
 import { TIPOS_BLOQUE } from '../src/domain/bloques.js';
 
 type Tipo = 'texto' | 'foto' | 'galeria' | 'tarjetas' | 'llamada' | 'datos' | 'itinerario'
@@ -775,5 +775,21 @@ describe('bloque de datos en muestras y en papel', () => {
     assert.ok(!falla('datos', PAPEL));
     assert.ok(!falla('datos', { ...PAPEL, antetitulo: 'Sábado de Pasión', html: '<p>Abre el cortejo la cruz de guía.</p>' }));
     assert.ok(falla('datos', { ...PAPEL, antetitulo: '<b>Sábado</b>' }));
+  });
+});
+
+describe('el foco de la cabecera (dónde está la cara)', () => {
+  const CABECERA = { titulo: 'Historia', subtitulo: '', foto: '/images/cabeceras/rostro.webp', fotoAlt: '', encuadre: 40 };
+  const con = (foco: unknown) => cabeceraSchema({ ...CABECERA, foco });
+
+  test('es opcional, admite null (sin marcar) y de 0 a 100 en cada eje', () => {
+    assert.ok(!(cabeceraSchema(CABECERA) instanceof ArkErrors));
+    for (const foco of [null, { x: 0, y: 100 }, { x: 62, y: 28 }]) assert.ok(!(con(foco) instanceof ArkErrors), JSON.stringify(foco));
+  });
+
+  test('se rechaza fuera de rango, sin un eje o con decimales', () => {
+    for (const foco of [{ x: 101, y: 50 }, { x: -1, y: 50 }, { x: 50 }, { x: 50.5, y: 50 }]) {
+      assert.ok(con(foco) instanceof ArkErrors, JSON.stringify(foco));
+    }
   });
 });

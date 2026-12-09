@@ -324,8 +324,12 @@ export type Bloque =
   | BloqueCarrusel
   | BloqueDonativo
 
-/** `encuadre`: qué altura de la foto (0 arriba, 100 abajo) se queda a la vista al recortarla. */
-export interface CabeceraPagina { titulo: string; subtitulo: string; foto: string; fotoAlt: string; encuadre?: number }
+/**
+ * `encuadre`: qué altura de la foto (0 arriba, 100 abajo) se queda a la vista al recortarla.
+ * `foco`: dónde está la cara (% del ancho y del alto); si está, manda sobre `encuadre`.
+ * `null` es «sin marcar» (así llega del contenido de partida).
+ */
+export interface CabeceraPagina { titulo: string; subtitulo: string; foto: string; fotoAlt: string; encuadre?: number; foco?: { x: number; y: number } | null }
 export interface PaginaDeBloques { cabecera: CabeceraPagina; bloques: Bloque[] }
 
 /**

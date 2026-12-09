@@ -4,12 +4,12 @@ import ContenedorDePagina from '../ContenedorDePagina'
 import { Revela } from '../SeccionAnimada'
 import { GOLD, SERIF, ceja as estiloCeja } from '../../features/inicio/estilos'
 import { useModoEdicion } from './modoEdicion'
-import { ENCUADRE_POR_DEFECTO, srcSetDeCabecera } from './cabecera'
+import { ENCUADRE_POR_DEFECTO, posicionDeFoco, srcSetDeCabecera, useProporcionDeFoto, type FocoDeCabecera } from './cabecera'
 import Hueso, { Lineas } from '../esqueleto/Hueso'
 import { caerALaOriginal, srcsetDeSubida } from '../../lib/fotoSubida'
 import { MARCA } from '../../theme/marca'
 import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
-import { bajoLaBarra } from '../barra/estilos'
+import { ALTO_BARRA_ESCRITORIO, bajoLaBarra } from '../barra/estilos'
 import { useFotoBajoLaBarra } from '../barra/fotoBajoLaBarra'
 
 /** El velo oscurece hasta el negro del fondo; lo que queda lo funde FUNDIDO. */
@@ -70,6 +70,11 @@ interface Props {
   fotoAlt: string
   /** Punto de la foto, en % de su alto, que se queda a la vista al recortarla. */
   encuadre?: number
+  /**
+   * Dónde está la cara. Si está, manda sobre `encuadre`: la foto se recorta
+   * para que ese punto quede siempre bajo la barra, sea cual sea el ancho.
+   */
+  foco?: FocoDeCabecera | null
   /** Dónde está la página en el menú: la línea pequeña de encima del título. */
   ceja: string[]
   /**
@@ -114,10 +119,21 @@ function ConLado({ lado, children }: { lado?: ReactNode; children: ReactNode }) 
  * navegador no sabe hacerlo, con prefers-reduced-motion y en la vista en vivo
  * del constructor, se queda quieta.
  */
-export default function CabeceraASangre({ titulo, subtitulo, foto, fotoAlt, encuadre, ceja, lado }: Props) {
+export default function CabeceraASangre({ titulo, subtitulo, foto, fotoAlt, encuadre, foco, ceja, lado }: Props) {
   const quieta = useModoEdicion() !== null
   useFotoBajoLaBarra()
   const encuadreY = `${Math.min(100, Math.max(0, encuadre ?? ENCUADRE_POR_DEFECTO))}%`
+  const { proporcion, ref: medirAlMontar, alCargar } = useProporcionDeFoto(foto)
+  // Hasta conocer la proporción de la foto no se puede calcular el foco: entre
+  // tanto (y sin foco) vale el encuadre de siempre.
+  const posicion = foco && proporcion
+    ? {
+        // La barra del móvil y la tableta es una barra de la página (sticky,
+        // en el flujo): no tapa la foto. La de escritorio sí.
+        objectPosition: posicionDeFoco(foco, proporcion, '0px'),
+        [ESCRITORIO]: { objectPosition: posicionDeFoco(foco, proporcion, `${ALTO_BARRA_ESCRITORIO}px`) },
+      }
+    : { objectPosition: `50% ${encuadreY}` }
   // Una foto que no carga (borrada, o de /images/ y que falta en la
   // instalación) se quita: queda el fondo, no el icono roto con el texto
   // alternativo encima del título.
@@ -157,6 +173,8 @@ export default function CabeceraASangre({ titulo, subtitulo, foto, fotoAlt, encu
               position: 'absolute',
               inset: 0,
               zIndex: -2,
+              // Contenedor: el foco mide con cqw/cqh la banda, que cambia de alto.
+              containerType: 'size',
               // La foto baja un 30 % de su alto mientras la banda sale por arriba
               // (del borde de arriba de la banda en lo alto de la ventana a su
               // borde de abajo): un tercio de lo que sube, así que se queda
@@ -177,6 +195,8 @@ export default function CabeceraASangre({ titulo, subtitulo, foto, fotoAlt, encu
           >
             <Box
               component="img"
+              ref={medirAlMontar}
+              onLoad={alCargar}
               src={foto}
               srcSet={srcSetDeCabecera(foto) ?? srcsetDeSubida(foto)}
               onError={(e) => { if (!caerALaOriginal(e.currentTarget)) alFallar() }}
@@ -189,7 +209,7 @@ export default function CabeceraASangre({ titulo, subtitulo, foto, fotoAlt, encu
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                objectPosition: `50% ${encuadreY}`,
+                ...posicion,
                 // Se asienta al entrar: de un poco cerca a su sitio, despacio.
                 '@keyframes asentarse': { from: { transform: 'scale(1.06)' }, to: { transform: 'scale(1)' } },
                 ...(quieta

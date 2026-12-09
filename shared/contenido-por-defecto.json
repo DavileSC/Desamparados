@@ -81,7 +81,8 @@
       "subtitulo": "Itinerario de la salida procesional.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 45
+      "encuadre": 45,
+      "foco": null
     },
     "bloques": [
       {
@@ -111,7 +112,8 @@
       "subtitulo": "De dónde venimos y cómo hemos llegado hasta hoy.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 50
+      "encuadre": 50,
+      "foco": null
     },
     "bloques": [
       {
@@ -164,7 +166,8 @@
       "subtitulo": "Celebraciones y devociones en honor de nuestra imagen titular.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -235,7 +238,8 @@
       "subtitulo": "Nuestra sede canónica y la comunidad parroquial que nos acoge.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 35
+      "encuadre": 35,
+      "foco": null
     },
     "bloques": [
       {
@@ -265,7 +269,8 @@
       "subtitulo": "La comunidad religiosa que atiende la parroquia.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -298,7 +303,8 @@
       "subtitulo": "Culto, caridad y formación: para qué existe la corporación.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 35
+      "encuadre": 35,
+      "foco": null
     },
     "bloques": [
       {
@@ -348,7 +354,8 @@
       "subtitulo": "La ayuda a quien la necesita, a lo largo de todo el año.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -391,7 +398,8 @@
       "subtitulo": "Lo que pasa en la corporación el resto del año.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -420,7 +428,8 @@
       "subtitulo": "Conocer la fe para poder contarla.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -469,7 +478,8 @@
       "subtitulo": "Los hermanos más jóvenes de la corporación.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -498,7 +508,8 @@
       "subtitulo": "Nuestra salida procesional por las calles.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 55
+      "encuadre": 55,
+      "foco": null
     },
     "bloques": [
       {
@@ -530,7 +541,8 @@
       "subtitulo": "El trono, los enseres y el cortejo de la salida procesional.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 55
+      "encuadre": 55,
+      "foco": null
     },
     "bloques": [
       {
@@ -565,7 +577,8 @@
       "subtitulo": "El rezo del Santo Rosario por las calles.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -581,7 +594,8 @@
       "subtitulo": "Historia, devoción y ajuar de nuestra imagen titular.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 35
+      "encuadre": 35,
+      "foco": null
     },
     "bloques": [
       {
@@ -605,7 +619,8 @@
       "subtitulo": "Calendario de cultos, actos y celebraciones de la corporación.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -621,7 +636,8 @@
       "subtitulo": "Las últimas noticias de la corporación.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 55
+      "encuadre": 55,
+      "foco": null
     },
     "bloques": [
       {
@@ -637,7 +653,8 @@
       "subtitulo": "Boletines, dossieres de prensa y documentos de nuestra historia.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 45
+      "encuadre": 45,
+      "foco": null
     },
     "bloques": [
       {
@@ -653,7 +670,8 @@
       "subtitulo": "La newsletter de la corporación, número a número.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 35
+      "encuadre": 35,
+      "foco": null
     },
     "bloques": [
       {
@@ -669,7 +687,8 @@
       "subtitulo": "La información de la corporación para los medios y para quien la necesite.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 40
+      "encuadre": 40,
+      "foco": null
     },
     "bloques": [
       {
@@ -685,7 +704,8 @@
       "subtitulo": "Estamos a tu disposición.",
       "foto": "",
       "fotoAlt": "",
-      "encuadre": 45
+      "encuadre": 45,
+      "foco": null
     },
     "bloques": [
       {

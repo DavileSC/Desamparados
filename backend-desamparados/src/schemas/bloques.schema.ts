@@ -1048,6 +1048,12 @@ export const cabeceraSchema = type({
   // Qué altura de la foto (0 arriba, 100 abajo) se queda a la vista cuando la
   // cabecera la recorta.
   'encuadre?': '0 <= number.integer <= 100',
+  // Dónde está la cara en la foto (% del ancho y del alto). Si está, la web
+  // recorta para que ese punto caiga siempre bajo la barra, en cualquier
+  // ancho, y manda sobre `encuadre`. `null` es «sin marcar»: el contenido de
+  // partida lo trae así porque `mezclarConDefectos` tira las claves que el de
+  // partida no tiene, y el CMS lo manda de vuelta tal cual lo recibió.
+  'foco?': type({ x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100' }).or('null'),
 }).narrow((datos, ctx) => {
   // Un título en blanco (o solo espacios: tres espacios no son un título) deja
   // la página sin título en producción. El CMS ya avisa antes de mandar nada,

@@ -93,6 +93,7 @@ export default function PaginaDeBloquesPublica({ slug }: Props) {
               foto={guardada.cabecera.foto}
               fotoAlt={guardada.cabecera.fotoAlt}
               encuadre={guardada.cabecera.encuadre}
+              foco={guardada.cabecera.foco}
               ceja={ceja}
             />
             <SeccionAnimada sx={seccion}>
