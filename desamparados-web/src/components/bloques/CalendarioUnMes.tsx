@@ -115,7 +115,7 @@ export default function CalendarioUnMes({ bloque }: { bloque: Datos }) {
   const titulo = mes.titulo.trim()
 
   return (
-    <Box role="group" aria-roledescription="carrusel" aria-label={bloque.titulo || 'Un año en el Grupo'}
+    <Box role="group" aria-roledescription="carrusel" aria-label={bloque.titulo || 'Los meses del año'}
       onKeyDown={teclas} onPointerDown={empieza} onPointerUp={acaba} onPointerCancel={() => { inicio.current = null }}
       onFocus={entra} onBlur={sale}
       sx={{
