@@ -463,7 +463,8 @@
       "tamano": {
         "valores": [
           "grande",
-          "compacto"
+          "compacto",
+          "unaAUna"
         ]
       }
     },

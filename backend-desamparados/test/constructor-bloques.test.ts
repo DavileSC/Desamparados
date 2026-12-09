@@ -83,6 +83,7 @@ describe('la presentación de un bloque', () => {
 
   test('el detalle a detalle admite el tamaño compacto y rechaza otros', () => {
     assert.equal(problemaDePresentacion('detalles', { tamano: 'compacto' }), null);
+    assert.equal(problemaDePresentacion('detalles', { tamano: 'unaAUna' }), null);
     assert.equal(problemaDePresentacion('detalles', { tamano: 'grande' }), null);
     assert.match(problemaDePresentacion('detalles', { tamano: 'enorme' })?.problema ?? '', /uno de/);
     // El valor de siempre es el primero: una página guardada sin la opción se ve igual que antes.

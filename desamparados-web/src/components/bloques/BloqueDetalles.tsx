@@ -6,6 +6,7 @@ import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { MARCA } from '../../theme/marca'
 import { posicionDe } from '../../lib/encuadre'
 import { valorDe } from './presentacion'
+import DetallesUnaAUna from './DetallesUnaAUna'
 
 /**
  * Detalle a detalle (Sagrada titular, 27-11-2026): la página se acerca a la
@@ -28,7 +29,10 @@ export default function BloqueDetalles({ bloque }: { bloque: Datos }) {
   // Sin título del bloque, cada detalle es una sección de la página (h2);
   // con él, va debajo (h3).
   const nivel = bloque.titulo.trim() === '' ? 'h2' : 'h3'
-  const compacto = valorDe(bloque, 'tamano') === 'compacto'
+  const tamano = valorDe(bloque, 'tamano')
+  // Una a una (ajuar de la Sagrada titular, 09-12-2026): otro componente, con su propia mecánica.
+  if (tamano === 'unaAUna' && bloque.detalles.length > 0) return <DetallesUnaAUna bloque={bloque} nivel={nivel} />
+  const compacto = tamano === 'compacto'
   return (
     <Box component="ol" sx={compacto
       ? { listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', maxWidth: 1040, mx: 'auto' }

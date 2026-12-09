@@ -68,6 +68,7 @@ const ETIQUETA_VALOR: Record<string, string> = {
  */
 const ETIQUETA_VALOR_DE_OPCION: Record<string, string> = {
   'detalles.tamano.compacto': 'Compacto, en bandas bajas',
+  'detalles.tamano.unaAUna': 'Una a una, el texto sobre la foto',
 }
 
 export const etiquetaDeValor = (valor: string, tipo?: string, clave?: string): string =>
