@@ -1,4 +1,4 @@
-// La migración `20270106110000_vida_meses_en_dos_lados`: la página Vida cambia
+// La migración `20270107100000_vida_meses_en_dos_lados`: la página Vida cambia
 // su bloque de ocho tarjetas por el calendario de pared en «dos lados», y solo
 // en ese caso. Se ejecuta su propio SQL, no una copia, sobre la fila `vida`
 // (que se restaura al terminar).
@@ -9,7 +9,7 @@ import db from '../src/config/db.js';
 import { problemaDeBloque } from '../src/schemas/bloques.schema.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 
-const SQL = readFileSync(new URL('../prisma/migrations/20270106110000_vida_meses_en_dos_lados/migration.sql', import.meta.url), 'utf8');
+const SQL = readFileSync(new URL('../prisma/migrations/20270107100000_vida_meses_en_dos_lados/migration.sql', import.meta.url), 'utf8');
 let dbDisponible = false;
 let antes: unknown = null;
 
@@ -35,7 +35,7 @@ after(async () => {
   await db.$disconnect();
 });
 
-test('cambia las ocho tarjetas por los doce meses en dos lados, heredando el fondo, y no se repite', async (t) => {
+test('cambia las ocho tarjetas por los doce meses en dos lados, sin fondo, y no se repite', async (t) => {
   if (!dbDisponible || antes === null) return t.skip(SIN_DB);
   await guardar([texto, tarjetas(8, 'oscuro'), texto]);
   await db.$executeRawUnsafe(SQL);
@@ -43,7 +43,7 @@ test('cambia las ocho tarjetas por los doce meses en dos lados, heredando el fon
   assert.deepEqual(bloques.map((b) => b.tipo), ['texto', 'calendarioDePared', 'texto']);
   const calendario = bloques[1];
   assert.equal(calendario.presentacion?.disposicion, 'dosLados');
-  assert.equal(calendario.presentacion?.fondo, 'oscuro');
+  assert.equal(calendario.presentacion?.fondo, 'ninguno', 'sin el fondo rojo, aunque las tarjetas lo llevaran');
   assert.equal(calendario.meses?.length, 12);
   assert.equal(calendario.meses?.[2].titulo, 'Sábado de Pasión');
   assert.match(calendario.meses?.[2].foto ?? '', /^\/images\//);
@@ -52,15 +52,6 @@ test('cambia las ocho tarjetas por los doce meses en dos lados, heredando el fon
 
   await db.$executeRawUnsafe(SQL);
   assert.deepEqual(await leer(), bloques);
-});
-
-test('un fondo de foto (que pide su foto) se queda en «ninguno»', async (t) => {
-  if (!dbDisponible || antes === null) return t.skip(SIN_DB);
-  await guardar([tarjetas(8, 'foto')]);
-  await db.$executeRawUnsafe(SQL);
-  const [calendario] = await leer();
-  assert.equal(calendario.presentacion?.fondo, 'ninguno');
-  assert.equal(problemaDeBloque(calendario), null);
 });
 
 test('no toca la página si ya tiene calendario, si las tarjetas no son ocho o si hay dos bloques de tarjetas', async (t) => {

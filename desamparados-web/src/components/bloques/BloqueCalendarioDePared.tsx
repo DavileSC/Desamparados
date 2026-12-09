@@ -4,7 +4,7 @@ import { anchoMaximo, valorDe } from './presentacion'
 import type { BloqueCalendarioDePared as Datos, MesDeCalendario } from '../../lib/api/contenido'
 import { propsDeFoto } from '../../lib/fotoSubida'
 import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
-import { MARCA } from '../../theme/marca'
+import { MARCA, alfa } from '../../theme/marca'
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
@@ -103,7 +103,7 @@ function DosLados({ bloque }: { bloque: Datos }) {
       maxWidth: anchoMaximo(bloque, 1120), mx: 'auto', position: 'relative',
       display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: { md: 6 }, rowGap: { xs: 1.75, md: 0 },
     }}>
-      <Box aria-hidden sx={{ display: { xs: 'none', md: 'block' }, position: 'absolute', left: '50%', top: 0, bottom: 0, width: '1px', bgcolor: 'rgba(222,199,43,.3)' }} />
+      <Box aria-hidden sx={{ display: { xs: 'none', md: 'block' }, position: 'absolute', left: '50%', top: 0, bottom: 0, width: '1px', bgcolor: alfa(MARCA.acento, 0.3) }} />
       <Mitad etiqueta="De enero a junio" meses={bloque.meses.slice(0, 6)} primero={0} espejo={false} />
       <Mitad etiqueta="De julio a diciembre" meses={bloque.meses.slice(6)} primero={6} espejo />
     </Box>
