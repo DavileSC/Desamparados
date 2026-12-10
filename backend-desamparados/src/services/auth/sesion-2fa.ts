@@ -2,6 +2,7 @@ import { Prisma, Role } from '@prisma/client';
 import { HttpError } from '../../utils/error.handle';
 import { generateToken } from '../../utils/jwt.handle';
 import { limpiarFallos2FA, pasoTotpActual } from './codigos-2fa.js';
+import { perfilesDeSesionSegunInterruptor } from '../numero-visible.service.js';
 
 /**
  * El final del acceso al CMS, sea cual sea el segundo factor: el código de la
@@ -95,12 +96,13 @@ interface CuentaDeLaSesion {
 }
 
 /** La sesión del segundo factor, con el mismo `user` que el login sin 2FA. */
-export function sesionDe(
+export async function sesionDe(
   user: CuentaDeLaSesion,
   recordarme: boolean,
   origen: 'cms' | 'hermanos',
   extra: { backupCodesRemaining?: number } = {},
 ) {
+  const perfiles = await perfilesDeSesionSegunInterruptor(user.hermanos);
   return {
     status: 'OK' as const,
     token: generateToken(user.id, user.role, recordarme, origen),
@@ -108,7 +110,7 @@ export function sesionDe(
       id: user.id,
       email: user.email,
       role: user.role,
-      perfiles: user.hermanos,
+      perfiles,
       twoFactorEnabled: user.twoFactorEnabled,
       origen,
       ...extra,

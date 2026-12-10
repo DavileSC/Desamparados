@@ -47,3 +47,13 @@ export function sinNumeroNiPuestoSiOculto<T extends { numeroHermano: number | nu
   // `puesto` solo se anula si la ficha lo trae: la de la procesión ya lo aparta.
   return { ...ficha, numeroHermano: null, ...('puesto' in ficha ? { puesto: null } : {}) };
 }
+
+/**
+ * Lo mismo para los perfiles que acompañan a la sesión (login, 2FA, `/me`):
+ * llevan el puesto pero no el número, por eso no pasan por la función de
+ * arriba, que lo exige. Sin perfiles no se gasta la lectura del ajuste.
+ */
+export async function perfilesDeSesionSegunInterruptor<T extends { puesto: string | null }>(perfiles: T[]): Promise<T[]> {
+  if (perfiles.length === 0 || (await NumeroVisibleService.leer())) return perfiles;
+  return perfiles.map((p) => ({ ...p, puesto: null }));
+}

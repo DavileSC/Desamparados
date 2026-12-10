@@ -29,6 +29,7 @@ import {
   type DatosDelTestigo,
 } from './auth/sesion-2fa.js';
 import { fechaYHoraParaCorreo } from '../domain/fecha-y-hora.js';
+import { perfilesDeSesionSegunInterruptor } from './numero-visible.service.js';
 // -------------------------------
 
 /**
@@ -224,7 +225,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         role: user.role,
-        perfiles: user.hermanos,
+        perfiles: await perfilesDeSesionSegunInterruptor(user.hermanos),
         twoFactorEnabled: user.twoFactorEnabled,
         // La web lleva a la revisión de la ficha en vez de al área.
         primerAccesoPendiente: user.primerAccesoPendiente,
@@ -251,7 +252,7 @@ export class AuthService {
     if (!user) throw new NotFoundError('Usuario no encontrado');
 
     return {
-      id: user.id, email: user.email, role: user.role, perfiles: user.hermanos, twoFactorEnabled: user.twoFactorEnabled,
+      id: user.id, email: user.email, role: user.role, perfiles: await perfilesDeSesionSegunInterruptor(user.hermanos), twoFactorEnabled: user.twoFactorEnabled,
       primerAccesoPendiente: user.primerAccesoPendiente,
     };
   }

@@ -9,6 +9,19 @@ import { useAuthStore } from '../../features/altas/auth/store'
 import { FICHAS_POR_FAMILIA } from '../../lib/api/perfil'
 import { DATOS } from '../../test/instalacion'
 
+// Por defecto, los datos sembrados del ejemplo; la prueba del correo vacío fija otros.
+let correoDeLaSecretaria: string | null | undefined
+vi.mock('../../hooks/useContacto', async (original) => {
+  const real = await original<typeof import('../../hooks/useContacto')>()
+  return {
+    ...real,
+    useContacto: () => {
+      const datos = real.useContacto()
+      return datos && correoDeLaSecretaria !== undefined ? { ...datos, secretaria: { ...datos.secretaria, email: correoDeLaSecretaria } } : datos
+    },
+  }
+})
+
 /** Dos fichas: la del titular y la de un sobrino, con lo que el selector del menú enseña. */
 function conFamilia() {
   const ficha = (id: number, nombre: string, esTitular: boolean, numeroHermano: number | null, fechaNacimiento: string, parentesco: string | null) =>
@@ -47,7 +60,14 @@ describe('el menú del área de hermanos', () => {
     expect(boton).toHaveAttribute('aria-expanded', 'false')
   })
 
-  afterEach(() => { vi.unstubAllGlobals() })
+  afterEach(() => { vi.unstubAllGlobals(); correoDeLaSecretaria = undefined })
+
+  it.each([[null], ['']])('sin correo de Secretaría (%j), «Contacto» no se pinta y lo demás sí', (vacio) => {
+    correoDeLaSecretaria = vacio
+    renderWithProviders(<MarcoAreaHermano />, { ruta: '/area-hermano/perfil', modulos: ['area-hermanos'] })
+    expect(screen.queryAllByRole('link', { name: 'Contacto' })).toHaveLength(0)
+    expect(screen.getAllByRole('link', { name: 'Avisos' }).length).toBeGreaterThan(0)
+  })
 
   it('el menú dice qué ficha se está viendo, con nombre, primer apellido y número', async () => {
     conFamilia()
