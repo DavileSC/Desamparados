@@ -49,6 +49,8 @@ export interface Sede {
   calle: string | null
   codigoPostal: string | null
   localidad: string | null
+  /** El enlace de la ficha de Google Maps (solo https y de Google Maps), para «cómo llegar» y el mapa del pie. */
+  mapa?: string | null
 }
 
 export interface DatosEntidad {

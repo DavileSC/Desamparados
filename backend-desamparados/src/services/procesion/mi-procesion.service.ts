@@ -30,7 +30,7 @@ import { SalidasService, exigirProximaFecha, type SalidaConActo } from './salida
 import { PapeletasService } from './papeletas.service.js';
 import { cuotasQueCuentan, pendienteDe } from './zonas.service.js';
 import { avisarALaMesa } from './avisos-mesa.js';
-import { NumeroVisibleService, sinNumeroSiOculto } from '../numero-visible.service.js';
+import { NumeroVisibleService, sinNumeroNiPuestoSiOculto } from '../numero-visible.service.js';
 
 export class MiProcesionService {
 
@@ -226,7 +226,7 @@ export class MiProcesionService {
       fichas: fichas.map(({ solicitudes, papeletas, puesto: puestoDeLaFicha, ...ficha }) => {
         const suyas = cuotas.get(ficha.id) ?? [];
         return {
-          ...sinNumeroSiOculto(ficha, numeroVisible),
+          ...sinNumeroNiPuestoSiOculto(ficha, numeroVisible),
           cuotasPendientes: suyas.filter((c) => c.estado !== EstadoPago.REMESADO),
           cuotasEnElBanco: suyas.filter((c) => c.estado === EstadoPago.REMESADO).length,
           porSalida: Object.fromEntries(salidas.map(({ salida: slug, salidaId, year }) => {

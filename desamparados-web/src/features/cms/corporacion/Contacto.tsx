@@ -9,11 +9,12 @@ import {
 } from '../../../lib/api/corporacion'
 import { ErrorDeApi } from '../../../lib/api/cliente'
 import type { Red } from '../../../../../shared/datos-entidad.mjs'
+import { esEnlaceDeGoogleMaps, MAX_ENLACE_DE_MAPA } from '../../../../../shared/mapa-de-google.mjs'
 import type { AccionesDelFormulario } from './acciones'
 
 const CLAVE_CMS = ['cms', 'corporacion'] as const
 
-type Tipo = 'texto' | 'correo' | 'enlace'
+type Tipo = 'texto' | 'correo' | 'enlace' | 'mapa'
 interface Campo {
   /** La misma ruta que da el servidor en sus errores (`secretaria.email`): así cada aviso cae en su campo. */
   ruta: string
@@ -44,12 +45,16 @@ const BLOQUES: { titulo: string; resumen: string; campos: Campo[] }[] = [
   },
   {
     titulo: 'Sede',
-    resumen: 'Dónde está: el pie la enseña en el mapa y el enlace «Cómo llegar» la busca en Google Maps.',
+    resumen: 'Dónde está: el pie la enseña en el mapa y el enlace «Cómo llegar» la busca en Google Maps, o abre la ficha si pones su enlace.',
     campos: [
       { ruta: 'sede.nombre', etiqueta: 'Nombre', max: 120, tipo: 'texto', ejemplo: 'Parroquia de…' },
       { ruta: 'sede.calle', etiqueta: 'Calle y número', max: 160, tipo: 'texto' },
       { ruta: 'sede.codigoPostal', etiqueta: 'Código postal', max: 10, tipo: 'texto' },
       { ruta: 'sede.localidad', etiqueta: 'Localidad', max: 80, tipo: 'texto' },
+      {
+        ruta: 'sede.mapa', etiqueta: 'Enlace de Google Maps', max: MAX_ENLACE_DE_MAPA, tipo: 'mapa', ejemplo: 'https://www.google.es/maps/place/…',
+        ayuda: 'Abre la ficha del sitio en Google Maps y copia la dirección del navegador.',
+      },
     ],
   },
   {
@@ -133,6 +138,7 @@ function errorDe(tipo: Tipo, valor: string): string | null {
   if (!v) return null
   if (tipo === 'correo' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Tiene que ser un correo, como secretaria@ejemplo.es.'
   if (tipo === 'enlace' && !/^https:\/\/\S+$/.test(v)) return 'Tiene que empezar por https://'
+  if (tipo === 'mapa' && !esEnlaceDeGoogleMaps(v)) return 'Tiene que ser un enlace https de Google Maps, el de la ficha del sitio.'
   return null
 }
 

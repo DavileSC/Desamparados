@@ -65,6 +65,18 @@ describe('bloque de tarjetas', () => {
     assert.ok(!falla('tarjetas', doc([TARJETA])));
   });
 
+  test('el encuadre de la foto es opcional y respeta los topes del detalle', () => {
+    const conFoto = { ...TARJETA, foto: '/images/cabeceras/cera.webp', fotoAlt: 'Una foto' };
+    assert.ok(!falla('tarjetas', doc([conFoto])), 'sin encuadre: centrada como siempre');
+    assert.ok(!falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 20, y: 80 } }])));
+    assert.ok(!falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 0, y: 100, acercar: 300 } }])));
+    assert.ok(falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 101, y: 50 } }])), 'x fuera de 0-100');
+    assert.ok(falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 50, y: -1 } }])), 'y fuera de 0-100');
+    assert.ok(falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 50, y: 50, acercar: 99 } }])), 'acercar por debajo de 100');
+    assert.ok(falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 50, y: 50, acercar: 301 } }])), 'acercar por encima de 300');
+    assert.ok(falla('tarjetas', doc([{ ...conFoto, encuadre: { x: 50.5, y: 50 } }])), 'solo enteros');
+  });
+
   test('la etiqueta es opcional y corta, como una línea encima del título', () => {
     assert.ok(!falla('tarjetas', doc([{ ...TARJETA, etiqueta: 'Durante el curso' }])));
     assert.ok(falla('tarjetas', doc([{ ...TARJETA, etiqueta: 'x'.repeat(61) }])));

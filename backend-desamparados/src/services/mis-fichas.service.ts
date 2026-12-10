@@ -23,7 +23,7 @@ import { borrarDocumentosPrivados, documentosDe } from '../utils/documentos-priv
 import { PapeletasService, type SolicitudConRecibo } from './procesion/papeletas.service.js';
 import { idCategoriaDevoluciones } from './recibos/comunes.js';
 import { ContadorFallos } from '../utils/contador-fallos.js';
-import { NumeroVisibleService, sinNumeroSiOculto } from './numero-visible.service.js';
+import { NumeroVisibleService, sinNumeroNiPuestoSiOculto } from './numero-visible.service.js';
 
 const UN_DIA = 24 * 60 * 60 * 1000;
 
@@ -143,7 +143,7 @@ export class MisFichasService {
     // La cuenta bancaria nunca vuelve entera: basta para reconocerla. Para
     // cambiarla se escribe la nueva.
     const fichas = data.map(({ iban, ...ficha }) => ({
-      ...sinNumeroSiOculto(ficha, numeroVisible),
+      ...sinNumeroNiPuestoSiOculto(ficha, numeroVisible),
       ibanEnmascarado: enmascararIban(iban),
       cuota: cuotaDe.get(ficha.id) ?? null,
       proximoCargo: cargoDe.get(ficha.id) ?? null,
@@ -249,10 +249,17 @@ export class MisFichasService {
     return creado;
   }
 
+  /**
+   * La comprobación de propiedad de la ficha: propia o a cargo de la cuenta
+   * (`userId`). Un adulto apuntado por otro tiene su propia cuenta y su ficha
+   * cuelga de ella, no de quien lo apuntó (nota 19). Null si no es suya.
+   */
+  static fichaDeLaCuenta(hermanoId: number, managerUserId: number) {
+    return db.hermano.findFirst({ where: { id: hermanoId, userId: managerUserId } });
+  }
+
   static async updateProfileIfOwned(hermanoId: number, managerUserId: number, data: UpdateHermanoDto, meta?: MetaDeAuditoria) {
-    const hermano = await db.hermano.findFirst({
-      where: { id: hermanoId, userId: managerUserId }
-    });
+    const hermano = await MisFichasService.fichaDeLaCuenta(hermanoId, managerUserId);
 
     if (!hermano) return null; // Devolvemos null para que el Controller lance el 403 IDOR
 
@@ -323,7 +330,7 @@ export class MisFichasService {
       void avisarCuentaBancariaCambiada(managerUserId, `${actualizado.nombre} ${actualizado.apellidos ?? ''}`.trim(), enmascararIban(actualizado.iban));
     }
     const { iban: cuentaGuardada, ...resto } = actualizado;
-    return { ...sinNumeroSiOculto(resto, await NumeroVisibleService.leer()), ibanEnmascarado: enmascararIban(cuentaGuardada) };
+    return { ...sinNumeroNiPuestoSiOculto(resto, await NumeroVisibleService.leer()), ibanEnmascarado: enmascararIban(cuentaGuardada) };
   }
 
   /**
@@ -336,6 +343,21 @@ export class MisFichasService {
    *   contaba como alta y como baja.
    * - Cualquier otra ficha (activa, o pendiente con historial) se da de BAJA.
    */
+  /**
+   * Pone la foto o el certificado de bautismo de una ficha de la cuenta (el
+   * fichero ya está comprobado y guardado). El anterior se borra del disco solo
+   * después de guardar el nombre nuevo: si el borrado falla, se registra y la
+   * respuesta sigue siendo buena. Null si la ficha no es de la cuenta.
+   */
+  static async ponerDocumento(hermanoId: number, managerUserId: number, campo: 'foto' | 'certificadoBautismo', nombre: string) {
+    const hermano = await MisFichasService.fichaDeLaCuenta(hermanoId, managerUserId);
+    if (!hermano) return null;
+    const anterior = hermano[campo];
+    await db.hermano.update({ where: { id: hermanoId }, data: { [campo]: nombre } });
+    if (anterior && anterior !== nombre) await borrarDocumentosPrivados([anterior]);
+    return { [campo]: nombre };
+  }
+
   static async deleteProfileIfOwned(hermanoId: number, managerUserId: number, meta?: MetaDeAuditoria) {
     const check = await db.hermano.findFirst({
       where: { id: hermanoId, userId: managerUserId },

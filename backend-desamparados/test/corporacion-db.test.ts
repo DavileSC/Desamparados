@@ -114,6 +114,22 @@ describe('los datos de la corporación', () => {
     assert.deepEqual((await pedir('/corporacion')).cuerpo, antes);
   });
 
+  test('el enlace de Google Maps de la sede se guarda; uno ajeno es 400 y no cambia nada', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const mapa = 'https://www.google.es/maps/place/Sede/@36.71,-4.44,20z/data=!3d36.7120727!4d-4.4485608';
+    const bien = await pedir('/cms/corporacion', { rol: 'SECRETARIA', metodo: 'PUT', cuerpo: { ...NUEVOS, sede: { ...NUEVOS.sede, mapa: ` ${mapa} ` } } });
+    assert.equal(bien.status, 200);
+    assert.equal((await pedir('/corporacion')).cuerpo.sede.mapa, mapa);
+    for (const ajeno of ['https://evil.com/maps', 'https://www.google.com.evil.com/maps', 'http://www.google.es/maps/x', 'javascript:alert(1)']) {
+      const mal = await pedir('/cms/corporacion', { rol: 'ADMIN', metodo: 'PUT', cuerpo: { ...NUEVOS, sede: { ...NUEVOS.sede, mapa: ajeno } } });
+      assert.equal(mal.status, 400, ajeno);
+    }
+    assert.equal((await pedir('/corporacion')).cuerpo.sede.mapa, mapa);
+    // Vacío lo quita.
+    assert.equal((await pedir('/cms/corporacion', { rol: 'ADMIN', metodo: 'PUT', cuerpo: { ...NUEVOS, sede: { ...NUEVOS.sede, mapa: '' } } })).status, 200);
+    assert.equal((await pedir('/corporacion')).cuerpo.sede.mapa, null);
+  });
+
   test('los enlaces de interés se guardan, se publican y no se pierden si no se mandan', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const enlaces = [{ texto: 'Diócesis de Málaga', url: 'https://diocesismalaga.es/' }];

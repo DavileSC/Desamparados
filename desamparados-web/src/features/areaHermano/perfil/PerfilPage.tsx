@@ -11,6 +11,7 @@ import { useAvisoAlCerrarLaPestana } from '../../../hooks/useAvisoAlCerrarLaPest
 import { Contacto, CuotaYPago, DatosPersonales, VidaDeHermano } from './apartados'
 import { FormaDeApartados } from './Apartado'
 import Credencial from './Credencial'
+import { ApartadoFoto } from './DocumentosDeLaFicha'
 import { useFichasDeLaCuenta, usePonerFicha } from './fichasDeLaCuenta'
 import { site } from '../../../config/site'
 import { useModulos } from '../../../hooks/useModulos'
@@ -182,7 +183,12 @@ export default function PerfilPage() {
                   panel se alcanza con el tabulador, como pide el patrón de pestañas. */}
               <Box key={`${ficha.id}-${abierta.clave}`} role="tabpanel" tabIndex={0} id={`${base}-panel`} aria-labelledby={`${base}-pestana-${abierta.clave}`} sx={{ mt: { xs: 2.25, md: 'clamp(10px, 2.25vh, 18px)' }, minWidth: 0, '&:focus-visible': { outline: '2px solid', outlineColor: 'secondary.main', outlineOffset: 4 } }}>
                 <FormaDeApartados value="perfil">
-                  {abierta.clave === 'personales' && <DatosPersonales ficha={ficha} onGuardada={guardada} onSucio={setSucio} />}
+                  {abierta.clave === 'personales' && (
+                    <Box sx={{ display: 'grid', gap: { xs: 2, md: 'clamp(10px, 2vh, 16px)' } }}>
+                      <DatosPersonales ficha={ficha} onGuardada={guardada} onSucio={setSucio} />
+                      <ApartadoFoto ficha={ficha} />
+                    </Box>
+                  )}
                   {abierta.clave === 'contacto' && <Contacto ficha={ficha} onGuardada={guardada} onSucio={setSucio} />}
                   {abierta.clave === 'hermano' && <VidaDeHermano ficha={ficha} onGuardada={guardada} onSucio={setSucio} />}
                   {abierta.clave === 'cuota' && <CuotaYPago ficha={ficha} onGuardada={guardada} onSucio={setSucio} />}

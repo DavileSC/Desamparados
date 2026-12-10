@@ -36,10 +36,14 @@ export class NumeroVisibleService {
 }
 
 /**
- * Lo que el hermano recibe de una ficha suya: sin número mientras esté
- * apagado. La antigüedad (`fechaAlta`) no se quita: la web la tiene tipada
- * como siempre presente, y la esconde la pantalla leyendo el mismo ajuste.
+ * Lo que el hermano recibe de una ficha suya: sin número ni puesto mientras
+ * esté apagado. El puesto habitual es un dato del escalafón de Secretaría y,
+ * como el número, hasta que ella lo da por bueno no debe verlo. La antigüedad
+ * (`fechaAlta`) no se quita: la web la tiene tipada como siempre presente, y la
+ * esconde la pantalla leyendo el mismo ajuste.
  */
-export function sinNumeroSiOculto<T extends { numeroHermano: number | null }>(ficha: T, visible: boolean): T {
-  return visible ? ficha : { ...ficha, numeroHermano: null };
+export function sinNumeroNiPuestoSiOculto<T extends { numeroHermano: number | null }>(ficha: T, visible: boolean): T {
+  if (visible) return ficha;
+  // `puesto` solo se anula si la ficha lo trae: la de la procesión ya lo aparta.
+  return { ...ficha, numeroHermano: null, ...('puesto' in ficha ? { puesto: null } : {}) };
 }

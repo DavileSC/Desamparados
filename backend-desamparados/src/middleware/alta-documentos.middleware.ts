@@ -85,6 +85,8 @@ declare global {
   namespace Express {
     interface Request {
       documentosDelAlta?: DocumentosDelAlta;
+      /** Nombre ya comprobado de un documento suelto (perfil del hermano). */
+      documentoPropio?: string;
     }
   }
 }
@@ -95,11 +97,14 @@ class DocumentoRechazado extends Error {
   }
 }
 
+// El nombre lo pone el servidor; el del cliente solo aporta la extensión.
+const almacen = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, privateStorageDir),
+  filename: (_req, file, cb) => cb(null, `${crypto.randomBytes(16).toString('hex')}${path.extname(file.originalname).toLowerCase()}`),
+});
+
 const subida = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, privateStorageDir),
-    filename: (_req, file, cb) => cb(null, `${crypto.randomBytes(16).toString('hex')}${path.extname(file.originalname).toLowerCase()}`),
-  }),
+  storage: almacen,
   fileFilter: (_req, file, cb) => {
     const campo = leerCampo(file.fieldname);
     if (!campo) return cb(new DocumentoRechazado('foto', 'Solo se adjuntan la foto y el certificado de bautismo.'));
@@ -157,6 +162,58 @@ export function recibirAlta(req: Request, res: Response, next: NextFunction) {
 }
 
 /**
+ * La comprobación de un solo fichero, la misma en el alta y en el perfil: tipo
+ * por su contenido, extensión que cuadre, tope, antivirus y, en las imágenes,
+ * WebP sin metadatos. Deja en `fichero` el nombre y la ruta con los que queda
+ * guardado (cambian si la imagen pasa a WebP). Si lo rechaza, lanza
+ * `DocumentoRechazado` y el que llama borra los ficheros.
+ */
+async function comprobarFichero(campo: string, tipoDeCampo: CampoDocumento, fichero: Express.Multer.File) {
+  const reglas = DOCUMENTOS[tipoDeCampo];
+
+  const original = await fs.readFile(fichero.path);
+  const tipo = await fileTypeFromBuffer(original);
+  const extensiones = tipo ? reglas.tipos[tipo.mime] : undefined;
+  if (!extensiones) throw new DocumentoRechazado(campo, reglas.formato);
+  if (!extensiones.includes(path.extname(fichero.filename).toLowerCase())) {
+    throw new DocumentoRechazado(campo, `${reglas.formato} La extensión no corresponde con lo que contiene.`);
+  }
+  if (fichero.size > reglas.tope) throw new DocumentoRechazado(campo, reglas.pesada, 413);
+
+  const analisis = await scanBufferClamav(original);
+  if (analisis.veredicto === 'infectado') {
+    console.error(`[Alta] Documento rechazado por el antivirus (${campo}): ${analisis.reason}`);
+    throw new DocumentoRechazado(campo, 'El antivirus ha rechazado este documento.');
+  }
+  if (analisis.veredicto === 'no-disponible') {
+    // No es culpa del documento, y la solicitud no tiene por qué esperar:
+    // se puede mandar sin él y entregarlo en Secretaría.
+    console.error(`[Alta] Antivirus no disponible: ${analisis.reason}`);
+    throw new DocumentoRechazado(campo, 'Ahora mismo no se pueden revisar los documentos. Inténtalo más tarde, o envía la solicitud sin él y entrégalo en Secretaría.', 503);
+  }
+
+  if (tipo!.mime.startsWith('image/')) {
+    let limpia: Buffer;
+    try {
+      limpia = await prepararFoto(original, FOTO_SIN_SESION);
+    } catch (error) {
+      if (error instanceof FotoDemasiadoGrande) {
+        throw new DocumentoRechazado(campo, 'La foto es demasiado grande (tiene más de 40 megapíxeles). Hazle una captura o redúcela antes de adjuntarla.', 413);
+      }
+      throw new DocumentoRechazado(campo, tipoDeCampo === 'foto' ? 'No se ha podido leer la foto. Comprueba que no está dañada.' : 'No se ha podido leer la foto del certificado. Comprueba que no está dañada.');
+    }
+    if (limpia.length > reglas.tope) throw new DocumentoRechazado(campo, reglas.pesada, 413);
+    // Sale en WebP: se guarda con su extensión y el original se va.
+    const enWebp = conExtensionWebp(fichero.filename);
+    const rutaWebp = path.join(path.dirname(fichero.path), enWebp);
+    await fs.writeFile(rutaWebp, limpia);
+    if (enWebp !== fichero.filename) await fs.unlink(fichero.path);
+    fichero.path = rutaWebp;
+    fichero.filename = enWebp;
+  }
+}
+
+/**
  * Comprueba cada documento de verdad: tipo por su contenido, que la extensión
  * cuadre, su tope, el antivirus y, en las fotos (también un certificado
  * fotografiado), fuera metadatos: el GPS del móvil dice dónde vive quien se
@@ -177,48 +234,7 @@ export async function comprobarDocumentosDelAlta(req: Request, res: Response, ne
       if (lista && posicion! >= cuantos[lista]) {
         throw new DocumentoRechazado(campo, 'Hay un documento de una persona que no está en la solicitud. Vuelve a adjuntarlo.');
       }
-      const reglas = DOCUMENTOS[tipoDeCampo];
-
-      const original = await fs.readFile(fichero.path);
-      const tipo = await fileTypeFromBuffer(original);
-      const extensiones = tipo ? reglas.tipos[tipo.mime] : undefined;
-      if (!extensiones) throw new DocumentoRechazado(campo, reglas.formato);
-      if (!extensiones.includes(path.extname(fichero.filename).toLowerCase())) {
-        throw new DocumentoRechazado(campo, `${reglas.formato} La extensión no corresponde con lo que contiene.`);
-      }
-      if (fichero.size > reglas.tope) throw new DocumentoRechazado(campo, reglas.pesada, 413);
-
-      const analisis = await scanBufferClamav(original);
-      if (analisis.veredicto === 'infectado') {
-        console.error(`[Alta] Documento rechazado por el antivirus (${campo}): ${analisis.reason}`);
-        throw new DocumentoRechazado(campo, 'El antivirus ha rechazado este documento.');
-      }
-      if (analisis.veredicto === 'no-disponible') {
-        // No es culpa del documento, y la solicitud no tiene por qué esperar:
-        // se puede mandar sin él y entregarlo en Secretaría.
-        console.error(`[Alta] Antivirus no disponible: ${analisis.reason}`);
-        throw new DocumentoRechazado(campo, 'Ahora mismo no se pueden revisar los documentos. Inténtalo más tarde, o envía la solicitud sin él y entrégalo en Secretaría.', 503);
-      }
-
-      if (tipo!.mime.startsWith('image/')) {
-        let limpia: Buffer;
-        try {
-          limpia = await prepararFoto(original, FOTO_SIN_SESION);
-        } catch (error) {
-          if (error instanceof FotoDemasiadoGrande) {
-            throw new DocumentoRechazado(campo, 'La foto es demasiado grande (tiene más de 40 megapíxeles). Hazle una captura o redúcela antes de adjuntarla.', 413);
-          }
-          throw new DocumentoRechazado(campo, tipoDeCampo === 'foto' ? 'No se ha podido leer la foto. Comprueba que no está dañada.' : 'No se ha podido leer la foto del certificado. Comprueba que no está dañada.');
-        }
-        if (limpia.length > reglas.tope) throw new DocumentoRechazado(campo, reglas.pesada, 413);
-        // Sale en WebP: se guarda con su extensión y el original se va.
-        const enWebp = conExtensionWebp(fichero.filename);
-        const rutaWebp = path.join(path.dirname(fichero.path), enWebp);
-        await fs.writeFile(rutaWebp, limpia);
-        if (enWebp !== fichero.filename) await fs.unlink(fichero.path);
-        fichero.path = rutaWebp;
-        fichero.filename = enWebp;
-      }
+      await comprobarFichero(campo, tipoDeCampo, fichero);
       if (lista) {
         const deLaLista = (documentos[lista] ??= {});
         (deLaLista[posicion!] ??= {})[tipoDeCampo] = fichero.filename;
@@ -237,4 +253,48 @@ export async function comprobarDocumentosDelAlta(req: Request, res: Response, ne
   }
   req.documentosDelAlta = documentos;
   next();
+}
+
+/**
+ * Un documento suelto desde el perfil del hermano (`foto` o
+ * `certificadoBautismo`): mismas reglas que el alta, un solo campo. Deja el
+ * fichero ya comprobado en `req.documentoPropio`; si algo falla, no queda nada
+ * en disco. Quien lo usa se encarga de borrarlo si no llega a guardarlo en la
+ * ficha.
+ */
+export function recibirDocumentoPropio(tipoDeCampo: CampoDocumento) {
+  const reglas = DOCUMENTOS[tipoDeCampo];
+  const unico = multer({
+    storage: almacen,
+    fileFilter: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      if (!Object.values(reglas.tipos).flat().includes(ext)) return cb(new DocumentoRechazado(tipoDeCampo, reglas.formato));
+      cb(null, true);
+    },
+    limits: { fileSize: MAX_BYTES_CERTIFICADO, files: 1, fields: 0 },
+  }).single(tipoDeCampo);
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    unico(req, res, async (error: unknown) => {
+      const borrarEste = () => (req.file ? fs.unlink(req.file.path).catch(() => {}) : Promise.resolve());
+      if (error instanceof DocumentoRechazado) return rechazar(res, error.campo, error.message, error.status);
+      if (error instanceof multer.MulterError) {
+        await borrarEste();
+        return error.code === 'LIMIT_FILE_SIZE'
+          ? rechazar(res, tipoDeCampo, reglas.pesada, 413)
+          : rechazar(res, tipoDeCampo, `Adjunta un solo fichero en el campo «${tipoDeCampo}».`);
+      }
+      if (error) { await borrarEste(); return next(error); }
+      if (!req.file) return rechazar(res, tipoDeCampo, 'No se ha recibido ningún fichero.');
+      try {
+        await comprobarFichero(tipoDeCampo, tipoDeCampo, req.file);
+      } catch (fallo) {
+        await borrarEste();
+        if (fallo instanceof DocumentoRechazado) return rechazar(res, fallo.campo, fallo.message, fallo.status);
+        return next(fallo);
+      }
+      req.documentoPropio = req.file.filename;
+      next();
+    });
+  };
 }

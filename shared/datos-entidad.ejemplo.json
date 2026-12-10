@@ -70,12 +70,15 @@
     "_comentario": [
       "Dónde está la corporación, para quien quiere ir: el pie de la web, las condiciones de compra y la",
       "location del JSON-LD de index.html.",
-      "Solo vale para el primer arranque: la API lo guarda en la base y desde entonces se cambia en el CMS (Sistema → «Datos de la corporación»)."
+      "Solo vale para el primer arranque: la API lo guarda en la base y desde entonces se cambia en el CMS (Sistema → «Datos de la corporación»).",
+      "mapa (opcional): la dirección de la ficha del sitio en Google Maps (ábrela en el navegador y copia la dirección). Solo https y de Google Maps.",
+      "Con ella, «cómo llegar» abre esa ficha y el mapa del pie se centra en su punto exacto; sin ella, se busca el texto de la sede."
     ],
     "nombre": "Iglesia Parroquial de San Juan",
     "calle": "Plaza Mayor, 1",
     "codigoPostal": "00000",
-    "localidad": "Villanueva"
+    "localidad": "Villanueva",
+    "mapa": null
   },
   "redes": {
     "_comentario": [

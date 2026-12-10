@@ -18,6 +18,7 @@ import { varianteEnUso } from '../../../../components/bloques/recorrido'
 import EditorDeLineas from './EditorDeLineas'
 import EditorTexto from '../../EditorTexto'
 import ListaEditable from './ListaEditable'
+import EncuadrePlegable from './EncuadrePlegable'
 import { intercambiar, type Props } from './comunes'
 import { useSeguirAlMover } from '../../useSeguirAlMover'
 import type { BloqueTarjetas, BloqueDatos, BloqueItinerario, Coordenada, TarjetaEnlace, IconoTarjeta, VarianteDelRecorrido } from '../../../../lib/api/contenido'
@@ -32,6 +33,12 @@ const CallesDelRecorrido = lazy(() => import('./CallesDelRecorrido'))
  * nadie lo hubiera decidido.
  */
 const TARJETA_NUEVA: TarjetaEnlace = { titulo: '', descripcion: '', enlace: '' }
+
+/** Los recortes de la foto de una tarjeta: apaisada arriba (o en piezas) y alta en «Historias». */
+const VISTAS_DE_TARJETA = [
+  { nombre: 'Apaisada', ancho: 160, proporcion: '16 / 10' },
+  { nombre: 'Alta', ancho: 100, proporcion: '3 / 4' },
+] as const
 
 export function FormularioTarjetas({ bloque, onCambio }: Props<BloqueTarjetas>) {
   // Numeradas y con filete no pintan foto, así que no se pide; el icono, solo
@@ -70,6 +77,11 @@ export function FormularioTarjetas({ bloque, onCambio }: Props<BloqueTarjetas>) 
               <CampoImagen valor={tarjeta.foto ?? ''} onCambio={(foto) => cambiar({ foto })}
                 etiqueta={`Foto de la tarjeta ${indice + 1}`} apaisada
                 ayuda="Opcional. Va arriba de la tarjeta, recortada a lo ancho." />
+            )}
+            {!numeradas && (
+              <EncuadrePlegable foto={tarjeta.foto ?? ''} valor={tarjeta.encuadre} onCambio={(encuadre) => cambiar({ encuadre })}
+                conAcercar cubrir vistas={VISTAS_DE_TARJETA}
+                ayuda="Pulsa en la foto el punto que debe verse siempre; con «Acercar», el que queda en el centro." />
             )}
             {!sinIcono && (!numeradas && (tarjeta.foto ?? '') !== '' ? (
               <TextField label="Descripción de la foto" value={tarjeta.fotoAlt ?? ''} size="small" fullWidth

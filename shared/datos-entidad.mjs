@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 // tiene que copiar este módulo junto a datos-entidad.mjs.
 import { avisosDeMarca } from './colores-de-marca.mjs'
 import { unirTitulares } from './titulares.mjs'
+import { esEnlaceDeGoogleMaps } from './mapa-de-google.mjs'
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -211,7 +212,7 @@ export function validarDatosEntidad(crudo) {
   if (!errores.some((e) => e.startsWith('marca.'))) avisos.push(...avisosDeMarca(marca))
 
   const se = grupo('secretaria', crudo.secretaria, ['horario', 'telefono', 'email'])
-  const sd = grupo('sede', crudo.sede, ['nombre', 'calle', 'codigoPostal', 'localidad'])
+  const sd = grupo('sede', crudo.sede, ['nombre', 'calle', 'codigoPostal', 'localidad', 'mapa'])
   const r = grupo('redes', crudo.redes, REDES, { puedeFaltar: true })
   const p = grupo('privacidad', crudo.privacidad, ['emailDerechos'], { puedeFaltar: true })
   const secretaria = {
@@ -224,6 +225,10 @@ export function validarDatosEntidad(crudo) {
     calle: opcional('sede.calle', sd.calle),
     codigoPostal: opcional('sede.codigoPostal', sd.codigoPostal),
     localidad: opcional('sede.localidad', sd.localidad),
+    mapa: opcional('sede.mapa', sd.mapa),
+  }
+  if (sede.mapa && !esEnlaceDeGoogleMaps(sede.mapa)) {
+    errores.push(`sede.mapa: tiene que ser un enlace https de Google Maps, de la ficha del sitio (está puesto «${sede.mapa}»).`)
   }
   const redes = Object.fromEntries(REDES.map((red) => [red, opcional(`redes.${red}`, r[red], URL_HTTPS, 'tiene que ser una dirección https://')]))
   const privacidad = { emailDerechos: opcional('privacidad.emailDerechos', p.emailDerechos, CORREO, 'no parece un correo') }

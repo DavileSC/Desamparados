@@ -21,6 +21,9 @@ const BASE_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '')
  */
 export const urlDocumentoPrivado = (nombre: string) => `${BASE_URL}/upload/private/${encodeURIComponent(nombre)}`
 
+/** La dirección de una ruta de la API, para lo que no va por `llamarApi` (un `<img src>`, un enlace a otra pestaña). */
+export const urlDeApi = (ruta: string) => `${BASE_URL}${ruta}`
+
 export class ErrorDeApi extends Error {
   status: number
   payload: unknown

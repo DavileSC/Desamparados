@@ -14,7 +14,7 @@ import { ficheroDeDatosMiddleware } from '../middleware/upload.middleware';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
 import { conModulo } from '../middleware/modulos';
-import { comprobarDocumentosDelAlta, recibirAlta } from '../middleware/alta-documentos.middleware';
+import { comprobarDocumentosDelAlta, recibirAlta, recibirDocumentoPropio } from '../middleware/alta-documentos.middleware';
 
 import { validate } from '../config/validate';
 import { ROLES_CENSO } from './roles';
@@ -143,6 +143,12 @@ hermanoRouter.get('/mi-familia/datos-de-la-cuenta', HermanoController.datosParaF
 // Con el certificado y la foto, como el alta pública (multipart).
 hermanoRouter.post('/mis-perfiles', recibirAlta, validate(fichaPropiaSchema), comprobarDocumentosDelAlta, HermanoController.crearFichaPropia);
 hermanoRouter.put('/mis-perfiles/:id', validateId, validate(updateProfileSchema), HermanoController.updateProfile);
+// La foto y el certificado de bautismo de una ficha propia o a cargo: verlos y
+// cambiarlos. La propiedad se comprueba antes de recibir el fichero.
+hermanoRouter.get('/mis-perfiles/:id/foto', validateId, HermanoController.verDocumento('foto'));
+hermanoRouter.put('/mis-perfiles/:id/foto', validateId, HermanoController.exigirFichaPropia, recibirDocumentoPropio('foto'), HermanoController.ponerDocumento('foto'));
+hermanoRouter.get('/mis-perfiles/:id/certificado-bautismo', validateId, HermanoController.verDocumento('certificadoBautismo'));
+hermanoRouter.put('/mis-perfiles/:id/certificado-bautismo', validateId, HermanoController.exigirFichaPropia, recibirDocumentoPropio('certificadoBautismo'), HermanoController.ponerDocumento('certificadoBautismo'));
 hermanoRouter.delete('/mis-perfiles/:id', validateId, HermanoController.deleteProfile);
 hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipateSchema), HermanoController.emancipate);
 

@@ -26,6 +26,7 @@ import { cerrarSesion } from '../features/altas/auth/session'
 import { site } from '../config/site'
 import { entradasDelArea } from './areaHermanoNavegacion'
 import { useModulos } from '../hooks/useModulos'
+import { useContacto } from '../hooks/useContacto'
 import VentanaSesionCaducada from './VentanaSesionCaducada'
 import SelectorDeFicha from '../features/areaHermano/perfil/SelectorDeFicha'
 import { useFichasDeLaCuenta } from '../features/areaHermano/perfil/fichasDeLaCuenta'
@@ -40,7 +41,9 @@ export default function MarcoAreaHermano() {
   const principal = useRef<HTMLElement>(null)
   useFocoAlCambiarDePagina(principal)
   const { activo } = useModulos()
-  const entradas = entradasDelArea.filter((e) => activo(e.modulo))
+  // El correo del Grupo sale de sus datos, no de aquí; sin él, no hay «Contacto».
+  const correo = useContacto()?.secretaria.email ?? null
+  const entradas = entradasDelArea.filter((e) => activo(e.modulo) && (!e.correo || correo))
 
   const alternarCajon = () => setCajonAbierto(!cajonAbierto)
 
@@ -101,12 +104,13 @@ export default function MarcoAreaHermano() {
       </Box>
       <List sx={{ flex: '1 1 auto', minHeight: entradas.length * 36 + 8, display: 'flex', flexDirection: 'column', py: aire(4, 2, 16) }}>
         {entradas.map((item) => {
-          const activa = esActiva(item.href)
+          // «Contacto» no es una pantalla: abre el programa de correo, así que nunca está activa.
+          const activa = !item.correo && esActiva(item.href)
+          const destino = item.correo ? { component: 'a' as const, href: `mailto:${correo}` } : { component: Link, to: hrefDe(item.href) }
           return (
             <ListItem key={item.label} disablePadding sx={{ flex: '0 1 56px', minHeight: 36 }}>
               <ListItemButton
-                component={Link}
-                to={hrefDe(item.href)}
+                {...destino}
                 selected={activa}
                 onClick={() => setCajonAbierto(false)}
                 sx={{
@@ -166,7 +170,7 @@ export default function MarcoAreaHermano() {
             '&:hover': { color: 'text.primary', backgroundColor: 'rgba(255,255,255,0.05)' },
           }}
         >
-          Cuenta y contraseña
+          Cambiar contraseña
         </Button>
         <Button
           fullWidth

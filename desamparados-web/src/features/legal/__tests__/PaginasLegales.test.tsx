@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/test-utils'
@@ -7,7 +7,9 @@ import PoliticaDePrivacidadPage from '../PoliticaDePrivacidadPage'
 import CondicionesDeCompraPage from '../CondicionesDeCompraPage'
 import PieDePagina from '../../../components/PieDePagina'
 import { laCorporacion } from '../../../domain/articulos'
+import { DATOS } from '../../../test/instalacion'
 
+afterEach(() => { DATOS.sede.mapa = null })
 beforeEach(() => { try { window.localStorage.clear() } catch { /* sin almacenamiento */ } })
 
 describe('páginas legales', () => {
@@ -70,5 +72,20 @@ describe('páginas legales', () => {
 
     renderWithProviders(<PieDePagina />, { modulos: [] })
     expect(within(screen.getByRole('navigation', { name: 'Información legal' })).queryByRole('link', { name: 'Condiciones de compra' })).not.toBeInTheDocument()
+  })
+
+  it('el pie enlaza la ficha de Google Maps y pinta el mapa por coordenadas; sin ella, busca la sede', async () => {
+    DATOS.sede.mapa = 'https://www.google.es/maps/place/Sede/@36.71,-4.44,20z/data=!3d36.7120727!4d-4.4485608'
+    const { unmount } = renderWithProviders(<PieDePagina />)
+    expect(document.querySelector(`a[href="${DATOS.sede.mapa}"]`)).not.toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /mostrar mapa/i }))
+    expect(document.querySelector('iframe')).toHaveAttribute('src', 'https://www.google.com/maps?q=36.7120727,-4.4485608&z=18&output=embed')
+    unmount()
+
+    DATOS.sede.mapa = null
+    renderWithProviders(<PieDePagina />)
+    await userEvent.click(screen.getByRole('button', { name: /mostrar mapa/i }))
+    expect(document.querySelector('iframe')?.getAttribute('src')).toContain('output=embed')
+    expect(document.querySelector('iframe')?.getAttribute('src')).not.toContain('36.7120727')
   })
 })

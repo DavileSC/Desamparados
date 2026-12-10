@@ -8,23 +8,21 @@ import { useNumeroVisible } from '../../../hooks/useNumeroVisible'
 import { BURDEOS, CREMA, FILETE, GRIS, NEGRO, ORO, SERIFA } from '../procesion/papeleta-estilo'
 
 const diaLargo = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric' })
-const anio = (iso: string) => aDia(iso).slice(0, 4)
 
 /**
  * La cabecera de «Mi perfil» (forma A «Credencial», 16-10-2026): negra y oro
  * como la papeleta, y como ella fija, sin seguir el tema claro u oscuro. Lo
- * que lleva Secretaría (estado, alta, jura y número) se lee de un vistazo; el
+ * que lleva Secretaría (estado, alta y número) se lee de un vistazo; el
  * número, grande a la derecha, es lo que más se pregunta.
  */
 export default function Credencial({ ficha }: { ficha: ApiProfile }) {
   // Con los números ocultos se van el número y la antigüedad (alta y años):
-  // la credencial se queda en el escudo, el nombre, el estado y la jura.
+  // la credencial se queda en el escudo, el nombre, el estado.
   const conNumero = useNumeroVisible()
   const anios = ficha.activo ? aniosCumplidos(aDia(ficha.fechaAlta)) : 0
   const linea = ficha.activo
     ? [
         conNumero ? `Alta el ${diaLargo.format(new Date(ficha.fechaAlta))}` : null,
-        ficha.fechaJura ? `Jura en ${anio(ficha.fechaJura)}` : null,
         conNumero && anios >= 1 ? `${anios} ${anios === 1 ? 'año' : 'años'} de hermano` : null,
       ].filter((t): t is string => t !== null)
     : []

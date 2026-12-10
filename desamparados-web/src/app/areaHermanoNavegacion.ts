@@ -4,6 +4,7 @@ import FamilyRestroomIcon from '@mui/icons-material/FamilyRestroom'
 import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk'
 import ReceiptIcon from '@mui/icons-material/Receipt'
 import CampaignIcon from '@mui/icons-material/Campaign'
+import MailOutlinedIcon from '@mui/icons-material/MailOutlined'
 import type { Modulo } from '../domain/modulos'
 
 interface EntradaArea {
@@ -12,6 +13,12 @@ interface EntradaArea {
   icono: ComponentType
   /** De qué módulo es: apagado, no sale. Recibos es del núcleo; el pago en línea dentro de ella, no. */
   modulo: Modulo
+  /**
+   * No es una pantalla del área sino un `mailto:` al correo del Grupo. El correo
+   * no se escribe aquí: lo pone el menú desde `useContacto()`, y sin él la
+   * entrada no sale.
+   */
+  correo?: boolean
 }
 
 /**
@@ -28,4 +35,5 @@ export const entradasDelArea: EntradaArea[] = [
   { label: 'Recibos', href: '/area-hermano/recibos', icono: ReceiptIcon, modulo: 'nucleo' },
   // Los avisos enteros, de la Junta y personales: el aviso del móvil solo trae dos líneas.
   { label: 'Avisos', href: '/area-hermano/avisos', icono: CampaignIcon, modulo: 'nucleo' },
+  { label: 'Contacto', href: 'mailto:', icono: MailOutlinedIcon, modulo: 'nucleo', correo: true },
 ]

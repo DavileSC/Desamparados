@@ -45,6 +45,13 @@ describe('CuentaPage: cambiar la contraseña', () => {
     await user.click(screen.getByRole('button', { name: 'Cambiar la contraseña' }))
   }
 
+  it('el título es «Cambiar contraseña» y no queda el texto de lo que se quitó', async () => {
+    simular(() => conCuerpo({ message: 'ok' }))
+    renderWithProviders(<CuentaPage />, { routerDeDatos: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cambiar contraseña' })).toBeInTheDocument()
+    expect(screen.queryByText(/08-12|descargar|borrar la cuenta/i)).not.toBeInTheDocument()
+  })
+
   it('manda la actual y la nueva, enseña el mensaje y vuelve a pedir las sesiones', async () => {
     const user = userEvent.setup()
     const simulado = simular(() => conCuerpo({ message: 'Contraseña cambiada. Se han cerrado las sesiones abiertas en otros dispositivos.' }))

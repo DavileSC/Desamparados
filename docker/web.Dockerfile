@@ -91,7 +91,7 @@ COPY docker/nginx/ubicaciones.conf /etc/nginx/snippets/desamparados-ubicaciones.
 # falte aquí hace que la imagen no arranque, y eso lo caza la prueba de humo
 # del CI; con la carpeta entera, viajarían también los fixtures y los JSON de
 # la web, que aquí no pinta nada.
-COPY shared/datos-entidad.mjs shared/colores-de-marca.mjs shared/marca.mjs shared/instalacion-publica.mjs shared/titulares.mjs shared/modulos.json /app/shared/
+COPY shared/datos-entidad.mjs shared/colores-de-marca.mjs shared/marca.mjs shared/instalacion-publica.mjs shared/titulares.mjs shared/mapa-de-google.mjs shared/modulos.json /app/shared/
 COPY shared/marca-de-partida /app/shared/marca-de-partida
 COPY desamparados-web/scripts/instalacion-web.mjs /app/desamparados-web/scripts/
 # El sitio de producción no va en la imagen: lo escribe el arranque con el

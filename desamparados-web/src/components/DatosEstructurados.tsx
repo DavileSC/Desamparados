@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { coordenadasDeMapa } from '../../../shared/mapa-de-google.mjs'
 import { site } from '../config/site'
 import { useContacto } from '../hooks/useContacto'
 import type { DatosDeContacto } from '../lib/api/corporacion'
@@ -37,6 +38,7 @@ export default function DatosEstructurados() {
 }
 
 function datosDe({ secretaria, sede, redes }: DatosDeContacto) {
+  const punto = coordenadasDeMapa(sede.mapa)
   const perfiles = Object.values(redes).filter((u): u is string => u !== null)
   return {
     '@context': 'https://schema.org',
@@ -56,6 +58,8 @@ function datosDe({ secretaria, sede, redes }: DatosDeContacto) {
       location: {
         '@type': 'Place',
         name: sede.nombre,
+        ...(punto && { geo: { '@type': 'GeoCoordinates', latitude: punto.lat, longitude: punto.lng } }),
+        ...(sede.mapa && { hasMap: sede.mapa }),
         address: {
           '@type': 'PostalAddress',
           ...(sede.calle && { streetAddress: sede.calle }),

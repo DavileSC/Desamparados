@@ -1,5 +1,6 @@
 import { type } from 'arktype';
 import { nifValido, normalizarNif } from '../domain/nif.js';
+import { esEnlaceDeGoogleMaps, MAX_ENLACE_DE_MAPA } from '../../../shared/mapa-de-google.mjs';
 
 // Vacío es «pendiente»: se guarda null y la web y los correos omiten el dato
 // en vez de inventarlo. Por eso todos admiten null.
@@ -10,6 +11,12 @@ const correo = type('string').pipe((v) => v.trim())
 const enlace = type('string').pipe((v) => v.trim())
   .narrow((v, ctx) => v === '' || /^https:\/\/\S+$/.test(v) || ctx.mustBe('una dirección que empiece por https://'))
   .to('string <= 300').pipe((v) => v || null).or('null');
+
+// La ficha de Google Maps de la sede: la regla de qué host vale vive en shared/
+// porque la repite el validador del fichero de la instalación.
+const enlaceDeMapa = type('string').pipe((v) => v.trim())
+  .narrow((v, ctx) => v === '' || esEnlaceDeGoogleMaps(v) || ctx.mustBe('un enlace https de Google Maps (la dirección de la ficha del sitio)'))
+  .to(`string <= ${MAX_ENLACE_DE_MAPA}`).pipe((v) => v || null).or('null');
 
 // El teléfono se guarda sin el prefijo de España: la web lo antepone en los
 // datos estructurados («+34 952…») y, escrito con él, salía dos veces. Uno de
@@ -37,7 +44,7 @@ export const MAX_ENLACES_DE_INTERES = 6;
 export const corporacionSchema = type({
   body: {
     secretaria: { horario: texto(120), telefono, email: correo },
-    sede: { nombre: texto(120), calle: texto(160), codigoPostal: texto(10), localidad: texto(80) },
+    sede: { nombre: texto(120), calle: texto(160), codigoPostal: texto(10), localidad: texto(80), 'mapa?': enlaceDeMapa },
     redes: { facebook: enlace, instagram: enlace, x: enlace, tiktok: enlace, youtube: enlace },
     privacidad: { emailDerechos: correo },
     "enlaces?": type({ texto: obligatorio(60), url: enlaceObligatorio }).array().atMostLength(MAX_ENLACES_DE_INTERES),

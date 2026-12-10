@@ -8,7 +8,16 @@ import { CensoService } from '../services/censo.service.js';
 import { ListasService } from '../services/listas.service.js';
 import { DifuntosService, type NuevoSufragio } from '../services/difuntos.service.js';
 import type { MotivoBaja } from '../dtos/hermano.dto.js';
+import { borrarDocumentosPrivados } from '../utils/documentos-privados.js';
 import { deLaCorporacion } from '../domain/articulos.js';
+import { privateStorageDir } from '../middleware/upload.middleware.js';
+import type { NextFunction, Request, Response } from 'express';
+import path from 'node:path';
+
+// Lo que se sirve de `storage/private` al hermano, por la extensión que puso el servidor.
+const TIPOS_SERVIDOS: Record<string, string> = {
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf',
+};
 
 /**
  * El censo, por sus dos puertas: la del hermano, que solo alcanza sus fichas,
@@ -96,6 +105,49 @@ export class HermanoController {
 
     res.status(200).json({ message: 'Perfil actualizado correctamente', data: updated });
   });
+
+  /**
+   * Va antes de recibir el fichero: quien no es de la cuenta no sube nada ni
+   * hace trabajar al antivirus. Misma respuesta que `PUT mis-perfiles/:id`.
+   */
+  static async exigirFichaPropia(req: Request, res: Response, next: NextFunction) {
+    try {
+      const ficha = await MisFichasService.fichaDeLaCuenta(Number(req.params.id), req.user!.id);
+      if (!ficha) return handleHttp(res, 'IDOR_ATTEMPT', 'Perfil no encontrado o no autorizado', 403);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static ponerDocumento = (campo: 'foto' | 'certificadoBautismo') =>
+    manejar('Error guardando el documento', async (req, res) => {
+      const nombre = req.documentoPropio!;
+      const guardado = await MisFichasService.ponerDocumento(Number(req.params.id), req.user!.id, campo, nombre);
+      if (!guardado) {
+        // Se cambió de dueño entre la comprobación y el guardado: el fichero sobra.
+        await borrarDocumentosPrivados([nombre]);
+        return handleHttp(res, 'IDOR_ATTEMPT', 'Perfil no encontrado o no autorizado', 403);
+      }
+      res.status(200).json({ message: 'Documento guardado', data: guardado });
+    });
+
+  /** Sirve el documento de la ficha. El nombre sale de la base, nunca del cliente. */
+  static verDocumento = (campo: 'foto' | 'certificadoBautismo') =>
+    manejar('Error leyendo el documento', async (req, res) => {
+      const ficha = await MisFichasService.fichaDeLaCuenta(Number(req.params.id), req.user!.id);
+      if (!ficha) return handleHttp(res, 'IDOR_ATTEMPT', 'Perfil no encontrado o no autorizado', 403);
+      const nombre = ficha[campo];
+      const tipo = nombre ? TIPOS_SERVIDOS[path.extname(nombre).toLowerCase()] : undefined;
+      if (!nombre || !tipo) return res.status(404).json({ status: 'error', message: 'Esta ficha no tiene ese documento.' });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Type', tipo);
+      res.setHeader('Content-Disposition', 'inline');
+      res.sendFile(nombre, { root: privateStorageDir, dotfiles: 'deny' }, (error) => {
+        if (error && !res.headersSent) res.status(404).json({ status: 'error', message: 'Esta ficha no tiene ese documento.' });
+      });
+    });
 
   static deleteProfile = manejar('Error eliminando perfil', async (req, res) => {
     const deleted = await MisFichasService.deleteProfileIfOwned(Number(req.params.id), req.user!.id, AuditoriaService.metaFromReq(req));

@@ -138,6 +138,7 @@ export interface BloqueFoto extends BloqueBase { tipo: 'foto'; url: string; alt:
 export type IconoTarjeta =
   | 'iglesia' | 'corazon' | 'manos' | 'libro' | 'calendario' | 'grupo' | 'lugar' | 'reloj'
   | 'estrella' | 'musica' | 'flor' | 'sol' | 'foto' | 'correo' | 'telefono' | 'info'
+export interface EncuadreDeTarjeta { x: number; y: number; acercar?: number }
 export interface TarjetaEnlace {
   titulo: string
   descripcion: string
@@ -145,6 +146,8 @@ export interface TarjetaEnlace {
   /** Opcionales: una foto arriba de la tarjeta (con su descripción) o un icono. */
   foto?: string
   fotoAlt?: string
+  /** Opcional: qué punto de la foto queda a la vista y cuánto se acerca; sin él, centrada. */
+  encuadre?: EncuadreDeTarjeta
   icono?: IconoTarjeta | ''
   /** Opcional: una línea corta encima del título, cuándo o con quién. */
   etiqueta?: string

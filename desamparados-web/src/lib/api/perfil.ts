@@ -1,4 +1,4 @@
-import { llamarApi } from './cliente'
+import { llamarApi, urlDeApi } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
 import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
 import { pagoParaLaApi, type PagoAlta, type Parentesco } from './auth'
@@ -153,6 +153,27 @@ export function actualizarFicha(id: number, cambios: CambiosDeFicha) {
     method: 'PUT',
     json: { ...resto, ...(dni ? { tipoDocumento: tipoDocumento ?? 'DNI', dni: normalizarDocumento(dni, tipoDocumento ?? 'DNI') } : {}) },
   })
+}
+
+export type DocumentoDeFicha = 'foto' | 'certificado-bautismo'
+
+/**
+ * Dónde se ve el documento de una ficha propia o a cargo. La cookie de sesión
+ * va sola (mismo dominio), así que vale para un `<img src>` o un enlace. El
+ * servidor no deja cachearlo; `version` (el nombre guardado, que cambia con
+ * cada subida) solo evita que el navegador enseñe la foto vieja tras cambiarla.
+ */
+export const urlDocumentoDeFicha = (id: number, documento: DocumentoDeFicha, version?: string | null) =>
+  urlDeApi(`/hermanos/mis-perfiles/${id}/${documento}${version ? `?v=${encodeURIComponent(version)}` : ''}`)
+
+/** Pone la foto o el certificado de bautismo; el anterior lo borra el servidor. */
+export function subirDocumentoDeFicha(id: number, documento: DocumentoDeFicha, fichero: File) {
+  const formData = new FormData()
+  formData.append(documento === 'foto' ? 'foto' : 'certificadoBautismo', fichero)
+  return llamarApi<{ message: string; data: { foto?: string; certificadoBautismo?: string } }>(
+    `/hermanos/mis-perfiles/${id}/${documento}`,
+    { method: 'PUT', formData },
+  )
 }
 
 /** Lo que la cuenta ya sabe de quien se hace hermano: el formulario lo trae escrito. */

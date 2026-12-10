@@ -63,6 +63,13 @@ const fotoSchema = type({
   : ctx.reject({ path: ['alt'], problem: 'es obligatoria: describe lo que se ve' }));
 
 /**
+ * Qué punto de una foto queda a la vista al recortarla (0-100 en cada eje) y,
+ * opcionalmente, cuánto se acerca (`acercar`, 100 = sin acercar, hasta 300).
+ * Lo comparten el detalle del ajuar y las tarjetas con foto.
+ */
+const encuadreSchema = type({ x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100', 'acercar?': '100 <= number.integer <= 300' });
+
+/**
  * Una tarjeta. El enlace es opcional: vacío, la tarjeta es informativa y no
  * lleva a ninguna parte (los cultos del año y los cargos de la Junta son eso,
  * una rejilla de fichas que no enlazan con nada). Con ruta, solo del sitio.
@@ -78,6 +85,8 @@ const tarjetaSchema = type({
   // la tarjeta o un icono de la lista cerrada. Una tarjeta de antes no los trae.
   'foto?': sinFoto.or(rutaImagenPublica),
   'fotoAlt?': DESCRIPCION,
+  // Opcional: sin él la foto se recorta por el centro, como antes de existir.
+  'encuadre?': encuadreSchema,
   'icono?': type.enumerated('', ...presentacion.iconosDeTarjeta),
   // Una línea corta encima del título («Durante el curso», «Con los
   // Pasionistas»): cuándo o con quién. Opcional, como la foto y el icono.
@@ -958,7 +967,7 @@ const detalleSchema = type({
   // compacto la foto es muy apaisada y el recorte importa.
   // `acercar` es el porcentaje de zoom del tamaño «una a una» (100 = foto entera):
   // el punto (x, y) es el que queda en el centro al acercar.
-  'encuadre?': { x: '0 <= number.integer <= 100', y: '0 <= number.integer <= 100', 'acercar?': '100 <= number.integer <= 300' },
+  'encuadre?': encuadreSchema,
 });
 
 const detallesSchema = type({

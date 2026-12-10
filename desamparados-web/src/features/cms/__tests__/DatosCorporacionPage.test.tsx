@@ -13,7 +13,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const DATOS = {
   secretaria: { horario: 'Martes, de 19:00 a 21:00', telefono: '952 000 000', email: 'secretaria@ejemplo.es' },
-  sede: { nombre: 'Parroquia de Prueba', calle: 'Calle Mayor, 1', codigoPostal: '29001', localidad: 'Málaga' },
+  sede: { nombre: 'Parroquia de Prueba', calle: 'Calle Mayor, 1', codigoPostal: '29001', localidad: 'Málaga', mapa: null },
   redes: { facebook: 'https://facebook.com/ejemplo', instagram: null, x: null, tiktok: null, youtube: null },
   privacidad: { emailDerechos: null },
   enlaces: [{ texto: 'Diócesis de Málaga', url: 'https://diocesismalaga.es/' }],
@@ -103,6 +103,24 @@ describe('Datos de la corporación', () => {
     const sede = screen.getByRole('region', { name: 'Sede' })
     expect(await within(sede).findByText('demasiado largo', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(/sede\.codigoPostal/)
+  })
+
+  it('el enlace de Google Maps de la sede: uno ajeno no se guarda, la ficha viaja con la sede', async () => {
+    const enviado = servidor()
+    const usuario = userEvent.setup()
+    renderWithProviders(<DatosCorporacionPage />, { routerDeDatos: true })
+
+    const mapa = await screen.findByRole('textbox', { name: 'Enlace de Google Maps' }, { timeout: 5000 })
+    expect(screen.getByText(/copia la dirección del navegador/)).toBeInTheDocument()
+    await usuario.type(mapa, 'https://www.google.com.evil.com/maps')
+    expect(screen.getByText(/enlace https de Google Maps/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+    await usuario.clear(mapa)
+    await usuario.type(mapa, 'https://maps.app.goo.gl/abc123')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(enviado()).not.toBeNull())
+    expect(enviado()!.cuerpo.sede).toMatchObject({ mapa: 'https://maps.app.goo.gl/abc123', nombre: 'Parroquia de Prueba' })
   })
 
   it('los enlaces de interés: uno a medias no se guarda, y completo viaja con los demás', async () => {

@@ -7,6 +7,7 @@ import MarcoAreaHermano from '../MarcoAreaHermano'
 import { entradasDelArea } from '../areaHermanoNavegacion'
 import { useAuthStore } from '../../features/altas/auth/store'
 import { FICHAS_POR_FAMILIA } from '../../lib/api/perfil'
+import { DATOS } from '../../test/instalacion'
 
 /** Dos fichas: la del titular y la de un sobrino, con lo que el selector del menú enseña. */
 function conFamilia() {
@@ -78,6 +79,21 @@ describe('el menú del área de hermanos', () => {
     await user.click(selector!)
     await user.click(within(screen.getByRole('dialog', { name: 'Fichas de la cuenta' })).getByRole('button', { name: /Bruno Pérez Ruiz/ }))
     expect(screen.getByTestId('direccion')).toHaveTextContent('/area-hermano/perfil?ficha=2')
+  })
+
+  it('«Contacto» va debajo de «Avisos» y abre el correo del Grupo, no una pantalla', () => {
+    renderWithProviders(<MarcoAreaHermano />, { ruta: '/area-hermano/perfil', modulos: ['area-hermanos'] })
+    const enlaces = screen.getAllByRole('link', { name: 'Contacto' })
+    expect(enlaces.length).toBeGreaterThan(0)
+    for (const e of enlaces) expect(e).toHaveAttribute('href', `mailto:${DATOS.secretaria.email}`)
+    const nombres = within(screen.getAllByRole('list')[0]!).getAllByRole('link').map((e) => e.textContent)
+    expect(nombres.indexOf('Contacto')).toBe(nombres.indexOf('Avisos') + 1)
+  })
+
+  it('al pie del menú, el botón se llama «Cambiar contraseña» y lleva a la misma ruta de siempre', () => {
+    renderWithProviders(<MarcoAreaHermano />, { ruta: '/area-hermano/perfil', modulos: ['area-hermanos'] })
+    expect(screen.queryByRole('link', { name: 'Cuenta y contraseña' })).not.toBeInTheDocument()
+    for (const e of screen.getAllByRole('link', { name: 'Cambiar contraseña' })) expect(e).toHaveAttribute('href', '/area-hermano/cuenta')
   })
 
   it('todas las entradas llevan su módulo', () => {

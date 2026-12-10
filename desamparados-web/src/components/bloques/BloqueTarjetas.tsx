@@ -10,6 +10,7 @@ import { anchoMaximo, valorDe } from './presentacion'
 import type { BloqueTarjetas as Datos, TarjetaEnlace } from '../../lib/api/contenido'
 import { useEnlaceVivo } from '../../hooks/useEnlaceVivo'
 import { propsDeFoto } from '../../lib/fotoSubida'
+import FotoAcercada from './FotoAcercada'
 import { useFotoQueFalla } from '../../hooks/useFotoQueFalla'
 import { MARCA, alfa } from '../../theme/marca'
 
@@ -97,6 +98,28 @@ export default function BloqueTarjetas({ bloque }: { bloque: Datos }) {
 }
 
 /**
+ * La foto de una tarjeta recortada a cubrir su marco. Sin encuadre guardado es
+ * la `<img>` de siempre, recortada por el centro; con él, `FotoAcercada` lleva
+ * el punto elegido al centro (y lo acerca) sin dejar hueco. `sx` es el del
+ * marco: tamaño, proporción y posición, no el `objectFit`.
+ */
+function FotoDeTarjeta({ tarjeta, sizes, alFallar, sx }: {
+  tarjeta: TarjetaEnlace; sizes: string; alFallar: () => void; sx: object
+}) {
+  const foto = tarjeta.foto ?? ''
+  const alt = tarjeta.fotoAlt ?? ''
+  if (!tarjeta.encuadre) {
+    return <Box component="img" {...propsDeFoto(foto, sizes, alFallar)} alt={alt} loading="lazy" decoding="async" sx={{ ...sx, objectFit: 'cover' }} />
+  }
+  return (
+    <Box sx={sx}>
+      <FotoAcercada url={foto} alt={alt} sizes={sizes} alFallar={alFallar} cubrir
+        x={tarjeta.encuadre.x} y={tarjeta.encuadre.y} acercar={tarjeta.encuadre.acercar} />
+    </Box>
+  )
+}
+
+/**
  * Sin enlace, la tarjeta es informativa: ni `<a>`, ni cursor de mano, ni
  * realce al pasar por encima. Un recuadro que se ilumina y no lleva a ninguna
  * parte es una promesa que no se cumple, y además aparecería en la lista de
@@ -133,10 +156,10 @@ function Tarjeta({ tarjeta, estilo, horizontal: horizontalElegida, centrada, alP
 
   const media = visible
     ? (
-      <Box component="img" {...propsDeFoto(foto, '(min-width: 900px) 400px, 100vw', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
+      <FotoDeTarjeta tarjeta={tarjeta} sizes="(min-width: 900px) 400px, 100vw" alFallar={alFallar}
         sx={horizontal
-          ? { width: { xs: '100%', sm: '38%' }, aspectRatio: { xs: '16 / 9', sm: 'auto' }, objectFit: 'cover', flexShrink: 0, alignSelf: 'stretch' }
-          : { width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', display: 'block' }} />
+          ? { width: { xs: '100%', sm: '38%' }, aspectRatio: { xs: '16 / 9', sm: 'auto' }, flexShrink: 0, alignSelf: 'stretch' }
+          : { width: '100%', aspectRatio: '16 / 10', display: 'block' }} />
     )
     : icono && (
       <Box aria-hidden sx={{
@@ -275,8 +298,8 @@ function TarjetaAlPulsar({ tarjeta, estilo, centrada, enlace, icono, indice, abi
       transition: abierta ? `opacity ${CAMBIO}, transform ${CAMBIO}` : `opacity ${CAMBIO}, transform ${CAMBIO}, visibility 0s linear .25s`,
       ...SIN_MOVIMIENTO,
     }}>
-      <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '(min-width: 900px) 400px, 100vw', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
-        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <FotoDeTarjeta tarjeta={tarjeta} sizes="(min-width: 900px) 400px, 100vw" alFallar={alFallar}
+        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
       <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, px: 2.75, pt: 6, pb: 2.25, background: 'linear-gradient(to top, rgba(10,8,9,.92), rgba(10,8,9,0))' }}>
         <Etiqueta tarjeta={tarjeta} sx={{ color: GOLD, mb: 0.5 }} />
         {/* Un párrafo y no un encabezado: el de la cara ya lo es, y las dos capas tienen el mismo título. */}
@@ -535,8 +558,8 @@ function Historia({ tarjeta }: { tarjeta: TarjetaEnlace }) {
     }}>
       {visible && (
         <>
-          <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '340px', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
-            sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: -2 }} />
+          <FotoDeTarjeta tarjeta={tarjeta} sizes="340px" alFallar={alFallar}
+            sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: -2 }} />
           <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(to top, rgba(7,6,8,.92) 35%, rgba(7,6,8,0) 70%)' }} />
         </>
       )}
@@ -583,8 +606,8 @@ function Pieza({ tarjeta }: { tarjeta: TarjetaEnlace }) {
   return (
     <>
       {visible && (
-        <Box component="img" {...propsDeFoto(tarjeta.foto ?? '', '(min-width: 900px) 600px, 100vw', alFallar)} alt={tarjeta.fotoAlt ?? ''} loading="lazy" decoding="async"
-          sx={{ display: 'block', width: '100%', aspectRatio: '3 / 2', objectFit: 'cover', mb: 2 }} />
+        <FotoDeTarjeta tarjeta={tarjeta} sizes="(min-width: 900px) 600px, 100vw" alFallar={alFallar}
+          sx={{ display: 'block', width: '100%', aspectRatio: '3 / 2', mb: 2 }} />
       )}
       <Etiqueta tarjeta={tarjeta} sx={{ mb: 0.5 }} />
       <Typography component="h3" sx={{ fontFamily: SERIF, fontSize: { xs: 24, md: 28 }, fontWeight: 600, lineHeight: 1.15, mb: 0.75, color: 'text.primary', transition: 'color .2s ease' }}>{tarjeta.titulo}</Typography>

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { coordenadasDeMapa } from '../../../shared/mapa-de-google.mjs'
 import { CLAVE_CORPORACION, datosDeContacto, type DatosDeContacto } from '../lib/api/corporacion'
 
 /**
@@ -16,11 +17,24 @@ export function useContacto(): DatosDeContacto | null {
 /** Lo que se busca en Google Maps para llegar: la sede con su calle y su localidad. */
 const busquedaDe = ({ sede }: DatosDeContacto) => [sede.nombre, sede.calle, sede.localidad].filter(Boolean).join(', ')
 
-/** Abre Google Maps en otra pestaña con la sede buscada. */
-export const comoLlegar = (c: DatosDeContacto) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(busquedaDe(c))}`
+/**
+ * Abre Google Maps en otra pestaña: la ficha de la sede si el CMS tiene su
+ * enlace (`sede.mapa`, ya validado como de Google Maps), y si no, la sede buscada.
+ */
+export const comoLlegar = (c: DatosDeContacto) =>
+  c.sede.mapa || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(busquedaDe(c))}`
 
-/** El mapa del pie: la misma búsqueda, incrustada (sin clave de la API de Google). */
-export const mapaDeLaSede = (c: DatosDeContacto) => `https://www.google.com/maps?q=${encodeURIComponent(busquedaDe(c))}&output=embed`
+/**
+ * El mapa del pie, incrustado (sin clave de la API de Google): centrado en las
+ * coordenadas del enlace de la ficha si las trae, que es el punto exacto y no
+ * depende de que Google adivine la búsqueda; si no, la sede buscada. El host
+ * sigue siendo www.google.com, el de `frame-src` en nginx.
+ */
+export function mapaDeLaSede(c: DatosDeContacto) {
+  const punto = coordenadasDeMapa(c.sede.mapa)
+  const consulta = punto ? `${punto.lat},${punto.lng}&z=18` : encodeURIComponent(busquedaDe(c))
+  return `https://www.google.com/maps?q=${consulta}&output=embed`
+}
 
 /** Canal para ejercer los derechos del RGPD: el suyo, o el de Secretaría. */
 /**

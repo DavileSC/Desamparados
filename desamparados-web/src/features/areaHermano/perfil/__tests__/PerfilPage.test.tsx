@@ -20,7 +20,7 @@ function ficha(id: number, nombre: string, extra: Record<string, unknown> = {}) 
     sexo: 'MUJER', estadoCivil: null, profesion: null, lugarNacimiento: null,
     fechaBautismo: null, parroquiaBautismo: null, fechaJura: '2001-03-19T00:00:00.000Z',
     presentadoPor: 'José Luis Carmona', presentadoPor2: null,
-    tieneTunicaPropia: false, tunica: 'L', alturaHombro: null, puesto: null,
+    tieneTunicaPropia: false, tunica: 'L', alturaHombro: null, puesto: 'Vara', foto: null, certificadoBautismo: null,
     formaPagoPref: 'DOMICILIACION', ibanEnmascarado: 'ES•• •••• •••• •••• •••• 1332', titularCuenta: null,
     ...extra,
   }
@@ -61,13 +61,15 @@ describe('PerfilPage', () => {
     renderWithProviders(<PerfilPage />, { routerDeDatos: true })
 
     expect(await screen.findByText('Ana Pérez Ruiz')).toBeInTheDocument()
-    expect(screen.getByText('Jura en 2001')).toBeInTheDocument()
+    expect(screen.queryByText(/^Jura en/)).not.toBeInTheDocument()
     expect(screen.queryByText('Hermano n.º')).not.toBeInTheDocument()
     expect(screen.queryByText(/^Alta el/)).not.toBeInTheDocument()
     expect(screen.queryByText(/años de hermano/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Vida de hermano' }))
     expect(screen.queryByText('Número de hermano')).not.toBeInTheDocument()
     expect(screen.queryByText('Hermano desde')).not.toBeInTheDocument()
+    // El puesto habitual va con el mismo interruptor que el número.
+    expect(screen.queryByText('Puesto habitual')).not.toBeInTheDocument()
   })
 
   it('pinta la ficha por apartados en pestañas, con lo de Secretaría a la vista pero sin editar', async () => {
@@ -80,11 +82,11 @@ describe('PerfilPage', () => {
     expect(screen.getByText('Activo')).toBeInTheDocument()
     // El número y la antigüedad esperan al ajuste, que llega aparte de la ficha.
     expect(await screen.findByText('Alta el 1 de marzo de 2020')).toBeInTheDocument()
-    expect(screen.getByText('Jura en 2001')).toBeInTheDocument()
+    expect(screen.queryByText(/^Jura en/)).not.toBeInTheDocument()
     expect(screen.getByText('Hermano n.º')).toBeInTheDocument()
     expect(screen.getByText('42')).toBeInTheDocument()
     // La cuenta ya no es una pestaña: tiene su pantalla en el menú.
-    expect(screen.queryByRole('tab', { name: 'Cuenta y contraseña' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Cambiar contraseña' })).not.toBeInTheDocument()
     // Apuntar a un menor se hace en Mi familia, que está en el menú.
     expect(screen.queryByRole('link', { name: 'Apuntar a un menor' })).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Datos personales' })).toHaveAttribute('aria-selected', 'true')
@@ -95,12 +97,66 @@ describe('PerfilPage', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Contacto y domicilio' }))
     expect(screen.getByText('ana@ejemplo.test')).toBeInTheDocument()
-    // La cuenta, solo enmascarada; y la jura, con el candado de Secretaría.
+    // La cuenta, solo enmascarada; y en Vida de hermano, el candado de Secretaría.
     await user.click(screen.getByRole('tab', { name: 'Cuota y pago' }))
     expect(screen.getByText('ES•• •••• •••• •••• •••• 1332')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Vida de hermano' }))
-    expect(screen.getByText('19/03/2001')).toBeInTheDocument()
     expect(screen.getByText(/los lleva Secretaría/i)).toBeInTheDocument()
+    expect(screen.getByText('Puesto habitual')).toBeInTheDocument()
+    expect(screen.getByText('Vara')).toBeInTheDocument()
+    // Lo que no existe en la ficha del hermano no se enseña.
+    for (const quitado of ['Fecha de jura', 'Presentado por', 'Túnica', '19/03/2001', 'José Luis Carmona']) {
+      expect(screen.queryByText(quitado)).not.toBeInTheDocument()
+    }
+  })
+
+  it('la foto y el certificado se ven, y se suben o se cambian desde el perfil', async () => {
+    // Sin filtrar por `accept`: el navegador lo permite al elegir «todos los archivos».
+    const user = userEvent.setup({ applyAccept: false })
+    const subidas: { url: string; campo: string; nombre: string }[] = []
+    const fichaConDocumentos = ficha(1, 'Ana', { foto: 'a'.repeat(32) + '.webp', certificadoBautismo: null, puesto: 'Vara' })
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string, init: RequestInit = {}) => {
+      if (String(url).includes('/numero-visible')) return Promise.resolve(json({ visible: true }))
+      if (init.method === 'PUT') {
+        const [campo, fichero] = [...(init.body as FormData).entries()][0] as [string, File]
+        subidas.push({ url: String(url), campo, nombre: fichero.name })
+        return Promise.resolve(json({ message: 'ok', data: { [campo]: 'b'.repeat(32) + '.pdf' } }))
+      }
+      return Promise.resolve(json({ data: [fichaConDocumentos], meta: { total: 1, page: 1, limit: FICHAS_POR_FAMILIA, totalPages: 1 } }))
+    }))
+    renderWithProviders(<PerfilPage />, { routerDeDatos: true })
+
+    // La foto: miniatura desde la API de la propia ficha y botón de cambiarla.
+    const miniatura = await screen.findByRole('img', { name: 'Foto de Ana Pérez' })
+    expect(miniatura.getAttribute('src')).toContain('/hermanos/mis-perfiles/1/foto')
+    expect(screen.getByRole('heading', { name: 'Foto' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar foto de Ana Pérez' })).toBeInTheDocument()
+
+    // El certificado, sin subir: ofrece subirlo.
+    await user.click(screen.getByRole('tab', { name: 'Vida de hermano' }))
+    expect(screen.queryByText('Certificado subido')).not.toBeInTheDocument()
+    const entrada = screen.getByLabelText('Fichero: Subir certificado de bautismo de Ana Pérez') as HTMLInputElement
+    expect(entrada.accept).toBe('.pdf,.jpg,.jpeg,.png')
+    // Un tipo que no vale no se manda.
+    await user.upload(entrada, new File(['x'], 'partida.docx'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tiene que ser PDF o una foto')
+    expect(subidas).toHaveLength(0)
+    await user.upload(entrada, new File(['%PDF-1.4'], 'partida.pdf', { type: 'application/pdf' }))
+    await waitFor(() => expect(subidas).toEqual([{ url: expect.stringContaining('/hermanos/mis-perfiles/1/certificado-bautismo'), campo: 'certificadoBautismo', nombre: 'partida.pdf' }]))
+  })
+
+  it('con certificado, dice «Certificado subido» con Ver (otra pestaña) y Cambiar', async () => {
+    const user = userEvent.setup()
+    responder([ficha(1, 'Ana', { certificadoBautismo: 'c'.repeat(32) + '.pdf' })])
+    renderWithProviders(<PerfilPage />, { routerDeDatos: true })
+
+    await screen.findByText('Ana Pérez Ruiz')
+    await user.click(screen.getByRole('tab', { name: 'Vida de hermano' }))
+    expect(screen.getByText('Certificado subido')).toBeInTheDocument()
+    const ver = screen.getByRole('link', { name: 'Ver el certificado de bautismo de Ana Pérez' })
+    expect(ver).toHaveAttribute('href', expect.stringContaining('/hermanos/mis-perfiles/1/certificado-bautismo'))
+    expect(ver).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('button', { name: 'Cambiar el certificado de bautismo de Ana Pérez' })).toBeInTheDocument()
   })
 
   /**

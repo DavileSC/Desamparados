@@ -16,6 +16,7 @@ import { ESTADO_CIVIL, FORMAS_DE_PAGO, FORMA_DE_PAGO, PARENTESCO, SEXO, TITULARI
 import { deLaCorporacion } from '../../../domain/articulos'
 import { euros } from '../../../lib/euros'
 import { useNumeroVisible } from '../../../hooks/useNumeroVisible'
+import { CertificadoDeBautismo } from './DocumentosDeLaFicha'
 
 /**
  * Cómo se usa el apartado dentro de la revisión del primer acceso: sin lápiz
@@ -404,8 +405,6 @@ export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApa
     onSucio,
   )
   const v = a.valores
-  const presentado = [ficha.presentadoPor, ficha.presentadoPor2].filter(Boolean).join(' y ')
-  const tunica = ficha.tieneTunicaPropia ? `Propia${ficha.tunica ? ` · talla ${ficha.tunica}` : ''}` : ficha.tunica ? `Talla ${ficha.tunica}` : null
 
   return (
     <Apartado
@@ -413,19 +412,18 @@ export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApa
       editando={a.editando} onEditar={revision?.sinLapiz ? undefined : a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
       tituloOculto={revision?.tituloOculto} refFormulario={a.formulario}
       guardando={a.guardando} error={a.error} hecho={a.hecho}
-      candado={`${conNumero ? 'Número, alta, jura' : 'Jura'}, padrinos y procesión los lleva Secretaría`}
+      candado={conNumero ? 'Número, alta y puesto los lleva Secretaría' : undefined}
       vista={
         <Rejilla lista>
           {conNumero && <Dato etiqueta="Número de hermano" valor={ficha.numeroHermano ?? (ficha.activo ? 'Pendiente de asignar' : null)} />}
           {conNumero && <Dato etiqueta="Hermano desde" valor={ficha.activo ? diaLegible(ficha.fechaAlta) : null} />}
-          <Dato etiqueta="Fecha de jura" valor={diaLegible(ficha.fechaJura)} />
-          <Dato etiqueta="Presentado por" valor={presentado} />
           <Dato etiqueta="Fecha de bautismo" valor={diaLegible(ficha.fechaBautismo)} />
           <Dato etiqueta="Bautizado/a en" valor={ficha.lugarBautismo} />
           <Dato etiqueta="Parroquia de bautismo" valor={ficha.parroquiaBautismo} />
-          <Dato etiqueta="Túnica" valor={tunica} />
-          <Dato etiqueta="Puesto habitual" valor={ficha.puesto} />
+          {conNumero && <Dato etiqueta="Puesto habitual" valor={ficha.puesto} />}
           {ficha.alturaHombro ? <Dato etiqueta="Altura al hombro" valor={`${ficha.alturaHombro} cm`} /> : null}
+          {/* En la revisión del primer acceso no: allí se confirma la ficha, no se suben documentos. */}
+          {!revision && <Dato etiqueta="Certificado de bautismo" valor={<CertificadoDeBautismo ficha={ficha} />} completo />}
         </Rejilla>
       }
       formulario={
