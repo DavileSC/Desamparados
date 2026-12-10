@@ -1106,7 +1106,10 @@ test('por HTTP: Tesorería y Albacería en la mesa solo ven y corrigen fichas en
     assert.deepEqual(await buscar(tesoreria.id, Role.TESORERIA, dni.slice(-5)), []);
     assert.ok(!(await buscar(tesoreria.id, Role.TESORERIA, '5779')).includes(activo.id));
     assert.deepEqual(await buscar(tesoreria.id, Role.TESORERIA, dni.toLowerCase()), [activo.id]);
-    assert.deepEqual(await buscar(tesoreria.id, Role.TESORERIA, '623577927'), [activo.id]);
+    // El teléfono del ejemplo puede ser también el de una ficha real de la base
+    // local: se mira solo entre las fichas que ha creado esta prueba.
+    const propias = [activo.id, baja.id, conRopa.id];
+    assert.deepEqual((await buscar(tesoreria.id, Role.TESORERIA, '623577927')).filter((id) => propias.includes(id)), [activo.id]);
 
     // La ficha, sin DNI y con el contacto enmascarado.
     const ficha = await (await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${activo.id}?salida=${PASION}`)).json() as { dni: string | null; telefono: string; email: string; contactoCompleto: boolean };

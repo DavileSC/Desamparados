@@ -41,6 +41,14 @@ let baseUrl: string;
 // Las dos filas tal como estaban: las pruebas abren plazos, cambian la cuota y
 // ponen fecha al Rosario, y todo se devuelve al terminar.
 let previas: Salida[] = [];
+// «Abrir plazo» pone un correo en la cola por cada cuenta activa de la base: en
+// local son cientos y el repartidor los iba despachando uno a uno. Estas
+// pruebas miran lo que se encola, no lo que sale, así que se cierra el cupo de
+// la cola: con el tope de la hora en 1 y un correo ya enviado (uno de mentira,
+// que se borra al acabar) el repartidor no manda nada.
+const TOPE_PREVIO = process.env.CORREOS_MASIVOS_POR_HORA;
+let ultimoCorreoAntes = 0;
+let correoTope: number | undefined;
 
 // El correo de apertura se maqueta al ponerlo en la cola de correos; aquí, con las fichas a la vista.
 const avisosDeApertura = mock.method(EmailService, 'correoAperturaPapeletas', async (_nombre: string, fichas: string[]) => ({ asunto: 'Apertura', html: `<p>${fichas.join('|')}</p>`, uso: 'apertura' }));
@@ -53,6 +61,11 @@ before(async () => {
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
   if (dbDisponible) restaurarModulos = await encenderModulos([...MODULOS]);
   if (dbDisponible) {
+    ultimoCorreoAntes = (await db.correoEnCola.aggregate({ _max: { id: true } }))._max.id ?? 0;
+    process.env.CORREOS_MASIVOS_POR_HORA = '1';
+    correoTope = (await db.correoEnCola.create({
+      data: { lote: 'prueba-tope', titulo: 'Cierra el cupo de la cola', para: 'tope@ejemplo.test', asunto: 'tope', html: '', uso: 'prueba', estado: 'ENVIADO', enviadoEl: new Date() },
+    })).id;
     previas = await db.salida.findMany({ where: { slug: { in: [PASION, ROSARIO] } } });
     // Las pruebas cuentan con la cuota de salida de hoy, 0 €: la de la base
     // puede ser otra (se cambia en el CMS).
@@ -63,7 +76,11 @@ before(async () => {
 after(async () => {
   await restaurarModulos?.();
   mock.restoreAll();
+  if (TOPE_PREVIO === undefined) delete process.env.CORREOS_MASIVOS_POR_HORA;
+  else process.env.CORREOS_MASIVOS_POR_HORA = TOPE_PREVIO;
   if (dbDisponible) {
+    // Solo lo creado desde que empezó el fichero: los correos de antes no son nuestros.
+    await db.correoEnCola.deleteMany({ where: { OR: [{ id: correoTope ?? -1 }, { id: { gt: ultimoCorreoAntes }, lote: { startsWith: 'apertura:' } }] } });
     for (const { id, plazoAbierto, plazoCambiadoEl, importeCuota, eventoId } of previas) {
       await db.salida.update({ where: { id }, data: { plazoAbierto, plazoCambiadoEl, importeCuota, eventoId: await siSigue(eventoId) } });
     }

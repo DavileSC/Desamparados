@@ -19,11 +19,14 @@ import { PagoEnLineaService } from '../src/services/pagos/pago-en-linea.service.
 import { TransaccionService } from '../src/services/transaccion.service.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { encenderModulos } from './fixtures/modulos.js';
 
 const PRUEBAS = configuracionRedsys({});
 let dbDisponible = false;
 let server: Server;
 let baseUrl: string;
+// En local la tienda web y el pago en línea están apagados a propósito: la prueba los enciende y los deja como estaban.
+let apagarModulos: (() => Promise<void>) | undefined;
 const VARIABLES = ['PAGO_EN_LINEA', 'REDSYS_ENTORNO', 'REDSYS_COMERCIO', 'REDSYS_TERMINAL', 'REDSYS_CLAVE', 'REDSYS_BIZUM'] as const;
 const previas = Object.fromEntries(VARIABLES.map((v) => [v, process.env[v]]));
 
@@ -40,9 +43,11 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 3000).unref());
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
+  if (dbDisponible) apagarModulos = await encenderModulos(['tienda', 'tienda-web', 'pago-en-linea']);
 });
 
 after(async () => {
+  await apagarModulos?.();
   for (const v of VARIABLES) {
     if (previas[v] === undefined) delete process.env[v];
     else process.env[v] = previas[v];

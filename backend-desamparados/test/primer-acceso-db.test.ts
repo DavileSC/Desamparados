@@ -23,6 +23,7 @@ import { CUENTA_CENSO_IMPORTADO } from '../src/services/censo-hoja.service.js';
 import { ACCIONES_AUDITORIA } from '../src/services/auditoria.service.js';
 import { crearUsuarioPrueba, borrarUsuarioPrueba } from './fixtures/usuarios.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { dniLibre } from './fixtures/documentos.js';
 
 let dbDisponible = false;
 let server: Server;
@@ -532,7 +533,7 @@ test('una cuenta que ya tiene documento no lo cambia al confirmar', async (t) =>
   const e = await escenario();
   try {
     await db.hermano.update({ where: { id: e.hija.id }, data: { parentesco: 'HIJO' } });
-    await db.hermano.update({ where: { id: e.titular.id }, data: { dni: '12345678Z' } });
+    await db.hermano.update({ where: { id: e.titular.id }, data: { dni: await dniLibre() } });
     assert.equal((await confirmar(e.sesionHermano)).status, 200);
     assert.equal((await db.user.findUniqueOrThrow({ where: { id: e.cuenta.id } })).dni, e.cuenta.dni);
   } finally { await e.recoger(); }

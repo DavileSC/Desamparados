@@ -99,11 +99,21 @@ describe('en memoria', () => {
   });
 });
 
+/**
+ * Fija el estado de los módulos que le importan a una prueba. En local la base
+ * es la de desarrollo y trae módulos apagados a propósito (el pago en línea y
+ * lo que cuelga de él): sin fijarlos, «faltan» salía con más claves de las
+ * que la prueba espera. El `after` lo deja todo como estaba.
+ */
+async function fijar(estado: Record<string, boolean>) {
+  for (const [clave, activo] of Object.entries(estado)) await db.modulo.update({ where: { clave }, data: { activo } });
+  ModulosService.olvidar();
+}
+
 describe('cambiar', () => {
   test('encender con requisitos apagados: no lo hace y dice cuáles faltan', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    await ModulosService.cambiar('tienda-web', false, {}, undefined, META);
-    await ModulosService.cambiar('tienda', false, {}, undefined, META);
+    await fijar({ 'pago-en-linea': true, tienda: false, 'tienda-web': false });
     const r = await ModulosService.cambiar('tienda-web', true, {}, undefined, META);
     assert.equal(r.ok, false);
     if (!r.ok) {
@@ -115,6 +125,7 @@ describe('cambiar', () => {
 
   test('con conRequisitos enciende primero lo que falta y lo audita todo', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
+    await fijar({ 'pago-en-linea': true, tienda: false, 'tienda-web': false });
     const r = await ModulosService.cambiar('tienda-web', true, { conRequisitos: true }, undefined, META);
     assert.equal(r.ok, true);
     if (r.ok) assert.deepEqual(r.cambiados, ['tienda', 'tienda-web']);
