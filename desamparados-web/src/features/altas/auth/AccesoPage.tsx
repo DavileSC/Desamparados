@@ -8,7 +8,7 @@ import { MARCA, alfa } from '../../../theme/marca'
 import { CORMORANT } from '../../actualidad/agenda/letraAlmanaque'
 import { FOTO_DEL_ACCESO, FOTO_DE_LA_PUERTA_DEL_ALTA } from '../../../config/fotosDeLaInstalacion'
 import { useFotoQueFalla } from '../../../hooks/useFotoQueFalla'
-import { MOVIL_ESTRECHO, MOVIL_MEDIO, MOVIL_MINIMO } from './pantallaDeAcceso'
+import { MOVIL_BAJO, MOVIL_ESTRECHO, MOVIL_MEDIO, MOVIL_MINIMO } from './pantallaDeAcceso'
 import FormularioAccesoHermano from './FormularioAccesoHermano'
 import { useAuthStore, type AuthUser } from './store'
 import { site } from '../../../config/site'
@@ -80,7 +80,7 @@ export default function AccesoPage() {
   const alta = (alPie: boolean) => (
     <>
       {!alPie && <Typography component="p" sx={ANTETITULO}>Aún no tengo cuenta</Typography>}
-      <Typography component="h2" sx={{ fontFamily: CORMORANT, fontWeight: 600, fontSize: alPie ? 22 : 34, lineHeight: 1.1, mb: alPie ? 1.25 : 1.5, ...(alPie && { [MOVIL_MINIMO]: { display: 'none' } }) }}>
+      <Typography component="h2" sx={{ fontFamily: CORMORANT, fontWeight: 600, fontSize: alPie ? 22 : 34, lineHeight: 1.1, mb: alPie ? 1.25 : 1.5, ...(alPie && { [MOVIL_BAJO]: { mb: 1 }, [MOVIL_MINIMO]: { display: 'none' } }) }}>
         {alPie ? '¿Aún no tienes cuenta? Regístrate' : 'Regístrate'}
       </Typography>
       {/* Al pie, en un móvil que no da para todo, sobra la explicación: los botones ya lo dicen. */}
@@ -88,7 +88,7 @@ export default function AccesoPage() {
         Date de alta en la web. Secretaría revisa tus datos y te avisa por correo cuando puedas entrar.
       </Typography>
       {/* Granate como «Entrar» el que más se usa; el otro, con borde. Apilados al pie, a lo ancho. */}
-      <Box sx={{ display: 'flex', flexDirection: alPie ? 'column' : 'row', flexWrap: 'wrap', gap: 1.5, '& .MuiButton-root': alPie ? { width: '100%' } : {} }}>
+      <Box sx={{ display: 'flex', flexDirection: alPie ? 'column' : 'row', flexWrap: 'wrap', gap: 1.5, ...(alPie && { [MOVIL_BAJO]: { gap: 1 } }), '& .MuiButton-root': alPie ? { width: '100%' } : {} }}>
         <Boton href={RUTA_YA_SOY_HERMANO}>Ya soy hermano</Boton>
         <Boton appVariant="outline" href="/hazte-hermano">Quiero hacerme hermano</Boton>
       </Box>
@@ -115,19 +115,21 @@ export default function AccesoPage() {
             // respecto al filete y al eje de la marca, como el resto de la web.
             alignItems: { md: 'center' },
             [MOVIL_ESTRECHO]: { px: 2 },
-            [MOVIL_MINIMO]: { pt: '68px', pb: 1 },
+            // Desde 650 px de alto o menos, los huecos verticales se aprietan para
+            // que el acceso quepa entero sin scroll a 540 px (ahorra unos 60 px).
+            [MOVIL_BAJO]: { pt: '68px', pb: 1 },
           }}
         >
           {/* Sobre la foto, los campos llevan fondo propio y más oscuro que el
               velo: la letra que se escribe se lee igual pase por donde pase. */}
           <Box sx={{ maxWidth: 420, width: '100%', '& .MuiOutlinedInput-root': { backgroundColor: alfa(FONDO, 0.6) } }}>
             {segundaPuerta && <Typography component="p" sx={ANTETITULO}>Ya tengo cuenta</Typography>}
-            <Typography variant="h3" component="h1" sx={{ mb: 1, fontSize: { xs: '26px', md: '34px' }, [MOVIL_MINIMO]: { mb: 0.5 } }}>
+            <Typography variant="h3" component="h1" sx={{ mb: 1, fontSize: { xs: '26px', md: '34px' }, [MOVIL_BAJO]: { mb: 0.5 } }}>
               Acceso hermanos
             </Typography>
             <FormularioAccesoHermano alIzquierda alEntrar={alEntrar} subtitulo="Introduce tus credenciales para acceder a tu área privada." />
             {conAlta && !dosPuertas && (
-              <Box sx={{ mt: 2.5, pt: 2.5, [MOVIL_MINIMO]: { mt: 1.5, pt: 1.5 }, borderTop: `1px solid ${alfa(MARCA.acentoApagado, 0.3)}` }}>{alta(true)}</Box>
+              <Box sx={{ mt: 2.5, pt: 2.5, [MOVIL_BAJO]: { mt: 1.5, pt: 1.5 }, borderTop: `1px solid ${alfa(MARCA.acentoApagado, 0.3)}` }}>{alta(true)}</Box>
             )}
           </Box>
         </Puerta>

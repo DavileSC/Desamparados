@@ -130,7 +130,7 @@ export default function FormularioAccesoHermano({ alEntrar, subtitulo, emailInic
       <Box
         component="form"
         onSubmit={credentialsForm.handleSubmit(onSubmitCredentials)}
-        sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, md: 3 }, [MOVIL_BAJO]: { mt: 2 }, [MOVIL_MINIMO]: { mt: 1.5, gap: 1.25 } }}
+        sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, md: 3 }, [MOVIL_BAJO]: { mt: 1, gap: 1.5 }, [MOVIL_MINIMO]: { gap: 1.25 } }}
       >
         {credentialsForm.formState.errors.root && (
           <Alert severity="error" role="alert">{credentialsForm.formState.errors.root.message}</Alert>

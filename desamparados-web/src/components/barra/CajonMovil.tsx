@@ -10,17 +10,18 @@
  * Se gobierna solo: quien lo usa le dice si está abierto y cómo cerrarlo, y el
  * resto —qué secciones están desplegadas— se queda aquí dentro.
  */
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Box, Collapse, IconButton, List, ListItem, ListItemButton, Modal, Toolbar } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { AnimatePresence, MotionConfig, m, useIsPresent, type Variants } from 'framer-motion'
+import BotonAcceso from './BotonAcceso'
 import IconoDelMenu from './IconoDelMenu'
 import { FileteMovil, MarcaMovil } from './MarcaDeLaBarra'
 import { useEnlacesDeRedes } from './redes'
 import { esActiva, seccionActiva, tinta } from './estilos'
-import { NOMBRE_DEL_ACCESO, type EntradaMenu } from '../../config/navegacion'
+import { type EntradaMenu } from '../../config/navegacion'
 import { useMenuPublico } from '../../hooks/useMenuPublico'
 import { useModulos } from '../../hooks/useModulos'
 import { GOLD, GRANATE, TINTA } from '../../features/inicio/estilos'
@@ -109,6 +110,7 @@ function EnlaceCajon({ entrada, nivel, alNavegar, ajustado = false }: {
     <ListItemButton
       component={Link}
       to={entrada.href}
+      replace
       onClick={alNavegar}
       sx={{
         ...(ajustado && { flex: '0 1 auto', pr: 0 }),
@@ -223,7 +225,7 @@ function Panel({ alCerrar }: { alCerrar: () => void }) {
           Opaca: con el velo de la barra se transparentaban sus rayas junto a la X. */}
       <Box sx={{ backgroundColor: tinta(1), flexShrink: 0 }}>
         <Toolbar sx={{ position: 'relative', justifyContent: 'space-between', gap: 1, px: { xs: '20px !important', md: '64px !important' } }}>
-          <MarcaMovil alPulsar={alCerrar} />
+          <MarcaMovil alPulsar={alCerrar} reemplaza />
           <IconButton edge="end" aria-label="Cerrar menú" onClick={alCerrar} sx={{ color: 'text.primary', width: 48, height: 48, flexShrink: 0 }}>
             <IconoDelMenu abierto={presente} desdeCerradas />
           </IconButton>
@@ -291,7 +293,7 @@ function Panel({ alCerrar }: { alCerrar: () => void }) {
                     <ListItemButton
                       {...(hijos.length > 0
                         ? { onClick: () => alternarSeccion(entrada.href), 'aria-expanded': abierta }
-                        : { component: Link, to: entrada.href, onClick: alCerrar })}
+                        : { component: Link, to: entrada.href, replace: true, onClick: alCerrar })}
                       {...(activa && hijos.length === 0 && { 'aria-current': 'page' as const })}
                       sx={{
                         px: 0,
@@ -342,22 +344,7 @@ function Panel({ alCerrar }: { alCerrar: () => void }) {
 
           <Box component={m.div} variants={pie} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
             {activo('area-hermanos') ? (
-              <Box
-                component={Link}
-                to="/acceso"
-                onClick={alCerrar}
-                sx={{
-                  color: GOLD,
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  letterSpacing: '0.16em',
-                  textTransform: 'uppercase',
-                  textDecoration: 'none',
-                  py: 1.5,
-                }}
-              >
-                {NOMBRE_DEL_ACCESO}
-              </Box>
+              <BotonAcceso reemplaza alPulsar={alCerrar} sx={{ minHeight: 40, height: 40 }} />
             ) : <span />}
             <Box sx={{ display: 'flex', gap: 0.5 }}>
               {enlacesDeRedes.map((red) => (
@@ -380,7 +367,59 @@ function Panel({ alCerrar }: { alCerrar: () => void }) {
   )
 }
 
+/** La marca con la que el cajón señala en `history.state` la entrada que apunta al abrirse. */
+const MARCA_DEL_CAJON = 'cajonMovilAbierto'
+const traeMarca = () => Boolean((window.history.state as Record<string, unknown> | null)?.[MARCA_DEL_CAJON])
+
+/**
+ * El atrás del teléfono cierra el menú y deja en la página; la segunda
+ * pulsación ya va atrás de verdad.
+ *
+ * Al abrirse apunta una entrada en el historial (misma URL, con una marca).
+ * - Atrás: el navegador ya ha quitado esa entrada; solo hay que cerrar.
+ * - X, Esc o tocar fuera: el cierre quita la entrada con `history.back()`. Ese
+ *   `back()` dispara un `popstate` propio que no debe volver a cerrar nada ni,
+ *   en StrictMode, ser tomado por el oyente del segundo montaje. `esPropio` lo
+ *   marca solo mientras se despacha ese evento: un contador sobreviviría si
+ *   el evento llegara sin nadie escuchando y se tragaría un atrás de verdad.
+ * - Un enlace del menú: va con `replace`, así que su navegación sustituye la
+ *   entrada apuntada en vez de apilarse sobre ella. No queda entrada huérfana
+ *   ni hay un segundo `back()`, que, además de deshacer, borraría la navegación
+ *   del enlace. Al llegar a este efecto la marca ya no está y no se hace `back()`.
+ */
+function useAtrasCierraElMenu(abierto: boolean, alCerrar: () => void) {
+  const esPropio = useRef(false)
+  const cerrar = useRef(alCerrar)
+  cerrar.current = alCerrar
+
+  useEffect(() => {
+    if (!abierto) return
+    window.history.pushState({ ...(window.history.state as object | null), [MARCA_DEL_CAJON]: true }, '')
+    const alAtras = () => {
+      if (esPropio.current) return
+      cerrar.current()
+    }
+    window.addEventListener('popstate', alAtras)
+    return () => {
+      window.removeEventListener('popstate', alAtras)
+      if (traeMarca()) {
+        esPropio.current = true
+        // Se desmarca al acabar el despacho del evento; el plazo es por si el
+        // navegador no llegara a lanzarlo, para que la marca nunca se quede.
+        const soltar = () => { esPropio.current = false }
+        const plazo = window.setTimeout(soltar, 1000)
+        window.addEventListener('popstate', () => {
+          window.clearTimeout(plazo)
+          window.setTimeout(soltar, 0)
+        }, { once: true })
+        window.history.back()
+      }
+    }
+  }, [abierto])
+}
+
 export default function CajonMovil({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }) {
+  useAtrasCierraElMenu(abierto, alCerrar)
   // El Modal tiene que seguir abierto mientras las capas salen: si se cerrara
   // con `abierto`, el menú desaparecería de golpe, como antes. Se ajusta en el
   // render, no en un efecto, para que la primera pintura ya lleve el Modal.

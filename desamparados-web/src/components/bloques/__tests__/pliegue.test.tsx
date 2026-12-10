@@ -1,5 +1,5 @@
-import { afterEach, describe, it, expect } from 'vitest'
-import { screen } from '@testing-library/react'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/test-utils'
 import BloquesDePagina from '../BloquesDePagina'
@@ -39,5 +39,17 @@ describe('las secciones plegables', () => {
     renderWithProviders(<BloquesDePagina bloques={BLOQUES} />)
     expect(boton('Enseres')).toHaveAttribute('aria-expanded', 'true')
     expect(boton('El trono')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('al abrir una con un clic, la página la lleva arriba; al cerrarla o al cargar, no', async () => {
+    const llevar = vi.fn()
+    Element.prototype.scrollIntoView = llevar
+    renderWithProviders(<BloquesDePagina bloques={BLOQUES} />)
+    expect(llevar).not.toHaveBeenCalled()
+    await userEvent.click(boton('Enseres'))
+    await waitFor(() => expect(llevar).toHaveBeenCalledTimes(1))
+    await userEvent.click(boton('Enseres'))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(llevar).toHaveBeenCalledTimes(1)
   })
 })

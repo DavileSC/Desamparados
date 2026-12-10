@@ -50,6 +50,26 @@ export default function BloquesDePagina({ bloques, desde = 0 }: { bloques: Bloqu
   // Una parte abierta a la vez: de partida, la primera.
   const [abierta, setAbierta] = useState<number | null>(() => pliegues[0]?.indice ?? null)
   const base = useId()
+  // Parte que el usuario acaba de abrir con un clic: solo entonces la página
+  // se lleva a su título (no al cargar, ni al cerrar, ni con un ancla, que ya
+  // baja por su cuenta).
+  const [recienAbierta, setRecienAbierta] = useState<number | null>(null)
+  const cajas = useRef(new Map<number, HTMLElement>())
+  // Hasta que la página se coloca, la parte que se cierra lo hace de golpe: con
+  // animación, su altura seguiría contando mientras se mide a dónde ir y el
+  // título quedaría miles de píxeles por encima.
+  useEffect(() => {
+    if (recienAbierta === null) return
+    const caja = cajas.current.get(recienAbierta)
+    const sinAnimar = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    // Un fotograma después, para que el cierre ya haya quitado su altura.
+    const fotograma = requestAnimationFrame(() => {
+      // `scroll-margin-top` de la caja deja el título bajo la barra fija.
+      caja?.scrollIntoView?.({ block: 'start', behavior: sinAnimar ? 'auto' : 'smooth' })
+      setRecienAbierta(null)
+    })
+    return () => cancelAnimationFrame(fotograma)
+  }, [recienAbierta])
 
   // Una dirección con el ancla de un pliegue (#trono) abre su parte: al llegar
   // y al pulsar un enlace dentro de la misma página. Bajar hasta ella ya lo
@@ -103,15 +123,21 @@ export default function BloquesDePagina({ bloques, desde = 0 }: { bloques: Bloqu
         const anteriorEsPliegue = p > 0 && partes[p - 1].pliegue !== undefined
         const ultimaDeLaSerie = !partes[p + 1]?.pliegue
         return (
-          <Box key={`pliegue-${indice}`} sx={{
+          <Box key={`pliegue-${indice}`}
+            ref={(caja: HTMLElement | null) => { if (caja) cajas.current.set(indice, caja); else cajas.current.delete(indice) }}
+            sx={{
+            scrollMarginTop: 96, [desktopMq]: { scrollMarginTop: bajoElVelo(16) },
             mt: p === 0 || anteriorEsPliegue ? 0 : ESPACIO.normal,
             borderTop: FILETE, ...(ultimaDeLaSerie && { borderBottom: FILETE }),
           }}>
-            <PliegueContext.Provider value={{ abierta: estaAbierta, alternar: () => setAbierta(estaAbierta ? null : indice), idParte }}>
+            <PliegueContext.Provider value={{ abierta: estaAbierta, alternar: () => {
+              setAbierta(estaAbierta ? null : indice)
+              if (!estaAbierta) setRecienAbierta(indice)
+            }, idParte }}>
               <BloqueDePagina bloque={bloque} indice={indice} />
             </PliegueContext.Provider>
             {/* En el constructor, todas abiertas: lo que está plegado no se puede editar. */}
-            <Collapse in={estaAbierta || modo !== null} unmountOnExit={false}>
+            <Collapse in={estaAbierta || modo !== null} unmountOnExit={false} timeout={recienAbierta !== null && !estaAbierta ? 0 : 'auto'}>
               <Box id={idParte} role="region" aria-label={bloque.titulo} sx={{ pt: 1, pb: { xs: 6, md: 9 } }}>
                 <DentroDePliegueContext.Provider value>{filas}</DentroDePliegueContext.Provider>
               </Box>

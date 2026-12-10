@@ -85,12 +85,14 @@ export function MarcaEscritorio() {
   )
 }
 
-export function MarcaMovil({ alPulsar }: { alPulsar?: () => void }) {
+/** `reemplaza`: dentro del cajón, sustituye la entrada que este apunta en el historial. */
+export function MarcaMovil({ alPulsar, reemplaza = false }: { alPulsar?: () => void; reemplaza?: boolean }) {
   const rotulo = site.imagenes.rotulo
   return (
     <Box
       component={Link}
       to="/"
+      replace={reemplaza}
       onClick={alPulsar}
       sx={{ display: 'flex', alignItems: 'center', gap: 1.375, minWidth: 0, color: 'text.primary', textDecoration: 'none' }}
     >

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/test-utils'
 import BarraDeNavegacion from '../BarraDeNavegacion'
 import { DATOS } from '../../test/instalacion'
@@ -41,6 +42,13 @@ const matchMediaOriginal = window.matchMedia
 afterEach(() => {
   window.matchMedia = matchMediaOriginal
 })
+
+/** Para ver en qué ruta está el router sin depender de lo que pinte cada página. */
+function RutaActual() {
+  return <output data-testid="ruta">{useLocation().pathname}</output>
+}
+
+const traeMarcaDelCajon = () => Boolean((window.history.state as Record<string, unknown> | null)?.cajonMovilAbierto)
 
 function navEscritorio() {
   return screen.getByRole('navigation', { name: 'Navegación principal', hidden: true })
@@ -400,5 +408,78 @@ describe('BarraDeNavegacion en móvil', () => {
     const menu = screen.getByRole('navigation', { name: 'Menú' })
     expect(within(menu).getByRole('link', { name: 'Acceso hermanos' })).toHaveAttribute('href', '/acceso')
     expect(within(menu).getByRole('link', { name: 'Instagram' })).toHaveAttribute('target', '_blank')
+  })
+
+  it('el botón de Acceso hermanos del cajón es el de la barra, y al pulsarlo cierra y navega', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<><BarraDeNavegacion /><RutaActual /></>, { ruta: '/agenda' })
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    const menu = screen.getByRole('navigation', { name: 'Menú' })
+    const boton = within(menu).getByRole('link', { name: 'Acceso hermanos' })
+    // Es un botón de MUI (contained), no el enlace pequeño de antes.
+    expect(boton).toHaveClass('MuiButton-contained')
+    await user.click(boton)
+    expect(screen.getByTestId('ruta')).toHaveTextContent('/acceso')
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument())
+  })
+
+  describe('el atrás del teléfono', () => {
+    it('con el menú abierto lo cierra sin cambiar de ruta', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<><BarraDeNavegacion /><RutaActual /></>, { ruta: '/agenda' })
+      await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+      expect(traeMarcaDelCajon()).toBe(true)
+
+      // Como el navegador: quita la entrada apuntada y avisa con `popstate`.
+      act(() => { window.history.back() })
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument())
+      expect(screen.getByTestId('ruta')).toHaveTextContent('/agenda')
+      expect(traeMarcaDelCajon()).toBe(false)
+    })
+
+    it('un enlace del menú navega a su ruta y deja el menú cerrado, sin atrás de más', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<><BarraDeNavegacion /><RutaActual /></>, { ruta: '/agenda' })
+      await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+      await user.click(within(screen.getByRole('navigation', { name: 'Menú' })).getByRole('link', { name: 'Contacto' }))
+
+      expect(screen.getByTestId('ruta')).toHaveTextContent('/contacto')
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument())
+      // Deja pasar el `popstate` del `back()` propio: no debe deshacer la navegación ni reabrir.
+      await new Promise((r) => setTimeout(r, 50))
+      expect(screen.getByTestId('ruta')).toHaveTextContent('/contacto')
+      expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument()
+      expect(traeMarcaDelCajon()).toBe(false)
+    })
+
+    it('tras cerrar con la X, el atrás de la vez siguiente sigue cerrando el menú', async () => {
+      // Se rompe si el popstate del back() propio deja una marca que se traga un atrás de verdad.
+      const user = userEvent.setup()
+      renderWithProviders(<BarraDeNavegacion />, { ruta: '/agenda' })
+      await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+      await user.click(screen.getByRole('button', { name: 'Cerrar menú' }))
+      await waitFor(() => expect(traeMarcaDelCajon()).toBe(false))
+      // El popstate del back() propio ya ha llegado; se deja acabar su despacho.
+      await new Promise((r) => setTimeout(r, 50))
+
+      await user.click(await screen.findByRole('button', { name: 'Abrir menú' }))
+      expect(traeMarcaDelCajon()).toBe(true)
+      act(() => { window.history.back() })
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument())
+    })
+
+    it('cerrar con la X deja el historial como estaba y no reabre nada', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<><BarraDeNavegacion /><RutaActual /></>, { ruta: '/agenda' })
+      const antes = window.history.state
+      await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+      expect(traeMarcaDelCajon()).toBe(true)
+      await user.click(screen.getByRole('button', { name: 'Cerrar menú' }))
+
+      await waitFor(() => expect(traeMarcaDelCajon()).toBe(false))
+      expect(window.history.state).toEqual(antes)
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument())
+      expect(screen.getByTestId('ruta')).toHaveTextContent('/agenda')
+    })
   })
 })

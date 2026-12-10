@@ -20,17 +20,24 @@ const visualmenteOculto = {
   overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap',
 } as const
 
-// En el móvil, el año va encima a lo ancho y la tapa al lado del texto; desde
-// tableta, las tres columnas de la maqueta.
+// En el móvil (<600 px), todo en una columna: el año, la tapa y el texto
+// debajo a todo el ancho (la tapa de 120 px al lado dejaba el texto en una
+// tira estrecha y un hueco bajo ella). De 600 a 899 px, la tapa al lado del
+// texto; desde tableta, las tres columnas de la maqueta.
 const fila = (grande: boolean) => ({
   display: 'grid',
-  gridTemplateColumns: { xs: `${grande ? 120 : 88}px minmax(0, 1fr)`, md: `160px ${grande ? 180 : 130}px minmax(0, 1fr)`, lg: `220px ${grande ? 200 : 140}px minmax(0, 1fr)` },
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: `${grande ? 120 : 88}px minmax(0, 1fr)`, md: `160px ${grande ? 180 : 130}px minmax(0, 1fr)`, lg: `220px ${grande ? 200 : 140}px minmax(0, 1fr)` },
   columnGap: { xs: 2.5, md: 5, lg: 7 },
   rowGap: 1.5,
   // En el móvil el texto es más alto que la tapa: arriba los dos, que se lean a la par.
   alignItems: { xs: 'start', md: 'center' },
   py: grande ? { xs: 4, md: 6 } : { xs: 3, md: 4.5 },
 })
+
+// La tapa, en el móvil, a un ancho de lectura y sin pasar del contenido.
+const tapaSx = (grande: boolean) => ({
+  width: { xs: '100%', sm: 'auto' }, maxWidth: { xs: grande ? 240 : 180, sm: 'none' }, justifySelf: { xs: 'start', sm: 'stretch' },
+}) as const
 
 const anioSx = (grande: boolean) => ({
   gridColumn: { xs: '1 / -1', md: 'auto' },
@@ -56,7 +63,7 @@ function Fila({ publicacion, grande, conAnio }: { publicacion: Publicacion; gran
         rel="noopener noreferrer"
         tabIndex={-1}
         aria-hidden="true"
-        sx={{ display: 'block', aspectRatio: '3 / 4', containerType: 'inline-size', boxShadow: grande ? '0 30px 50px -24px rgba(0, 0, 0, 1)' : 'none' }}
+        sx={{ ...tapaSx(grande), display: 'block', aspectRatio: '3 / 4', containerType: 'inline-size', boxShadow: grande ? '0 30px 50px -24px rgba(0, 0, 0, 1)' : 'none' }}
       >
         <CubiertaDePublicacion publicacion={publicacion} />
       </Box>
@@ -122,7 +129,7 @@ export function PorAnioEsqueleto() {
           <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}>
             <Hueso sx={{ width: grande ? { xs: 130, md: 150, lg: 190 } : { xs: 100, md: 115, lg: 140 }, height: grande ? { xs: 50, md: 80, lg: 100 } : { xs: 38, md: 62, lg: 74 }, borderRadius: 0 }} />
           </Box>
-          <Hueso sx={{ aspectRatio: '3 / 4', borderRadius: 0 }} />
+          <Hueso sx={{ ...tapaSx(grande), aspectRatio: '3 / 4', borderRadius: 0 }} />
           <Box>
             {grande && <Box sx={{ mb: 1.25 }}><Lineas anchos={['130px']} linea={18} grosor={9} /></Box>}
             <Lineas anchos={['60%']} linea={grande ? { xs: 30, md: 41, lg: 46 } : { xs: 23, md: 30, lg: 32 }} grosor={grande ? 26 : 18} />

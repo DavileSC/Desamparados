@@ -1,15 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { AppBar, Toolbar, Box, Button, IconButton, useMediaQuery } from '@mui/material'
+import { AppBar, Toolbar, Box, IconButton, useMediaQuery } from '@mui/material'
 import MenuEscritorio from './barra/MenuEscritorio'
 import CajonMovil from './barra/CajonMovil'
+import BotonAcceso from './barra/BotonAcceso'
 import IconoDelMenu from './barra/IconoDelMenu'
 import { useEnlacesDeRedes } from './barra/redes'
 import { FileteMovil, MarcaEscritorio, MarcaMovil } from './barra/MarcaDeLaBarra'
 import { ALTO_BARRA_ESCRITORIO, ALTO_FRANJA, COLA_DEL_VELO, DESKTOP_NAV_MIN, VELO_ARRIBA, VELO_SCROLL, compactMq, desktopMq, estrechoMq, tinta } from './barra/estilos'
-import { BOTON } from './estiloDeBoton'
 import { useModulos } from '../hooks/useModulos'
-import { NOMBRE_DEL_ACCESO } from '../config/navegacion'
 
 /**
  * La barra de la web pública. Aquí está el armazón —el velo que se va cerrando
@@ -220,25 +218,7 @@ export default function BarraDeNavegacion() {
 
             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
               {activo('area-hermanos') && (
-                <Button
-                  component={Link}
-                  to="/acceso"
-                  variant="contained"
-                  disableElevation
-                  sx={{
-                    ...BOTON.principal,
-                    // Mini: cabe en la franja fina con aire arriba y abajo.
-                    px: 1.75,
-                    minHeight: 30,
-                    height: 30,
-                    flexShrink: 0,
-                    fontSize: '13px',
-                    whiteSpace: 'nowrap',
-                    [compactMq]: { px: 1.5, fontSize: '12.5px' },
-                  }}
-                >
-                  {NOMBRE_DEL_ACCESO}
-                </Button>
+                <BotonAcceso />
               )}
             </Box>
           </Box>

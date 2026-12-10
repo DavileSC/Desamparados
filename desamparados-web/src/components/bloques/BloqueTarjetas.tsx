@@ -493,18 +493,24 @@ function Historias({ bloque }: { bloque: Datos }) {
       // `safe center`: si caben, la tira queda centrada; si no, empieza en la
       // primera y se desliza, sin que el centrado deje fotos fuera de alcance.
       display: 'grid', gridAutoFlow: 'column', justifyContent: 'safe center', columnGap: 2, overflowX: 'auto', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
+      // Sin barra en el móvil: se desliza con el dedo y el encaje avisa de que hay más.
+      scrollbarWidth: { xs: 'none', sm: 'auto' },
+      '@media (max-width: 599.95px)': { '&::-webkit-scrollbar': { display: 'none' } },
       // En el ordenador se reparten el ancho (06-12-2026): con pocas, un ancho
       // fijo las dejaba pegadas a la izquierda con un hueco al lado. El mínimo
       // hace que, si son muchas, la tira vuelva a deslizarse, y el máximo evita
       // que dos o tres salgan enormes. La primera fila es la foto sola.
-      gridAutoColumns: { xs: '200px', md: 'minmax(220px, 340px)' },
+      // En el móvil (<600 px), una tarjeta por pantalla: la siguiente queda
+      // fuera del ancho visible (el hueco entre columnas no la deja asomar) y
+      // se pasa de una en una. De 600 a 899 px sigue la tira de 200 px.
+      gridAutoColumns: { xs: '100%', sm: '200px', md: 'minmax(220px, 340px)' },
       gridTemplateRows: { xs: '190px auto auto auto', md: '340px auto auto auto' },
       '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 4 },
     }}>
       {bloque.tarjetas.map((tarjeta, indice) => {
         const enlace = tarjeta.enlace && enlaceVivo(tarjeta.enlace) ? tarjeta.enlace : ''
         return (
-          <Box component="li" key={indice} sx={{ ...FILAS_HEREDADAS, scrollSnapAlign: 'start' }}>
+          <Box component="li" key={indice} sx={{ ...FILAS_HEREDADAS, scrollSnapAlign: 'start', scrollSnapStop: { xs: 'always', sm: 'normal' } }}>
             {enlace ? (
               <Box component={Link} to={enlace} sx={{ ...FILAS_HEREDADAS, textDecoration: 'none', color: 'inherit', borderRadius: '18px', '&:focus-visible': { outline: `2px solid ${MARCA.acento}`, outlineOffset: 3 } }}>
                 <Historia tarjeta={tarjeta} />
