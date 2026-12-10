@@ -1623,8 +1623,9 @@ age -d -i clave-copias-desamparados.txt desamparados_20260911T040000Z.tar.gz.age
 # 2. La base de datos, primero en una de prueba. `mariadb` como root dentro
 #    del contenedor, con la clave de su propio entorno (como backup-vps.sh):
 #    con `-p` y `exec -T` el cliente leería la contraseña del volcado y
-#    respondería «Access denied».
-root() { docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -u root "$@"' sh "$@"; }
+#    respondería «Access denied». Con `sudo` y los dos `-f`: el .env de
+#    /srv/desamparados solo lo lee root.
+root() { sudo docker compose -f compose.yaml -f compose.servidor.yaml exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -u root "$@"' sh "$@"; }
 root -e "CREATE DATABASE desamparados_prueba CHARACTER SET utf8mb4"
 root desamparados_prueba < restauracion/db.sql
 root -e "SELECT COUNT(*) FROM desamparados_prueba.User"
