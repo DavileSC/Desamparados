@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { email } from '../config/common';
 
 // El boletín o el aviso: asunto, cuerpo (HTML del editor, se sanea en el
 // servicio) y el segmento. Un cuerpo de boletín con fotos pasa del límite
@@ -39,4 +40,13 @@ export const bajaBoletinSchema = type({
 /** La baja en un clic: el token en la dirección. El cuerpo (List-Unsubscribe=One-Click) no se mira. */
 export const bajaDirectaSchema = type({
     query: { t: type("string <= 400").describe("el enlace de baja del correo") }
+});
+
+/**
+ * La prueba, a una dirección escrita a mano (opcional: sin ella, a la cuenta de
+ * quien la lanza). Va a un tercero, así que sin comas ni ángulos: solo una
+ * dirección, nunca una lista.
+ */
+export const pruebaSchema = type({
+    body: { "email?": type("string <= 254").pipe((s: string) => s.trim().toLowerCase(), email.and("string <= 191")) },
 });

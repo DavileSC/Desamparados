@@ -94,7 +94,7 @@ export const avisosDeCargoPendientes = () =>
  * quien sabe hacerlo. Así esta cola no lo importa y no hay un ciclo.
  */
 export interface DelComunicado {
-  correo(c: { tipo: TipoComunicado; asunto: string; cuerpo: string }, d: { email: string; nombre: string | null; sexo: 'HOMBRE' | 'MUJER' | null }): string;
+  correo(c: { tipo: TipoComunicado; asunto: string; cuerpo: string }, d: { email: string; nombre: string | null; sexo: 'HOMBRE' | 'MUJER' | null; saludo?: string | null }): string;
   /** Las cabeceras propias de ese correo (la baja en un clic, solo en el boletín). */
   cabeceras(c: { tipo: TipoComunicado }, email: string): Record<string, string> | undefined;
 }

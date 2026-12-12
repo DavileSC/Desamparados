@@ -17,7 +17,7 @@ import { sanearContenidoCms, extractoPlano } from '../utils/sanear-html.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, MetaDeAuditoria } from './auditoria.service.js';
 import { enviarCorreo } from './correos/envio.js';
 import { colaTerminada, despertarCola, ponerMaquetaDeComunicados, reintentarLote, retirarBoletinesPendientes, topeDiario, topePorHora } from './correos/cola.js';
-import { firma, maquetar, parrafo, saludo, urlDeLaWeb } from './correos/plantilla.js';
+import { esc, firma, maquetar, parrafo, saludo, urlDeLaWeb } from './correos/plantilla.js';
 import { anioDeLaMesa } from './procesion/zonas.service.js';
 import { SalidasService } from './procesion/salidas.service.js';
 import { ModulosService } from './modulos.service.js';
@@ -25,7 +25,7 @@ import { reemitidosDe } from './recibos/comunes.js';
 import { diaDeHoy } from '../domain/fechas-hermano.js';
 import { articuloDe, deLaCorporacion } from '../domain/articulos.js';
 import {
-  adaptarAlCorreo, cabecerasDeBaja, describirSegmento, destinatariosDe, emailDeToken, tokenDeBaja,
+  adaptarAlCorreo, cabecerasDeBaja, describirSegmento, destinatariosDe, emailDeToken, lineaDeSaludo, tokenDeBaja,
   type Destinatario, type Segmento, type SalidaDelSegmento,
 } from '../domain/comunicados.js';
 
@@ -106,14 +106,14 @@ async function fichasDelSegmento(tipo: TipoComunicado, s: Segmento) {
   };
   const fichas = await db.hermano.findMany({
     where,
-    select: { nombre: true, sexo: true, email: true, user: { select: { id: true, email: true } } },
+    select: { nombre: true, apellidos: true, sexo: true, email: true, user: { select: { id: true, email: true } } },
     orderBy: [{ apellidos: 'asc' }, { id: 'asc' }],
   });
-  return fichas.map((f) => ({ nombre: f.nombre, sexo: f.sexo, email: f.email, emailCuenta: f.user.email, userId: f.user.id }));
+  return fichas.map((f) => ({ nombre: f.nombre, apellidos: f.apellidos, sexo: f.sexo, email: f.email, emailCuenta: f.user.email, userId: f.user.id }));
 }
 
 /** El correo de un comunicado para un destinatario. */
-function correoPara(c: { tipo: TipoComunicado; asunto: string; cuerpo: string }, d: Destinatario): string {
+function correoPara(c: { tipo: TipoComunicado; asunto: string; cuerpo: string }, d: Pick<Destinatario, 'email' | 'nombre' | 'sexo'> & { saludo?: string | null }): string {
   const esBoletin = c.tipo === TipoComunicado.BOLETIN;
   const cuerpo = adaptarAlCorreo(c.cuerpo, urlDeLaWeb(), process.env.API_URL || 'http://localhost:3001');
   const baja = esBoletin
@@ -127,7 +127,8 @@ function correoPara(c: { tipo: TipoComunicado; asunto: string; cuerpo: string },
     antetitulo: `${esBoletin ? 'Boletín' : 'Aviso'} ${deLaCorporacion()}`,
     resumen: extractoPlano(c.cuerpo).slice(0, 140),
     contenido: [
-      d.nombre ? saludo(d.nombre, d.sexo) : parrafo('Queridos hermanos:'),
+      // Las filas de antes de guardar el saludo no lo traen: se saluda como se hacía.
+      d.saludo ? parrafo(esc(d.saludo)) : d.nombre ? saludo(d.nombre, d.sexo ?? undefined) : parrafo('Queridos hermanos:'),
       cuerpo,
       firma(null, esBoletin ? 'La Junta de Gobierno' : 'La Secretaría'),
       baja,
@@ -224,15 +225,23 @@ export class ComunicadosService {
     }
   }
 
-  /** Una prueba a quien lo está escribiendo, con su nombre en el saludo. */
-  static async enviarPrueba(id: number, meta?: MetaDeAuditoria) {
+  /**
+   * Una prueba, con el nombre de quien la lanza en el saludo: a su cuenta o,
+   * si escribe otra dirección, a esa (para verla en el móvil o en otro
+   * programa de correo). Queda en la auditoría: es el único envío que va a una
+   * dirección escrita a mano.
+   */
+  static async enviarPrueba(id: number, meta?: MetaDeAuditoria, destino?: string) {
     const c = await db.comunicado.findUnique({ where: { id } });
     if (!c) throw new NotFoundError('Comunicado no encontrado.');
     const yo = meta?.userId ? await db.user.findUnique({ where: { id: meta.userId }, select: { email: true, nombre: true } }) : null;
     if (!yo) throw new HttpError('No se sabe a quién mandar la prueba.');
-    const ok = await enviarCorreo(yo.email, `[Prueba] ${c.asunto}`, correoPara(c, { email: yo.email, nombre: yo.nombre, sexo: null }), { uso: 'comunicado_prueba', cabeceras: cabecerasPara(c, yo.email) });
+    const a = destino?.trim().toLowerCase() || yo.email;
+    const saludoDePrueba = lineaDeSaludo([{ nombre: yo.nombre, apellidos: '', sexo: null }]);
+    const ok = await enviarCorreo(a, `[Prueba] ${c.asunto}`, correoPara(c, { email: a, nombre: yo.nombre, sexo: null, saludo: saludoDePrueba }), { uso: 'comunicado_prueba', cabeceras: cabecerasPara(c, a) });
     if (!ok) throw new HttpError('La prueba no ha salido: revisa la cuenta de correo del servidor.', 502);
-    return { message: `Prueba enviada a ${yo.email}.` };
+    if (a !== yo.email) await AuditoriaService.log(ACCIONES_AUDITORIA.COMUNICADO_PRUEBA, meta ?? {}, 'comunicado', id, { despues: { destino: a } });
+    return { message: `Prueba enviada a ${a}.` };
   }
 
   /**
@@ -255,7 +264,7 @@ export class ComunicadosService {
       if (pasa.count === 0) throw new HttpError('Este comunicado ya se envió.', 409);
       await tx.comunicadoEnvio.createMany({
         data: destinatarios.map((d) => ({
-          comunicadoId: id, email: d.email, nombre: d.nombre, sexo: d.sexo,
+          comunicadoId: id, email: d.email, nombre: d.nombre, sexo: d.sexo, saludo: d.saludo,
           userId: d.userId ?? null,
         })),
       });

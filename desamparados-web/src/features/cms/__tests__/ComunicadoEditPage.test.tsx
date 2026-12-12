@@ -48,13 +48,34 @@ function montar(comunicado: unknown, envios = { enviados: 0, fallidos: 0, rebota
 }
 
 describe('ComunicadoEditPage', () => {
+  it('empieza plegado en el boletín con su texto, y «Quitar los filtros» vacía y pliega', async () => {
+    const user = userEvent.setup()
+    montar({ ...BORRADOR, tipo: 'BOLETIN' })
+    expect(await screen.findByText(/A todos los suscritos al boletín: 10 direcciones/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Solo a algunos…' }))
+    await user.click(await screen.findByLabelText('Solo quien tiene cuotas pendientes'))
+    await user.click(screen.getByRole('button', { name: 'Quitar los filtros' }))
+    await waitFor(() => expect(screen.queryByLabelText('Solo quien tiene cuotas pendientes')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Solo a algunos…' })).toBeInTheDocument()
+  })
+
+  it('con un filtro guardado, empieza desplegado', async () => {
+    montar({ ...BORRADOR, segmento: { ...BORRADOR.segmento, conDeuda: true } })
+    expect(await screen.findByLabelText('Solo quien tiene cuotas pendientes')).toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Solo a algunos…' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar los filtros' })).toBeInTheDocument()
+  })
+
   it('el borrador dice a cuántos llegará y el segmento cambia el recuento', async () => {
     const user = userEvent.setup()
     const fetch = montar(BORRADOR)
     expect(await screen.findByDisplayValue('Cabildo general')).toBeInTheDocument()
-    expect(await screen.findByText(/Llegará a 10 direcciones \(2 fichas no tienen correo\)/)).toBeInTheDocument()
+    // Plegado por defecto: una línea con el recuento y sin filtros a la vista.
+    expect(await screen.findByText(/A todos los hermanos activos: 10 direcciones \(un correo por dirección\)\. 2 fichas no tienen correo\./)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Solo quien tiene cuotas pendientes')).not.toBeInTheDocument()
 
-    await user.click(screen.getByLabelText('Solo quien tiene cuotas pendientes'))
+    await user.click(screen.getByRole('button', { name: 'Solo a algunos…' }))
+    await user.click(await screen.findByLabelText('Solo quien tiene cuotas pendientes'))
     await waitFor(() => {
       const ultima = fetch.mock.calls.filter(([url]) => String(url).endsWith('/destinatarios')).at(-1)!
       expect(JSON.parse(String((ultima[1] as RequestInit).body)).segmento.conDeuda).toBe(true)
@@ -64,9 +85,10 @@ describe('ComunicadoEditPage', () => {
   it('«con papeleta» ofrece las salidas activas y filtra por su id', async () => {
     const user = userEvent.setup()
     const fetch = montar(BORRADOR)
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
 
-    await user.click(screen.getByRole('combobox', { name: 'Papeleta' }))
+    await user.click(screen.getByRole('button', { name: 'Solo a algunos…' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Papeleta' }))
     const opciones = within(await screen.findByRole('listbox')).getAllByRole('option').map((o) => o.textContent)
     expect(opciones).toEqual([
       'Da igual',
@@ -83,7 +105,7 @@ describe('ComunicadoEditPage', () => {
   it('«apuntados a» una salida filtra por su id, quita el «con papeleta» y dice qué es', async () => {
     const user = userEvent.setup()
     const fetch = montar({ ...BORRADOR, segmento: { ...BORRADOR.segmento, conPapeleta: 1 } })
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
 
     await user.click(screen.getByRole('combobox', { name: 'Papeleta' }))
     await user.click(await screen.findByRole('option', { name: 'Apuntados al Sábado de Pasión' }))
@@ -96,7 +118,7 @@ describe('ComunicadoEditPage', () => {
 
   it('con Procesión apagado no está el filtro «con papeleta de» ni se piden las salidas', async () => {
     const fetch = montar(BORRADOR, undefined, ['comunicados'])
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
     expect(screen.queryByRole('combobox', { name: 'Papeleta' })).not.toBeInTheDocument()
     expect(fetch.mock.calls.filter(([url]) => esListaDeSalidas(String(url)))).toEqual([])
   })
@@ -108,7 +130,7 @@ describe('ComunicadoEditPage', () => {
     const user = userEvent.setup()
     const guardado = { ...BORRADOR, segmento: { ...BORRADOR.segmento, conPapeleta: 2 } }
     const fetch = montar(guardado, undefined, ['comunicados'])
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
 
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }))
@@ -124,7 +146,7 @@ describe('ComunicadoEditPage', () => {
     const user = userEvent.setup()
     const guardado = { ...BORRADOR, segmento: { ...BORRADOR.segmento, conPapeleta: 2 } }
     const fetch = montar(guardado)
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
 
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }))
@@ -137,11 +159,27 @@ describe('ComunicadoEditPage', () => {
 
   it('la prueba y el envío, este tras confirmar', async () => {
     const user = userEvent.setup()
+    useAuthStore.setState({ status: 'listo', cms: { id: 3, email: 'socia@ejemplo.es', role: 'SECRETARIA', perfiles: [], origen: 'cms' }, hermano: null })
     const fetch = montar(BORRADOR)
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
 
-    await user.click(screen.getByRole('button', { name: 'Enviarme una prueba' }))
+    // Por defecto, a la cuenta de quien está conectado.
+    expect(screen.getByLabelText('Mandar la prueba a')).toHaveValue('socia@ejemplo.es')
+    await user.click(screen.getByRole('button', { name: 'Enviar una prueba' }))
     expect(await screen.findByText('Prueba enviada a ana@ejemplo.es.')).toBeInTheDocument()
+    const primera = fetch.mock.calls.find(([url]) => String(url).endsWith('/prueba'))!
+    expect(JSON.parse(String((primera[1] as RequestInit).body))).toEqual({ email: 'socia@ejemplo.es' })
+
+    // A otra dirección: la escrita; con una que no lo es, el botón se apaga.
+    const campo = screen.getByLabelText('Mandar la prueba a')
+    await user.clear(campo)
+    await user.type(campo, 'a medias')
+    expect(screen.getByRole('button', { name: 'Enviar una prueba' })).toBeDisabled()
+    await user.clear(campo)
+    await user.type(campo, 'otra@ejemplo.es')
+    await user.click(screen.getByRole('button', { name: 'Enviar una prueba' }))
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/prueba'))).toHaveLength(2))
+    expect(JSON.parse(String((fetch.mock.calls.filter(([url]) => String(url).endsWith('/prueba'))[1][1] as RequestInit).body))).toEqual({ email: 'otra@ejemplo.es' })
 
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
     const dialogo = await screen.findByRole('dialog')
@@ -156,7 +194,7 @@ describe('ComunicadoEditPage', () => {
   it('programarlo: día y hora de Madrid, y cuándo lo tendrán todos', async () => {
     const user = userEvent.setup()
     const fetch = montar(BORRADOR)
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
 
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
     const dialogo = await screen.findByRole('dialog')
@@ -180,7 +218,7 @@ describe('ComunicadoEditPage', () => {
   it('una hora ya pasada no se puede programar', async () => {
     const user = userEvent.setup()
     montar(BORRADOR)
-    await screen.findByText(/Llegará a 10 direcciones/)
+    await screen.findByText(/10 direcciones/)
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
     const dialogo = await screen.findByRole('dialog')
     await user.click(within(dialogo).getByRole('radio', { name: /Programado/ }))

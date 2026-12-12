@@ -1551,6 +1551,10 @@ model ComunicadoEnvio {
   /// A quién saluda: el nombre si la dirección es de una sola ficha.
   nombre       String?
   sexo         Sexo?
+  /// La línea del saludo ya calculada al enviar («Estimados Pablo y Ana:»): la
+  /// cola rehace el correo al salir y, con las fichas de una familia, no podría
+  /// saber sus nombres. Nula en los envíos de antes de existir.
+  saludo       String?     @db.VarChar(255)
   /// La cuenta de esas fichas, para borrar su rastro al suprimirla. Sin FK:
   /// el envío sobrevive a la cuenta, como el resto.
   userId       Int?

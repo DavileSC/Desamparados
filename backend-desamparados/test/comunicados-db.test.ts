@@ -104,7 +104,11 @@ test('el boletín va solo a los suscritos activos, un correo por dirección, y l
     const deAna = enviados.find((m) => m.to === 'ana.boletin@ejemplo.test')!;
     assert.match(deAna.html, /Estimada Ana:/);
     assert.match(deAna.html, /boletin\/baja\?t=/);
-    assert.match(enviados.find((m) => m.to !== 'ana.boletin@ejemplo.test')!.html, /Queridos hermanos:/);
+    assert.match(enviados.find((m) => m.to !== 'ana.boletin@ejemplo.test')!.html, /Estimados Luis y Eva:/);
+    // El saludo queda guardado en el envío: la cola lo usa al salir.
+    const guardados = await db.comunicadoEnvio.findMany({ where: { comunicadoId: c.id }, select: { email: true, saludo: true } });
+    assert.equal(guardados.find((g) => g.email === 'ana.boletin@ejemplo.test')?.saludo, 'Estimada Ana:');
+    assert.equal(guardados.find((g) => g.email === e.familia.email)?.saludo, 'Estimados Luis y Eva:');
 
     const lista = (await ComunicadosService.listar()).find((x) => x.id === c.id)!;
     assert.equal(lista.estado, 'ENVIADO');
@@ -258,6 +262,34 @@ test('programado: «Devolver a borrador» le quita la hora, «Enviarlo ya» lo m
     assert.equal(enviados.length, 0);
     const devuelto = await ComunicadosService.obtener(b.id);
     assert.deepEqual([devuelto.estado, devuelto.programadoPara], ['BORRADOR', null]);
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('la prueba va a la cuenta o a la dirección escrita, con el nombre de quien la lanza; una dirección mal formada, 400', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  const e = await escenario();
+  try {
+    const c = await e.crear('AVISO');
+    const cookie = `${COOKIE_CMS}=${generateToken(e.staff.id, Role.SECRETARIA, false, 'cms')}`;
+    const pedir = (cuerpo?: unknown) => fetch(`${baseUrl}/api/comunicados/${c.id}/prueba`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
+
+    enviados.length = 0;
+    assert.equal((await pedir()).status, 200);
+    assert.equal(enviados[0].to, e.staff.email);
+
+    enviados.length = 0;
+    const r = await pedir({ email: '  Otra.Persona@Ejemplo.test ' });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal(((await r.json()) as { message: string }).message, 'Prueba enviada a otra.persona@ejemplo.test.');
+    assert.deepEqual(enviados.map((m) => [m.to, m.subject]), [['otra.persona@ejemplo.test', '[Prueba] Cultos de octubre']]);
+    assert.match(enviados[0].html, new RegExp(`Estimado/a ${e.staff.nombre}:`));
+    assert.equal(await db.auditLog.count({ where: { userId: e.staff.id, action: 'COMUNICADO_PRUEBA' } }), 1);
+
+    for (const malo of ['no-es-correo', 'a@b.es, c@d.es', '"x"<a@b.es>']) {
+      assert.equal((await pedir({ email: malo })).status, 400, malo);
+    }
   } finally {
     await e.recoger();
   }

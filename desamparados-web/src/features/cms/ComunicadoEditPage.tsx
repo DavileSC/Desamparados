@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Checkbox, CircularProgress, Collapse, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 import SendIcon from '@mui/icons-material/Send'
 import { Helmet } from 'react-helmet-async'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -55,6 +55,11 @@ export default function ComunicadoEditPage() {
   // «Ver quiénes» lleva al censo: solo a quien puede abrirlo (Redes escribe comunicados, pero no ve fichas).
   const role = useAuthStore((state) => state.cms?.role ?? 'USER')
   const veElCenso = rolesPorRutaCms.hermanos.includes(role)
+  // A quién va, plegado salvo que el comunicado ya traiga algún filtro: null es «sin tocar», y entonces manda lo guardado.
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState<boolean | null>(null)
+  // La prueba va por defecto a la cuenta de quien está conectado; null es «sin tocar».
+  const emailDeLaCuenta = useAuthStore((state) => state.cms?.email ?? '')
+  const [destinoDePrueba, setDestinoDePrueba] = useState<string | null>(null)
   // Las plantillas libres de Emails; si no llegan (sin permiso, o sin red), no hay desplegable.
   const [libres, setLibres] = useState<Awaited<ReturnType<typeof plantillasLibres>> | null>(null)
   useEffect(() => {
@@ -126,6 +131,14 @@ export default function ComunicadoEditPage() {
   const sucio = JSON.stringify(form) !== JSON.stringify(aDatos(original))
   const campo = <K extends keyof DatosComunicado>(k: K, v: DatosComunicado[K]) => setForm({ ...form, [k]: v })
   const segmento = (cambios: Partial<Segmento>) => setForm({ ...form, segmento: { ...form.segmento, ...cambios } })
+  const hayFiltros = !!(form.segmento.conPapeleta || form.segmento.apuntadosA || form.segmento.conDeuda || form.segmento.edad || form.segmento.poblacion?.trim())
+  const verFiltros = filtrosAbiertos ?? hayFiltros
+  const quitarFiltros = () => {
+    setForm({ ...form, segmento: { conPapeleta: null, apuntadosA: null, conDeuda: false, edad: null, poblacion: '' } })
+    setFiltrosAbiertos(false)
+  }
+  const destino = (destinoDePrueba ?? emailDeLaCuenta).trim()
+  const destinoValido = /^[^\s@,;<>()":\\[\]]+@[^\s@,;<>()":\\[\]]+\.[^\s@,;<>()":\\[\]]+$/.test(destino) && destino.length <= 191
   const cuerpoVacio = form.cuerpo.replace(/<[^>]*>/g, '').trim() === '' && !/<img/i.test(form.cuerpo)
 
   const guardar = async () => {
@@ -139,7 +152,7 @@ export default function ComunicadoEditPage() {
     setGuardando(true); setError(null); setAviso(null)
     try {
       if (sucio) { const c = await guardarComunicado(id, form); setOriginal(c); setForm(aDatos(c)) }
-      setAviso((await enviarPrueba(id)).message)
+      setAviso((await enviarPrueba(id, destino)).message)
     } catch (err: unknown) { setError(mensaje(err, 'No se ha podido enviar la prueba.')) }
     finally { setGuardando(false) }
   }
@@ -320,51 +333,75 @@ export default function ComunicadoEditPage() {
 
         <Paper variant="outlined" sx={{ p: 2.5, display: 'grid', gap: 2 }}>
           <Typography sx={{ fontWeight: 600 }}>A quién va</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {form.tipo === 'BOLETIN' ? 'A los hermanos activos suscritos al boletín' : 'A los hermanos activos'}{', y de ellos, solo a quienes cumplan lo que marques aquí.'}
-          </Typography>
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' } }}>
-            {activo('procesion') && (
-              // Un solo desplegable para los dos filtros de una salida: «apuntados»
-              // ya incluye a quien tiene la papeleta, y juntos no dirían nada más.
-              <TextField
-                select size="small" label="Papeleta"
-                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                value={form.segmento.apuntadosA ? `apuntados-${form.segmento.apuntadosA}` : form.segmento.conPapeleta ? `papeleta-${form.segmento.conPapeleta}` : ''}
-                onChange={(e) => {
-                  const [filtro, salida] = e.target.value.split('-')
-                  segmento({ conPapeleta: filtro === 'papeleta' ? Number(salida) : null, apuntadosA: filtro === 'apuntados' ? Number(salida) : null })
-                }}
-                helperText={form.segmento.apuntadosA ? 'Con su papeleta de este año, o pedida y aún sin recoger.' : undefined}
-              >
-                <MenuItem value="">Da igual</MenuItem>
-                {salidas.flatMap((s) => [
-                  <MenuItem key={`papeleta-${s.id}`} value={`papeleta-${s.id}`}>{`Con papeleta ${deArticulo(s.articulo, s.nombre)}`}</MenuItem>,
-                  <MenuItem key={`apuntados-${s.id}`} value={`apuntados-${s.id}`}>{`Apuntados ${aArticulo(s.articulo, s.nombre)}`}</MenuItem>,
-                ])}
-              </TextField>
-            )}
-            <TextField select size="small" label="Edad" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={form.segmento.edad ?? ''} onChange={(e) => segmento({ edad: (e.target.value || null) as Segmento['edad'] })}>
-              <MenuItem value="">Da igual</MenuItem>
-              <MenuItem value="MAYORES">Mayores de edad</MenuItem>
-              <MenuItem value="MENORES">Menores (les llega a su tutor)</MenuItem>
-            </TextField>
-            <TextField size="small" label="Población" value={form.segmento.poblacion ?? ''} onChange={(e) => segmento({ poblacion: e.target.value })} placeholder="Todas" slotProps={{ htmlInput: { maxLength: 100 }, inputLabel: { shrink: true } }} />
-          </Box>
-          <FormControlLabel control={<Checkbox checked={form.segmento.conDeuda ?? false} onChange={(e) => segmento({ conDeuda: e.target.checked })} />} label="Solo quien tiene cuotas pendientes" />
-          {cuenta && (
-            <Alert severity={cuenta.correos > 0 ? 'info' : 'warning'}>
-              {cuenta.correos > 0 ? `Llegará a ${plural(cuenta.correos, 'dirección', 'direcciones')}` : 'No llegaría a nadie'}
-              {cuenta.sinCorreo > 0 ? ` (${plural(cuenta.sinCorreo, 'ficha no tiene', 'fichas no tienen')} correo).` : '.'}
-              {' '}Una familia con varias fichas recibe un solo correo.
-            </Alert>
+          {!verFiltros && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
+              <Alert severity={cuenta && cuenta.correos === 0 ? 'warning' : 'info'} sx={{ flex: 1 }}>
+                {form.tipo === 'BOLETIN' ? 'A todos los suscritos al boletín' : 'A todos los hermanos activos'}
+                {cuenta ? (cuenta.correos > 0 ? `: ${plural(cuenta.correos, 'dirección', 'direcciones')} (un correo por dirección)` : ': no llegaría a nadie') : ''}
+                {'.'}
+                {cuenta && cuenta.sinCorreo > 0 ? ` ${plural(cuenta.sinCorreo, 'ficha no tiene', 'fichas no tienen')} correo.` : ''}
+              </Alert>
+              <Button size="small" onClick={() => setFiltrosAbiertos(true)} sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}>Solo a algunos…</Button>
+            </Stack>
           )}
+          <Collapse in={verFiltros} unmountOnExit>
+            <Box sx={{ display: 'grid', gap: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                {form.tipo === 'BOLETIN' ? 'A los hermanos activos suscritos al boletín' : 'A los hermanos activos'}{', y de ellos, solo a quienes cumplan lo que marques aquí.'}
+              </Typography>
+              <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+                {activo('procesion') && (
+                  // Un solo desplegable para los dos filtros de una salida: «apuntados»
+                  // ya incluye a quien tiene la papeleta, y juntos no dirían nada más.
+                  <TextField
+                    select size="small" label="Papeleta"
+                    slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                    value={form.segmento.apuntadosA ? `apuntados-${form.segmento.apuntadosA}` : form.segmento.conPapeleta ? `papeleta-${form.segmento.conPapeleta}` : ''}
+                    onChange={(e) => {
+                      const [filtro, salida] = e.target.value.split('-')
+                      segmento({ conPapeleta: filtro === 'papeleta' ? Number(salida) : null, apuntadosA: filtro === 'apuntados' ? Number(salida) : null })
+                    }}
+                    helperText={form.segmento.apuntadosA ? 'Con su papeleta de este año, o pedida y aún sin recoger.' : undefined}
+                  >
+                    <MenuItem value="">Da igual</MenuItem>
+                    {salidas.flatMap((s) => [
+                      <MenuItem key={`papeleta-${s.id}`} value={`papeleta-${s.id}`}>{`Con papeleta ${deArticulo(s.articulo, s.nombre)}`}</MenuItem>,
+                      <MenuItem key={`apuntados-${s.id}`} value={`apuntados-${s.id}`}>{`Apuntados ${aArticulo(s.articulo, s.nombre)}`}</MenuItem>,
+                    ])}
+                  </TextField>
+                )}
+                <TextField select size="small" label="Edad" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={form.segmento.edad ?? ''} onChange={(e) => segmento({ edad: (e.target.value || null) as Segmento['edad'] })}>
+                  <MenuItem value="">Da igual</MenuItem>
+                  <MenuItem value="MAYORES">Mayores de edad</MenuItem>
+                  <MenuItem value="MENORES">Menores (les llega a su tutor)</MenuItem>
+                </TextField>
+                <TextField size="small" label="Población" value={form.segmento.poblacion ?? ''} onChange={(e) => segmento({ poblacion: e.target.value })} placeholder="Todas" slotProps={{ htmlInput: { maxLength: 100 }, inputLabel: { shrink: true } }} />
+              </Box>
+              <FormControlLabel control={<Checkbox checked={form.segmento.conDeuda ?? false} onChange={(e) => segmento({ conDeuda: e.target.checked })} />} label="Solo quien tiene cuotas pendientes" />
+              {cuenta && (
+                <Alert severity={cuenta.correos > 0 ? 'info' : 'warning'}>
+                  {cuenta.correos > 0 ? `Llegará a ${plural(cuenta.correos, 'dirección', 'direcciones')}` : 'No llegaría a nadie'}
+                  {cuenta.sinCorreo > 0 ? ` (${plural(cuenta.sinCorreo, 'ficha no tiene', 'fichas no tienen')} correo).` : '.'}
+                  {' '}Una familia con varias fichas recibe un solo correo.
+                </Alert>
+              )}
+              <Box>
+                <Button size="small" onClick={quitarFiltros}>Quitar los filtros</Button>
+              </Box>
+            </Box>
+          </Collapse>
         </Paper>
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ justifyContent: 'space-between' }}>
           <Button color="error" onClick={() => setConfirmar('borrar')}>Borrar el borrador</Button>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <Button variant="outlined" disabled={guardando || cuerpoVacio || !form.asunto.trim()} onClick={() => void probar()}>Enviarme una prueba</Button>
+            <TextField
+              size="small" type="email" label="Mandar la prueba a" value={destinoDePrueba ?? emailDeLaCuenta}
+              onChange={(e) => setDestinoDePrueba(e.target.value)}
+              error={destino !== '' && !destinoValido} sx={{ minWidth: { sm: 340 } }}
+              slotProps={{ htmlInput: { maxLength: 191 } }}
+            />
+            <Button variant="outlined" disabled={guardando || cuerpoVacio || !form.asunto.trim() || !destinoValido} onClick={() => void probar()}>Enviar una prueba</Button>
             <Button variant="contained" startIcon={<SendIcon />} disabled={guardando || cuerpoVacio || !form.asunto.trim() || !cuenta?.correos} onClick={() => setVentana('enviar')}>
               Enviar
             </Button>

@@ -57,6 +57,7 @@ export function describirSegmento(tipo: TipoComunicado, s: Segmento, salidas: Re
 
 interface FichaDestinataria {
   nombre: string;
+  apellidos: string;
   sexo: 'HOMBRE' | 'MUJER' | null;
   /** El correo de la ficha, si lo tiene. */
   email: string | null;
@@ -71,12 +72,58 @@ export interface Destinatario {
   /** Solo si la dirección es de una ficha: con varias (una familia), saludo general. */
   nombre: string | null;
   sexo: 'HOMBRE' | 'MUJER' | null;
+  /** La línea del saludo («Estimados Pablo y Ana:»), sin escapar: la maqueta lo hace. */
+  saludo: string;
   /** La cuenta, si todas las fichas de esa dirección cuelgan de la misma. */
   userId?: number;
 }
 
 /** Las direcciones que no son de nadie: la cuenta de custodia y las de la demo. */
 const esDireccionReal = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !esDireccionDeNadie(email);
+
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los']);
+
+/** «de la Torre Pérez» → «de la Torre»: las partículas van con la palabra que las sigue. */
+function primerApellido(apellidos: string): string {
+  const palabras = apellidos.trim().split(/\s+/).filter(Boolean);
+  const i = palabras.findIndex((p) => !PARTICULAS.has(p.toLowerCase()));
+  return i === -1 ? palabras.join(' ') : palabras.slice(0, i + 1).join(' ');
+}
+
+/** «Pablo», «Pablo y Ana», «Pablo, Ana y Luis». */
+function unirNombres(nombres: string[]): string {
+  return nombres.length <= 1 ? nombres.join('') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+}
+
+/**
+ * La línea de saludo de un correo a una dirección, sin escapar (la maqueta lo
+ * hace). Una ficha: por su nombre y sexo. De dos a cuatro: todos por el
+ * nombre, en el orden en que llegan. De cinco en adelante los nombres
+ * alargarían el saludo: «familia García» si al menos la mitad lo comparte y,
+ * si no, el saludo general.
+ */
+export function lineaDeSaludo(fichas: Pick<FichaDestinataria, 'nombre' | 'apellidos' | 'sexo'>[]): string {
+  if (fichas.length === 0) return 'Queridos hermanos:';
+  if (fichas.length === 1) {
+    const [{ nombre, sexo }] = fichas;
+    return `${sexo === 'HOMBRE' ? 'Estimado' : sexo === 'MUJER' ? 'Estimada' : 'Estimado/a'} ${nombre}:`;
+  }
+  if (fichas.length <= 4) {
+    const todasMujeres = fichas.every((f) => f.sexo === 'MUJER');
+    return `${todasMujeres ? 'Estimadas' : 'Estimados'} ${unirNombres(fichas.map((f) => f.nombre))}:`;
+  }
+  const cuentas = new Map<string, { escrito: string; veces: number }>();
+  for (const f of fichas) {
+    const escrito = primerApellido(f.apellidos);
+    if (!escrito) continue;
+    const clave = escrito.toLowerCase();
+    const previo = cuentas.get(clave);
+    cuentas.set(clave, { escrito: previo?.escrito ?? escrito, veces: (previo?.veces ?? 0) + 1 });
+  }
+  // En un empate gana el que llegó antes: el Map conserva el orden de inserción.
+  const mas = [...cuentas.values()].reduce<{ escrito: string; veces: number } | null>((a, c) => (!a || c.veces > a.veces ? c : a), null);
+  return mas && mas.veces * 2 >= fichas.length ? `Estimada familia ${mas.escrito}:` : 'Queridos hermanos:';
+}
 
 /**
  * Un correo por dirección: una familia con tres fichas recibe uno. El de la
@@ -96,8 +143,8 @@ export function destinatariosDe(fichas: FichaDestinataria[]): { destinatarios: D
     const [userId] = cuentas;
     const deLaCuenta = cuentas.size === 1 && userId !== undefined ? { userId } : {};
     return lista.length === 1
-      ? { email, nombre: lista[0].nombre, sexo: lista[0].sexo, ...deLaCuenta }
-      : { email, nombre: null, sexo: null, ...deLaCuenta };
+      ? { email, nombre: lista[0].nombre, sexo: lista[0].sexo, saludo: lineaDeSaludo(lista), ...deLaCuenta }
+      : { email, nombre: null, sexo: null, saludo: lineaDeSaludo(lista), ...deLaCuenta };
   });
   return { destinatarios, sinCorreo };
 }

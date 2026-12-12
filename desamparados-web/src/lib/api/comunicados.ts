@@ -60,7 +60,8 @@ export const borrarComunicado = (id: number) => llamarApi<void>(`/comunicados/${
 export const destinatariosDe = (tipo: TipoComunicado, segmento: Segmento) =>
   llamarApi<{ para: string; fichas: number; correos: number; sinCorreo: number; ritmo: { porHora: number; porDia: number } }>('/comunicados/destinatarios', { method: 'POST', json: { tipo, segmento } })
 
-export const enviarPrueba = (id: number) => llamarApi<{ message: string }>(`/comunicados/${id}/prueba`, { method: 'POST' })
+/** Sin dirección, la prueba va a la cuenta de quien la pide. */
+export const enviarPrueba = (id: number, email?: string) => llamarApi<{ message: string }>(`/comunicados/${id}/prueba`, { method: 'POST', ...(email ? { json: { email } } : {}) })
 export const enviarComunicado = (id: number) => llamarApi<{ message: string; destinatarios: number }>(`/comunicados/${id}/enviar`, { method: 'POST' })
 /** Que salga solo a una hora (`cuando`, ISO); también para cambiársela a uno ya programado. */
 export const programarComunicado = (id: number, cuando: string) => llamarApi<ComunicadoCompleto>(`/comunicados/${id}/programar`, { method: 'POST', json: { cuando } })

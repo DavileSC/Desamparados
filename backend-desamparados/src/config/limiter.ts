@@ -93,3 +93,19 @@ export const limitadorCompras = rateLimit({
 		message: 'Demasiados pedidos desde esta IP. Espera unos minutos e inténtalo de nuevo.'
 	}
 });
+
+// La prueba de un comunicado puede ir a una dirección escrita a mano: tope por
+// usuario (no por IP: en el CMS varias personas comparten la de la sede) para
+// que no sirva de pasarela de correo.
+export const limitadorPruebaComunicado = rateLimit({
+	windowMs: 60 * 60 * 1000,
+	limit: 20,
+	keyGenerator: (req) => `usuario:${(req as { user?: { id?: number } }).user?.id ?? 'sin-sesion'}`,
+	validate: { keyGeneratorIpFallback: false },
+	standardHeaders: 'draft-7',
+	legacyHeaders: false,
+	message: {
+		status: 429,
+		message: 'Demasiadas pruebas en esta hora. Espera un rato e inténtalo de nuevo.'
+	}
+});

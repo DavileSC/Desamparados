@@ -32,6 +32,7 @@ const ACCIONES: Record<string, string> = {
   PRIMER_ACCESO_FICHA_AJENA: 'Devolver una ficha que no es de la familia',
   CORTEJO_REPARTIR: 'Repartir el cortejo por antigüedad',
   COMUNICADO_ENVIAR: 'Enviar un boletín o aviso',
+  COMUNICADO_PRUEBA: 'Mandar la prueba de un boletín o aviso a otra dirección',
   COMUNICADO_PROGRAMAR: 'Programar un boletín o aviso',
   COMUNICADO_DESPROGRAMAR: 'Devolver a borrador un boletín o aviso programado',
   BOLETIN_BAJA: 'Darse de baja del boletín',

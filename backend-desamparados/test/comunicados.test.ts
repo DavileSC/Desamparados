@@ -3,20 +3,20 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { adaptarAlCorreo, describirSegmento, destinatariosDe, emailDeToken, tokenDeBaja } from '../src/domain/comunicados.js';
+import { adaptarAlCorreo, describirSegmento, destinatariosDe, emailDeToken, lineaDeSaludo, tokenDeBaja } from '../src/domain/comunicados.js';
 
 describe('a quién va', () => {
   test('un correo por dirección: la de la ficha, o la de la cuenta si no tiene', () => {
     const { destinatarios, sinCorreo } = destinatariosDe([
-      { nombre: 'Ana', sexo: 'MUJER', email: 'Ana@Ejemplo.es', emailCuenta: 'familia@ejemplo.es' },
-      { nombre: 'Luis', sexo: 'HOMBRE', email: null, emailCuenta: 'familia@ejemplo.es' },
-      { nombre: 'Eva', sexo: 'MUJER', email: null, emailCuenta: 'familia@ejemplo.es' },
-      { nombre: 'Pepe', sexo: null, email: null, emailCuenta: 'censo-importado@cuentas.invalido' },
+      { nombre: 'Ana', apellidos: 'Gil', sexo: 'MUJER', email: 'Ana@Ejemplo.es', emailCuenta: 'familia@ejemplo.es' },
+      { nombre: 'Luis', apellidos: 'Gil', sexo: 'HOMBRE', email: null, emailCuenta: 'familia@ejemplo.es' },
+      { nombre: 'Eva', apellidos: 'Gil', sexo: 'MUJER', email: null, emailCuenta: 'familia@ejemplo.es' },
+      { nombre: 'Pepe', apellidos: 'Gil', sexo: null, email: null, emailCuenta: 'censo-importado@cuentas.invalido' },
     ]);
     assert.deepEqual(destinatarios, [
-      { email: 'ana@ejemplo.es', nombre: 'Ana', sexo: 'MUJER' },
-      // Dos fichas en la misma dirección: un correo, con saludo general.
-      { email: 'familia@ejemplo.es', nombre: null, sexo: null },
+      { email: 'ana@ejemplo.es', nombre: 'Ana', sexo: 'MUJER', saludo: 'Estimada Ana:' },
+      // Dos fichas en la misma dirección: un correo, con los dos nombres.
+      { email: 'familia@ejemplo.es', nombre: null, sexo: null, saludo: 'Estimados Luis y Eva:' },
     ]);
     assert.equal(sinCorreo, 1);
   });
@@ -32,6 +32,43 @@ describe('a quién va', () => {
       'Hermanos activos · apuntados a la Procesión Magna',
     );
     assert.equal(describirSegmento('AVISO', { apuntadosA: 9 }), 'Hermanos activos · apuntados a la salida');
+  });
+});
+
+describe('el saludo de una dirección', () => {
+  const f = (nombre: string, apellidos: string, sexo: 'HOMBRE' | 'MUJER' | null = null) => ({ nombre, apellidos, sexo });
+
+  test('una ficha: por su nombre y sexo', () => {
+    assert.equal(lineaDeSaludo([f('Pablo', 'Gil', 'HOMBRE')]), 'Estimado Pablo:');
+    assert.equal(lineaDeSaludo([f('Ana', 'Gil', 'MUJER')]), 'Estimada Ana:');
+    assert.equal(lineaDeSaludo([f('Alex', 'Gil')]), 'Estimado/a Alex:');
+  });
+
+  test('de dos a cuatro: los nombres, en femenino solo si todas son mujeres', () => {
+    assert.equal(lineaDeSaludo([f('Pablo', 'Gil', 'HOMBRE'), f('Luis', 'Gil', 'HOMBRE')]), 'Estimados Pablo y Luis:');
+    assert.equal(lineaDeSaludo([f('Ana', 'Gil', 'MUJER'), f('Eva', 'Gil', 'MUJER'), f('Rosa', 'Gil', 'MUJER')]), 'Estimadas Ana, Eva y Rosa:');
+    assert.equal(lineaDeSaludo([f('Pablo', 'Gil', 'HOMBRE'), f('Ana', 'Gil', 'MUJER'), f('Luis', 'Gil', null)]), 'Estimados Pablo, Ana y Luis:');
+    assert.equal(lineaDeSaludo([f('Ana', 'Gil', 'MUJER'), f('Eva', 'Gil', null)]), 'Estimados Ana y Eva:');
+  });
+
+  test('cinco o más: la familia del apellido más repetido si lo comparte la mitad', () => {
+    const cinco = [f('A', 'García Gil'), f('B', 'García Ruiz'), f('C', 'garcía Sanz'), f('D', 'Pérez Gil'), f('E', 'Mora Gil')];
+    assert.equal(lineaDeSaludo(cinco), 'Estimada familia García:');
+  });
+
+  test('cinco o más sin apellido común: saludo general', () => {
+    const cinco = [f('A', 'García'), f('B', 'Pérez'), f('C', 'Mora'), f('D', 'Ruiz'), f('E', 'Sanz')];
+    assert.equal(lineaDeSaludo(cinco), 'Queridos hermanos:');
+  });
+
+  test('el apellido con partícula va entero', () => {
+    const seis = Array.from({ length: 6 }, (_, i) => f(`N${i}`, i < 4 ? 'de la Torre Gil' : 'Pérez'));
+    assert.equal(lineaDeSaludo(seis), 'Estimada familia de la Torre:');
+    assert.equal(lineaDeSaludo(Array.from({ length: 5 }, (_, i) => f(`N${i}`, 'del Río'))), 'Estimada familia del Río:');
+  });
+
+  test('devuelve el texto sin escapar: lo escapa la maqueta', () => {
+    assert.equal(lineaDeSaludo([f('<b>Pablo', 'Gil', 'HOMBRE')]), 'Estimado <b>Pablo:');
   });
 });
 

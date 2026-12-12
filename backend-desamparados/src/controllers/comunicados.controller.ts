@@ -38,7 +38,7 @@ export class ComunicadosController {
   });
 
   static prueba = manejar('Error enviando la prueba', async (req, res) => {
-    res.json(await ComunicadosService.enviarPrueba(id(req), AuditoriaService.metaFromReq(req)));
+    res.json(await ComunicadosService.enviarPrueba(id(req), AuditoriaService.metaFromReq(req), (req.body as { email?: string } | undefined)?.email));
   });
 
   static enviar = manejar('Error enviando el comunicado', async (req, res) => {
