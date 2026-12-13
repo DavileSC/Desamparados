@@ -60,6 +60,22 @@ async function rellenarMenor(usuario: ReturnType<typeof userEvent.setup>, nombre
   await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 }
 
+/** Abre el formulario de un adulto (Lucía) y lo rellena hasta el botón de apuntar. */
+async function rellenarAdulto(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.click(screen.getByRole('button', { name: 'Apuntar a un adulto' }))
+  await usuario.type(await screen.findByLabelText('Nombre'), 'Lucía')
+  await usuario.type(screen.getByLabelText('Primer apellido'), 'Pérez')
+  fireEvent.change(screen.getByLabelText('Fecha de nacimiento'), { target: { value: '1982-09-15' } })
+  await usuario.click(screen.getByRole('radio', { name: 'DNI' }))
+  await usuario.type(screen.getByLabelText('Número'), '00000005M')
+  for (const [campo, opcion] of [['Sexo', 'Mujer'], ['Estado civil', 'Casado o casada']]) {
+    await usuario.click(screen.getByRole('combobox', { name: campo }))
+    await usuario.click(await screen.findByRole('option', { name: opcion }))
+  }
+  await usuario.type(screen.getByLabelText('Su correo'), 'lucia@ejemplo.test')
+  await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+}
+
 beforeEach(() => { window.localStorage.clear() })
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -125,18 +141,7 @@ describe('apuntar a la familia en el primer acceso', () => {
     await pasarFichaPropia(usuario)
     await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
 
-    await usuario.click(screen.getByRole('button', { name: 'Apuntar a un adulto' }))
-    await usuario.type(await screen.findByLabelText('Nombre'), 'Lucía')
-    await usuario.type(screen.getByLabelText('Primer apellido'), 'Pérez')
-    fireEvent.change(screen.getByLabelText('Fecha de nacimiento'), { target: { value: '1982-09-15' } })
-    await usuario.click(screen.getByRole('radio', { name: 'DNI' }))
-    await usuario.type(screen.getByLabelText('Número'), '00000005M')
-    for (const [campo, opcion] of [['Sexo', 'Mujer'], ['Estado civil', 'Casado o casada']]) {
-      await usuario.click(screen.getByRole('combobox', { name: campo }))
-      await usuario.click(await screen.findByRole('option', { name: opcion }))
-    }
-    await usuario.type(screen.getByLabelText('Su correo'), 'lucia@ejemplo.test')
-    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+    await rellenarAdulto(usuario)
     await usuario.click(await screen.findByRole('button', { name: 'Apuntar a Lucía' }))
 
     expect(await screen.findByText('Ya tiene Secretaría la solicitud de Lucía.')).toBeInTheDocument()
@@ -144,6 +149,38 @@ describe('apuntar a la familia en el primer acceso', () => {
     const cuerpo = JSON.parse(String((init as RequestInit).body)) as { adultos: Record<string, unknown>[] }
     expect(cuerpo.adultos[0]).toMatchObject({ nombre: 'Lucía', email: 'lucia@ejemplo.test' })
     expect(cuerpo.adultos[0].acceso).toBeUndefined()
+  })
+
+  it('al volver, el menor ya apuntado sigue en la lista: sale de su ficha pendiente', async () => {
+    const usuario = userEvent.setup()
+    responder([ficha(1, 'Ana'), ficha(2, 'Pablo', { esTitular: false, dni: null, activo: false, numeroHermano: null, parentesco: 'HIJO', fechaNacimiento: '2014-02-01T00:00:00.000Z' })])
+    renderWithProviders(<RevisarFichaPage />)
+    await pasarFichaPropia(usuario)
+    await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
+
+    const apuntados = screen.getByRole('region', { name: 'Apuntados ahora' })
+    expect(within(apuntados).getByText('Pablo Pérez Ruiz')).toBeInTheDocument()
+    expect(within(apuntados).getByText('Pendiente de Secretaría')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '¿Alguien más?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Seguir' })).toBeInTheDocument()
+  })
+
+  it('el adulto apuntado sigue en la lista al volver a abrir el asistente', async () => {
+    const usuario = userEvent.setup()
+    responder([ficha(1, 'Ana')], () => json({ message: 'Solicitud enviada.', menores: 0, adultos: 1 }))
+    const { unmount } = renderWithProviders(<RevisarFichaPage />)
+    await pasarFichaPropia(usuario)
+    await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
+    await rellenarAdulto(usuario)
+    await usuario.click(await screen.findByRole('button', { name: 'Apuntar a Lucía' }))
+    await screen.findByText('Ya tiene Secretaría la solicitud de Lucía.')
+    unmount()
+
+    renderWithProviders(<RevisarFichaPage />)
+    await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
+    const apuntados = screen.getByRole('region', { name: 'Apuntados ahora' })
+    expect(within(apuntados).getByText('Lucía Pérez')).toBeInTheDocument()
+    expect(within(apuntados).getByText(/invitación a lucia@ejemplo\.test/)).toBeInTheDocument()
   })
 
   it('un error de la API se queda en el formulario con lo escrito', async () => {

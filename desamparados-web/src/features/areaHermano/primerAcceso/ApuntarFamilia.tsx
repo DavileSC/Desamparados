@@ -17,7 +17,7 @@ import { adultoParaLaApi, camposDePantalla, menorParaLaApi, nombreDe, type Lista
 import { adultoVacio, aniosCumplidos, familiaShape, menorVacio, revisarFamilia, type FamiliaFormData } from '../../altas/public/schema'
 import { temaTarjeta } from '../../altas/public/temaTarjeta'
 
-/** Quien se apuntó en esta sesión: el servidor aún no lo enseña en las fichas activas, así que se recuerda aquí. */
+/** Quien se ha apuntado desde el asistente y espera a Secretaría: una línea de «Apuntados ahora». */
 export interface Apuntado {
   nombre: string
   /** Nombre de pila, para el aviso. */
@@ -31,6 +31,30 @@ export interface Apuntado {
 }
 
 const etiqueta = (lista: readonly { value: string; label: string }[], valor: string) => lista.find((p) => p.value === valor)?.label ?? ''
+
+/**
+ * Una ficha de la cuenta aún sin aprobar, como línea de «Apuntados ahora»:
+ * así sigue en la lista tras recargar o volver otro día. En la cuenta solo
+ * quedan los menores (el adulto tiene la suya) y `misFichas` no trae bajas,
+ * así que inactiva es pendiente de Secretaría.
+ */
+export const apuntadoDeLaFicha = (f: ApiProfile): Apuntado => ({
+  nombre: [f.nombre, f.apellidos].join(' ').trim(),
+  nombrePila: f.nombre,
+  lista: 'menores',
+  parentesco: etiqueta(PARENTESCOS, f.parentesco ?? ''),
+  edad: f.fechaNacimiento ? aniosCumplidos(f.fechaNacimiento.slice(0, 10)) : null,
+  email: null,
+})
+
+/** Lo guardado en el navegador, que puede venir de otra versión: solo los adultos bien formados. */
+export function adultosGuardados(crudo: unknown): Apuntado[] {
+  if (!Array.isArray(crudo)) return []
+  return crudo.flatMap((a: Partial<Apuntado> | null) =>
+    a && typeof a.nombre === 'string' && typeof a.parentesco === 'string' && typeof a.email === 'string'
+      ? [{ nombre: a.nombre, nombrePila: typeof a.nombrePila === 'string' ? a.nombrePila : a.nombre.split(' ')[0], lista: 'adultos' as const, parentesco: a.parentesco, edad: null, email: a.email }]
+      : [])
+}
 
 /** Lo que se dice de un apuntado en la lista y en el repaso final. */
 export const detalleDeApuntado = (a: Apuntado) =>

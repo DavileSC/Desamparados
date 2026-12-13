@@ -21,7 +21,7 @@ import { designTokens } from '../../../theme'
 import { site } from '../../../config/site'
 import PasoTusDatos from './PasoTusDatos'
 import PasoFamilia from './PasoFamilia'
-import { BloqueApuntar, ElegirQuienApuntar, FormularioApuntar, ListaApuntados, detalleDeApuntado, type Apuntado } from './ApuntarFamilia'
+import { BloqueApuntar, ElegirQuienApuntar, FormularioApuntar, ListaApuntados, adultosGuardados, apuntadoDeLaFicha, detalleDeApuntado, type Apuntado } from './ApuntarFamilia'
 import type { Lista } from '../../altas/public/familia'
 import { enUnaFrase, faltanDeLaCuota, faltanDeTusDatos, faltanDelFamiliar } from './obligatorios'
 import { MARCA, alfa } from '../../../theme/marca'
@@ -83,9 +83,11 @@ function pasoDelConflicto(cuerpo: unknown): ClavePaso | null {
 
 /**
  * `cambiados` va con el avance: guardado solo en memoria, quien cambiaba algo,
- * salía y volvía leía «Sin cambios» en el repaso final.
+ * salía y volvía leía «Sin cambios» en el repaso final. Los adultos apuntados,
+ * también: su ficha va en su propia cuenta y `misFichas` no los trae (los
+ * menores, sí, inactivos, y salen de ahí).
  */
-interface Avance { actual: number; alcanzado: number; cambiados: string[] }
+interface Avance { actual: number; alcanzado: number; cambiados: string[]; adultos: Apuntado[] }
 
 /** Dónde se quedó, por cuenta: «Salir» promete que la próxima vez sigue aquí. */
 const claveGuardada = (cuenta: number | undefined) => `primer-acceso:${cuenta ?? 'sin-cuenta'}`
@@ -97,7 +99,7 @@ function leerAvance(cuenta: number | undefined): Avance | null {
     if (!avance || typeof avance.actual !== 'number' || typeof avance.alcanzado !== 'number') return null
     // Los guardados antes de llevar `cambiados` siguen valiendo: sin la lista, nada cambiado.
     const cambiados = Array.isArray(avance.cambiados) ? avance.cambiados.filter((c): c is string => typeof c === 'string') : []
-    return { actual: avance.actual, alcanzado: avance.alcanzado, cambiados }
+    return { actual: avance.actual, alcanzado: avance.alcanzado, cambiados, adultos: adultosGuardados(avance.adultos) }
   } catch {
     return null
   }
@@ -146,7 +148,7 @@ export default function RevisarFichaPage() {
   const [fotoMenores, setFotoMenores] = useState<boolean | null>(null)
   const [confirmando, setConfirmando] = useState(false)
   const [hecho, setHecho] = useState(false)
-  // Lo apuntado en este paso vive solo aquí: sus fichas nacen inactivas y `misFichas` aún no las trae.
+  // Los menores, de sus fichas inactivas; los adultos, del avance guardado (al recargar no se pierden).
   const [apuntados, setApuntados] = useState<Apuntado[]>([])
   const [apuntando, setApuntando] = useState<Lista | null>(null)
   const [avisoApuntado, setAvisoApuntado] = useState<string | null>(null)
@@ -160,14 +162,15 @@ export default function RevisarFichaPage() {
         setFichas(r.data.filter((f) => f.activo))
         const avance = leerAvance(cuenta)
         if (avance) { setActual(avance.actual); setAlcanzado(avance.alcanzado); setCambiados(new Set(avance.cambiados)) }
+        setApuntados([...r.data.filter((f) => !f.activo && !f.esTitular).map(apuntadoDeLaFicha), ...(avance?.adultos ?? [])])
       })
       .catch((e: unknown) => { if (!cancelado) setErrorCarga(e instanceof Error ? e.message : 'No se ha podido cargar tu ficha.') })
     return () => { cancelado = true }
   }, [cuenta])
 
   useEffect(() => {
-    if (fichas && !hecho) guardarAvance(cuenta, { actual, alcanzado, cambiados: [...cambiados] })
-  }, [fichas, hecho, actual, alcanzado, cambiados, cuenta])
+    if (fichas && !hecho) guardarAvance(cuenta, { actual, alcanzado, cambiados: [...cambiados], adultos: apuntados.filter((a) => a.lista === 'adultos') })
+  }, [fichas, hecho, actual, alcanzado, cambiados, apuntados, cuenta])
 
   const titular = titularDe(fichas ?? [])
   const familia = familiaDe(fichas ?? [])
