@@ -48,6 +48,8 @@ test('Tesorería pone los importes de la cuota por edad; vacíos de partida; Sec
 
     const guardar = (role: Role, userId: number, body: unknown) =>
       fetch(url, { method: 'PUT', headers: cookieDe(userId, role), body: JSON.stringify(body) });
+    // Secretaría los lee (los necesita para el alta en la mesa), pero no los toca.
+    assert.equal((await fetch(url, { headers: cookieDe(secretaria.id, Role.SECRETARIA) })).status, 200);
     assert.equal((await guardar(Role.SECRETARIA, secretaria.id, { mayorDe11: 30, hasta11: 15 })).status, 403);
     assert.equal((await guardar(Role.TESORERIA, tesoreria.id, { mayorDe11: 0, hasta11: 15 })).status, 400);
     assert.equal((await guardar(Role.TESORERIA, tesoreria.id, { mayorDe11: 30.125, hasta11: 15 })).status, 400);
