@@ -9,7 +9,7 @@ import CampoPrenda from './CampoPrenda'
 import CancelarInscripcion from './CancelarInscripcion'
 import { ropaSinDevolver } from './formato'
 import { AvisoSituacion, CampoPuesto, type Aviso } from './piezas'
-import { alturaEnMetros, puestoDelCatalogo } from './formato'
+import { alturaEnMetros, nombreEnAviso, puestoDelCatalogo } from './formato'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
 import { lineaDelAnioPasado } from '../../../lib/ropaAntigua'
 
@@ -133,8 +133,8 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
         tono: 'success',
         papeletaId: r.papeletaId,
         texto: sinRopa
-          ? `${ficha.nombre} ${ficha.primerApellido ?? ''}: ${r.puesto}, confirmado.`
-          : `${ficha.nombre} ${ficha.primerApellido ?? ''}: ${r.puesto}${r.numTunicaAsignada ? `, túnica ${r.numTunicaAsignada}` : ''}${r.cingulo === 'DEBIDO' ? ', sin cíngulo (se le debe)' : ''}. Recogida.`,
+          ? `${nombreEnAviso(ficha)}: ${r.puesto}, confirmado.`
+          : `${nombreEnAviso(ficha)}: ${r.puesto}${r.numTunicaAsignada ? `, túnica ${r.numTunicaAsignada}` : ''}${r.cingulo === 'DEBIDO' ? ', sin cíngulo (se le debe)' : ''}. Recogida.`,
       })
     } catch (e) {
       setError(mensajeDeFallo(e, 'No se ha podido dar la ropa.'))

@@ -73,3 +73,11 @@ export function ropaSinDevolver(prendas: { tipo: string; numero: string }[], cin
   const partes = [...prendas.map(nombrePrenda), ...(cingulos > 0 ? [cingulos === 1 ? 'cíngulo' : `${cingulos} cíngulos`] : [])]
   return partes.length <= 1 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
 }
+
+/**
+ * El nombre que encabeza los avisos de la mesa. Media censo importado no
+ * tiene el primer apellido aparte: entonces van los apellidos enteros, que
+ * cortar por la primera palabra deja «de» en un «de la Torre».
+ */
+export const nombreEnAviso = (f: { nombre: string; primerApellido?: string | null; apellidos: string }) =>
+  `${f.nombre} ${f.primerApellido ?? f.apellidos}`.trim()

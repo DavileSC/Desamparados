@@ -3,7 +3,7 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, Switch, Typograp
 import { devolverEnMesa, type FichaDeMesa } from '../../../lib/api/mesa'
 import { leyenda } from './datosDeLaFicha'
 import type { Aviso } from './piezas'
-import { nombrePrenda, ropaSinDevolver } from './formato'
+import { nombreEnAviso, nombrePrenda, ropaSinDevolver } from './formato'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
 
 interface Props {
@@ -49,8 +49,8 @@ export default function ZonaDevolucion({ ficha, onHecho }: Props) {
       onHecho({
         tono: todo ? 'success' : 'warning',
         texto: todo
-          ? `${ficha.nombre} ${ficha.primerApellido ?? ''}: lo ha devuelto todo.`
-          : `${ficha.nombre} ${ficha.primerApellido ?? ''}: devuelto lo que trae. Le falta: ${ropaSinDevolver(faltan, cingulosQueFaltan)}.`,
+          ? `${nombreEnAviso(ficha)}: lo ha devuelto todo.`
+          : `${nombreEnAviso(ficha)}: devuelto lo que trae. Le falta: ${ropaSinDevolver(faltan, cingulosQueFaltan)}.`,
       })
     } catch (e) {
       setError(mensajeDeFallo(e, 'No se ha podido registrar la devolución.'))

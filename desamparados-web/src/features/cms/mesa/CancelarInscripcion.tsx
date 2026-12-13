@@ -4,6 +4,7 @@ import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
 import { cancelarSolicitud, type FichaDeMesa } from '../../../lib/api/mesa'
 import type { Aviso } from './piezas'
 import { mensajeDeFallo } from './enVivo'
+import { nombreEnAviso } from './formato'
 
 interface Props {
   ficha: FichaDeMesa
@@ -26,7 +27,7 @@ export default function CancelarInscripcion({ ficha, onHecho }: Props) {
     setEnviando(true)
     try {
       const r = await cancelarSolicitud(solicitud.id)
-      onHecho({ tono: 'info', texto: `${ficha.nombre} ${ficha.primerApellido ?? ''}: ${r.message}` })
+      onHecho({ tono: 'info', texto: `${nombreEnAviso(ficha)}: ${r.message}` })
     } catch (e) {
       onHecho({ tono: 'warning', texto: mensajeDeFallo(e, 'No se ha podido cancelar la inscripción.') })
     } finally {
