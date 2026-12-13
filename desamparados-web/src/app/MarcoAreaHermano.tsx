@@ -11,6 +11,7 @@ import {
   ListItem,
   ListItemButton,
   ListItemText,
+  Badge,
   Button,
   useTheme,
 } from '@mui/material'
@@ -30,6 +31,10 @@ import { useContacto } from '../hooks/useContacto'
 import VentanaSesionCaducada from './VentanaSesionCaducada'
 import SelectorDeFicha from '../features/areaHermano/perfil/SelectorDeFicha'
 import { useFichasDeLaCuenta } from '../features/areaHermano/perfil/fichasDeLaCuenta'
+import { useAvisoPapeletas } from '../features/areaHermano/procesion/useAvisoPapeletas'
+import FranjaPapeletas from '../features/areaHermano/procesion/FranjaPapeletas'
+import VentanaPapeletas from '../features/areaHermano/procesion/VentanaPapeletas'
+import { MARCA } from '../theme/marca'
 
 const ANCHO_CAJON = 260
 
@@ -44,6 +49,11 @@ export default function MarcoAreaHermano() {
   // El correo del Grupo sale de sus datos, no de aquí; sin él, no hay «Contacto».
   const correo = useContacto()?.secretaria.email ?? null
   const entradas = entradasDelArea.filter((e) => activo(e.modulo) && (!e.correo || correo))
+
+  // Ni la franja ni la ventana salen en la propia página de Procesión, donde ya se piden.
+  const { aviso, plazoAbierto, usuarioId } = useAvisoPapeletas()
+  const enProcesion = location.pathname === '/area-hermano/procesion' || location.pathname.startsWith('/area-hermano/procesion/')
+  const avisar = aviso && !enProcesion
 
   const alternarCajon = () => setCajonAbierto(!cajonAbierto)
 
@@ -139,6 +149,11 @@ export default function MarcoAreaHermano() {
                     },
                   }}
                 />
+                {item.href === '/area-hermano/procesion' && plazoAbierto && (
+                  <Box component="span" sx={{ ml: 1, px: 1, py: 0.25, borderRadius: 1, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', color: MARCA.acento, border: `1px solid ${MARCA.acento}` }}>
+                    Plazo abierto
+                  </Box>
+                )}
               </ListItemButton>
             </ListItem>
           )
@@ -208,8 +223,10 @@ export default function MarcoAreaHermano() {
       >
         <Toolbar>
           <IconButton color="inherit" edge="start" onClick={alternarCajon} sx={{ mr: 2 }}
-            aria-label={cajonAbierto ? 'Cerrar el menú' : 'Abrir el menú'} aria-expanded={cajonAbierto} aria-controls="menu-del-area">
-            <MenuIcon />
+            aria-label={`${cajonAbierto ? 'Cerrar el menú' : 'Abrir el menú'}${plazoAbierto ? '. Plazo de papeletas abierto' : ''}`} aria-expanded={cajonAbierto} aria-controls="menu-del-area">
+            <Badge variant="dot" invisible={!plazoAbierto} sx={{ '& .MuiBadge-badge': { backgroundColor: MARCA.acento } }}>
+              <MenuIcon />
+            </Badge>
           </IconButton>
           {/* En el móvil el menú no se ve: la ficha elegida ocupa el sitio del título. */}
           {fichas.length > 0
@@ -267,12 +284,14 @@ export default function MarcoAreaHermano() {
           width: { md: `calc(100% - ${ANCHO_CAJON}px)` },
         }}
       >
+        {avisar && <FranjaPapeletas sinPedir={aviso.sinPedir} />}
         <TransicionDePagina>
           <Outlet />
         </TransicionDePagina>
       </Box>
       {/* Si la sesión caduca con Mi perfil a medias, se vuelve a entrar sin perder lo escrito. */}
       <VentanaSesionCaducada area="hermanos" />
+      {avisar && usuarioId !== null && <VentanaPapeletas aviso={aviso} usuarioId={usuarioId} />}
     </Box>
   )
 }
