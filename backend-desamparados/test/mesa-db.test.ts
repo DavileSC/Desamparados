@@ -1068,11 +1068,11 @@ test('por HTTP: la mesa es de la Junta que reparte; perdonar, de Tesorería y el
   }
 });
 
-// AC3 y AC7 (auditoría del 07-10-2026): Tesorería y Albacería están en la
-// mesa para cobrar y dar la ropa. Buscaban por un trozo de DNI o teléfono,
-// leían el DNI y el contacto de cualquier ficha (bajas y pendientes
-// incluidas), los corregían y daban de alta hermanos con número.
-test('por HTTP: Tesorería y Albacería en la mesa solo ven y corrigen fichas en activo, sin DNI ni contacto, y no dan de alta', async (t) => {
+// Desde el 13-12-2026 Tesorería y Albacería usan también la pestaña Apuntar
+// (decisión del usuario, que revoca el AC3/AC7 de la auditoría del 07-10-2026):
+// ven el DNI y el contacto enteros, buscan por trozo y corrigen cualquier
+// ficha, bajas incluidas. Lo que no hacen es reactivar ni aprobar altas.
+test('por HTTP: Tesorería y Albacería en la mesa ven el censo entero y lo corrigen, pero no reactivan', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   const albaceria = await crearUsuarioPrueba(Role.ALBACERIA);
@@ -1098,50 +1098,37 @@ test('por HTTP: Tesorería y Albacería en la mesa solo ven y corrigen fichas en
     const buscar = async (userId: number, rol: Role, q: string) =>
       (await (await como(userId, rol, `/admin/mesa/personas?q=${encodeURIComponent(q)}&salida=${PASION}`)).json() as { id: number }[]).map((p) => p.id);
 
-    // Por nombre: los de activo, y la baja que aún debe ropa (hay que recibírsela).
+    // Por nombre: los de activo, la baja que debe ropa y también la baja sin nada.
     assert.ok((await buscar(albaceria.id, Role.ALBACERIA, `Visible ${activo.apellidos}`)).includes(activo.id));
-    assert.ok((await buscar(albaceria.id, Role.ALBACERIA, `Debe ${conRopa.apellidos}`)).includes(conRopa.id), 'la baja con ropa sin devolver sale, para recibirla');
-    assert.ok(!(await buscar(albaceria.id, Role.ALBACERIA, `Oculta ${baja.apellidos}`)).includes(baja.id), 'la baja sin nada pendiente, no');
-    // Por DNI o teléfono, solo el dato entero. Un trozo hecho solo de cifras la
-    // mesa lo lee además como número de hermano (y debe: es como se busca en
-    // ventanilla), así que «00019», el principio de un DNI al azar, encontraba
-    // al n.º 19 de la base una vez de cada tantas. El trozo del DNI lleva la
-    // letra para que no pueda ser un número; el del teléfono no puede
-    // llevarla, y se mira solo que no saque a esta ficha (que no tiene número).
-    assert.deepEqual(await buscar(tesoreria.id, Role.TESORERIA, dni.slice(-5)), []);
-    assert.ok(!(await buscar(tesoreria.id, Role.TESORERIA, '5779')).includes(activo.id));
-    assert.deepEqual(await buscar(tesoreria.id, Role.TESORERIA, dni.toLowerCase()), [activo.id]);
-    // El teléfono del ejemplo puede ser también el de una ficha real de la base
-    // local: se mira solo entre las fichas que ha creado esta prueba.
-    const propias = [activo.id, baja.id, conRopa.id];
-    assert.deepEqual((await buscar(tesoreria.id, Role.TESORERIA, '623577927')).filter((id) => propias.includes(id)), [activo.id]);
+    assert.ok((await buscar(albaceria.id, Role.ALBACERIA, `Debe ${conRopa.apellidos}`)).includes(conRopa.id));
+    assert.ok((await buscar(albaceria.id, Role.ALBACERIA, `Oculta ${baja.apellidos}`)).includes(baja.id), 'las bajas también salen: el censo es entero');
+    // Por un trozo del DNI o del teléfono, como Secretaría.
+    assert.ok((await buscar(tesoreria.id, Role.TESORERIA, dni.slice(0, 7))).includes(activo.id));
+    assert.ok((await buscar(albaceria.id, Role.ALBACERIA, '623577927')).includes(activo.id));
 
-    // La ficha, sin DNI y con el contacto enmascarado.
+    // La ficha, con el DNI y el contacto enteros.
     const ficha = await (await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${activo.id}?salida=${PASION}`)).json() as { dni: string | null; telefono: string; email: string; contactoCompleto: boolean };
-    assert.equal(ficha.dni, null);
-    assert.equal(ficha.telefono, '••••••927');
-    assert.match(ficha.email, /^vi•••@ejemplo\.test$/);
-    assert.equal(ficha.contactoCompleto, false);
-    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${baja.id}?salida=${PASION}`)).status, 404);
-    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${conRopa.id}?salida=${PASION}`)).status, 200);
+    assert.equal(ficha.dni, dni);
+    assert.equal(ficha.telefono, '623577927');
+    assert.equal(ficha.email, `visible-${sufijo}@ejemplo.test`);
+    assert.equal(ficha.contactoCompleto, true);
+    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${baja.id}?salida=${PASION}`)).status, 200);
 
-    // Corregir: lo de la procesión sí; el contacto y las bajas, no.
+    // Corregir: lo de la procesión, el contacto y las bajas, sí.
     assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${activo.id}`, 'PATCH', { alturaHombro: '1,50' })).status, 200);
-    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${activo.id}`, 'PATCH', { telefono: '600000000' })).status, 403);
-    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${activo.id}`, 'PATCH', { email: 'otro@ejemplo.test' })).status, 403);
-    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${baja.id}`, 'PATCH', { alturaHombro: '1,50' })).status, 404);
-    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: activo.id } })).telefono, '623577927');
+    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${activo.id}`, 'PATCH', { telefono: '600000000' })).status, 200);
+    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${baja.id}`, 'PATCH', { alturaHombro: '1,50' })).status, 200);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: activo.id } })).telefono, '600000000');
 
-    // Dar de alta es del censo (AC7).
-    const alta = { nombre: 'Nadie', primerApellido: 'Nuevo', fechaNacimiento: '2020-01-01', tutorHermanoId: activo.id, parentesco: 'HIJO' };
-    assert.equal((await como(albaceria.id, Role.ALBACERIA, '/admin/mesa/personas', 'POST', alta)).status, 403);
-    assert.equal((await como(tesoreria.id, Role.TESORERIA, '/admin/mesa/personas', 'POST', alta)).status, 403);
+    // Reactivar sigue siendo de Administración y Secretaría.
+    assert.equal((await como(tesoreria.id, Role.TESORERIA, `/admin/mesa/personas/${baja.id}/activar`, 'POST')).status, 403);
+    assert.equal((await como(albaceria.id, Role.ALBACERIA, `/admin/mesa/personas/${baja.id}/activar`, 'POST')).status, 403);
 
     // Secretaría sigue viéndolo todo: la ficha entera, las bajas (para
     // reactivarlas) y la búsqueda por un trozo del DNI.
     const completa = await (await como(secretaria.id, Role.SECRETARIA, `/admin/mesa/personas/${activo.id}?salida=${PASION}`)).json() as { dni: string; telefono: string; contactoCompleto: boolean };
     assert.equal(completa.dni, dni);
-    assert.equal(completa.telefono, '623577927');
+    assert.equal(completa.telefono, '600000000');
     assert.equal(completa.contactoCompleto, true);
     assert.ok((await buscar(secretaria.id, Role.SECRETARIA, dni.slice(0, 7))).includes(activo.id));
     assert.ok((await buscar(secretaria.id, Role.SECRETARIA, `Oculta ${baja.apellidos}`)).includes(baja.id));

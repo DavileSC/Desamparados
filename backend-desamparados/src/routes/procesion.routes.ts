@@ -47,13 +47,14 @@ procesionRouter.use(authenticateToken);
 
 const validateId = validate(type({ params: { id: idParam } }));
 const rolesMesaReparto = [Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.ALBACERIA];
-// Quien apunta en la mesa: solo lo de la pestaña Apuntar (buscar, ficha, alta,
-// corregir el contacto, apuntar, colas y eventos). Cobrar, entregar, perdonar,
-// el listado y lo demás siguen siendo de `rolesMesaReparto`.
+// Quien apunta en la mesa: la pestaña Apuntar (buscar, ficha, alta, corregir el
+// contacto y el documento, apuntar, colas y eventos). Tesorería y Albacería
+// también la usan. El cargo de Apuntar no cobra, entrega ni perdona: eso y el
+// listado siguen siendo de `rolesMesaReparto`.
 const rolesApuntar = [...rolesMesaReparto, Role.MESA_APUNTAR];
 const rolesJunta = [Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.ALBACERIA, Role.HERMANO_MAYOR];
-// Lo que toca el censo (dar de alta, reactivar, aprobar) es de Secretaría,
-// también en la mesa. Las mismas que ven la ficha entera (ver `MesaService`).
+// Reactivar y aprobar altas es de Secretaría, también en la mesa. Dar de alta
+// y ver el censo es más ancho (`rolesApuntar`, ver `MesaService`).
 const rolesCensoMesa = [...ROLES_CENSO_EN_MESA];
 
 // ==========================================
@@ -87,7 +88,7 @@ procesionRouter.get('/admin/mesa/prendas', checkRole(rolesMesaReparto), validate
 // Una ficha nace activa (sin número: lo pone Secretaría), o cuelga a un menor
 // de una cuenta: es un alta en el censo, no algo que Tesorería o Albacería
 // decidan en la mesa. Sí quien apunta, que es quien tiene delante a la persona.
-procesionRouter.post('/admin/mesa/personas', checkRole([...rolesCensoMesa, Role.MESA_APUNTAR]), validate(mesaAltaSchema), MesaController.alta);
+procesionRouter.post('/admin/mesa/personas', checkRole(rolesApuntar), validate(mesaAltaSchema), MesaController.alta);
 procesionRouter.get('/admin/mesa/personas/:id', checkRole(rolesApuntar), validate(mesaFichaSchema), MesaController.ficha);
 procesionRouter.get('/admin/mesa/colas', checkRole(rolesApuntar), validate(salidaQuerySchema), MesaController.colas);
 procesionRouter.get('/admin/mesa/eventos', checkRole(rolesApuntar), MesaController.eventos);

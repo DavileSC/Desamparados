@@ -50,32 +50,37 @@ export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas'
 const RESULTADOS = 12;
 
 /**
- * Quién lleva el censo en la mesa: busca por cualquier dato, ve la ficha
- * entera (DNI y contacto), la corrige, da de alta y reactiva. Es la misma
- * lista que puede «Reactivar» o «Aprobar alta» (`/activar`).
+ * Quien puede activar, reactivar y aprobar altas en la mesa (`/activar`):
+ * solo Administración y Secretaría. No es la lista de quien ve el censo
+ * (`esDelCensoEnMesa`), que es más ancha.
  */
 export const ROLES_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA];
 /**
- * Quien apunta en la mesa tiene que encontrar a cualquiera y corregirle el
- * teléfono y el correo, así que cuenta como del censo; pero no lleva el censo
- * (ver `soloContacto`), por eso no está en `ROLES_CENSO_EN_MESA`.
+ * Quien trabaja la pestaña Apuntar tiene que encontrar a cualquiera, ver su
+ * documento y contacto y corregírselos: Administración, Secretaría,
+ * Tesorería, Albacería y el cargo de Apuntar. Desde el 13-12-2026 Tesorería y
+ * Albacería apuntan también (decisión del usuario), así que ven el censo
+ * entero; lo que no tienen es activar o aprobar (`ROLES_CENSO_EN_MESA`) ni,
+ * el cargo de Apuntar, corregir más que el contacto y el documento
+ * (`soloContacto`).
  */
+const ROLES_QUE_VEN_EL_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA, Role.TESORERIA, Role.ALBACERIA, Role.MESA_APUNTAR];
 export const esDeApuntar = (rol: string | undefined): boolean => rol === Role.MESA_APUNTAR;
 export const esDelCensoEnMesa = (rol: string | undefined): boolean =>
-  (rol !== undefined && (ROLES_CENSO_EN_MESA as readonly string[]).includes(rol)) || esDeApuntar(rol);
+  rol !== undefined && (ROLES_QUE_VEN_EL_CENSO_EN_MESA as readonly string[]).includes(rol);
 
 /**
- * Lo que puede la persona de la mesa que pide. Tesorería y Albacería cobran y
- * dan la ropa: les basta reconocer a quien tienen delante, y no necesitan el
- * DNI ni el contacto de nadie, ni ver bajas, pendientes o difuntos. Antes
- * buscaban por un trozo de DNI o de teléfono y leían y corregían cualquier
- * ficha del censo, todo el año (auditoría del 07-10-2026, AC3).
+ * Lo que puede la persona de la mesa que pide. Quien no es de
+ * `esDelCensoEnMesa` (el servicio no se fía de que el controlador lo filtre)
+ * solo reconoce a quien tiene delante: fichas en activo, sin DNI y con el
+ * contacto enmascarado. Así eran Tesorería y Albacería por la auditoría del
+ * 07-10-2026 (AC3); el 13-12-2026 se les abrió el censo para apuntar.
  */
 export interface AccesoMesa {
   censo: boolean;
   /**
-   * Quien apunta: ve el contacto y lo corrige, pero ni el DNI ni lo demás de la
-   * ficha. Un cargo que solo apunta no necesita más del censo.
+   * Quien solo apunta: ve el contacto y el documento y los corrige, pero no
+   * lo demás de la ficha (nombre, nacimiento, altura).
    */
   soloContacto?: boolean;
 }
@@ -146,6 +151,9 @@ export interface CorreccionFichaDto {
   fechaNacimiento?: string;
   telefono?: string | null;
   email?: string | null;
+  /** Ya normalizado y con su tipo por el esquema (ver `comprobarDocumento`). */
+  tipoDocumento?: TipoDocumento;
+  dni?: string;
   alturaHombro?: string | null;
 }
 
@@ -259,7 +267,7 @@ export class MesaService {
       where: { id: hermanoId, ...(acceso.censo ? {} : { OR: [EN_ACTIVO, CON_ROPA_SIN_DEVOLVER] }) },
       select: {
         id: true, nombre: true, primerApellido: true, segundoApellido: true, apellidos: true,
-        fechaNacimiento: true, sexo: true, telefono: true, email: true, dni: true, numeroHermano: true,
+        fechaNacimiento: true, sexo: true, telefono: true, email: true, dni: true, tipoDocumento: true, numeroHermano: true,
         activo: true, fechaBaja: true, userId: true, esTitular: true,
         tieneTunicaPropia: true, alturaHombro: true, puesto: true,
         tallaAntigua: true, tunicaAntigua: true, tocadoAntiguo: true,
@@ -334,7 +342,6 @@ export class MesaService {
 
     return {
       ...datos,
-      ...(acceso.soloContacto && { dni: null }),
       ...(!acceso.censo && {
         dni: null,
         telefono: datos.telefono && enmascararTelefono(datos.telefono),
@@ -565,16 +572,21 @@ export class MesaService {
   /**
    * «Editar antes de guardar»: los datos que la mesa comprueba con la persona
    * delante. Quien no lleva el censo corrige solo fichas en activo, y no el
-   * teléfono ni el correo: no los ve enteros, y son los datos con que se
-   * entra al área de hermanos y se recupera la contraseña.
+   * teléfono, el correo ni el documento: no los ve enteros, y son los datos con
+   * que se entra al área de hermanos y se recupera la contraseña.
+   *
+   * Si la ficha es la titular de una cuenta sin estrenar, corregir el correo
+   * cambia también el de la cuenta (para que la invitación llegue al correcto)
+   * y anula la invitación que hubiera salido al viejo. `User.dni` no se toca:
+   * lo copia `confirmar` en el primer acceso (notas §19 ter).
    */
   static async corregirFicha(hermanoId: number, dto: CorreccionFichaDto, meta?: MetaDeAuditoria, acceso: AccesoMesa = SIN_CENSO) {
-    if (!acceso.censo && (dto.telefono !== undefined || dto.email !== undefined)) {
-      throw new HttpError('El teléfono y el correo los corrige Secretaría.', 403);
+    if (!acceso.censo && (dto.telefono !== undefined || dto.email !== undefined || dto.dni !== undefined)) {
+      throw new HttpError('El teléfono, el correo y el documento los corrige Secretaría.', 403);
     }
-    // Quien apunta corrige el contacto y nada más: ni el nombre, ni el nacimiento, ni la altura.
-    if (acceso.soloContacto && Object.keys(dto).some((campo) => campo !== 'telefono' && campo !== 'email')) {
-      throw new HttpError('Desde Apuntar solo se corrigen el teléfono y el correo.', 403);
+    // Quien apunta corrige el contacto y el documento, y nada más: ni el nombre, ni el nacimiento, ni la altura.
+    if (acceso.soloContacto && Object.keys(dto).some((campo) => !['telefono', 'email', 'tipoDocumento', 'dni'].includes(campo))) {
+      throw new HttpError('Desde Apuntar solo se corrigen el teléfono, el correo y el documento.', 403);
     }
     const actual = await db.hermano.findFirst({ where: { id: hermanoId, ...(acceso.censo ? {} : EN_ACTIVO) } });
     if (!actual) throw new NotFoundError('No se encontró a esa persona en el censo.');
@@ -586,6 +598,10 @@ export class MesaService {
     if (dto.fechaNacimiento) data.fechaNacimiento = diaDelCenso(dto.fechaNacimiento);
     if (dto.telefono !== undefined) data.telefono = dto.telefono?.trim() || null;
     if (dto.email !== undefined) data.email = dto.email?.trim().toLowerCase() || null;
+    if (dto.dni) {
+      data.dni = dto.dni;
+      data.tipoDocumento = tipoDeDocumento(dto.dni, dto.tipoDocumento);
+    }
     if (dto.alturaHombro !== undefined) {
       if (!dto.alturaHombro?.trim()) data.alturaHombro = null;
       else {
@@ -604,11 +620,45 @@ export class MesaService {
     );
     if (Object.keys(cambios).length === 0) return { cambiados: 0 };
 
-    await db.hermano.update({ where: { id: hermanoId }, data: cambios });
+    // La ficha y, si toca, la cuenta, o las dos o ninguna: un 409 a medias
+    // dejaría el correo de la ficha cambiado y el de la cuenta no.
+    const cuentaCambiada = await transaccionReintentable(async (tx) => {
+      // El documento no puede ser de otra ficha. 409 sin decir de quién.
+      if (typeof cambios.dni === 'string' && await tx.hermano.findFirst({ where: { dni: cambios.dni, id: { not: hermanoId } }, select: { id: true } })) {
+        throw new HttpError('Ese documento ya consta en otra ficha.', 409);
+      }
+      let cuenta: { antes: string; despues: string } | null = null;
+      const nuevoCorreo = typeof cambios.email === 'string' ? cambios.email : null;
+      if (nuevoCorreo && actual.esTitular) {
+        const user = await tx.user.findUnique({
+          where: { id: actual.userId },
+          select: { email: true, active: true, primerAccesoPendiente: true, contrasenaPuestaEn: true },
+        });
+        // Solo la cuenta sin estrenar y de verdad de esta persona: ni la de
+        // custodia (no es de nadie), ni una de baja, ni una que ya entró y
+        // cuyo correo es su acceso.
+        if (user && user.active && !esCuentaDeCustodia(user) && user.primerAccesoPendiente && user.contrasenaPuestaEn === null && user.email !== nuevoCorreo) {
+          if (await tx.user.findFirst({ where: { email: nuevoCorreo, id: { not: actual.userId } }, select: { id: true } })) {
+            throw new HttpError('Ese correo ya lo usa otra cuenta.', 409);
+          }
+          // Una invitación anterior iría al buzón viejo: se invalida (el
+          // token, su caducidad y la fecha de envío) y la cuenta vuelve a
+          // «sin invitar».
+          await tx.user.update({
+            where: { id: actual.userId },
+            data: { email: nuevoCorreo, resetPasswordToken: null, resetPasswordExpires: null, invitacionCaducaEn: null, invitadoEn: null },
+          });
+          cuenta = { antes: user.email, despues: nuevoCorreo };
+        }
+      }
+      await tx.hermano.update({ where: { id: hermanoId }, data: cambios });
+      return cuenta;
+    });
     await AuditoriaService.log(ACCIONES_AUDITORIA.HERMANO_ACTUALIZAR, meta ?? {}, 'hermano', hermanoId, {
       origen: 'mesa de la procesión',
       antes: Object.fromEntries(Object.keys(cambios).map((c) => [c, (actual as Record<string, unknown>)[c]])),
       despues: cambios,
+      ...(cuentaCambiada && { correoDeLaCuenta: { antes: enmascararEmail(cuentaCambiada.antes), despues: enmascararEmail(cuentaCambiada.despues), invitacionAnulada: true } }),
     } as Prisma.InputJsonValue);
     return { cambiados: Object.keys(cambios).length };
   }

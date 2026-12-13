@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CorreccionDeFicha, FichaDeMesa } from '../../../lib/api/mesa'
+import type { TipoDocumento } from '../../../lib/validacion/identidad'
 import { diaDe } from './formato'
 
 export type Datos = ReturnType<typeof datosDe>
@@ -11,6 +12,9 @@ const datosDe = (ficha: FichaDeMesa) => ({
   fechaNacimiento: diaDe(ficha.fechaNacimiento),
   telefono: ficha.telefono ?? '',
   email: ficha.email ?? '',
+  // El servidor manda siempre el tipo guardado; el DNI es el de antes de haber tipos.
+  tipoDocumento: (ficha.tipoDocumento ?? 'DNI') as TipoDocumento,
+  dni: ficha.dni ?? '',
 })
 
 /** Los datos de la ficha, para confirmarlos con la persona delante y corregir lo que haga falta. */
@@ -30,6 +34,11 @@ export function useDatosPersona(ficha: FichaDeMesa) {
     if (ficha.contactoCompleto) {
       if (datos.telefono.trim() !== antes.telefono) c.telefono = datos.telefono.trim() || null
       if (datos.email.trim() !== antes.email) c.email = datos.email.trim() || null
+      // El documento no se borra desde la mesa: vacío no se manda. Va con su tipo.
+      if (datos.dni.trim() && (datos.dni.trim() !== antes.dni || datos.tipoDocumento !== antes.tipoDocumento)) {
+        c.tipoDocumento = datos.tipoDocumento
+        c.dni = datos.dni.trim()
+      }
     }
     return c
   }

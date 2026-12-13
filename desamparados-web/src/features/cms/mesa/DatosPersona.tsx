@@ -11,7 +11,7 @@ interface Props {
    */
   plegados?: boolean
   /**
-   * Sin él (Tesorería, Albacería) el teléfono y el correo llegan
+   * Sin él (nadie hoy en la mesa; antes Tesorería y Albacería) llegan
    * enmascarados: se enseñan para confirmar con la persona, pero no se tocan.
    */
   contactoCompleto?: boolean

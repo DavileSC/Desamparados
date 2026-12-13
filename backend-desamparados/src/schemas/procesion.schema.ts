@@ -170,15 +170,17 @@ export const mesaAltaSchema = type({
 
 // «Editar antes de guardar»: los datos que la mesa comprueba con la persona.
 export const mesaCorregirSchema = type({
-    body: {
+    body: type({
         "nombre?": nombrePropio,
         "primerApellido?": nombrePropio,
         "segundoApellido?": apellidoOpcional.or("null"),
         "fechaNacimiento?": dia,
         "telefono?": type(telefono).or("''").or("null"),
         "email?": type(email).or("''").or("null"),
+        "tipoDocumento?": tipoDocumento,
+        "dni?": numeroDocumento,
         "alturaHombro?": alturaHombro.or("null"),
-    }
+    }).pipe((o, ctx) => comprobarDocumento(o, ctx))
 });
 
 export const mesaEditarPapeletaSchema = type({

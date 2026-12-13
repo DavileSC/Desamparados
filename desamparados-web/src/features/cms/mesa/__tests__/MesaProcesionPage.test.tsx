@@ -165,7 +165,7 @@ describe('MesaProcesionPage · pestañas por cargo', () => {
     expect(llamadas.some((l) => l.url.includes('/mesa/apuntados') || l.url.includes('/mesa/colas'))).toBe(false)
   })
 
-  it('Secretaría ve todas, en el orden del reparto; Tesorería, todas menos Apuntar', async () => {
+  it('Secretaría, Tesorería y Albacería ven todas, en el orden del reparto', async () => {
     como('SECRETARIA')
     servidor()
     const { unmount } = renderWithProviders(<MesaProcesionPage />)
@@ -173,25 +173,30 @@ describe('MesaProcesionPage · pestañas por cargo', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Apuntar', 'Tesorería', 'Túnicas', 'Listado', 'Devolución'])
     unmount()
 
-    como('TESORERIA')
-    renderWithProviders(<MesaProcesionPage />)
-    await screen.findByRole('tab', { name: 'Tesorería' })
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Tesorería', 'Túnicas', 'Listado', 'Devolución'])
-    expect(screen.queryByRole('tab', { name: 'Preparar ropa' })).not.toBeInTheDocument()
+    // Desde el 13-12-2026 Tesorería y Albacería también apuntan.
+    for (const cargo of ['TESORERIA', 'ALBACERIA']) {
+      como(cargo)
+      const { unmount: cerrar } = renderWithProviders(<MesaProcesionPage />)
+      await screen.findByRole('tab', { name: 'Apuntar' })
+      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Apuntar', 'Tesorería', 'Túnicas', 'Listado', 'Devolución'])
+      expect(screen.queryByRole('tab', { name: 'Preparar ropa' })).not.toBeInTheDocument()
+      cerrar()
+    }
   })
 
   it('la zona recordada que ya no ve ese cargo deja paso a la primera que sí ve', async () => {
-    localStorage.setItem('mesa.zona', 'apuntar')
+    como('MESA_APUNTAR')
+    localStorage.setItem('mesa.zona', 'tunicas')
     servidor()
     renderWithProviders(<MesaProcesionPage />)
-    expect(await screen.findByRole('tab', { name: 'Tesorería', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Apuntar', selected: true })).toBeInTheDocument()
   })
 
   it('una «inscripcion» guardada de antes abre en la primera que ve el cargo', async () => {
     localStorage.setItem('mesa.zona', 'inscripcion')
     servidor()
     renderWithProviders(<MesaProcesionPage />)
-    expect(await screen.findByRole('tab', { name: 'Tesorería', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Apuntar', selected: true })).toBeInTheDocument()
   })
 
   it('Alt+número cuenta sobre las pestañas que ve el cargo', async () => {
@@ -323,6 +328,8 @@ describe('MesaProcesionPage · Apuntar', () => {
 })
 
 describe('MesaProcesionPage · Tesorería', () => {
+  // Tesorería también ve Apuntar y abre en ella: aquí se prueba la pestaña de cobrar.
+  beforeEach(() => localStorage.setItem('mesa.zona', 'tesoreria'))
   it('solo cobra: ni puesto ni observaciones; la cola dice de dónde viene cada uno', async () => {
     const colas: Colas = {
       ...COLAS,
@@ -543,13 +550,16 @@ describe('MesaProcesionPage · Tesorería', () => {
   })
 })
 
-describe('MesaProcesionPage · quien no lleva el censo', () => {
-  it('Tesorería no da de alta: le dice que pase por Apuntar, y el buscador pide el dato entero', async () => {
-    servidor()
-    renderWithProviders(<MesaProcesionPage />)
-    expect(await screen.findByText('Si no está en el censo, que pase primero por Apuntar.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'No es hermano: dar de alta' })).not.toBeInTheDocument()
-    expect(screen.getByText(/El DNI, el teléfono o el correo, enteros/)).toBeInTheDocument()
+describe('MesaProcesionPage · el censo en la mesa', () => {
+  it('Tesorería y Albacería dan de alta y buscan a trozos desde Apuntar, como Secretaría', async () => {
+    for (const cargo of ['TESORERIA', 'ALBACERIA']) {
+      como(cargo)
+      servidor()
+      const { unmount } = renderWithProviders(<MesaProcesionPage />)
+      expect(await screen.findByRole('button', { name: 'No es hermano: dar de alta' })).toBeInTheDocument()
+      expect(screen.queryByText(/El DNI, el teléfono o el correo, enteros/)).not.toBeInTheDocument()
+      unmount()
+    }
   })
 
   it('Secretaría sí da de alta (en Apuntar) y busca a trozos', async () => {
@@ -566,6 +576,35 @@ describe('MesaProcesionPage · quien no lleva el censo', () => {
     renderWithProviders(<MesaProcesionPage />)
     expect(await screen.findByRole('button', { name: 'No es hermano: dar de alta' })).toBeInTheDocument()
     expect(screen.queryByText(/El DNI, el teléfono o el correo, enteros/)).not.toBeInTheDocument()
+  })
+
+  it('en Apuntar el documento sale y se corrige con su tipo, igual que el teléfono', async () => {
+    como('MESA_APUNTAR')
+    const user = userEvent.setup()
+    const llamadas = servidor({ ficha: { ...FICHA, dni: 'X1234567L', tipoDocumento: 'NIE' }, respuestas: { '/mesa/inscribir': { solicitudId: 99, puesto: null, requisitos: DEBE, invitacion: 'no' } } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    expect(screen.getByRole('textbox', { name: 'Número' })).toHaveValue('X1234567L')
+    await user.click(screen.getByRole('combobox', { name: 'Documento' }))
+    await user.click(await screen.findByRole('option', { name: 'DNI' }))
+    const numero = screen.getByRole('textbox', { name: 'Número' })
+    await user.clear(numero)
+    await user.type(numero, '12345678z')
+    await user.click(screen.getByRole('button', { name: 'Apuntar y mandar a Tesorería' }))
+    await waitFor(() => expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1))
+    expect(llamadas.find((l) => l.metodo === 'PATCH')?.cuerpo).toEqual({ tipoDocumento: 'DNI', dni: '12345678z' })
+  })
+
+  it('un número que no vale para su tipo se marca y no apunta', async () => {
+    como('MESA_APUNTAR')
+    const user = userEvent.setup()
+    const llamadas = servidor()
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await user.type(screen.getByRole('textbox', { name: 'Número' }), '1234')
+    expect(screen.getByRole('textbox', { name: 'Número' })).toBeInvalid()
+    await user.click(screen.getByRole('button', { name: 'Apuntar y mandar a Tesorería' }))
+    expect(llamadas.some((l) => l.metodo === 'PATCH' || l.url.includes('/mesa/inscribir'))).toBe(false)
   })
 })
 
@@ -905,7 +944,7 @@ describe('MesaProcesionPage · Listado y teclado', () => {
     servidor()
     renderWithProviders(<MesaProcesionPage />)
     await screen.findByRole('textbox', { name: 'Buscar en el censo' })
-    await user.keyboard('{Alt>}2{/Alt}')
+    await user.keyboard('{Alt>}3{/Alt}')
     expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
     expect(localStorage.getItem('mesa.zona')).toBe('tunicas')
   })
@@ -965,13 +1004,14 @@ describe('MesaProcesionPage · Devolución', () => {
     servidor()
     renderWithProviders(<MesaProcesionPage />)
     // La devolución guardada no existe en una salida de traje: abre en la primera que ve el cargo.
-    expect(await screen.findByRole('tab', { name: 'Tesorería', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Apuntar', selected: true })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Devolución' })).not.toBeInTheDocument()
   })
 })
 
 describe('MesaProcesionPage · Salidas', () => {
   it('con una sola salida sin ropa no hay selector, ni zonas de ropa', async () => {
+    localStorage.setItem('mesa.zona', 'tesoreria')
     servidor({ salidas: [salidaRosario], apuntados: { ...APUNTADOS, salida: 'rosario-vespertino' } })
     renderWithProviders(<MesaProcesionPage />)
     expect(await screen.findByRole('tab', { name: 'Tesorería' })).toBeInTheDocument()

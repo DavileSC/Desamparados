@@ -189,7 +189,7 @@ test('buscar fuerza la zona Apuntar; la ficha dice si tiene cuenta, si se le pue
     assert.equal(ficha.json.cuentaWeb, 'sin-cuenta');
     assert.equal(ficha.json.invitable, true);
     assert.deepEqual(ficha.json.salidaAnterior, { anio: YEAR - 1, puesto: 'Cirio' });
-    assert.equal(ficha.json.dni, null, 'Apuntar no ve el documento');
+    assert.equal(ficha.json.dni, null, 'esta ficha aún no tiene documento');
     assert.equal(ficha.json.telefono, '600111222', 'pero sí el teléfono, entero');
 
     // Con la cuenta ya estrenada no hay a quién invitar.
@@ -411,6 +411,112 @@ test('la preparación de ropa ya no existe', async (t) => {
   try {
     const r = await e.llamar({ id: e.secretaria.id, role: Role.SECRETARIA }, 'GET', `/procesion/admin/mesa/preparacion?salida=${PASION}`);
     assert.equal(r.status, 404);
+  } finally {
+    await e.recoger();
+  }
+});
+
+const PATCH = (id: number) => `/procesion/admin/mesa/personas/${id}`;
+
+test('Tesorería y Albacería dan de alta y buscan por un trozo de DNI, como Secretaría', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  const albaceria = await crearUsuarioPrueba(Role.ALBACERIA);
+  try {
+    const dni = `PA${SUFIJO}T1`;
+    const alta = await e.llamar({ id: e.tesoreria.id, role: Role.TESORERIA }, 'POST', '/procesion/admin/mesa/personas', {
+      nombre: 'Tesorera', primerApellido: 'Alta', fechaNacimiento: '1985-05-05', telefono: '655443322',
+      email: `tesoreria-alta-${SUFIJO}@ejemplo.test`, tipoDocumento: 'PASAPORTE', dni,
+    });
+    assert.equal(alta.status, 201, JSON.stringify(alta.json));
+    const alb = await e.llamar({ id: albaceria.id, role: Role.ALBACERIA }, 'POST', '/procesion/admin/mesa/personas', {
+      nombre: 'Albacera', primerApellido: 'Alta', fechaNacimiento: '1985-05-05', telefono: '655443323',
+      email: `albaceria-alta-${SUFIJO}@ejemplo.test`, tipoDocumento: 'PASAPORTE', dni: `PA${SUFIJO}T2`,
+    });
+    assert.equal(alb.status, 201, JSON.stringify(alb.json));
+
+    // Por un trozo del documento (antes solo con el dato entero) y con la ficha entera.
+    const busca = await e.llamar({ id: e.tesoreria.id, role: Role.TESORERIA }, 'GET', `/procesion/admin/mesa/personas?q=${encodeURIComponent(dni.slice(0, 8))}&salida=${PASION}&zona=apuntar`);
+    assert.ok((busca.json as { id: number }[]).some((p) => p.id === alta.json.id));
+    const ficha = await e.llamar({ id: albaceria.id, role: Role.ALBACERIA }, 'GET', `${PATCH(alta.json.id)}?salida=${PASION}`);
+    assert.equal(ficha.json.dni, dni);
+    assert.equal(ficha.json.telefono, '655443322');
+    // Y reactivar sigue sin ser suyo.
+    assert.equal((await e.llamar({ id: e.tesoreria.id, role: Role.TESORERIA }, 'POST', `${PATCH(alta.json.id)}/activar`)).status, 403);
+  } finally {
+    await db.auditLog.deleteMany({ where: { userId: albaceria.id } });
+    await e.recoger();
+    await borrarUsuarioPrueba(albaceria.id);
+  }
+});
+
+test('Mesa: apuntar ve el documento y lo corrige o lo añade; el nombre sigue vedado; un documento ajeno es 409', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const yo = comoApuntar(e);
+    const a = await e.hermano({ nombre: 'Primera' });
+    const b = await e.hermano({ nombre: 'Segunda' });
+    await db.hermano.update({ where: { id: b.id }, data: { dni: `PA${SUFIJO}B`, tipoDocumento: 'PASAPORTE' } });
+
+    const ok = await e.llamar(yo, 'PATCH', PATCH(a.id), { tipoDocumento: 'PASAPORTE', dni: `pa${SUFIJO}a` });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const guardada = await db.hermano.findUniqueOrThrow({ where: { id: a.id }, include: { user: true } });
+    assert.equal(guardada.dni, `PA${SUFIJO}A`);
+    assert.equal(guardada.tipoDocumento, 'PASAPORTE');
+    assert.notEqual(guardada.user.dni, guardada.dni, 'la cuenta no se toca: lo copia el primer acceso');
+    const ficha = await e.llamar(yo, 'GET', `${PATCH(a.id)}?salida=${PASION}`);
+    assert.equal(ficha.json.dni, `PA${SUFIJO}A`);
+    const rastro = await db.auditLog.findFirst({ where: { userId: e.apuntar.id, entityType: 'hermano', entityId: String(a.id) }, orderBy: { id: 'desc' } });
+    assert.ok(rastro, 'la corrección queda en la auditoría');
+
+    assert.equal((await e.llamar(yo, 'PATCH', PATCH(a.id), { nombre: 'Otra' })).status, 403);
+    // Mismo documento que la otra ficha: 409 sin decir de quién, y nada cambia.
+    const choque = await e.llamar(yo, 'PATCH', PATCH(a.id), { tipoDocumento: 'PASAPORTE', dni: `PA${SUFIJO}B` });
+    assert.equal(choque.status, 409);
+    assert.ok(!JSON.stringify(choque.json).includes('Segunda'));
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: a.id } })).dni, `PA${SUFIJO}A`);
+    // Un documento mal formado no pasa el esquema.
+    assert.equal((await e.llamar(yo, 'PATCH', PATCH(a.id), { tipoDocumento: 'DNI', dni: '1234' })).status, 400);
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('corregir el correo de una titular sin estrenar cambia el de su cuenta y anula su invitación; estrenada, no; otro correo ya usado, 409', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const yo = comoApuntar(e);
+    const sinEstrenar = await e.hermano({ nombre: 'Sinestrenar' });
+    await db.user.update({ where: { id: sinEstrenar.userId }, data: { invitadoEn: new Date(), resetPasswordToken: 'token-viejo', resetPasswordExpires: new Date(Date.now() + 1e7), invitacionCaducaEn: new Date(Date.now() + 1e7) } });
+    const nuevo = `corregido-${SUFIJO}@ejemplo.test`;
+    const ok = await e.llamar(yo, 'PATCH', PATCH(sinEstrenar.id), { email: nuevo.toUpperCase() });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const cuenta = await db.user.findUniqueOrThrow({ where: { id: sinEstrenar.userId }, omit: { resetPasswordToken: false } });
+    assert.equal(cuenta.email, nuevo);
+    assert.equal(cuenta.resetPasswordToken, null, 'la invitación al buzón viejo ya no vale');
+    assert.equal(cuenta.invitacionCaducaEn, null);
+    assert.equal(cuenta.invitadoEn, null);
+    const ficha = await e.llamar(yo, 'GET', `${PATCH(sinEstrenar.id)}?salida=${PASION}`);
+    assert.equal(ficha.json.invitable, true, 'se le puede volver a invitar, ya al correo bueno');
+    const rastro = await db.auditLog.findFirst({ where: { userId: e.apuntar.id, entityType: 'hermano', entityId: String(sinEstrenar.id) }, orderBy: { id: 'desc' } });
+    assert.match(JSON.stringify(rastro?.detalles), /correoDeLaCuenta/);
+    assert.ok(!JSON.stringify(rastro?.detalles).includes(`correoDeLaCuenta":{"antes":"${sinEstrenar.email}`), 'el correo de la cuenta va enmascarado');
+
+    // Cuenta ya estrenada: la ficha cambia, la cuenta no.
+    const estrenada = await e.hermano({ estrenada: true });
+    const antes = (await db.user.findUniqueOrThrow({ where: { id: estrenada.userId } })).email;
+    assert.equal((await e.llamar(yo, 'PATCH', PATCH(estrenada.id), { email: `ficha-${SUFIJO}@ejemplo.test` })).status, 200);
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: estrenada.userId } })).email, antes);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: estrenada.id } })).email, `ficha-${SUFIJO}@ejemplo.test`);
+
+    // Correo de otra cuenta: 409 y nada cambia, ni la ficha.
+    const otra = await e.hermano({ nombre: 'Otra' });
+    const choque = await e.llamar(yo, 'PATCH', PATCH(otra.id), { email: nuevo });
+    assert.equal(choque.status, 409);
+    assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: otra.id } })).email, otra.email);
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: otra.userId } })).email, otra.email);
   } finally {
     await e.recoger();
   }

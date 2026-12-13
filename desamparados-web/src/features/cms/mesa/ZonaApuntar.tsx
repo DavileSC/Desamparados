@@ -3,6 +3,8 @@ import { Alert, Box, Button, Checkbox, Stack, TextField, Typography } from '@mui
 import { cancelarSolicitud, corregirFicha, inscribirEnMesa, type FichaDeMesa } from '../../../lib/api/mesa'
 import type { Salida } from '../../../lib/api/salidas'
 import Pildora from '../listados/Pildora'
+import { SelectorDocumento, documentoMal } from './CampoDocumento'
+import { ESPERADO_DOCUMENTO } from '../../../lib/validacion/identidad'
 import { AvisoSituacion, type Aviso } from './piezas'
 import { leyenda, useDatosPersona } from './datosDeLaFicha'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
@@ -29,8 +31,8 @@ const NOMBRE_SITUACION = { activo: 'En activo', baja: 'De baja', pendiente: 'Alt
  * Apuntar: dos personas en la mesa, sin puesto ni cobro. Se confirma el
  * contacto con quien está delante, se le manda (si procede) la invitación al
  * área y se le apunta a la salida; el puesto lo decide Túnicas y el dinero,
- * Tesorería. Con «Mesa: apuntar» solo se puede tocar el teléfono y el correo,
- * y por eso aquí no hay más campos.
+ * Tesorería. Aquí solo se tocan el teléfono, el correo y el documento (lo
+ * único que el cargo «Mesa: apuntar» puede corregir), y por eso no hay más campos.
  */
 export default function ZonaApuntar({ ficha, salida, role, onHecho, onRecargar, onApuntado }: Props) {
   const { datos, setDatos, correccion, contactoCompleto } = useDatosPersona(ficha)
@@ -49,6 +51,7 @@ export default function ZonaApuntar({ ficha, salida, role, onHecho, onRecargar, 
     return <Alert severity="info">Ya está apuntado{ficha.solicitud.cobrada ? ' y pagado' : ': que pase a Tesorería'}.</Alert>
   }
 
+  const dniMal = contactoCompleto && documentoMal(datos.tipoDocumento, datos.dni)
   const activo = ficha.situacion === 'activo'
   const conInvitacion = ficha.invitable
   const mandaInvitacion = conInvitacion && invitar
@@ -85,7 +88,7 @@ export default function ZonaApuntar({ ficha, salida, role, onHecho, onRecargar, 
   }
 
   return (
-    <Stack spacing={2} component="form" onSubmit={(e) => { e.preventDefault(); if (activo && !enviando) void apuntar() }}>
+    <Stack spacing={2} component="form" onSubmit={(e) => { e.preventDefault(); if (activo && !enviando && !dniMal) void apuntar() }}>
       <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
         <Pildora texto={ficha.cuentaWeb === 'sin-cuenta' ? 'Sin cuenta en la web' : 'Ya tiene cuenta en la web'} tono={ficha.cuentaWeb === 'sin-cuenta' ? 'aviso' : 'neutro'} />
         <Pildora texto={NOMBRE_SITUACION[ficha.situacion]} tono={activo ? 'ok' : 'aviso'} />
@@ -96,13 +99,23 @@ export default function ZonaApuntar({ ficha, salida, role, onHecho, onRecargar, 
       )}
 
       <Box component="fieldset" sx={{ border: 0, p: 0, m: 0, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
-        <Typography component="legend" sx={{ gridColumn: '1 / -1', ...leyenda }}>Contacto</Typography>
+        <Typography component="legend" sx={{ gridColumn: '1 / -1', ...leyenda }}>Contacto y documento</Typography>
         <TextField
           size="small" label="Teléfono" value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })}
           slotProps={{ htmlInput: { inputMode: 'tel', readOnly: !contactoCompleto } }}
         />
         <TextField
           size="small" label="Correo" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })}
+          slotProps={{ htmlInput: { readOnly: !contactoCompleto } }}
+        />
+        <Box sx={{ opacity: contactoCompleto ? 1 : 0.7 }}>
+          {contactoCompleto
+            ? <SelectorDocumento valor={datos.tipoDocumento} onCambiar={(t) => setDatos({ ...datos, tipoDocumento: t })} />
+            : <TextField size="small" fullWidth label="Documento" value={datos.tipoDocumento} slotProps={{ htmlInput: { readOnly: true } }} />}
+        </Box>
+        <TextField
+          size="small" label="Número" value={datos.dni} onChange={(e) => setDatos({ ...datos, dni: e.target.value })}
+          error={dniMal} helperText={dniMal ? ESPERADO_DOCUMENTO[datos.tipoDocumento] : undefined}
           slotProps={{ htmlInput: { readOnly: !contactoCompleto } }}
         />
       </Box>

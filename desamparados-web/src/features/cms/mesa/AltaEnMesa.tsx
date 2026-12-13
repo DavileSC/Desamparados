@@ -3,7 +3,8 @@ import {
   Alert, Box, Button, Checkbox, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { darDeAltaEnMesa, type DatosDeAlta } from '../../../lib/api/mesa'
-import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../../lib/validacion/identidad'
+import { ESPERADO_DOCUMENTO, type TipoDocumento } from '../../../lib/validacion/identidad'
+import { SelectorDocumento, documentoMal } from './CampoDocumento'
 import BuscadorPersonas from './BuscadorPersonas'
 import { mensajeDe } from './formato'
 
@@ -36,18 +37,6 @@ const PARENTESCOS = [
 
 const VACIA = { nombre: '', primerApellido: '', segundoApellido: '', fechaNacimiento: '', sexo: '', tipoDocumento: 'DNI' as TipoDocumento, dni: '', telefono: '', email: '' }
 const VACIO_TUTOR = { nombre: '', primerApellido: '', segundoApellido: '', tipoDocumento: 'DNI' as TipoDocumento, dni: '', telefono: '', email: '' }
-
-/** Escrito y que no vale para su tipo: se marca en el campo y no deja dar de alta. */
-const documentoMal = (tipo: TipoDocumento, numero: string) => !!numero.trim() && !documentoValido(tipo, numero)
-
-/** El desplegable del tipo de documento, igual para la persona y para el tutor. */
-function SelectorDocumento({ valor, onCambiar }: { valor: TipoDocumento; onCambiar: (t: TipoDocumento) => void }) {
-  return (
-    <TextField size="small" select fullWidth label="Documento" value={valor} onChange={(e) => onCambiar(e.target.value as TipoDocumento)}>
-      {TIPOS_DOCUMENTO.map((t) => <MenuItem key={t} value={t}>{NOMBRE_DOCUMENTO[t]}</MenuItem>)}
-    </TextField>
-  )
-}
 
 /**
  * Dar de alta en el momento a quien viene a salir y no está en el censo. Un

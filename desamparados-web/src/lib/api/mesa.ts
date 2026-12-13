@@ -146,6 +146,7 @@ export interface FichaDeMesa {
   email: string | null
   /** `null` también cuando quien pide no lleva el censo: no se le enseña. */
   dni: string | null
+  tipoDocumento?: TipoDocumento | null
   /** Si el DNI y el contacto van enteros. Sin ellos, la mesa no deja corregir el teléfono ni el correo (el servidor da 403). */
   contactoCompleto: boolean
   numeroHermano: number | null
@@ -307,15 +308,16 @@ export interface Colas {
 }
 
 /**
- * Quién lleva el censo en la mesa (`ROLES_CENSO_EN_MESA` del backend): busca
- * por un trozo de cualquier dato, ve la ficha entera, corrige el contacto y da
- * de alta. «Mesa: apuntar» también: tiene que encontrar y corregir. El resto
- * de la mesa (Tesorería, Albacería) cobra y da la ropa.
+ * Quién ve el censo entero en la mesa (`esDelCensoEnMesa` del backend): busca
+ * por un trozo de cualquier dato, ve el documento y el contacto, los corrige y
+ * da de alta. Desde el 13-12-2026 también Tesorería y Albacería, que usan la
+ * pestaña Apuntar. Activar o aprobar sigue siendo solo de Administración y
+ * Secretaría (`piezas.tsx`).
  */
-export const llevaElCensoEnMesa = (rol: string) => rol === 'ADMIN' || rol === 'SECRETARIA' || rol === 'MESA_APUNTAR'
+export const llevaElCensoEnMesa = (rol: string) => ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'MESA_APUNTAR'].includes(rol)
 
 /** Quién puede apuntar sin cobrar ni dar puesto: la pestaña Apuntar. */
-export const puedeApuntarEnMesa = (rol: string) => rol === 'ADMIN' || rol === 'SECRETARIA' || rol === 'MESA_APUNTAR'
+export const puedeApuntarEnMesa = llevaElCensoEnMesa
 
 /** La invitación al área de hermanos que se manda al apuntar o dar de alta: `encolada` sale por correo; `no`, no salió (Secretaría se la manda luego). */
 export type ResultadoInvitacion = 'encolada' | 'no'
@@ -412,6 +414,8 @@ export interface CorreccionDeFicha {
   fechaNacimiento?: string
   telefono?: string | null
   email?: string | null
+  tipoDocumento?: TipoDocumento
+  dni?: string
   alturaHombro?: string | null
 }
 

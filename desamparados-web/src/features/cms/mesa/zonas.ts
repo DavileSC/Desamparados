@@ -11,7 +11,7 @@ const MESA_COMPLETA = ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA']
  * dos personas que apuntan, y el servidor le cierra todo lo demás.
  */
 export const ZONAS: { valor: Zona; etiqueta: string; color: string; roles: readonly string[]; soloConRopa?: boolean }[] = [
-  { valor: 'apuntar', etiqueta: 'Apuntar', color: '#1d6f6a', roles: ['ADMIN', 'SECRETARIA', 'MESA_APUNTAR'] },
+  { valor: 'apuntar', etiqueta: 'Apuntar', color: '#1d6f6a', roles: [...MESA_COMPLETA, 'MESA_APUNTAR'] },
   { valor: 'tesoreria', etiqueta: 'Tesorería', color: '#2e7d4f', roles: MESA_COMPLETA },
   { valor: 'tunicas', etiqueta: 'Túnicas', color: '#8c2433', roles: MESA_COMPLETA },
   { valor: 'listado', etiqueta: 'Listado', color: '#5d5862', roles: MESA_COMPLETA },
