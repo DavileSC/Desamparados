@@ -423,6 +423,22 @@ describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
     expect(await screen.findByText(/Queda por cobrar: Cuota de salida · Sábado de Pasión 2027\./)).toBeInTheDocument()
   })
 
+  it('con la salida pagada y la cuota del año desmarcada, pasa a Túnicas sin cobrar nada', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({
+      ficha: { ...FICHA, solicitud: { ...SOLICITUD, cobrada: true }, requisitos: AL_DIA, cuotaDelAnio: { year: 2027, edad: 27, tramo: 'MAYOR_DE_11', importe: null, emitida: false } },
+    })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Cobrar Cuota de hermano 2027' }))
+    await user.click(screen.getByRole('button', { name: 'Pasar a Túnicas' }))
+
+    expect(await screen.findByText(/Sin cobrar hoy: Cuota de hermano 2027\. Pasa a Túnicas\./)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
+    expect(post(llamadas, '/mesa/cobrar')).toHaveLength(0)
+  })
+
   it('en el Rosario el donativo vacío no bloquea: cuenta como 0 y pasa a Túnicas', async () => {
     const user = userEvent.setup()
     localStorage.setItem('mesa.salida', 'rosario-vespertino')

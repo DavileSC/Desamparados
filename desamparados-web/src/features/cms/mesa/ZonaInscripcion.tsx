@@ -245,9 +245,11 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
     }
   }
 
-  const importeOk = importesValidos && (yaApuntada ? hayQueCobrar : true)
+  // Con todo desmarcado y nada que le impida recoger (la cuota del año sin recibo no cuenta), pasa sin cobrar nada (14-12-2026).
+  const pasaSinCobrar = yaApuntada && !hayQueCobrar && ficha.requisitos.puedeRecoger
+  const importeOk = importesValidos && (yaApuntada ? hayQueCobrar || pasaSinCobrar : true)
   const puedeSeguir = activo && importeOk && !dniMal
-  const textoCobrar = cobraAlgo ? `Cobrar ${euros(total)} · pasa a Túnicas` : hayQueCobrar ? 'Pasar a Túnicas' : 'Nada que cobrar'
+  const textoCobrar = cobraAlgo ? `Cobrar ${euros(total)} · pasa a Túnicas` : hayQueCobrar || pasaSinCobrar ? 'Pasar a Túnicas' : 'Nada que cobrar'
   const textoApuntar = cobraAlgo ? `Apuntar y cobrar ${euros(total)} · pasa a Túnicas` : 'Apuntar · pasa a Túnicas'
 
   const estado = yaApuntada
@@ -260,7 +262,12 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
     ]
 
   return (
-    <Stack spacing={2} component="form" onSubmit={(e) => { e.preventDefault(); if (puedeSeguir && !enviando) void (yaApuntada ? soloCobrar() : apuntarYCobrar()) }}>
+    <Stack spacing={2} component="form" onSubmit={(e) => {
+      e.preventDefault()
+      if (!puedeSeguir || enviando) return
+      if (pasaSinCobrar) onAvanzar(ficha.id, { tono: 'success', texto: `${quien}. ${sinMarcar.length > 0 ? `Sin cobrar hoy: ${sinMarcar.map((l) => l.titulo).join(', ')}.` : 'Nada que cobrar.'} Pasa a Túnicas.` })
+      else void (yaApuntada ? soloCobrar() : apuntarYCobrar())
+    }}>
       <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
 
       <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
