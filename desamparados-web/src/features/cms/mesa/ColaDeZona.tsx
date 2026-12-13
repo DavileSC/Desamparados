@@ -14,10 +14,8 @@ interface Props {
 }
 
 /**
- * A quién espera esta zona ahora mismo, lo último arriba: Tesorería ve
- * a quien está por pagar (pidió la papeleta en su área, lo apuntó Apuntar o es
- * un alta nueva, con la cuota del año aún sin emitir); Túnicas, a quien acaba
- * de pagar o viene con todo al día. Se actualiza sola cuando otra zona termina.
+ * A quién espera esta zona ahora mismo, lo último arriba: Túnicas, a quien
+ * acaba de pagar o viene con todo al día. Se actualiza sola cuando otra zona termina.
  */
 export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegir, detalle }: Props) {
   return (

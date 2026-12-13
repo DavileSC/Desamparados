@@ -21,7 +21,6 @@ enum Role {
   HERMANO_MAYOR // Dashboard completo
   REDES // Community Manager
   SECRETARIA // Secretario
-  MESA_APUNTAR // Quien apunta en la mesa de reparto: solo ve la pestaña Apuntar
 }
 
 enum EstadoPago {

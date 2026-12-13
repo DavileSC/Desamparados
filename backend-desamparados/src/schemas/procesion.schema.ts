@@ -113,7 +113,7 @@ export const plazoPapeletasSchema = type({
 export const mesaBuscarSchema = type({
     query: {
         q: type("string <= 100"),
-        "zona?": "'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'apuntar' | 'todas'",
+        "zona?": "'inscripcion' | 'tunicas' | 'devolucion' | 'todas'",
         salida,
     }
 });

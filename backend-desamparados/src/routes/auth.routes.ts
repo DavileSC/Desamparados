@@ -50,8 +50,7 @@ const rolesStaffCMS = [
   Role.ALBACERIA,
   Role.HERMANO_MAYOR,
   Role.REDES,
-  Role.SECRETARIA,
-  Role.MESA_APUNTAR
+  Role.SECRETARIA
 ];
 
 // ==========================================

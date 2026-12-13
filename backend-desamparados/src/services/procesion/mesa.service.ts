@@ -37,14 +37,12 @@ import { cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
 
 
 /**
- * Qué busca cada zona: Inscripción y Tesorería (`reparto`), a quien aún no
- * ha recogido la papeleta, esté apuntado o no; Túnicas, a quien está
- * apuntado y no ha recogido; Devolución, a quien tiene algo del ropero sin
- * devolver. `inscripcion` (solo los no apuntados) y `tesoreria` (todos) son
- * de cuando eran dos zonas. `apuntar` es la de la pestaña Apuntar: el censo
- * entero menos quien ya tiene solicitud o papeleta en esa salida.
+ * Qué busca cada zona: Inscripción, a quien aún no ha recogido la papeleta,
+ * esté apuntado o no (apuntar y cobrar es una sola pantalla); Túnicas, a
+ * quien está apuntado y no ha recogido; Devolución, a quien tiene algo del
+ * ropero sin devolver.
  */
-export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'apuntar' | 'todas';
+export type ZonaDeBusqueda = 'inscripcion' | 'tunicas' | 'devolucion' | 'todas';
 
 /** Cuántas personas devuelve el buscador: la mesa afina escribiendo más. */
 const RESULTADOS = 12;
@@ -56,16 +54,12 @@ const RESULTADOS = 12;
  */
 export const ROLES_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA];
 /**
- * Quien trabaja la pestaña Apuntar tiene que encontrar a cualquiera, ver su
+ * Quien trabaja Inscripción tiene que encontrar a cualquiera, ver su
  * documento y contacto y corregírselos: Administración, Secretaría,
- * Tesorería, Albacería y el cargo de Apuntar. Desde el 13-12-2026 Tesorería y
- * Albacería apuntan también (decisión del usuario), así que ven el censo
- * entero; lo que no tienen es activar o aprobar (`ROLES_CENSO_EN_MESA`) ni,
- * el cargo de Apuntar, corregir más que el contacto y el documento
- * (`soloContacto`).
+ * Tesorería y Albacería (desde el 13-12-2026 apuntan también). Lo que no
+ * tienen es activar o aprobar (`ROLES_CENSO_EN_MESA`).
  */
-const ROLES_QUE_VEN_EL_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA, Role.TESORERIA, Role.ALBACERIA, Role.MESA_APUNTAR];
-export const esDeApuntar = (rol: string | undefined): boolean => rol === Role.MESA_APUNTAR;
+const ROLES_QUE_VEN_EL_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA, Role.TESORERIA, Role.ALBACERIA];
 export const esDelCensoEnMesa = (rol: string | undefined): boolean =>
   rol !== undefined && (ROLES_QUE_VEN_EL_CENSO_EN_MESA as readonly string[]).includes(rol);
 
@@ -78,11 +72,6 @@ export const esDelCensoEnMesa = (rol: string | undefined): boolean =>
  */
 export interface AccesoMesa {
   censo: boolean;
-  /**
-   * Quien solo apunta: ve el contacto y el documento y los corrige, pero no
-   * lo demás de la ficha (nombre, nacimiento, altura).
-   */
-  soloContacto?: boolean;
 }
 const SIN_CENSO: AccesoMesa = { censo: false };
 
@@ -200,12 +189,11 @@ export class MesaService {
     const busqueda = condicionDeBusquedaEnMesa(texto, acceso, ['nombre', 'apellidos', 'dni', 'telefono', 'email']);
     const year = anioDeLaMesa(salida);
     const salidaId = salida.id;
-    // Los ya apuntados (con solicitud o papeleta) no salen en Inscripción:
-    // para eso está el listado. En Túnicas solo salen los que tienen la
-    // solicitud pendiente de recoger.
+    // Inscripción encuentra también a quien ya está apuntado, para cobrarle;
+    // solo se queda fuera quien ya recogió. En Túnicas solo salen los que
+    // tienen la solicitud pendiente de recoger.
     const porZona: Prisma.HermanoWhereInput =
-      zona === 'reparto' ? { papeletas: { none: { year, salidaId } } }
-      : zona === 'inscripcion' || zona === 'apuntar' ? { papeletas: { none: { year, salidaId } }, solicitudes: { none: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
+      zona === 'inscripcion' ? { papeletas: { none: { year, salidaId } } }
         : zona === 'tunicas' ? { solicitudes: { some: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
           : zona === 'devolucion' ? CON_ROPA_SIN_DEVOLVER
             : {};
@@ -583,10 +571,6 @@ export class MesaService {
   static async corregirFicha(hermanoId: number, dto: CorreccionFichaDto, meta?: MetaDeAuditoria, acceso: AccesoMesa = SIN_CENSO) {
     if (!acceso.censo && (dto.telefono !== undefined || dto.email !== undefined || dto.dni !== undefined)) {
       throw new HttpError('El teléfono, el correo y el documento los corrige Secretaría.', 403);
-    }
-    // Quien apunta corrige el contacto y el documento, y nada más: ni el nombre, ni el nacimiento, ni la altura.
-    if (acceso.soloContacto && Object.keys(dto).some((campo) => !['telefono', 'email', 'tipoDocumento', 'dni'].includes(campo))) {
-      throw new HttpError('Desde Apuntar solo se corrigen el teléfono, el correo y el documento.', 403);
     }
     const actual = await db.hermano.findFirst({ where: { id: hermanoId, ...(acceso.censo ? {} : EN_ACTIVO) } });
     if (!actual) throw new NotFoundError('No se encontró a esa persona en el censo.');

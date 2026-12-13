@@ -21,11 +21,10 @@ export type Situacion = 'activo' | 'baja' | 'pendiente'
 export type OrigenTunica = 'ROPERO' | 'PROPIA' | 'NINGUNA'
 export type TipoRopa = 'TUNICA' | 'CAPIROTE' | 'FARAONA'
 /**
- * `apuntar`: quien no está apuntado ni tiene papeleta en esa salida (de baja
- * sale igual, con su situación). `reparto`: Tesorería, quien aún no ha
- * recogido (apuntado o no).
+ * `inscripcion`: quien aún no ha recogido la papeleta en esa salida, esté
+ * apuntado o no (de baja sale igual, con su situación).
  */
-export type ZonaDeBusqueda = 'apuntar' | 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'
+export type ZonaDeBusqueda = 'inscripcion' | 'tunicas' | 'devolucion' | 'todas'
 /** Qué pasa con el cíngulo de una papeleta. Los cíngulos no van numerados: se cuentan. */
 export type Cingulo = 'PRESTADO' | 'DEBIDO' | 'PROPIO' | 'NINGUNO' | 'DEVUELTO'
 /** Lo que la mesa elige al dar la ropa (DEVUELTO lo pone la devolución). */
@@ -311,13 +310,10 @@ export interface Colas {
  * Quién ve el censo entero en la mesa (`esDelCensoEnMesa` del backend): busca
  * por un trozo de cualquier dato, ve el documento y el contacto, los corrige y
  * da de alta. Desde el 13-12-2026 también Tesorería y Albacería, que usan la
- * pestaña Apuntar. Activar o aprobar sigue siendo solo de Administración y
+ * pestaña Inscripción. Activar o aprobar sigue siendo solo de Administración y
  * Secretaría (`piezas.tsx`).
  */
-export const llevaElCensoEnMesa = (rol: string) => ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'MESA_APUNTAR'].includes(rol)
-
-/** Quién puede apuntar sin cobrar ni dar puesto: la pestaña Apuntar. */
-export const puedeApuntarEnMesa = llevaElCensoEnMesa
+export const llevaElCensoEnMesa = (rol: string) => ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'].includes(rol)
 
 /** La invitación al área de hermanos que se manda al apuntar o dar de alta: `encolada` sale por correo; `no`, no salió (Secretaría se la manda luego). */
 export type ResultadoInvitacion = 'encolada' | 'no'

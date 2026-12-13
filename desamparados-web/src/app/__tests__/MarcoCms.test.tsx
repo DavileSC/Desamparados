@@ -402,27 +402,3 @@ describe('accesos al CMS', () => {
     expect(rolesPorRutaCms.accesos).toEqual(['ADMIN'])
   })
 })
-
-describe('«Mesa: apuntar» en el marco del CMS', () => {
-  beforeEach(() => { localStorage.clear(); responder() })
-  afterEach(() => { vi.unstubAllGlobals() })
-
-  it('solo ve la Mesa de reparto, con su nombre de cargo, y el marco no pide el panel (daría 403)', async () => {
-    entrarComo('MESA_APUNTAR')
-    const { container } = renderWithProviders(<MarcoCms />)
-    expect(await screen.findByRole('button', { name: 'Cuenta: Mesa: apuntar' })).toBeInTheDocument()
-    // El grupo va plegado: los enlaces se miran por su dirección.
-    // (`/cms` solo es el enlace de la marca: lleva a la mesa por la redirección del Inicio.)
-    expect(Array.from(container.querySelectorAll('aside a[href^="/cms/"]')).map((a) => a.getAttribute('href'))).toEqual(['/cms/procesion/mesa'])
-    const pedidas = (fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url]) => String(url))
-    expect(pedidas.some((url) => url.includes('/panel'))).toBe(false)
-  })
-
-  it('el cargo solo entra donde se le dice: el marco y la mesa, y ni Inicio ni «Mi seguridad»', () => {
-    expect(rolesPorRutaCms.marco).toContain('MESA_APUNTAR')
-    expect(rolesPorRutaCms['procesion/mesa']).toContain('MESA_APUNTAR')
-    const entran = Object.entries(rolesPorRutaCms).filter(([, roles]) => (roles as string[]).includes('MESA_APUNTAR')).map(([ruta]) => ruta)
-    expect(entran.sort()).toEqual(['marco', 'procesion/mesa'])
-    expect(menuCmsVisible(itemsMenu, 'MESA_APUNTAR', new Set(['procesion'])).map((i) => i.href)).toEqual(['/cms/procesion/mesa'])
-  })
-})

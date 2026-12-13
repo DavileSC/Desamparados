@@ -21,8 +21,8 @@ interface Props {
   role: string
   onHecho: (aviso: Aviso) => void
   onRecargar: () => void
-  /** Mandarla a Tesorería si aún debe algo. */
-  onATesoreria: () => void
+  /** Mandarla de vuelta a Inscripción (donde se cobra) si aún debe algo. */
+  onAInscripcion: () => void
 }
 
 /**
@@ -44,9 +44,9 @@ function tocadoInicial(ficha: FichaDeMesa, puesto: string, salida: Salida): Toca
  * cíngulo, su talla—: se prueba, se cambia lo que haga falta y se pulsa. En
  * una salida sin ropa (de traje) solo se confirma el puesto.
  *
- * Sin pagar no sale la túnica: si debe algo, se le manda a Tesorería.
+ * Sin pagar no sale la túnica: si debe algo, se le manda a Inscripción.
  */
-export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, onATesoreria }: Props) {
+export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, onAInscripcion }: Props) {
   const solicitud = ficha.solicitud
   const sinRopa = !salida.conRopa
   const inicial = solicitud?.puesto ?? ficha.propuesta.puesto
@@ -79,7 +79,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
   const bloqueoFaraona = useCallback((b: boolean) => bloquear('FARAONA', b), [])
 
   if (ficha.papeleta) return <Alert severity="info">Ya ha recogido{sinRopa ? '' : ' la ropa'}: {ficha.papeleta.puesto}. Para cambiar algo, búscalo en el listado.</Alert>
-  if (!solicitud) return <Alert severity="info">Todavía no está apuntado: que pase por Apuntar.</Alert>
+  if (!solicitud) return <Alert severity="info">Todavía no está apuntado: que pase por Inscripción.</Alert>
 
   const catalogo = puestoDelCatalogo(puesto, salida.puestos)
   // La talla al hombro, solo en los puestos que la llevan (los de trono); el
@@ -147,7 +147,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
   // (túnica con tocado, sus números, cíngulo con observaciones): por columnas
   // sueltas quedaban huecos y nada casaba con lo de al lado (20-10-2026).
   const etiqueta = (texto: string) => <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 0.5 }}>{texto}</Typography>
-  // Apuntar no da puesto: aquí se elige, y sin él no se da nada.
+  // Inscripción no da puesto: aquí se elige, y sin él no se da nada.
   const campoPuesto = <CampoPuesto valor={puesto} onCambiar={elegirPuesto} puestos={salida.puestos} actual={ficha.solicitud?.puesto ?? null} ayuda={!puesto.trim() ? 'Falta el puesto: elige uno de la lista.' : undefined} />
   const campoAltura = conAltura
     ? <TextField size="small" fullWidth label="Talla (hombro)" placeholder="1,45" value={altura} onChange={(e) => setAltura(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} helperText="En metros" />
@@ -248,7 +248,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
     <Stack useFlexGap component="form" onSubmit={(e) => { e.preventDefault(); void entregar() }} sx={{ flexGrow: 1, gap: crece(7, 20, 0.04), containerType: 'inline-size', ...botonesEnUnaLinea }}>
       <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
       {!requisitos.puedeRecoger && (
-        <Alert severity="error" action={<Button color="inherit" size="small" onClick={onATesoreria}>A Tesorería</Button>}>
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={onAInscripcion}>A Inscripción</Button>}>
           <strong>{sinRopa ? 'Todavía no se le confirma el puesto.' : 'La túnica no sale todavía.'}</strong> {requisitos.motivos.join(' ')}
         </Alert>
       )}

@@ -12,7 +12,7 @@ import { rolesPorRutaCms } from './rolesCms'
 export const CLAVE_PANEL_HOY = ['panel', 'hoy'] as const
 
 export function usePanelDeHoy() {
-  // «Mesa: apuntar» entra en el CMS sin panel: pedirlo daría 403 a cada pantalla.
+  // Quien no tiene panel (rolesCms) no lo pide: daría 403 a cada pantalla.
   const conPanel = useAuthStore((state) => rolesPorRutaCms.panel.includes(state.cms?.role ?? ''))
   return useQuery({
     queryKey: CLAVE_PANEL_HOY,

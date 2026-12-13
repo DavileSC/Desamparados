@@ -151,8 +151,8 @@ test('inscribir crea la solicitud, sin papeleta ni recibo; sin nada que pagar va
     assert.equal(await db.recibo.count({ where: { hermanoId: h.id } }), 0, 'ni recibo');
     assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: h.id } })).alturaHombro, 154);
 
-    // Ya apuntado: no sale en el buscador de Inscripción, sí en el de Túnicas.
-    assert.equal((await MesaService.buscarPersonas(h.apellidos, await salida(PASION), { zona: 'inscripcion' })).length, 0);
+    // Ya apuntado: sale en Inscripción (para cobrarle) y en Túnicas.
+    assert.equal((await MesaService.buscarPersonas(h.apellidos, await salida(PASION), { zona: 'inscripcion' }))[0]?.id, h.id);
     assert.equal((await MesaService.buscarPersonas(h.apellidos, await salida(PASION), { zona: 'tunicas' }))[0]?.id, h.id);
     assert.ok((await ZonasService.colas(await salida(PASION))).porRecoger.some((f) => f.solicitudId === r.solicitudId), 'le espera Túnicas');
     await assert.rejects(e.inscribir(h.id), esHttp(409, /Ya está apuntado/));

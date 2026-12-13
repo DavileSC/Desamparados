@@ -146,8 +146,10 @@ secreto. La que entre por contraseña en el CMS o active el 2FA pide
 entra sin 2FA: `ROLES_STAFF` de `utils/jwt.handle.ts` (quién es del equipo)
 y `rolesStaffCMS` de `routes/auth.routes.ts` (a quién se le pide el 2FA al
 entrar). En la web, nunca en `TODOS` de `cmsNavegacion.ts` si solo debe ver
-una sección: así se hizo `MESA_APUNTAR` (13-12-2026), que ni siquiera tiene
-panel (`rolesCms.marco` guarda `/cms`).
+una sección (así se hizo `MESA_APUNTAR`, quitado el 13-12-2026: la mesa la
+atienden los cargos que cobran). Quitar un valor del enum `Role` lleva
+migración en las tres columnas que lo usan (`User.role`, `AvisoJunta.para` y
+`creadorRol`), y antes mirar en el servidor que no quede nadie con él.
 
 ---
 

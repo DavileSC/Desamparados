@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import AltaEnMesa from '../AltaEnMesa'
+import { salidaPasion } from '../../../../test/salidas'
 
 type Llamada = { url: string; cuerpo: Record<string, unknown> }
 
@@ -10,13 +11,18 @@ type Llamada = { url: string; cuerpo: Record<string, unknown> }
 function servidor() {
   const llamadas: Llamada[] = []
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init: RequestInit = {}) => {
-    llamadas.push({ url: String(url), cuerpo: init.body ? JSON.parse(init.body as string) : {} })
-    return new Response(JSON.stringify({ id: 7, numeroHermano: null, nombre: 'Lucía', apellidos: 'Vega', invitacion: 'encolada', solicitud: { id: 55 } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    // Solo cuentan las del alta y el cobro: la lectura de los importes no.
+    if (!String(url).includes('/cuotas-de-hermano')) llamadas.push({ url: String(url), cuerpo: init.body ? JSON.parse(init.body as string) : {} })
+    // Los importes de la cuota de hermano los lee el alta; el resto es lo que responde un alta con su solicitud.
+    const cuerpo = String(url).includes('/cuotas-de-hermano')
+      ? { mayorDe11: 30, hasta11: 15 }
+      : { id: 7, numeroHermano: null, nombre: 'Lucía', apellidos: 'Vega', invitacion: 'encolada', solicitud: { solicitudId: 55 }, total: 0 }
+    return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
   return llamadas
 }
 
-const montar = (onHecha = vi.fn()) => renderWithProviders(<AltaEnMesa onHecha={onHecha} onCancelar={vi.fn()} salida="semana-santa" />)
+const montar = (onHecha = vi.fn()) => renderWithProviders(<AltaEnMesa onHecha={onHecha} onCancelar={vi.fn()} salida={{ ...salidaPasion, slug: 'semana-santa', importeCuota: 20 }} />)
 
 async function rellenarPersona(user: ReturnType<typeof userEvent.setup>, nacimiento: string) {
   await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'Lucía')
@@ -41,10 +47,10 @@ describe('AltaEnMesa', () => {
     await user.type(screen.getByRole('textbox', { name: /^Número/ }), 'x1234567l')
     await user.type(screen.getByRole('textbox', { name: /^Teléfono/ }), '600111222')
     await user.type(screen.getByRole('textbox', { name: /^Correo/ }), 'lucia@ejemplo.invalido')
-    await user.click(screen.getByRole('button', { name: 'Dar de alta, apuntar y mandar a Tesorería' }))
+    await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ }))
 
     const alta = await vi.waitFor(() => {
-      expect(llamadas).toHaveLength(1)
+      expect(llamadas.length).toBeGreaterThan(0)
       return llamadas[0]
     })
     expect(alta.url).toContain('/procesion/admin/mesa/personas')
@@ -63,7 +69,7 @@ describe('AltaEnMesa', () => {
     await user.type(screen.getByRole('textbox', { name: /^Correo/ }), 'lucia@ejemplo.invalido')
 
     expect(screen.getByText(/revisa el dni/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dar de alta, apuntar y mandar a Tesorería' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ })).toBeDisabled()
   })
 
   it('un menor sin documento con un tutor nuevo con pasaporte', async () => {
@@ -82,10 +88,10 @@ describe('AltaEnMesa', () => {
     await user.type(within(tutor).getByRole('textbox', { name: /^Número/ }), 'p 1234567')
     await user.type(within(tutor).getByRole('textbox', { name: /^Teléfono/ }), '600333444')
     await user.type(within(tutor).getByRole('textbox', { name: /^Correo/ }), 'ana@ejemplo.invalido')
-    await user.click(screen.getByRole('button', { name: 'Dar de alta, apuntar y mandar a Tesorería' }))
+    await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ }))
 
     const { cuerpo } = await vi.waitFor(() => {
-      expect(llamadas).toHaveLength(1)
+      expect(llamadas.length).toBeGreaterThan(0)
       return llamadas[0]
     })
     // El menor no tiene documento: ni número ni un tipo suelto.
@@ -106,16 +112,18 @@ describe('AltaEnMesa', () => {
     expect(screen.queryByRole('checkbox', { name: /Mandarle la invitación/ })).not.toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: /^Correo/ }), 'lucia@ejemplo.invalido')
     expect(screen.getByRole('checkbox', { name: /Mandarle la invitación/ })).toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Dar de alta, apuntar y mandar a Tesorería' }))
+    await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ }))
 
     const { cuerpo } = await vi.waitFor(() => {
-      expect(llamadas).toHaveLength(1)
+      expect(llamadas.length).toBeGreaterThan(0)
       return llamadas[0]
     })
     expect(cuerpo).toMatchObject({ salida: 'semana-santa', invitar: true })
     await vi.waitFor(() => expect(onHecha).toHaveBeenCalledTimes(1))
-    expect(onHecha.mock.calls[0][0]).toMatchObject({ id: 7, tono: 'success' })
-    expect(onHecha.mock.calls[0][0].texto).toMatch(/Lucía Vega, dado de alta \(sin número: lo pone Secretaría\), apuntado\. Que pase a Tesorería\. Le llega la invitación/)
+    expect(onHecha.mock.calls[0][0]).toMatchObject({ id: 7, tono: 'success', cobrado: true })
+    // Apunta y cobra: la cuota de hermano (30) y la de la salida (20), en efectivo.
+    expect(llamadas.some((l) => l.url.includes('/mesa/cobrar') && JSON.stringify(l.cuerpo).includes('"solicitudId":55'))).toBe(true)
+    expect(onHecha.mock.calls[0][0].texto).toMatch(/Lucía Vega, dado de alta \(sin número: lo pone Secretaría\), apuntado y cobrado \(50,00\s€\)\. Pasa a Túnicas\. Le llega la invitación/)
   })
 
   it('con la casilla desmarcada no manda invitar', async () => {
@@ -127,9 +135,9 @@ describe('AltaEnMesa', () => {
     await user.type(screen.getByRole('textbox', { name: /^Teléfono/ }), '600111222')
     await user.type(screen.getByRole('textbox', { name: /^Correo/ }), 'lucia@ejemplo.invalido')
     await user.click(screen.getByRole('checkbox', { name: /Mandarle la invitación/ }))
-    await user.click(screen.getByRole('button', { name: 'Dar de alta, apuntar y mandar a Tesorería' }))
+    await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ }))
     const { cuerpo } = await vi.waitFor(() => {
-      expect(llamadas).toHaveLength(1)
+      expect(llamadas.length).toBeGreaterThan(0)
       return llamadas[0]
     })
     expect(cuerpo).not.toHaveProperty('invitar')

@@ -3,7 +3,7 @@ import { paginacionQuery } from '../config/common';
 import { esClaveConfiguracion, normalizarValorConfiguracion, type ClaveConfiguracion } from '../domain/configuracion';
 
 // Excluimos 'USER' porque ese es el rol base.
-const staffRoleSchema = type("'ADMIN' | 'TESORERIA' | 'ALBACERIA' | 'HERMANO_MAYOR' | 'REDES' | 'SECRETARIA' | 'MESA_APUNTAR'");
+const staffRoleSchema = type("'ADMIN' | 'TESORERIA' | 'ALBACERIA' | 'HERMANO_MAYOR' | 'REDES' | 'SECRETARIA'");
 
 export const promoteUserSchema = type({
     body: {

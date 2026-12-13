@@ -1,6 +1,5 @@
-// La mesa de reparto con el cargo «Mesa: apuntar»: solo busca, ve la ficha,
-// da de alta y apunta (sin puesto); no cobra, no entrega ni toca nada más.
-// Del alta en la mesa a Secretaría («Alta en la mesa», revisada) y de la cuota
+// La mesa de reparto, pestaña Inscripción (apuntar sin puesto, con Tesorería
+// al teclado): la invitación, el documento, el correo de la cuenta. Del alta en la mesa a Secretaría («Alta en la mesa», revisada) y de la cuota
 // de salida a 0 €. Cada prueba siembra lo suyo y lo recoge al terminar.
 
 import './fixtures/almacen-temporal.js';
@@ -47,7 +46,6 @@ let serie = 0;
 const cookie = (id: number, rol: Role) => ({ Cookie: `${COOKIE_CMS}=${generateToken(id, rol)}` });
 
 async function escenario() {
-  const apuntar = await crearUsuarioPrueba(Role.MESA_APUNTAR);
   const secretaria = await crearUsuarioPrueba(Role.SECRETARIA);
   const tesoreria = await crearUsuarioPrueba(Role.TESORERIA);
   const titulares: number[] = [];
@@ -93,22 +91,22 @@ async function escenario() {
     const todos = [...fichas, ...delAlta.map((h) => h.id)];
     const hijos = await db.hermano.findMany({ where: { userId: { in: delAlta.map((h) => h.userId) } }, select: { id: true } });
     const ids = [...new Set([...todos, ...hijos.map((h) => h.id)])];
-    await db.auditLog.deleteMany({ where: { userId: { in: [apuntar.id, secretaria.id, tesoreria.id] } } });
+    await db.auditLog.deleteMany({ where: { userId: { in: [secretaria.id, tesoreria.id] } } });
     await db.solicitud.deleteMany({ where: { hermanoId: { in: ids } } });
     await db.transaccion.deleteMany({ where: { hermanoId: { in: ids } } });
     await db.papeletaSitio.deleteMany({ where: { hermanoId: { in: ids } } });
     await db.recibo.deleteMany({ where: { hermanoId: { in: ids } } });
     await db.hermano.deleteMany({ where: { id: { in: ids } } });
     for (const id of [...titulares, ...delAlta.map((h) => h.userId)]) await borrarUsuarioPrueba(id);
-    for (const u of [apuntar, secretaria, tesoreria]) await borrarUsuarioPrueba(u.id);
+    for (const u of [secretaria, tesoreria]) await borrarUsuarioPrueba(u.id);
     await db.salida.update({ where: { slug: PASION }, data: { importeCuota: cuotaAntes } });
     await restaurar();
   };
 
-  return { apuntar, secretaria, tesoreria, hermano, llamar, recoger };
+  return { secretaria, tesoreria, hermano, llamar, recoger };
 }
 
-const comoApuntar = (e: Awaited<ReturnType<typeof escenario>>) => ({ id: e.apuntar.id, role: Role.MESA_APUNTAR });
+const comoApuntar = (e: Awaited<ReturnType<typeof escenario>>) => ({ id: e.tesoreria.id, role: Role.TESORERIA });
 
 test('sin sesión, las rutas nuevas responden 401', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
@@ -129,42 +127,7 @@ test('sin sesión, las rutas nuevas responden 401', async (t) => {
   }
 });
 
-test('Mesa: apuntar recibe 403 en cobrar, entregar, perdonar, listado, activar, solicitudes y aviso de Secretaría', async (t) => {
-  if (!dbDisponible) return t.skip(SIN_DB);
-  const e = await escenario();
-  try {
-    const yo = comoApuntar(e);
-    const h = await e.hermano();
-    for (const [metodo, ruta, cuerpo] of [
-      ['POST', '/procesion/admin/mesa/cobrar', { hermanoId: h.id, reciboIds: [], metodoPago: 'EFECTIVO' }],
-      ['POST', '/procesion/admin/mesa/entregar', { solicitudId: 1 }],
-      ['POST', '/procesion/admin/mesa/perdonar', { reciboIds: [1] }],
-      ['POST', '/procesion/admin/mesa/devolver', { hermanoId: h.id, prendas: [], cingulos: [] }],
-      ['GET', `/procesion/admin/mesa/apuntados?salida=${PASION}`, undefined],
-      ['GET', `/procesion/admin/mesa/esperados?salida=${PASION}`, undefined],
-      ['GET', '/procesion/admin/mesa/sin-devolver', undefined],
-      ['GET', '/procesion/admin/mesa/cingulos', undefined],
-      ['POST', `/procesion/admin/mesa/personas/${h.id}/activar`, undefined],
-      ['PATCH', '/procesion/admin/solicitudes/1', { puesto: 'Nazareno' }],
-      ['DELETE', '/procesion/admin/solicitudes/1', undefined],
-      ['GET', `/procesion/admin/hoy?salida=${PASION}`, undefined],
-      ['GET', '/hermanos/admin/altas-en-mesa', undefined],
-      ['POST', `/hermanos/admin/altas-en-mesa/${h.id}/revisada`, undefined],
-    ] as const) {
-      assert.equal((await e.llamar(yo, metodo, ruta, cuerpo)).status, 403, `${metodo} ${ruta}`);
-    }
-    // Y no puede poner puesto, donativo ni ropa al apuntar, ni corregir más que el contacto.
-    const conPuesto = await e.llamar(yo, 'POST', '/procesion/admin/mesa/inscribir', { hermanoId: h.id, salida: PASION, puesto: 'Nazareno' });
-    assert.equal(conPuesto.status, 403);
-    assert.equal(await db.solicitud.count({ where: { hermanoId: h.id } }), 0, 'no se apuntó nada');
-    const corrige = await e.llamar(yo, 'PATCH', `/procesion/admin/mesa/personas/${h.id}`, { nombre: 'Otro' });
-    assert.equal(corrige.status, 403);
-  } finally {
-    await e.recoger();
-  }
-});
-
-test('buscar fuerza la zona Apuntar; la ficha dice si tiene cuenta, si se le puede invitar y cómo salió el año pasado', async (t) => {
+test('Inscripción encuentra también al ya apuntado; la ficha dice si tiene cuenta, si se le puede invitar y cómo salió el año pasado', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
@@ -173,13 +136,12 @@ test('buscar fuerza la zona Apuntar; la ficha dice si tiene cuenta, si se le pue
     const apuntado = await e.hermano({ nombre: 'Apuntado' });
     await ZonasService.inscribir({ hermanoId: apuntado.id, salida: await salida(PASION) }, undefined, { userId: e.secretaria.id });
 
-    // Pide la zona de Túnicas (donde sale el apuntado) y el servidor la cambia por la suya.
     const q = encodeURIComponent(`Prueba ${SUFIJO}`);
-    const r = await e.llamar(yo, 'GET', `/procesion/admin/mesa/personas?q=${q}&salida=${PASION}&zona=tunicas`);
+    const r = await e.llamar(yo, 'GET', `/procesion/admin/mesa/personas?q=${q}&salida=${PASION}&zona=inscripcion`);
     assert.equal(r.status, 200);
     const ids = (r.json as { id: number }[]).map((p) => p.id);
     assert.ok(ids.includes(libre.id));
-    assert.ok(!ids.includes(apuntado.id), 'el ya apuntado no sale en Apuntar');
+    assert.ok(ids.includes(apuntado.id), 'el ya apuntado sale en Inscripción: hay que cobrarle');
 
     // Salió el año pasado de otro puesto.
     const recibo = await db.recibo.create({ data: { hermanoId: libre.id, year: YEAR - 1, concepto: 'Papeleta previa', importe: 0, tipo: 'PAPELETA_SITIO', estado: EstadoPago.EXENTO } });
@@ -436,7 +398,7 @@ test('Tesorería y Albacería dan de alta y buscan por un trozo de DNI, como Sec
     assert.equal(alb.status, 201, JSON.stringify(alb.json));
 
     // Por un trozo del documento (antes solo con el dato entero) y con la ficha entera.
-    const busca = await e.llamar({ id: e.tesoreria.id, role: Role.TESORERIA }, 'GET', `/procesion/admin/mesa/personas?q=${encodeURIComponent(dni.slice(0, 8))}&salida=${PASION}&zona=apuntar`);
+    const busca = await e.llamar({ id: e.tesoreria.id, role: Role.TESORERIA }, 'GET', `/procesion/admin/mesa/personas?q=${encodeURIComponent(dni.slice(0, 8))}&salida=${PASION}&zona=inscripcion`);
     assert.ok((busca.json as { id: number }[]).some((p) => p.id === alta.json.id));
     const ficha = await e.llamar({ id: albaceria.id, role: Role.ALBACERIA }, 'GET', `${PATCH(alta.json.id)}?salida=${PASION}`);
     assert.equal(ficha.json.dni, dni);
@@ -450,7 +412,7 @@ test('Tesorería y Albacería dan de alta y buscan por un trozo de DNI, como Sec
   }
 });
 
-test('Mesa: apuntar ve el documento y lo corrige o lo añade; el nombre sigue vedado; un documento ajeno es 409', async (t) => {
+test('Inscripción ve el documento y lo corrige o lo añade; un documento ajeno es 409', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
@@ -467,10 +429,9 @@ test('Mesa: apuntar ve el documento y lo corrige o lo añade; el nombre sigue ve
     assert.notEqual(guardada.user.dni, guardada.dni, 'la cuenta no se toca: lo copia el primer acceso');
     const ficha = await e.llamar(yo, 'GET', `${PATCH(a.id)}?salida=${PASION}`);
     assert.equal(ficha.json.dni, `PA${SUFIJO}A`);
-    const rastro = await db.auditLog.findFirst({ where: { userId: e.apuntar.id, entityType: 'hermano', entityId: String(a.id) }, orderBy: { id: 'desc' } });
+    const rastro = await db.auditLog.findFirst({ where: { userId: e.tesoreria.id, entityType: 'hermano', entityId: String(a.id) }, orderBy: { id: 'desc' } });
     assert.ok(rastro, 'la corrección queda en la auditoría');
 
-    assert.equal((await e.llamar(yo, 'PATCH', PATCH(a.id), { nombre: 'Otra' })).status, 403);
     // Mismo documento que la otra ficha: 409 sin decir de quién, y nada cambia.
     const choque = await e.llamar(yo, 'PATCH', PATCH(a.id), { tipoDocumento: 'PASAPORTE', dni: `PA${SUFIJO}B` });
     assert.equal(choque.status, 409);
@@ -500,7 +461,7 @@ test('corregir el correo de una titular sin estrenar cambia el de su cuenta y an
     assert.equal(cuenta.invitadoEn, null);
     const ficha = await e.llamar(yo, 'GET', `${PATCH(sinEstrenar.id)}?salida=${PASION}`);
     assert.equal(ficha.json.invitable, true, 'se le puede volver a invitar, ya al correo bueno');
-    const rastro = await db.auditLog.findFirst({ where: { userId: e.apuntar.id, entityType: 'hermano', entityId: String(sinEstrenar.id) }, orderBy: { id: 'desc' } });
+    const rastro = await db.auditLog.findFirst({ where: { userId: e.tesoreria.id, entityType: 'hermano', entityId: String(sinEstrenar.id) }, orderBy: { id: 'desc' } });
     assert.match(JSON.stringify(rastro?.detalles), /correoDeLaCuenta/);
     assert.ok(!JSON.stringify(rastro?.detalles).includes(`correoDeLaCuenta":{"antes":"${sinEstrenar.email}`), 'el correo de la cuenta va enmascarado');
 

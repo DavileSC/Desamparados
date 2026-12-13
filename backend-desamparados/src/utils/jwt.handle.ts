@@ -66,8 +66,7 @@ const ROLES_STAFF: string[] = [
   Role.ALBACERIA,
   Role.HERMANO_MAYOR,
   Role.REDES,
-  Role.SECRETARIA,
-  Role.MESA_APUNTAR
+  Role.SECRETARIA
 ];
 
 export const esStaff = (role: string): boolean => ROLES_STAFF.includes(role);

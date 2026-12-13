@@ -13,7 +13,6 @@ import { useLocation } from 'react-router-dom'
 import { site } from '../config/site'
 import ErrorDeRuta from '../components/ErrorDeRuta'
 import type { Requisito } from '../domain/modulos'
-import { useAuthStore } from '../features/altas/auth/store'
 
 // Los marcos del CMS y del área de hermanos van aparte, como las páginas: con
 // ellos dentro, cada visita a la web pública bajaba su menú, sus iconos, el tema
@@ -128,16 +127,6 @@ const ProcesionPage = lazy(() => import('../features/areaHermano/procesion/Proce
 const HistoricoPage = lazy(() => import('../features/areaHermano/procesion/HistoricoPage'))
 const RecibosPage = lazy(() => import('../features/areaHermano/recibos/RecibosPage'))
 const ReciboPage = lazy(() => import('../features/areaHermano/recibos/ReciboPage'))
-
-/**
- * El Inicio del CMS. «Mesa: apuntar» no tiene panel (sus datos darían 403):
- * entra directa a la Mesa de reparto, que es lo único que ve.
- */
-function SinPanelALaMesa({ children }: { children: React.ReactNode }) {
-  const role = useAuthStore((state) => state.cms?.role)
-  if (role === 'MESA_APUNTAR') return <Navigate to="/cms/procesion/mesa" replace />
-  return <>{children}</>
-}
 
 /**
  * Una página con su módulo: `nucleo` para lo que no se apaga, la clave para
@@ -327,7 +316,7 @@ const router = createBrowserRouter([
         path: '/cms',
         element: <ExigeRol roles={rolesPorRutaCms.marco}><Suspense fallback={<CargandoPagina />}><MarcoCms /></Suspense></ExigeRol>,
         children: [
-          { index: true, element: <SinPanelALaMesa>{pagina(PanelPage, 'nucleo')}</SinPanelALaMesa> },
+          { index: true, element: pagina(PanelPage, 'nucleo') },
           { path: 'mi-seguridad', element: <ExigeRol roles={rolesPorRutaCms['mi-seguridad']}>{pagina(MiSeguridadPage, 'nucleo')}</ExigeRol> },
           { path: 'paginas', element: <ExigeRol roles={rolesPorRutaCms.paginas}>{pagina(PaginasAdminPage, 'nucleo')}</ExigeRol> },
           { path: 'paginas/:slug', element: <ExigeRol roles={rolesPorRutaCms['paginas/:slug']}>{pagina(PaginaAdminPage, 'nucleo')}</ExigeRol> },
