@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { visuallyHidden } from '@mui/utils'
 import { Alert, Box, Button, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { entregarEnMesa, type CinguloEnMesa, type FichaDeMesa, type OrigenTunica, type TipoRopa } from '../../../lib/api/mesa'
@@ -12,8 +12,8 @@ import { AvisoSituacion, CampoPuesto, type Aviso } from './piezas'
 import { alturaEnMetros, nombreEnAviso, puestoDelCatalogo } from './formato'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
 import { lineaDelAnioPasado } from '../../../lib/ropaAntigua'
-
-type Tocado = 'CAPIROTE' | 'FARAONA' | 'NINGUNO'
+import { borradorInicial, mismoBorrador, type BorradorTunicas, type Tocado } from './borradorTunicas'
+import type { Repetido } from './useProbador'
 
 interface Props {
   ficha: FichaDeMesa
@@ -23,19 +23,16 @@ interface Props {
   onRecargar: () => void
   /** Mandarla de vuelta a Inscripción (donde se cobra) si aún debe algo. */
   onAInscripcion: () => void
+  /** Lo que se le llevaba escrito en el probador: se sigue donde se dejó. */
+  borrador?: BorradorTunicas
+  /** Cada cambio, al probador; `sucio` es que difiere de lo propuesto. */
+  onBorrador?: (b: BorradorTunicas, sucio: boolean) => void
+  /** Números suyos que ya lleva otro del probador. */
+  repetidos?: Repetido[]
+  onAbrirOtro?: (id: number) => void
 }
 
-/**
- * El tocado que se propone: el que trae prestado, el del año pasado o el del
- * puesto. Un puesto sin tocado (los de trono) no lleva ninguno.
- */
-function tocadoInicial(ficha: FichaDeMesa, puesto: string, salida: Salida): Tocado {
-  const catalogo = puestoDelCatalogo(puesto, salida.puestos)
-  if (catalogo && !catalogo.tocado) return 'NINGUNO'
-  if (ficha.propuesta.faraona) return 'FARAONA'
-  if (ficha.propuesta.capirote) return 'CAPIROTE'
-  return puestoDelCatalogo(puesto, salida.puestos)?.tocado ?? 'NINGUNO'
-}
+const NOMBRE_PRENDA: Record<TipoRopa, string> = { TUNICA: 'Túnica', CAPIROTE: 'Capirote', FARAONA: 'Faraona' }
 
 /**
  * Zona de Túnicas: con todo pagado (o perdonado), se confirma el puesto, se
@@ -46,27 +43,32 @@ function tocadoInicial(ficha: FichaDeMesa, puesto: string, salida: Salida): Toca
  *
  * Sin pagar no sale la túnica: si debe algo, se le manda a Inscripción.
  */
-export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, onAInscripcion }: Props) {
+export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, onAInscripcion, borrador, onBorrador, repetidos = [], onAbrirOtro }: Props) {
   const solicitud = ficha.solicitud
   const sinRopa = !salida.conRopa
-  const inicial = solicitud?.puesto ?? ficha.propuesta.puesto
-  const [puesto, setPuesto] = useState(inicial)
-  const [origen, setOrigen] = useState<OrigenTunica>(ficha.propuesta.tunica.origen)
-  const [tunica, setTunica] = useState(ficha.propuesta.tunica.numero ?? '')
-  const [tocado, setTocado] = useState<Tocado>(() => tocadoInicial(ficha, inicial, salida))
-  const [capirote, setCapirote] = useState(ficha.propuesta.capirote ?? '')
-  const [faraona, setFaraona] = useState(ficha.propuesta.faraona ?? '')
+  const propuesto = useMemo(() => borradorInicial(ficha, salida), [ficha, salida])
+  const [escrito, setEscrito] = useState<BorradorTunicas>(() => borrador ?? propuesto)
+  const cambiar = (parcial: Partial<BorradorTunicas>) => setEscrito((actual) => ({ ...actual, ...parcial }))
+  const { puesto, origen, tunica, tocado, capirote, faraona, cingulo, altura, tallaNueva, tunicaNueva, tocadoNuevo, observaciones, crear } = escrito
+  const setPuesto = (v: string) => cambiar({ puesto: v })
+  const setTunica = (v: string) => cambiar({ tunica: v })
+  const setTocado = (v: Tocado) => cambiar({ tocado: v })
+  const setCapirote = (v: string) => cambiar({ capirote: v })
+  const setFaraona = (v: string) => cambiar({ faraona: v })
+  const setCingulo = (v: CinguloEnMesa) => cambiar({ cingulo: v })
+  const setAltura = (v: string) => cambiar({ altura: v })
+  const setTallaNueva = (v: string) => cambiar({ tallaNueva: v })
+  const setTunicaNueva = (v: string) => cambiar({ tunicaNueva: v })
+  const setTocadoNuevo = (v: string) => cambiar({ tocadoNuevo: v })
+  const setObservaciones = (v: string) => cambiar({ observaciones: v })
+  const setCrear = (v: Record<TipoRopa, boolean>) => cambiar({ crear: v })
   // Si trae un cíngulo sin devolver, se le cambia por este: no gasta uno del ropero.
   const traeCingulo = ficha.cingulosSinDevolver.length > 0
   const quedanCingulos = ficha.cingulos.enElRopero
-  const [cingulo, setCingulo] = useState<CinguloEnMesa>(() => cinguloInicial(ficha.propuesta.cingulo, quedanCingulos, traeCingulo))
-  const [altura, setAltura] = useState(alturaEnMetros(ficha.alturaHombro))
-  // La numeración nueva de la ficha: se manda solo lo que se cambia.
-  const [tallaNueva, setTallaNueva] = useState(ficha.tallaNueva ?? '')
-  const [tunicaNueva, setTunicaNueva] = useState(ficha.tunicaNueva ?? '')
-  const [tocadoNuevo, setTocadoNuevo] = useState(ficha.tocadoNuevo ?? '')
-  const [observaciones, setObservaciones] = useState(solicitud?.observaciones ?? '')
-  const [crear, setCrear] = useState<Record<TipoRopa, boolean>>({ TUNICA: false, CAPIROTE: false, FARAONA: false })
+  // También al abrirla: así el probador conoce sus números aunque no se toque nada.
+  const avisar = useRef(onBorrador)
+  useEffect(() => { avisar.current = onBorrador })
+  useEffect(() => { avisar.current?.(escrito, !mismoBorrador(escrito, propuesto)) }, [escrito, propuesto])
   const [bloqueos, setBloqueos] = useState<Record<TipoRopa, boolean>>({ TUNICA: false, CAPIROTE: false, FARAONA: false })
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,17 +92,24 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
     || (tocado === 'CAPIROTE' && capirote.trim() && bloqueos.CAPIROTE)
     || (tocado === 'FARAONA' && faraona.trim() && bloqueos.FARAONA))
   const { requisitos } = ficha
+  // Un aviso por cada otro del probador, con todo lo que comparten: «Túnica 140-107 y capirote 150».
+  const porOtro = [...new Set(repetidos.map((r) => r.otro.id))].map((id) => {
+    const suyos = repetidos.filter((r) => r.otro.id === id)
+    const prendas = suyos.map((r, i) => `${i === 0 ? NOMBRE_PRENDA[r.tipo] : NOMBRE_PRENDA[r.tipo].toLowerCase()} ${r.numero}`)
+    return { otro: suyos[0].otro, varias: prendas.length > 1, prendas: prendas.length > 1 ? `${prendas.slice(0, -1).join(', ')} y ${prendas.at(-1)}` : prendas[0] }
+  })
 
   // El cíngulo va con la túnica: del ropero se presta (o se le debe), propia lleva el suyo, sin túnica ninguno.
-  const cambiarOrigen = (nuevo: OrigenTunica) => {
-    setOrigen(nuevo)
-    setCingulo(cinguloInicial(nuevo === 'ROPERO' ? 'PRESTADO' : nuevo === 'PROPIA' ? 'PROPIO' : 'NINGUNO', quedanCingulos, traeCingulo))
-  }
+  const cambiarOrigen = (nuevo: OrigenTunica) => cambiar({
+    origen: nuevo,
+    cingulo: cinguloInicial(nuevo === 'ROPERO' ? 'PRESTADO' : nuevo === 'PROPIA' ? 'PROPIO' : 'NINGUNO', quedanCingulos, traeCingulo),
+  })
 
   const elegirPuesto = (nuevo: string) => {
     setPuesto(nuevo)
     const c = puestoDelCatalogo(nuevo, salida.puestos)
     if (!c || sinRopa) return
+    // Los cambios se van sumando sobre el borrador de cada momento (`cambiar` los encadena).
     setTocado(c.tocado ?? 'NINGUNO')
     if (!c.tunica) cambiarOrigen('NINGUNA')
     else if (origen === 'NINGUNA') cambiarOrigen(ficha.tieneTunicaPropia ? 'PROPIA' : 'ROPERO')
@@ -255,6 +264,16 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
       {!sinRopa && (ficha.prendas.length > 0 || traeCingulo) && (
         <Alert severity="warning" icon={false} sx={{ py: 0 }}>
           Tiene sin devolver: {ropaSinDevolver(ficha.prendas, ficha.cingulosSinDevolver.length)}. Que lo traiga: se le cambia por lo de este año.
+        </Alert>
+      )}
+      {porOtro.length > 0 && (
+        <Alert severity="warning" sx={{ py: 0 }}>
+          {porOtro.map(({ otro, prendas, varias }) => (
+            <Box key={otro.id}>
+              {prendas}: también se le {varias ? 'han' : 'ha'} puesto a {otro.nombre} {otro.apellidos}, en el probador.
+              {onAbrirOtro && <Button color="inherit" size="small" aria-label={`Abrir a ${otro.nombre} ${otro.apellidos}`} onClick={() => onAbrirOtro(otro.id)} sx={{ ml: 1, py: 0 }}>Abrir</Button>}
+            </Box>
+          ))}
         </Alert>
       )}
       {!sinRopa && lineaDelAnioPasado(ficha) && <Typography variant="body2" color="text.secondary">{lineaDelAnioPasado(ficha)}</Typography>}

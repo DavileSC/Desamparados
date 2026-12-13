@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import { useAuthStore } from '../../../altas/auth/store'
 import MesaProcesionPage from '../MesaProcesionPage'
-import type { Apuntados, Colas, FichaDeMesa, PrendaDelRopero, Requisitos, SinDevolver } from '../../../../lib/api/mesa'
+import type { Apuntados, FichaDeMesa, PrendaDelRopero, Requisitos, SinDevolver } from '../../../../lib/api/mesa'
 import type { Salida } from '../../../../lib/api/salidas'
 import { salidasDePrueba, salidaPasion, salidaRosario, esListaDeSalidas } from '../../../../test/salidas'
 
@@ -61,12 +61,6 @@ const SOLICITUD: NonNullable<FichaDeMesa['solicitud']> = {
   cita: { fecha: '2027-03-08T00:00:00.000Z', horaInicio: '2027-03-08T17:00:00.000Z' },
 }
 
-const COLAS: Colas = {
-  salida: 'sabado-de-pasion', year: 2027,
-  porCobrar: [{ solicitudId: 99, hermano: { id: 20, nombre: 'Abel', apellidos: 'Reyes Díaz', fechaNacimiento: FICHA.fechaNacimiento, numeroHermano: 57 }, puesto: 'Nazareno', origen: 'web', conCitaHoy: false, totalPendiente: 20, debe: 20, motivos: [], puedeRecoger: false }],
-  porRecoger: [{ solicitudId: 98, hermano: { id: 20, nombre: 'Abel', apellidos: 'Reyes Díaz', fechaNacimiento: FICHA.fechaNacimiento, numeroHermano: 57 }, puesto: 'Nazareno', origen: 'web', conCitaHoy: true, totalPendiente: 0, debe: 0, motivos: [], puedeRecoger: true }],
-}
-
 const libre = (numero: string, talla: string | null = null): PrendaDelRopero => ({ id: 1, numero, talla, estado: 'DISPONIBLE', hermano: null })
 
 interface Opciones {
@@ -76,8 +70,8 @@ interface Opciones {
   prendas?: Record<string, PrendaDelRopero[]>
   /** Respuestas de los POST, por el final de la ruta; `'red'` simula que la WiFi se ha caído. */
   respuestas?: Record<string, unknown | 'red'>
-  /** Las colas de Túnicas; las de siempre si no se dice otra cosa. */
-  colas?: Colas
+  /** Más fichas, por id, para tener a varios en el probador; las demás son `ficha`. */
+  fichas?: Record<number, FichaDeMesa>
   /** Las salidas activas: las dos de siempre si no se dice otra cosa; `'error'` simula que no se pueden cargar. */
   salidas?: Salida[] | 'error'
   /** Los importes de la cuota de hermano (solo los lee Tesorería); los de siempre si no se dice otra cosa. */
@@ -101,12 +95,12 @@ function servidor(opciones: Opciones = {}) {
     if (url.includes('/cuotas-de-hermano')) return Promise.resolve(json(opciones.cuotas ?? { mayorDe11: 30, hasta11: 15 }))
     if (url.includes('/mesa/apuntados')) return Promise.resolve(json(opciones.apuntados ?? APUNTADOS))
     if (url.includes('/mesa/sin-devolver')) return Promise.resolve(json(opciones.sinDevolver ?? []))
-    if (url.includes('/mesa/colas')) return Promise.resolve(json(opciones.colas ?? COLAS))
     if (url.includes('/mesa/esperados')) return Promise.resolve(json([]))
     if (url.includes('/mesa/personas?')) {
-      return Promise.resolve(json([{ id: 20, nombre: 'Abel', apellidos: 'Reyes Díaz', fechaNacimiento: FICHA.fechaNacimiento, numeroHermano: 57, situacion: 'activo', papeleta: null }]))
+      const todas = [ficha, ...Object.values(opciones.fichas ?? {})]
+      return Promise.resolve(json(todas.map((f) => ({ id: f.id, nombre: f.nombre, apellidos: f.apellidos, fechaNacimiento: f.fechaNacimiento, numeroHermano: f.numeroHermano, situacion: 'activo', papeleta: null }))))
     }
-    if (/\/mesa\/personas\/\d+$/.test(ruta)) return Promise.resolve(json(ficha))
+    if (/\/mesa\/personas\/\d+$/.test(ruta)) return Promise.resolve(json(opciones.fichas?.[Number(ruta.split('/').pop())] ?? ficha))
     if (url.includes('/mesa/prendas')) {
       const q = new URL(url, 'http://x').searchParams.get('q') ?? ''
       return Promise.resolve(json(opciones.prendas?.[q] ?? [libre(q, q.includes('-') ? '140' : null)]))
@@ -124,12 +118,13 @@ async function abrirEnElListado(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(tabla).getByRole('row', { name: /Abel/ }))
 }
 
-async function buscarAbel(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByRole('textbox', { name: 'Buscar en el censo' }), 'Abel')
-  // En los resultados: la cola de al lado también le enseña.
+async function buscar(user: ReturnType<typeof userEvent.setup>, nombre: RegExp) {
+  await user.type(await screen.findByRole('textbox', { name: 'Buscar en el censo' }), 'ab')
+  // En los resultados: el probador de al lado también puede tenerle.
   const resultados = await screen.findByRole('list', { name: 'Resultados de la búsqueda' })
-  await user.click(await within(resultados).findByRole('button', { name: /Abel Reyes Díaz/ }))
+  await user.click(await within(resultados).findByRole('button', { name: nombre }))
 }
+const buscarAbel = (user: ReturnType<typeof userEvent.setup>) => buscar(user, /Abel Reyes Díaz/)
 
 const como = (role: string) => useAuthStore.setState({ status: 'listo', cms: { id: 1, email: 'mesa@ejemplo.es', role, perfiles: [], origen: 'cms' }, hermano: null })
 
@@ -588,8 +583,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     const llamadas = servidor({ ficha: apuntado, respuestas: { '/mesa/entregar': { papeletaId: 99, puesto: 'Nazareno', numTunicaAsignada: '140-107', repetida: false } } })
     renderWithProviders(<MesaProcesionPage />)
 
-    const cola = await screen.findByRole('region', { name: 'Listos para la ropa' })
-    await user.click(await within(cola).findByRole('button', { name: /Abel Reyes Díaz/ }))
+    await buscarAbel(user)
 
     expect(await screen.findByRole('combobox', { name: 'Puesto' })).toHaveTextContent('Nazareno')
     expect(screen.getByText(/En 2026: Nazareno · túnica 140-107 · capirote 150/)).toBeInTheDocument()
@@ -638,8 +632,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     const user = userEvent.setup()
     servidor({ salidas: [conCupos, salidaRosario], apuntados: conNazareno, ficha: { ...apuntado, solicitud: { ...SOLICITUD, puesto: 'Nazareno' } } })
     renderWithProviders(<MesaProcesionPage />)
-    const cola = await screen.findByRole('region', { name: 'Listos para la ropa' })
-    await user.click(await within(cola).findByRole('button', { name: /Abel Reyes Díaz/ }))
+    await buscarAbel(user)
 
     expect(await screen.findByText('Cupo: 1 de 1')).toBeInTheDocument()
     expect(screen.queryByText(/Cupo lleno/)).not.toBeInTheDocument()
@@ -649,8 +642,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     const user = userEvent.setup()
     servidor({ ficha: apuntado })
     renderWithProviders(<MesaProcesionPage />)
-    const cola = await screen.findByRole('region', { name: 'Listos para la ropa' })
-    await user.click(await within(cola).findByRole('button', { name: /Abel Reyes Díaz/ }))
+    await buscarAbel(user)
 
     // Nazareno: capirote sí, hombro no.
     const puesto = await screen.findByRole('combobox', { name: 'Puesto' })
@@ -670,8 +662,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     servidor({ ficha: porTalla })
     renderWithProviders(<MesaProcesionPage />)
 
-    const cola = await screen.findByRole('region', { name: 'Listos para la ropa' })
-    await user.click(await within(cola).findByRole('button', { name: /Abel Reyes Díaz/ }))
+    await buscarAbel(user)
     expect(await screen.findByRole('textbox', { name: 'N.º de túnica' })).toHaveValue('146-03')
     expect(screen.getByText(/Propuesta por su talla \(1,45 m al hombro\)/)).toBeInTheDocument()
 
@@ -786,6 +777,94 @@ describe('MesaProcesionPage · Túnicas', () => {
     await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
     expect(post(llamadas, '/mesa/entregar')[0].cuerpo).not.toHaveProperty('origenTunica')
     expect(llamadas.some((l) => l.url.includes('/mesa/personas/20?salida=rosario-vespertino'))).toBe(true)
+  })
+})
+
+describe('MesaProcesionPage · En el probador', () => {
+  beforeEach(() => localStorage.setItem('mesa.zona', 'tunicas'))
+  const abel = { ...FICHA, solicitud: SOLICITUD, requisitos: AL_DIA }
+  // Con la misma túnica propuesta que Abel: dos que se prueban la misma.
+  const maria: FichaDeMesa = { ...abel, id: 21, nombre: 'María', primerApellido: 'Luna', segundoApellido: 'Gil', apellidos: 'Luna Gil', numeroHermano: 58, solicitud: { ...SOLICITUD, id: 100 } }
+  const probador = () => screen.findByRole('region', { name: 'En el probador' })
+  const tunica = () => screen.findByRole('textbox', { name: 'N.º de túnica' })
+
+  it('quien se abre entra; al añadir a otro, el primero sigue con lo escrito y con el punto de sin guardar', async () => {
+    const user = userEvent.setup()
+    servidor({ ficha: abel, fichas: { 21: maria } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await user.clear(await tunica())
+    await user.type(await tunica(), '150-01')
+
+    await user.click(within(await probador()).getByRole('button', { name: 'Añadir' }))
+    await buscar(user, /María Luna Gil/)
+    expect(await screen.findByRole('heading', { name: /María Luna Gil/ })).toBeInTheDocument()
+    const lista = await probador()
+    expect(within(lista).getByRole('button', { name: /^Abel Reyes Díaz/ })).toHaveTextContent('(sin guardar)')
+    expect(within(lista).getByRole('button', { name: /^María Luna Gil/ })).not.toHaveTextContent('(sin guardar)')
+    expect(within(lista).getByRole('button', { name: /^María Luna Gil/ })).toHaveAttribute('aria-current', 'true')
+
+    await user.click(within(lista).getByRole('button', { name: /^Abel Reyes Díaz/ }))
+    await waitFor(async () => expect(await tunica()).toHaveValue('150-01'))
+  })
+
+  it('avisa si la túnica ya se le ha puesto a otro del probador, sin bloquear, y lo abre', async () => {
+    const user = userEvent.setup()
+    servidor({ ficha: abel, fichas: { 21: maria } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await tunica()
+    fireEvent.keyDown(window, { key: 'F2' })
+    await buscar(user, /María Luna Gil/)
+
+    expect(await screen.findByText(/Túnica 140-107 y capirote 150: también se le han puesto a Abel Reyes Díaz/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Dar la ropa' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Abrir a Abel Reyes Díaz' }))
+    expect(await screen.findByRole('heading', { name: /Abel Reyes Díaz/ })).toBeInTheDocument()
+  })
+
+  it('al dar la ropa sale del probador y se abre el siguiente; el probador sigue tras recargar', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({ ficha: abel, fichas: { 21: maria }, respuestas: { '/mesa/entregar': { papeletaId: 99, puesto: 'Nazareno', numTunicaAsignada: '140-107', repetida: false } } })
+    const { unmount } = renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await tunica()
+    fireEvent.keyDown(window, { key: 'F2' })
+    await buscar(user, /María Luna Gil/)
+    await screen.findByRole('heading', { name: /María Luna Gil/ })
+
+    await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
+    await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
+    expect(await screen.findByText(/Nazareno, túnica 140-107\. Recogida/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Abel Reyes Díaz/ })).toBeInTheDocument()
+    expect(within(await probador()).queryByRole('button', { name: /^María/ })).not.toBeInTheDocument()
+
+    unmount()
+    renderWithProviders(<MesaProcesionPage />)
+    expect(await within(await probador()).findByRole('button', { name: /^Abel Reyes Díaz/ })).toBeInTheDocument()
+  })
+
+  it('la × pregunta si tiene cambios sin dar; sin cambios, lo quita sin más', async () => {
+    const user = userEvent.setup()
+    servidor({ ficha: abel, fichas: { 21: maria } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await user.clear(await tunica())
+    await user.type(await tunica(), '150-01')
+    fireEvent.keyDown(window, { key: 'F2' })
+    await buscar(user, /María Luna Gil/)
+    await screen.findByRole('heading', { name: /María Luna Gil/ })
+
+    await user.click(screen.getByRole('button', { name: 'Quitar a Abel Reyes Díaz del probador' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(within(dialogo).getByText(/se pierde/)).toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('button', { name: 'Quitar' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'En el probador' })).queryByRole('button', { name: /^Abel/ })).not.toBeInTheDocument())
+
+    // María, la abierta y sin tocar: fuera sin preguntar, y se vuelve a buscar.
+    await user.click(screen.getByRole('button', { name: 'Quitar a María Luna Gil del probador' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: 'Buscar en el censo' })).toBeInTheDocument()
   })
 })
 

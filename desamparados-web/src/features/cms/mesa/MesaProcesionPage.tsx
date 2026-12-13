@@ -9,7 +9,7 @@ import { Helmet } from 'react-helmet-async'
 import { visuallyHidden } from '@mui/utils'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../altas/auth/store'
-import { apuntados, colasDeLaMesa, fichaDeMesa, imprimirPapeleta, llevaElCensoEnMesa, sinDevolver, type ZonaDeBusqueda } from '../../../lib/api/mesa'
+import { apuntados, fichaDeMesa, imprimirPapeleta, llevaElCensoEnMesa, sinDevolver, type ZonaDeBusqueda } from '../../../lib/api/mesa'
 import AvisoSinSalidas from '../../procesion/AvisoSinSalidas'
 import SelectorSalida from '../../procesion/SelectorSalida'
 import { useSalidaElegida } from '../../procesion/useSalidas'
@@ -17,13 +17,14 @@ import CabeceraSeccion from '../CabeceraSeccion'
 import CampoBusqueda from '../listados/CampoBusqueda'
 import AltaEnMesa from './AltaEnMesa'
 import BuscadorPersonas from './BuscadorPersonas'
-import ColaDeZona from './ColaDeZona'
 import FormularioCorreccion from './FormularioCorreccion'
 import ListaSinDevolver from './ListaSinDevolver'
 import TablaApuntados from './TablaApuntados'
 import ZonaInscripcion from './ZonaInscripcion'
 import ZonaTunicas from './ZonaTunicas'
 import ZonaDevolucion from './ZonaDevolucion'
+import ProbadorLateral from './ProbadorLateral'
+import { useProbador } from './useProbador'
 import type { Aviso } from './piezas'
 import { OcupacionDePuestos } from './ocupacionDePuestos'
 import { CLAVE_MESA, mensajeDeFallo, useMesaEnVivo } from './enVivo'
@@ -58,10 +59,10 @@ function recordar(clave: string, valor: string) {
 
 /**
  * La mesa de reparto, por zonas. Cada ordenador es una zona —Inscripción
- * (apuntar y cobrar) o Túnicas— y la persona pasa de una a otra; Túnicas ve al
- * momento a quién le toca (la cola) sin recargar. Además, el listado de
- * apuntados (la hoja de siempre) y, después de la salida, la Devolución: todo
- * lo prestado vuelve al ropero.
+ * (apuntar y cobrar) o Túnicas— y la persona pasa de una a otra; en Túnicas
+ * se prueban varios a la vez («En el probador»), cada uno con lo suyo
+ * escrito. Además, el listado de apuntados (la hoja de siempre) y, después
+ * de la salida, la Devolución: todo lo prestado vuelve al ropero.
  *
  * Hecha para ir rápido y con teclado: F2 lleva al buscador, Enter elige y
  * confirma, Esc vuelve a buscar, Alt+1…4 cambia de zona (por el orden de las
@@ -80,7 +81,7 @@ export default function MesaProcesionPage() {
   const [modo, setModo] = useState<Modo>({ tipo: 'buscar' })
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [filtro, setFiltro] = useState<{ q: string; puesto: string; faltaCingulo: boolean }>({ q: '', puesto: '', faltaCingulo: false })
-  // Lo que queda de pantalla debajo de las zonas: el panel y la cola caben en
+  // Lo que queda de pantalla debajo de las zonas: el panel y el lateral caben en
   // ello y, si una pantalla es tan baja que no, bajan por dentro, no la página.
   const zonaDeTrabajo = useRef<HTMLDivElement>(null)
   const altoLibre = useAltoHastaElPie(zonaDeTrabajo, 320)
@@ -100,12 +101,6 @@ export default function MesaProcesionPage() {
     placeholderData: (anterior) => anterior,
     enabled: Boolean(salida) && (zonaVisible === 'listado' || zonaVisible === 'inscripcion' || zonaVisible === 'tunicas'),
   })
-  const colas = useQuery({
-    queryKey: [...CLAVE_MESA, 'colas', slug],
-    queryFn: () => colasDeLaMesa(slug),
-    placeholderData: (anterior) => anterior,
-    enabled: Boolean(salida) && zonaVisible === 'tunicas',
-  })
   const pendientesDeDevolver = useQuery({
     queryKey: [...CLAVE_MESA, 'sin-devolver'],
     queryFn: sinDevolver,
@@ -117,6 +112,16 @@ export default function MesaProcesionPage() {
     queryFn: () => fichaDeMesa(idFicha!, slug),
     enabled: idFicha !== null && Boolean(salida),
   })
+
+  // Túnicas: quien se abre entra en el probador y se queda hasta que se le da la ropa.
+  const probador = useProbador(slug)
+  const { entrar } = probador
+  const abiertaEnTunicas = zonaVisible === 'tunicas' && ficha.data?.id === idFicha ? ficha.data : undefined
+  useEffect(() => {
+    if (abiertaEnTunicas?.solicitud && !abiertaEnTunicas.papeleta) {
+      entrar({ id: abiertaEnTunicas.id, nombre: abiertaEnTunicas.nombre, apellidos: abiertaEnTunicas.apellidos })
+    }
+  }, [abiertaEnTunicas, entrar])
 
   const buscar = useCallback(() => {
     setModo({ tipo: 'buscar' })
@@ -143,6 +148,21 @@ export default function MesaProcesionPage() {
     setZona('inscripcion'); recordar('mesa.zona', 'inscripcion')
     setAviso(null)
     setModo({ tipo: 'ficha', id })
+  }
+  /**
+   * Fuera del probador (se le dio la ropa, se canceló o se quitó con la ×):
+   * si era el abierto, se abre el siguiente (el de debajo, o el de encima si
+   * era el último).
+   */
+  const salirDelProbador = (id: number, a: Aviso | null) => {
+    const resto = probador.personas.filter((p) => p.id !== id)
+    const donde = probador.personas.findIndex((p) => p.id === id)
+    const siguiente = resto[donde] ?? resto[donde - 1]
+    probador.salir(id)
+    if (a) { setAviso(a); void queryClient.invalidateQueries({ queryKey: CLAVE_MESA }) }
+    if (modo.tipo !== 'ficha' || id !== idFicha) return
+    if (siguiente) setModo({ tipo: 'ficha', id: siguiente.id })
+    else buscar()
   }
   const hecho = (a: Aviso) => {
     setAviso(a)
@@ -218,7 +238,7 @@ export default function MesaProcesionPage() {
       {modo.tipo === 'buscar' && !enListado && (
         <Stack spacing={2}>
           <Typography variant="h5" component="h2">
-            {zonaVisible === 'inscripcion' ? 'Inscripción' : zonaVisible === 'tunicas' ? (conRopa ? 'Dar la ropa' : 'Confirmar el puesto') : zonaVisible === 'devolucion' ? 'Recibir la ropa' : 'Corregir'}
+            {zonaVisible === 'inscripcion' ? 'Inscripción' : zonaVisible === 'tunicas' ? (conRopa ? 'Añadir al probador' : 'Confirmar el puesto') : zonaVisible === 'devolucion' ? 'Recibir la ropa' : 'Corregir'}
           </Typography>
           <BuscadorPersonas
             key={`${zonaVisible}-${slug}`}
@@ -277,7 +297,21 @@ export default function MesaProcesionPage() {
                 const comun = { ficha: f, salida, role, onHecho: hecho, onRecargar: () => void ficha.refetch() }
                 if (zonaVisible === 'inscripcion') return <ZonaInscripcion key={clave} {...comun} onAvanzar={aTunicas} />
                 if (zonaVisible === 'devolucion') return <ZonaDevolucion key={clave} ficha={f} onHecho={hecho} />
-                if (zonaVisible === 'tunicas') return <ZonaTunicas key={clave} {...comun} onAInscripcion={() => aInscripcion(f.id)} />
+                if (zonaVisible === 'tunicas') {
+                  const solicitudId = f.solicitud?.id
+                  return (
+                    <ZonaTunicas
+                      key={clave}
+                      {...comun}
+                      onHecho={(a) => salirDelProbador(f.id, a)}
+                      onAInscripcion={() => aInscripcion(f.id)}
+                      borrador={solicitudId ? probador.borrador(f.id, solicitudId) : undefined}
+                      onBorrador={(b, sucio) => { if (solicitudId) probador.guardar(f.id, solicitudId, b, sucio) }}
+                      repetidos={probador.repetidos(f.id)}
+                      onAbrirOtro={abrir}
+                    />
+                  )
+                }
                 return f.papeleta || f.solicitud
                   ? <FormularioCorreccion key={clave} {...comun} />
                   : <Alert severity="info">{`No está apuntado ${aArticulo(salida.articulo, salida.nombre)}.`}</Alert>
@@ -349,12 +383,16 @@ export default function MesaProcesionPage() {
               <ListaSinDevolver filas={pendientesDeDevolver.data} error={pendientesDeDevolver.isError} seleccionado={idFicha} onElegir={abrir} />
             )}
             {zonaVisible === 'tunicas' && (
-              <ColaDeZona
-                titulo={conRopa ? 'Listos para la ropa' : 'Listos para confirmar'}
-                vacia="Nadie esperando todavía."
-                filas={colas.data?.porRecoger ?? []}
-                seleccionado={idFicha}
-                onElegir={abrir}
+              <ProbadorLateral
+                titulo={conRopa ? 'En el probador' : 'Por confirmar'}
+                personas={probador.personas}
+                abierta={modo.tipo === 'ficha' ? idFicha : null}
+                alto={altoLibre}
+                sinGuardar={probador.sinGuardar}
+                resumen={probador.resumen}
+                onAbrir={abrir}
+                onAnadir={buscar}
+                onQuitar={(id) => salirDelProbador(id, null)}
               />
             )}
 

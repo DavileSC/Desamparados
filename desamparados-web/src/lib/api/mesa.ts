@@ -284,28 +284,6 @@ export interface SinDevolver {
   cingulos: { id: number; year: number }[]
 }
 
-export interface EnCola {
-  solicitudId: number
-  hermano: { id: number; nombre: string; apellidos: string; fechaNacimiento: string; numeroHermano: number | null }
-  puesto: string | null
-  /** De dónde viene: la pidió por la web, la apuntó Apuntar o es un alta nueva hecha en la mesa. */
-  origen: 'web' | 'apuntar' | 'alta'
-  conCitaHoy: boolean
-  totalPendiente: number
-  /** Lo pendiente más la cuota de hermano del año si aún no tiene recibo: lo que se le cobrará. */
-  debe: number
-  motivos: string[]
-  puedeRecoger: boolean
-}
-
-export interface Colas {
-  /** El slug de la salida. */
-  salida: string
-  year: number
-  porCobrar: EnCola[]
-  porRecoger: EnCola[]
-}
-
 /**
  * Quién ve el censo entero en la mesa (`esDelCensoEnMesa` del backend): busca
  * por un trozo de cualquier dato, ve el documento y el contacto, los corrige y
@@ -346,10 +324,6 @@ export function esperadosHoy(salida: string) {
 
 export function fichaDeMesa(id: number, salida: string) {
   return llamarApi<FichaDeMesa>(`/procesion/admin/mesa/personas/${id}${conSalida(salida)}`)
-}
-
-export function colasDeLaMesa(salida: string) {
-  return llamarApi<Colas>(`/procesion/admin/mesa/colas${conSalida(salida)}`)
 }
 
 export function sinDevolver() {
