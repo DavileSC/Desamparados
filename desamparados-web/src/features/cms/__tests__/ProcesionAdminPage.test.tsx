@@ -61,6 +61,28 @@ describe('ProcesionAdminPage', () => {
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['home', 'agenda'] })
   })
 
+  it('un día nuevo va sin aforo; con la casilla, lleva el que se escriba', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor()
+    renderWithProviders(<ProcesionAdminPage />)
+    await user.click(await screen.findByRole('button', { name: 'Nuevo día de reparto' }))
+    const ventana = within(screen.getByRole('dialog'))
+    await user.type(ventana.getByLabelText(/^Día/), '2027-03-09')
+    expect(ventana.queryByLabelText('Aforo')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(llamadas.find((l) => l.metodo === 'POST')?.cuerpo).toMatchObject({ capacidadEstimada: null }))
+
+    await user.click(await screen.findByRole('button', { name: 'Nuevo día de reparto' }))
+    const otra = within(screen.getByRole('dialog'))
+    await user.type(otra.getByLabelText(/^Día/), '2027-03-10')
+    await user.click(otra.getByRole('checkbox', { name: 'Limitar el aforo' }))
+    await user.clear(otra.getByLabelText('Aforo'))
+    await user.type(otra.getByLabelText('Aforo'), '40')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(llamadas.filter((l) => l.metodo === 'POST')).toHaveLength(2))
+    expect(llamadas.filter((l) => l.metodo === 'POST')[1].cuerpo).toMatchObject({ capacidadEstimada: 40 })
+  })
+
   it('un día de reparto se guarda en hora de Madrid, aunque este equipo esté en otra zona', async () => {
     // Desde Canarias (una hora menos): tomadas en la zona del navegador, las
     // 18:00 se guardaban como las 19:00 de Madrid, que es lo que leen los hermanos.

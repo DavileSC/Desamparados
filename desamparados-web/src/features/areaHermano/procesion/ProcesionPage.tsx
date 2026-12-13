@@ -338,7 +338,7 @@ function Apuntadas({ fichas, salida, onHecho, onError }: { fichas: FichaEnLaProc
   const [diaNuevo, setDiaNuevo] = useState<Record<number, number>>({})
   const { data: catalogo = [] } = useSalidas()
   const articulo = articuloDe(catalogo, salida.salida)
-  const diasLibres = salida.dias.filter((d) => d.genteApuntada < d.capacidad)
+  const diasLibres = salida.dias.filter((d) => d.capacidad === null || d.genteApuntada < d.capacidad)
 
   const cancelar = async (f: FichaEnLaProcesion) => {
     setACancelar(null)
@@ -495,7 +495,8 @@ function Solicitud({ salida, fichas, onHecho, onError }: { salida: SalidaDelHerm
   const [turnoId, setTurnoId] = useState<number | null>(null)
   const [enviando, setEnviando] = useState(false)
 
-  const libres = (d: DiaDeReparto) => d.capacidad - d.genteApuntada
+  // Un día sin aforo nunca se llena.
+  const libres = (d: DiaDeReparto) => (d.capacidad === null ? Infinity : d.capacidad - d.genteApuntada)
   const diaElegido = salida.dias.find((d) => d.id === turnoId) ?? null
   const cuantas = elegidas.length
   const nombres = pueden.filter((f) => elegidas.includes(f.id)).map((f) => f.nombre)

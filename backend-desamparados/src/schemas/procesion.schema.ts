@@ -63,7 +63,8 @@ export const crearTurnoSchema = type({
         fecha: fechaTexto, // Fecha ISO
         horaInicio: fechaTexto,
         horaFin: fechaTexto,
-        capacidadEstimada: "number.integer > 0",
+        // Sin él (o nulo), el día no tiene tope.
+        "capacidadEstimada?": "number.integer > 0 | null",
         salida
     }
 });

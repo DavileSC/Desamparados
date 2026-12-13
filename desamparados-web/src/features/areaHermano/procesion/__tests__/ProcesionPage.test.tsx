@@ -106,6 +106,14 @@ describe('ProcesionPage', () => {
     expect(await screen.findByText(/papeletas pedidas/i)).toBeInTheDocument()
   })
 
+  it('un día sin aforo no se llena nunca', async () => {
+    servidor({ salidas: salidas({ abierto: true, dias: [{ ...DIAS[1], genteApuntada: 500, capacidad: null }] }), fichas: [ficha(1, 'Antonio')] })
+    renderWithProviders(<ProcesionPage />)
+    const dia = await screen.findByRole('radio', { name: /9 de marzo/i })
+    expect(dia).toBeEnabled()
+    expect(screen.getByText(/500 apuntados/)).toBeInTheDocument()
+  })
+
   it('una solicitud dice lo que pidió, su día (con el año si no es este) y que falta la cuota; se puede cancelar', async () => {
     const user = userEvent.setup()
     const cita = { id: 77, estado: 'RESERVADA' as const, turno: { id: 1, salidaId: 1, fecha: DIAS[0].fecha, horaInicio: DIAS[0].horaInicio, horaFin: DIAS[0].horaFin } }

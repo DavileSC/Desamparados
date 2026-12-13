@@ -454,6 +454,35 @@ test('D16: los apuntados de un día no cuentan las citas canceladas', async (t) 
   }
 });
 
+test('D16: un día sin aforo admite a todos; con aforo, lleno, ya no', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const sinTope = await e.turno(new Date(Date.now() + 60 * 60 * 1000));
+    await db.turno.update({ where: { id: sinTope.id }, data: { capacidadEstimada: null } });
+    const conTope = await e.turno(new Date(Date.now() + 2 * 60 * 60 * 1000));
+    await db.turno.update({ where: { id: conTope.id }, data: { capacidadEstimada: 1 } });
+    const a = await e.hermano();
+    const b = await e.hermano();
+    const c = await e.hermano();
+    const d = await e.hermano();
+
+    await conLaPasion({ plazoAbierto: true }, async () => {
+      await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: sinTope.id, hermanoId: a.id });
+      await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: sinTope.id, hermanoId: b.id });
+      await MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: conTope.id, hermanoId: c.id });
+      await assert.rejects(
+        MiProcesionService.avisarAsistencia(e.usuario.id, { turnoId: conTope.id, hermanoId: d.id }),
+        /capacidad máxima/,
+      );
+    });
+    const dia = (await MiProcesionService.getDiasDisponibles(await salida(PASION))).find((x) => x.id === sinTope.id);
+    assert.equal(dia?.capacidad, null);
+  } finally {
+    await e.recoger();
+  }
+});
+
 test('D16: dos avisos a la vez para dos días no dejan al hermano con dos citas; cancelar y volver al mismo día funciona', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();

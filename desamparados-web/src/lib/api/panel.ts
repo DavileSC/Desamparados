@@ -127,7 +127,8 @@ export interface PanelResponse {
     proximosEventos: { id: number; title: string; startDate: string; type: TipoEvento }[]
     noticias: { publicadas: number; borradores: number }
     publicaciones: { total: number; ultima: string | null }
-    reparto: { turnosProximos: number; citasReservadas: number; capacidadEstimada: number }
+    /** Nula si algún día próximo no tiene tope: la suma ya no diría nada. */
+    reparto: { turnosProximos: number; citasReservadas: number; capacidadEstimada: number | null }
   }
   /** El mes en curso para el calendario del Inicio: sus actos y los días de reparto. */
   calendario: {

@@ -40,7 +40,9 @@ const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice
 const importe = (valor: number | null) => (valor === null ? '—' : euros(valor))
 
 const mensaje = (e: unknown, porDefecto: string) => (e instanceof Error ? e.message : porDefecto)
-const DIA_VACIO = { fecha: '', horaInicio: '18:00', horaFin: '21:00', aforo: '100' }
+// Sin aforo por defecto: lo normal es que se apunte quien quiera, y un tope
+// olvidado dejaba a hermanos sin poder pedir la papeleta.
+const DIA_VACIO = { fecha: '', horaInicio: '18:00', horaFin: '21:00', conAforo: false, aforo: '100' }
 const enlace = { color: 'inherit', fontWeight: 600 } as const
 
 /**
@@ -141,7 +143,7 @@ export default function ProcesionAdminPage() {
         fecha: dia.fecha,
         horaInicio: isoEnMadrid(`${dia.fecha}T${dia.horaInicio}`),
         horaFin: isoEnMadrid(`${dia.fecha}T${dia.horaFin}`),
-        capacidadEstimada: Number(dia.aforo),
+        capacidadEstimada: dia.conAforo ? Number(dia.aforo) : null,
         salida: slug,
       })
       setCreando(false)
@@ -177,7 +179,7 @@ export default function ProcesionAdminPage() {
       </span>
     </Tooltip>
   )
-  const aforoValido = /^\d+$/.test(dia.aforo) && Number(dia.aforo) > 0
+  const aforoValido = !dia.conAforo || (/^\d+$/.test(dia.aforo) && Number(dia.aforo) > 0)
   const sinDias = plazo !== null && plazo.diasDeReparto === 0
 
   if (cargandoSalidas) return <CircularProgress aria-label="Cargando la procesión" />
@@ -285,7 +287,7 @@ export default function ProcesionAdminPage() {
                   >
                     <DatosDeFicha>
                       <Dato etiqueta="Horario">{formatoHora.format(new Date(t.horaInicio))} a {formatoHora.format(new Date(t.horaFin))}</Dato>
-                      <Dato etiqueta="Citas">{t.citas}{!pasado && ` de ${t.capacidadEstimada}`}</Dato>
+                      <Dato etiqueta="Citas">{t.citas}{!pasado && t.capacidadEstimada !== null && ` de ${t.capacidadEstimada}`}</Dato>
                       <Dato etiqueta="Vinieron">{t.vinieron > 0 || pasado ? t.vinieron : '—'}</Dato>
                     </DatosDeFicha>
                   </Ficha>
@@ -312,10 +314,10 @@ export default function ProcesionAdminPage() {
                     <TableRow key={t.id} hover sx={pasado ? { '& td': { color: 'text.disabled' } } : undefined}>
                       <TableCell sx={{ fontWeight: pasado ? 400 : 600 }}>{mayuscula(formatoDia.format(new Date(t.fecha)))}{pasado ? ' · pasado' : ''}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatoHora.format(new Date(t.horaInicio))} a {formatoHora.format(new Date(t.horaFin))}</TableCell>
-                      {/* El aforo solo importa mientras se puede reservar: en los pasados sobra. */}
+                      {/* El aforo solo importa mientras se puede reservar: en los pasados sobra, y sin tope no hay «de». */}
                       <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                         <Box component="span" sx={{ fontWeight: 600 }}>{citas}</Box>
-                        {!pasado && <Box component="span" sx={{ color: 'text.secondary' }}> de {t.capacidadEstimada}</Box>}
+                        {!pasado && t.capacidadEstimada !== null && <Box component="span" sx={{ color: 'text.secondary' }}> de {t.capacidadEstimada}</Box>}
                       </TableCell>
                       <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{t.vinieron > 0 || pasado ? t.vinieron : '—'}</TableCell>
                       {puedeCambiar && (
@@ -395,11 +397,17 @@ export default function ProcesionAdminPage() {
           <TextField label="Desde" type="time" value={dia.horaInicio} onChange={(e) => setDia({ ...dia, horaInicio: e.target.value })} slotProps={{ inputLabel: { shrink: true } }} fullWidth required />
           <TextField label="Hasta" type="time" value={dia.horaFin} onChange={(e) => setDia({ ...dia, horaFin: e.target.value })} slotProps={{ inputLabel: { shrink: true } }} fullWidth required />
         </Stack>
-        <TextField
-          label="Aforo" type="number" value={dia.aforo} onChange={(e) => setDia({ ...dia, aforo: e.target.value })}
-          helperText="Cuántos hermanos se pueden atender bien ese día. Completo, deja de ofrecerse."
-          error={!aforoValido} slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric' } }} fullWidth
+        <FormControlLabel
+          control={<Checkbox checked={dia.conAforo} onChange={(e) => setDia({ ...dia, conAforo: e.target.checked })} />}
+          label="Limitar el aforo"
         />
+        {dia.conAforo && (
+          <TextField
+            label="Aforo" type="number" value={dia.aforo} onChange={(e) => setDia({ ...dia, aforo: e.target.value })}
+            helperText="Cuántos hermanos se pueden atender bien ese día. Completo, deja de ofrecerse."
+            error={!aforoValido} slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric' } }} fullWidth
+          />
+        )}
       </VentanaFormulario>
     </>
   )

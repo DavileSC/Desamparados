@@ -34,7 +34,8 @@ export interface DiaDeReparto {
   horaInicio: string
   horaFin: string
   genteApuntada: number
-  capacidad: number
+  /** El aforo del día; nulo, sin tope. */
+  capacidad: number | null
 }
 
 export interface CuotaPorPagar {
@@ -231,7 +232,8 @@ export interface TurnoDeReparto {
   fecha: string
   horaInicio: string
   horaFin: string
-  capacidadEstimada: number
+  /** Nulo: el día no tiene tope. */
+  capacidadEstimada: number | null
   activo: boolean
   /** Las que no se anularon: reservadas, atendidas y las de quien no vino. */
   citas: number
@@ -243,7 +245,7 @@ export function turnosDeReparto(salida: string) {
   return llamarApi<TurnoDeReparto[]>(`/procesion/admin/turnos?${deLaSalida(salida)}`)
 }
 
-export function crearTurno(datos: { fecha: string; horaInicio: string; horaFin: string; capacidadEstimada: number; salida: string }) {
+export function crearTurno(datos: { fecha: string; horaInicio: string; horaFin: string; capacidadEstimada: number | null; salida: string }) {
   return llamarApi<TurnoDeReparto>('/procesion/admin/turnos', { method: 'POST', json: datos })
 }
 

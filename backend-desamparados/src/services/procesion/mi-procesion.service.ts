@@ -124,7 +124,7 @@ export class MiProcesionService {
       const ocupacion = await tx.cita.count({
         where: { turnoId, estado: EstadoCita.RESERVADA }
       });
-      if (ocupacion >= turno.capacidadEstimada) {
+      if (turno.capacidadEstimada !== null && ocupacion >= turno.capacidadEstimada) {
         throw new HttpError('Este turno ya ha alcanzado su capacidad máxima.');
       }
 
@@ -335,7 +335,7 @@ export class MiProcesionService {
         throw new HttpError(`La inscripción ${deArticulo(articuloDe(turno.salida), turno.salida.nombre)} no está abierta.`, 409);
       }
       const ocupacion = await tx.cita.count({ where: { turnoId, estado: EstadoCita.RESERVADA } });
-      if (ocupacion >= turno.capacidadEstimada) throw new HttpError('Este turno ya ha alcanzado su capacidad máxima.');
+      if (turno.capacidadEstimada !== null && ocupacion >= turno.capacidadEstimada) throw new HttpError('Este turno ya ha alcanzado su capacidad máxima.');
 
       // La de antes deja de contar en el aforo de su día; la ausencia se queda como estaba.
       if (cita.estado === EstadoCita.RESERVADA) {

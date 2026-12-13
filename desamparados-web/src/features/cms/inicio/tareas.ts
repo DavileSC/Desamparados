@@ -162,7 +162,7 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
       prioridad: 'programado',
       etiqueta: ETIQUETA.programado,
       titulo: contar(citasReservadas, 'cita de reparto', 'citas de reparto'),
-      detalle: `Reparto · ${contar(turnosProximos, 'turno próximo', 'turnos próximos')}, capacidad para ${capacidadEstimada}`,
+      detalle: `Reparto · ${contar(turnosProximos, 'turno próximo', 'turnos próximos')}${capacidadEstimada === null ? '' : `, capacidad para ${capacidadEstimada}`}`,
       cargo: NOMBRE_CARGO.SECRETARIA,
       roles: SECRETARIA,
       // El CMS todavía no tiene pantalla de turnos de reparto: sin sitio al que

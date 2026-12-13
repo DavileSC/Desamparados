@@ -18,7 +18,7 @@ export interface CrearTurnoDto {
   fecha: string;             // Cadena ISO (ej: "2026-03-15")
   horaInicio: string;        // Cadena ISO
   horaFin: string;           // Cadena ISO
-  capacidadEstimada: number; // Cuántos hermanos se espera atender
+  capacidadEstimada?: number | null; // El aforo, si se limita; sin él no hay tope
   /** El slug de la salida del reparto: el controlador la busca y la pasa al servicio. */
   salida: string;
 }

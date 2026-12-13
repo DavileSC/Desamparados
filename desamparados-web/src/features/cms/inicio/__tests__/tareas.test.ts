@@ -46,6 +46,13 @@ describe('tareasDelDia', () => {
     expect(tareas.map((t) => t.cargo)).toEqual(['Tesorería', 'Redes', 'Secretaría', 'Secretaría'])
   })
 
+  it('el reparto dice su capacidad solo si todos los días tienen aforo', () => {
+    const detalle = (capacidadEstimada: number | null) => tareasDelDia({ ...PANEL, actividad: { ...PANEL.actividad, reparto: { ...PANEL.actividad.reparto, capacidadEstimada } } } as PanelResponse)
+      .find((t) => t.clave === 'citas-reparto')?.detalle
+    expect(detalle(40)).toContain('capacidad para 40')
+    expect(detalle(null)).not.toContain('capacidad')
+  })
+
   it('los ordena por prisa: lo urgente primero', () => {
     const prioridades = tareasDelDia(PANEL).map((t) => t.prioridad)
     expect(prioridades).toEqual(['urgente', 'pendiente', 'pendiente', 'programado'])

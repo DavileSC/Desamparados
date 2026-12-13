@@ -72,7 +72,7 @@ interface PanelResponse {
     proximosEventos: { id: number; title: string; startDate: string; type: TipoEvento }[];
     noticias: { publicadas: number; borradores: number };
     publicaciones: { total: number; ultima: string | null };
-    reparto: { turnosProximos: number; citasReservadas: number; capacidadEstimada: number };
+    reparto: { turnosProximos: number; citasReservadas: number; capacidadEstimada: number | null };
   };
   /**
    * El mes en curso (en Madrid) para el calendario del Inicio: sus actos y los
@@ -277,7 +277,7 @@ export class PanelService {
       db.publicacion.aggregate({ _max: { fecha: true } }),
       db.turno.count({ where: { fecha: { gte: hoy }, activo: true } }),
       db.cita.count({ where: { estado: 'RESERVADA' } }),
-      db.turno.aggregate({ _sum: { capacidadEstimada: true }, where: { fecha: { gte: hoy }, activo: true } }),
+      db.turno.aggregate({ _sum: { capacidadEstimada: true }, _count: { capacidadEstimada: true }, where: { fecha: { gte: hoy }, activo: true } }),
       // Catálogo de categorías contables (excepción de la regla de oro: sin
       // datos personales). Hace falta el nombre, no solo el id que da groupBy.
       db.categoriaTransaccion.findMany({ select: { id: true, nombre: true } }),
@@ -424,7 +424,9 @@ export class PanelService {
         reparto: {
           turnosProximos,
           citasReservadas,
-          capacidadEstimada: capacidad._sum.capacidadEstimada ?? 0,
+          // Con un solo día sin tope, la suma de los demás no es la capacidad
+          // del reparto: _count cuenta solo los días con aforo.
+          capacidadEstimada: capacidad._count.capacidadEstimada < turnosProximos ? null : (capacidad._sum.capacidadEstimada ?? 0),
         },
       },
       calendario: {

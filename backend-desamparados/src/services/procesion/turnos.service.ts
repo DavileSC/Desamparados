@@ -35,7 +35,7 @@ function actoDelReparto(t: { salida: { nombre: string; articulo: string; conRopa
 }
 
 /** Un turno en la auditoría, con las fechas en ISO. */
-function fotoTurno(t: { fecha: Date; horaInicio: Date; horaFin: Date; capacidadEstimada: number; activo: boolean; salidaId: number }) {
+function fotoTurno(t: { fecha: Date; horaInicio: Date; horaFin: Date; capacidadEstimada: number | null; activo: boolean; salidaId: number }) {
   return {
     salidaId: t.salidaId,
     fecha: t.fecha.toISOString(),
@@ -138,7 +138,7 @@ export class TurnosService {
         fecha: new Date(data.fecha),
         horaInicio: fechaInicio,
         horaFin: fechaFin,
-        capacidadEstimada: data.capacidadEstimada,
+        capacidadEstimada: data.capacidadEstimada ?? null,
         salida: { connect: { id: salida.id } },
         activo: true, // Por defecto lo abrimos al crearlo
         evento: { create: actoDelReparto({ salida, horaInicio: fechaInicio, horaFin: fechaFin }) },
@@ -154,7 +154,7 @@ export class TurnosService {
    */
   static async actualizarTurno(
     turnoId: number,
-    data: { capacidadEstimada?: number, activo?: boolean, horaInicio?: Date, horaFin?: Date },
+    data: { capacidadEstimada?: number | null, activo?: boolean, horaInicio?: Date, horaFin?: Date },
     meta?: MetaDeAuditoria
   ) {
     const turno = await db.turno.findUnique({ where: { id: turnoId } });

@@ -446,8 +446,9 @@ model Turno {
   horaInicio DateTime // Ej: 18:00
   horaFin    DateTime // Ej: 21:00
 
-  // Informativo: ¿Cuánta gente esperamos poder atender bien?
-  capacidadEstimada Int @default(100)
+  /// El aforo del día, si Secretaría lo limita: lleno, deja de ofrecerse.
+  /// Nulo es sin tope, que es lo normal (se apunta quien quiera).
+  capacidadEstimada Int?
 
   /// De qué salida es el reparto: cada salida pide los suyos por separado.
   salidaId Int

@@ -364,7 +364,7 @@ describe('reparto y albacería de demostración', () => {
     const proximos = turnos.filter((t) => t.fecha > new Date());
     assert.ok(proximos.length > 0, '«turnos próximos» del panel saldría a cero');
     for (const turno of proximos) {
-      assert.ok(turno.capacidadEstimada > 0, 'un turno sin capacidad no atiende a nadie');
+      assert.ok(turno.capacidadEstimada === null || turno.capacidadEstimada > 0, 'un aforo de cero no atiende a nadie');
       assert.ok(turno.horaFin > turno.horaInicio, 'el turno cierra antes de abrir');
     }
   });
