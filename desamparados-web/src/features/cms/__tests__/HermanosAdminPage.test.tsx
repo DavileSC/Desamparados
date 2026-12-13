@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import { renderWithProviders } from '../../../test/test-utils'
@@ -554,5 +554,43 @@ describe('los filtros de más y las listas guardadas', () => {
       expect(ultima.get('correo')).toBe('sin')
       expect(ultima.get('edad')).toBeNull()
     })
+  })
+})
+
+describe('HermanosAdminPage · Alta en la mesa', () => {
+  const alta = { id: 31, nombreCompleto: 'Marta León Díaz', fechaNacimiento: '1990-03-01T12:00:00.000Z', altaEnMesaEn: '2027-03-08T18:30:00.000Z' }
+
+  /** Las altas de la mesa, y la revisión: lo demás, vacío. */
+  function servidorAltasEnMesa(altas: unknown[]) {
+    const llamadas: { url: string; metodo: string }[] = []
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init: RequestInit = {}) => {
+      const metodo = init.method ?? 'GET'
+      llamadas.push({ url: String(url), metodo })
+      let cuerpo: unknown = { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } }
+      if (String(url).includes('/hermanos/admin/altas-en-mesa')) cuerpo = metodo === 'POST' ? { message: 'Revisada.' } : altas
+      return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+    return llamadas
+  }
+
+  it('enseña las altas hechas en la mesa, marcadas, y «Dar por revisada» la saca de la lista', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidorAltasEnMesa([alta])
+    renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
+
+    const bloque = await screen.findByRole('region', { name: /Alta en la mesa \(1\)/ })
+    expect(within(bloque).getByText('Marta León Díaz')).toBeInTheDocument()
+    expect(within(bloque).getByText('En activo · sin número')).toBeInTheDocument()
+    expect(within(bloque).getByRole('link', { name: 'Abrir la ficha' })).toHaveAttribute('href', '/cms/hermanos/31/editar')
+
+    await user.click(within(bloque).getByRole('button', { name: 'Dar por revisada' }))
+    await waitFor(() => expect(llamadas.some((l) => l.metodo === 'POST' && l.url.includes('/hermanos/admin/altas-en-mesa/31/revisada'))).toBe(true))
+  })
+
+  it('sin altas en la mesa, el bloque no sale', async () => {
+    servidorAltasEnMesa([])
+    renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
+    await screen.findByText('No hay solicitudes pendientes.')
+    expect(screen.queryByRole('region', { name: /Alta en la mesa/ })).not.toBeInTheDocument()
   })
 })

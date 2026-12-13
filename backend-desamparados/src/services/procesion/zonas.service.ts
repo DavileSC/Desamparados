@@ -31,19 +31,20 @@ import { conceptoDeReemision, exigirSinReemision, idCategoriaIngresos } from '..
 import { idsReemitidos } from '../../domain/reemisiones.js';
 import { estadosCobrablesCon, MENSAJE_REMESADO_EN_MANO } from '../../domain/recibo-estados.js';
 import { diaMadrid, inicioDiaMadrid } from '../../domain/contabilidad.js';
-import { alturaHombroEnCm, CINGULO_SEGUN_TUNICA, normalizarNumeroPrenda, propuestaDeRopa, type Origen } from '../../domain/mesa-procesion.js';
+import { alturaHombroEnCm, CINGULO_SEGUN_TUNICA, normalizarNumeroPrenda, type Origen } from '../../domain/mesa-procesion.js';
 import {
-  notaDePerdon, pendienteDeLaSalida, requisitosParaRecoger, tipoReciboDe, tocadoDelPuesto, type CuotaDelHermano,
+  notaDePerdon, pendienteDeLaSalida, requisitosParaRecoger, tipoReciboDe, type CuotaDelHermano,
 } from '../../domain/salidas.js';
 import { exigirProximaFecha, exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
 import { PapeletasService, type SolicitudConRecibo } from './papeletas.service.js';
 import { PlazoPapeletasService } from './plazo.service.js';
-import { comprobarQueNoVaEnOtraPapeleta, estadoAlDevolver, prestarRopaEnTransaccion, ropaPedida, tunicasLibres, type TipoRopa } from './ropa.js';
+import { comprobarQueNoVaEnOtraPapeleta, estadoAlDevolver, prestarRopaEnTransaccion, ropaPedida, type TipoRopa } from './ropa.js';
 import { cingulosSinDevolverDe, devolverCingulosEnTransaccion, prestarCinguloEnTransaccion, recuentoDeCingulos, type CinguloEnMesa } from './cingulos.js';
 import { unaVez } from './una-vez.js';
 import { CuotasDeHermanoService } from '../cuotas-de-hermano.service.js';
 import { conceptoCuotaDeHermano, cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
 import { avisarALaMesa } from './avisos-mesa.js';
+import { invitarDesdeLaMesa, type InvitacionDeLaMesa } from './invitacion-en-mesa.js';
 
 type Tx = Prisma.TransactionClient;
 type Cliente = Tx | typeof db;
@@ -59,12 +60,18 @@ export const anioDeLaMesa = (salida: SalidaConActo): number => PlazoPapeletasSer
 export interface InscripcionEnMesa {
   hermanoId: number;
   salida: SalidaConActo;
-  puesto: string;
+  /**
+   * Sin él, la solicitud nace sin puesto: lo elige Túnicas al dar la ropa. Lo
+   * apunta quien tiene Tesorería o Túnicas; el cargo de Apuntar no lo manda.
+   */
+  puesto?: string;
   observaciones?: string;
   /** El donativo, en las salidas de donativo, en euros (0 es válido). */
   donativo?: number;
   /** «1,45» o «145»: se guarda en la ficha. */
   alturaHombro?: string;
+  /** Mandarle la invitación al área de hermanos si su cuenta nunca se estrenó. */
+  invitar?: boolean;
 }
 
 export interface CobroEnMesa {
@@ -186,8 +193,7 @@ export class ZonasService {
     const hermano = await db.hermano.findUnique({ where: { id: dto.hermanoId }, select: { activo: true, nombre: true } });
     if (!hermano) throw new NotFoundError('No se encontró a esa persona en el censo.');
     if (!hermano.activo) throw new HttpError(`${hermano.nombre} no está en activo: Secretaría tiene que darla de alta o reactivarla antes.`, 409);
-    if (!dto.puesto.trim()) throw new HttpError('Falta el puesto.');
-    const puesto = exigirPuestoDeLaLista(dto.salida.puestos, dto.puesto);
+    const puesto = dto.puesto === undefined ? null : exigirPuestoDeLaLista(dto.salida.puestos, dto.puesto);
     const alturaHombro = alturaDictada(dto.alturaHombro);
     exigirProximaFecha(dto.salida);
     const year = anioDeLaMesa(dto.salida);
@@ -213,8 +219,10 @@ export class ZonasService {
       });
       avisarALaMesa({ que: 'inscrito', hermanoId: dto.hermanoId, salidaId: dto.salida.id });
     }
+    // Después de la transacción y sin romperla: ver `invitarDesdeLaMesa`.
+    const invitacion: InvitacionDeLaMesa = dto.invitar && !repetida ? await invitarDesdeLaMesa(dto.hermanoId, meta ?? {}) : 'no';
     const requisitos = await ZonasService.requisitos(db, dto.hermanoId, dto.salida, year);
-    return { ...resultado, requisitos };
+    return { ...resultado, requisitos, invitacion };
   }
 
   // =================================================================
@@ -599,7 +607,7 @@ export class ZonasService {
       include: {
         recibo: true,
         cita: { select: { turno: { select: { fecha: true } } } },
-        hermano: { select: { id: true, nombre: true, apellidos: true, fechaNacimiento: true, activo: true, numeroHermano: true } },
+        hermano: { select: { id: true, nombre: true, apellidos: true, fechaNacimiento: true, activo: true, numeroHermano: true, altaEnMesaEn: true } },
       },
     });
     const ids = solicitudes.map((s) => s.hermano.id);
@@ -625,13 +633,14 @@ export class ZonasService {
         solicitud: { cobro: salida.cobro, salidaPendiente: pendienteDe(s, salida) },
         cuotas: cuotas.get(s.hermano.id) ?? [],
       });
-      const { activo: _activo, ...hermano } = s.hermano;
+      const { activo: _activo, altaEnMesaEn: _alta, ...hermano } = s.hermano;
       const cuotaSinEmitir = conCuota.has(s.hermano.id) ? 0 : cuotaDeHermanoPara(s.hermano.fechaNacimiento, year, importes).importe ?? 0;
       return {
         solicitudId: s.id,
         hermano,
         puesto: s.puesto,
-        origen: s.origen,
+        // De dónde viene a Tesorería: el alta nueva de la mesa manda sobre el resto.
+        origen: (s.hermano.altaEnMesaEn ? 'alta' : s.origen === OrigenSolicitud.WEB ? 'web' : 'apuntar') as 'web' | 'apuntar' | 'alta',
         conCitaHoy: deHoy(s.cita?.turno.fecha),
         totalPendiente: requisitos.totalPendiente,
         debe: centimos(requisitos.totalPendiente + cuotaSinEmitir) / 100,
@@ -650,76 +659,5 @@ export class ZonasService {
       porCobrar: filas.filter((f) => !f.puedeRecoger || f.debe > 0).sort(porRecencia),
       porRecoger: filas.filter((f) => f.puedeRecoger && f.debe === 0).sort(porRecencia),
     };
-  }
-
-  /**
-   * La ropa que hay que tener preparada antes del día: quién viene a
-   * recogerla (de las solicitudes) y qué se le propone, para buscarla en el
-   * ropero con tiempo. Por día de reparto, o todos los pendientes. Solo en
-   * las salidas con ropa: en las demás no hay nada que preparar.
-   */
-  static async preparacion(salida: SalidaConActo, turnoId?: number) {
-    if (!salida.conRopa) return [];
-    const year = anioDeLaMesa(salida);
-    const solicitudes = await db.solicitud.findMany({
-      where: { year, salidaId: salida.id, estado: EstadoSolicitud.PENDIENTE, ...(turnoId && { cita: { turnoId } }) },
-      orderBy: [{ hermano: { apellidos: 'asc' } }, { hermano: { nombre: 'asc' } }],
-      select: {
-        id: true, puesto: true,
-        cita: { select: { turno: { select: { id: true, fecha: true } } } },
-        hermano: {
-          select: {
-            id: true, nombre: true, apellidos: true, fechaNacimiento: true, alturaHombro: true, tieneTunicaPropia: true, puesto: true, tunicaNueva: true, tocadoNuevo: true,
-            prendas: { where: { estado: 'PRESTADA' }, select: { tipo: true, numero: true, talla: true } },
-            papeletas: {
-              where: { salidaId: salida.id, year: { lt: year } }, orderBy: { year: 'desc' }, take: 1,
-              select: { puesto: true, numTunicaAsignada: true, numCapiroteAsignado: true, numFaraonaAsignada: true, origenTunica: true },
-            },
-          },
-        },
-      },
-    });
-    const cuotas = await cuotasQueCuentan(db, solicitudes.map((s) => s.hermano.id));
-    // La túnica de su talla, sin dar la misma a dos: primero se apartan las que
-    // ya le tocan a alguien (la de casa o la de antes, libre), y luego se
-    // reparten las demás por orden de la lista.
-    const libres = await tunicasLibres(db, year, salida.id);
-    const sinRopero = solicitudes.map((s) => {
-      const anterior = s.hermano.papeletas[0] ?? null;
-      return propuestaDeRopa({
-        anterior: anterior && { ...anterior, origenTunica: anterior.origenTunica as Origen | null },
-        prestadas: s.hermano.prendas,
-        tieneTunicaPropia: s.hermano.tieneTunicaPropia,
-        puestoDeLaFicha: s.puesto,
-        ropaNueva: { tunica: s.hermano.tunicaNueva, tocado: s.hermano.tocadoNuevo },
-        tocadoDelPuesto: tocadoDelPuesto(salida.puestos, anterior?.puesto ?? s.puesto),
-      });
-    });
-    const apartadas = new Set(sinRopero.flatMap((p) => (p.tunica.numero ? [p.tunica.numero] : [])));
-    let quedan = libres.filter((t) => !apartadas.has(t.numero));
-    return solicitudes.map((s, i) => {
-      const anterior = s.hermano.papeletas[0] ?? null;
-      const propuesta = propuestaDeRopa({
-        anterior: anterior && { ...anterior, origenTunica: anterior.origenTunica as Origen | null },
-        prestadas: s.hermano.prendas,
-        tieneTunicaPropia: s.hermano.tieneTunicaPropia,
-        puestoDeLaFicha: s.puesto,
-        ropaNueva: { tunica: s.hermano.tunicaNueva, tocado: s.hermano.tocadoNuevo },
-        tocadoDelPuesto: tocadoDelPuesto(salida.puestos, anterior?.puesto ?? s.puesto),
-        // La de antes cuenta como libre para él si lo está: la ha apartado arriba.
-        ropero: { libres: [...quedan, ...libres.filter((t) => t.numero === sinRopero[i].tunica.numero)], alturaHombro: s.hermano.alturaHombro },
-      });
-      if (propuesta.tunica.porTalla) quedan = quedan.filter((t) => t.numero !== propuesta.tunica.numero);
-      const pendientes = (cuotas.get(s.hermano.id) ?? []).filter((c) => c.estado !== EstadoPago.REMESADO);
-      return {
-        solicitudId: s.id,
-        dia: s.cita?.turno.fecha ?? null,
-        hermano: { id: s.hermano.id, nombre: s.hermano.nombre, apellidos: s.hermano.apellidos, fechaNacimiento: s.hermano.fechaNacimiento, alturaHombro: s.hermano.alturaHombro },
-        puesto: s.puesto,
-        propuesta,
-        tallaTunica: s.hermano.prendas.find((x) => x.tipo === 'TUNICA')?.talla ?? null,
-        cuotasPendientes: pendientes.length,
-      };
-    });
   }
 }

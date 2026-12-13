@@ -26,7 +26,6 @@ import {
   mesaEntregarSchema,
   mesaEditarSolicitudSchema,
   mesaFichaSchema,
-  mesaPreparacionSchema,
   crearTurnoSchema,
   procesarAusenciasSchema,
   misPapeletasQuerySchema,
@@ -48,6 +47,10 @@ procesionRouter.use(authenticateToken);
 
 const validateId = validate(type({ params: { id: idParam } }));
 const rolesMesaReparto = [Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.ALBACERIA];
+// Quien apunta en la mesa: solo lo de la pestaña Apuntar (buscar, ficha, alta,
+// corregir el contacto, apuntar, colas y eventos). Cobrar, entregar, perdonar,
+// el listado y lo demás siguen siendo de `rolesMesaReparto`.
+const rolesApuntar = [...rolesMesaReparto, Role.MESA_APUNTAR];
 const rolesJunta = [Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.ALBACERIA, Role.HERMANO_MAYOR];
 // Lo que toca el censo (dar de alta, reactivar, aprobar) es de Secretaría,
 // también en la mesa. Las mismas que ven la ficha entera (ver `MesaService`).
@@ -78,17 +81,17 @@ procesionRouter.delete('/admin/papeletas/:id/anular', checkRole(rolesMesaReparto
 // papeleta, y las tres zonas: inscribir, cobrar (o perdonar) y dar la ropa.
 const validateIdMesa = validate(type({ params: { id: idParam } }));
 procesionRouter.get('/admin/mesa/apuntados', checkRole(rolesMesaReparto), validate(mesaListadoSchema), MesaController.listado);
-procesionRouter.get('/admin/mesa/personas', checkRole(rolesMesaReparto), validate(mesaBuscarSchema), MesaController.buscar);
+procesionRouter.get('/admin/mesa/personas', checkRole(rolesApuntar), validate(mesaBuscarSchema), MesaController.buscar);
 procesionRouter.get('/admin/mesa/esperados', checkRole(rolesMesaReparto), validate(mesaEsperadosSchema), MesaController.esperados);
 procesionRouter.get('/admin/mesa/prendas', checkRole(rolesMesaReparto), validate(mesaPrendasSchema), MesaController.prendas);
-// Una ficha nace activa y con número, o cuelga a un menor de una cuenta: es
-// un alta en el censo, no algo que Tesorería o Albacería decidan en la mesa.
-procesionRouter.post('/admin/mesa/personas', checkRole(rolesCensoMesa), validate(mesaAltaSchema), MesaController.alta);
-procesionRouter.get('/admin/mesa/personas/:id', checkRole(rolesMesaReparto), validate(mesaFichaSchema), MesaController.ficha);
-procesionRouter.get('/admin/mesa/colas', checkRole(rolesMesaReparto), validate(salidaQuerySchema), MesaController.colas);
-procesionRouter.get('/admin/mesa/preparacion', checkRole(rolesMesaReparto), validate(mesaPreparacionSchema), MesaController.preparacion);
-procesionRouter.get('/admin/mesa/eventos', checkRole(rolesMesaReparto), MesaController.eventos);
-procesionRouter.post('/admin/mesa/inscribir', checkRole(rolesMesaReparto), validate(mesaInscribirSchema), MesaController.inscribir);
+// Una ficha nace activa (sin número: lo pone Secretaría), o cuelga a un menor
+// de una cuenta: es un alta en el censo, no algo que Tesorería o Albacería
+// decidan en la mesa. Sí quien apunta, que es quien tiene delante a la persona.
+procesionRouter.post('/admin/mesa/personas', checkRole([...rolesCensoMesa, Role.MESA_APUNTAR]), validate(mesaAltaSchema), MesaController.alta);
+procesionRouter.get('/admin/mesa/personas/:id', checkRole(rolesApuntar), validate(mesaFichaSchema), MesaController.ficha);
+procesionRouter.get('/admin/mesa/colas', checkRole(rolesApuntar), validate(salidaQuerySchema), MesaController.colas);
+procesionRouter.get('/admin/mesa/eventos', checkRole(rolesApuntar), MesaController.eventos);
+procesionRouter.post('/admin/mesa/inscribir', checkRole(rolesApuntar), validate(mesaInscribirSchema), MesaController.inscribir);
 procesionRouter.post('/admin/mesa/cobrar', checkRole(rolesMesaReparto), validate(mesaCobrarSchema), conFormaDeCobro('metodoPago'), MesaController.cobrar);
 // Perdonar lo decide el Hermano Mayor y lo marca Tesorería.
 procesionRouter.post('/admin/mesa/perdonar', checkRole([Role.ADMIN, Role.TESORERIA, Role.HERMANO_MAYOR]), validate(mesaPerdonarSchema), MesaController.perdonar);
@@ -99,7 +102,7 @@ procesionRouter.get('/admin/mesa/cingulos', checkRole(rolesMesaReparto), MesaCon
 // Una solicitud sin recoger: se corrige o se cancela desde el listado.
 procesionRouter.patch('/admin/solicitudes/:id', checkRole(rolesMesaReparto), validate(type({ params: { id: idParam } }).and(mesaEditarSolicitudSchema)), MesaController.editarSolicitud);
 procesionRouter.delete('/admin/solicitudes/:id', checkRole(rolesMesaReparto), validateId, MesaController.cancelarSolicitud);
-procesionRouter.patch('/admin/mesa/personas/:id', checkRole(rolesMesaReparto), validate(type({ params: { id: idParam } }).and(mesaCorregirSchema)), MesaController.corregir);
+procesionRouter.patch('/admin/mesa/personas/:id', checkRole(rolesApuntar), validate(type({ params: { id: idParam } }).and(mesaCorregirSchema)), MesaController.corregir);
 // Reactivar una baja o aprobar una solicitud es cosa del censo: Secretaría.
 procesionRouter.post('/admin/mesa/personas/:id/activar', checkRole(rolesCensoMesa), validateIdMesa, MesaController.activar);
 procesionRouter.patch('/admin/papeletas/:id', checkRole(rolesMesaReparto), validate(type({ params: { id: idParam } }).and(mesaEditarPapeletaSchema)), MesaController.editarPapeleta);

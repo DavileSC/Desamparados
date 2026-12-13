@@ -5,6 +5,7 @@ import { CensoHojaController } from '../controllers/censo-hoja.controller';
 import { PrimerAccesoController } from '../controllers/primer-acceso.controller';
 import { AltaFamiliarController } from '../controllers/alta-familiar.controller';
 import { AltaEnSecretariaController } from '../controllers/alta-en-secretaria.controller';
+import { MesaController } from '../controllers/mesa.controller.js';
 import { altaEnSecretariaSchema } from '../schemas/alta-en-secretaria.schema';
 import { altaDesdeElPrimerAccesoSchema, altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
@@ -115,6 +116,11 @@ hermanoRouter.post('/admin/primer-acceso/invitar', checkRole(rolesGestionCenso),
 
 // El alta en persona de Secretaría: un adulto, o menores con su tutor. Antes de /admin/:id.
 hermanoRouter.post('/admin/alta', checkRole(rolesGestionCenso), validate(altaEnSecretariaSchema), AltaEnSecretariaController.alta);
+
+// Las altas hechas en la mesa de reparto, para que Secretaría les ponga el número
+// y las dé por revisadas. Antes de /admin/:id, que se tragaría «altas-en-mesa».
+hermanoRouter.get('/admin/altas-en-mesa', checkRole(rolesGestionCenso), MesaController.altasEnMesa);
+hermanoRouter.post('/admin/altas-en-mesa/:id/revisada', checkRole(rolesGestionCenso), validateId, MesaController.altaRevisada);
 
 hermanoRouter.get('/admin/:id', checkRole(rolesGestionCenso), validateId, HermanoController.getById);
 hermanoRouter.put('/admin/:id', checkRole(rolesGestionCenso), validateId, validate(updateAdminHermanoSchema), HermanoController.updateAdmin);

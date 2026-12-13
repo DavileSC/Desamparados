@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import {
-  Alert, Box, Button, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, Checkbox, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { darDeAltaEnMesa, type DatosDeAlta } from '../../../lib/api/mesa'
 import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../../lib/validacion/identidad'
 import BuscadorPersonas from './BuscadorPersonas'
 import { mensajeDe } from './formato'
 
+/** Lo que sale de un alta: el aviso para la mesa y la línea de «Apuntados aquí hoy». */
+export interface AltaHecha {
+  id: number
+  nombre: string
+  texto: string
+  tono: 'success' | 'warning'
+  detalle: string
+}
+
 interface Props {
-  onHecha: (id: number, aviso: string) => void
+  onHecha: (alta: AltaHecha) => void
   onCancelar: () => void
   /** El slug de la salida de la mesa: el buscador del tutor lo pide, aunque aquí no importe. */
   salida: string
@@ -44,7 +53,8 @@ function SelectorDocumento({ valor, onCambiar }: { valor: TipoDocumento; onCambi
  * Dar de alta en el momento a quien viene a salir y no está en el censo. Un
  * adulto abre su cuenta con su documento, correo y teléfono; un menor cuelga de la
  * de su tutor, que puede estar ya en el censo o abrirse aquí mismo. La ficha
- * nace en activo y con número de hermano.
+ * nace en activo y sin número (Secretaría se lo pone al revisarla), apuntada
+ * a la salida sin puesto, y con la invitación al área si se marca y hay correo.
  */
 export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
   const [quien, setQuien] = useState<Quien>('ADULTO')
@@ -52,6 +62,8 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
   const [tutor, setTutor] = useState<Tutor>(null)
   const [tutorNuevo, setTutorNuevo] = useState(VACIO_TUTOR)
   const [parentesco, setParentesco] = useState<DatosDeAlta['parentesco']>('HIJO')
+  // Marcada por defecto, como en la ficha de Apuntar: solo sale si hay un correo al que mandarla.
+  const [invitar, setInvitar] = useState(true)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -62,6 +74,12 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
     <TextField size="small" fullWidth required={clave !== 'segundoApellido'} label={etiqueta} value={tutorNuevo[clave]} onChange={(e) => setTutorNuevo({ ...tutorNuevo, [clave]: e.target.value })} {...extra} />
   )
   const opcional = (texto: string) => texto.trim() || undefined
+  // Un menor cuelga de la cuenta de su tutor: su correo es el que cuenta. Con el tutor del censo no se sabe
+  // aquí si lo tiene; la casilla sale y el servidor dice luego si la invitación pudo salir.
+  const hayCorreo = quien === 'ADULTO'
+    ? Boolean(persona.email.trim())
+    : Boolean(persona.email.trim()) || tutor?.tipo === 'censo' || (tutor?.tipo === 'nuevo' && Boolean(tutorNuevo.email.trim()))
+  const mandaInvitacion = hayCorreo && invitar
 
   const enviar = async () => {
     setEnviando(true); setError(null)
@@ -75,6 +93,9 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
         ...(persona.dni.trim() ? { tipoDocumento: persona.tipoDocumento, dni: persona.dni.trim() } : {}),
         telefono: opcional(persona.telefono),
         email: opcional(persona.email),
+        // Con la salida, el alta apunta también (sin puesto) y el siguiente paso es Tesorería.
+        salida,
+        ...(mandaInvitacion && { invitar: true }),
         ...(quien === 'MENOR' && { parentesco }),
         ...(quien === 'MENOR' && tutor?.tipo === 'censo' && { tutorHermanoId: tutor.id }),
         ...(quien === 'MENOR' && tutor?.tipo === 'nuevo' && {
@@ -84,7 +105,20 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
           },
         }),
       })
-      onHecha(alta.id, `${alta.nombre} ${alta.apellidos}, dado de alta ${alta.numeroHermano === null ? 'sin número: lo pone Secretaría' : `con el n.º ${alta.numeroHermano}`}.`)
+      const nombre = `${alta.nombre} ${alta.apellidos}`
+      // Si apuntarlo falló, el alta sigue hecha: se dice para que lo busquen y lo apunten, sin repetir el alta.
+      const apuntado = !salida ? '' : alta.solicitud ? ', apuntado. Que pase a Tesorería' : ', pero sin apuntar: búscalo y apúntalo'
+      const invitacion = !mandaInvitacion ? ''
+        : alta.invitacion === 'encolada' ? ' Le llega la invitación al área por correo.'
+          : ' No se ha podido mandar la invitación: Secretaría se la manda luego.'
+      onHecha({
+        id: alta.id,
+        nombre,
+        // Sin número aunque el interruptor esté encendido: Secretaría lo revisa en Solicitudes y se lo pone.
+        texto: `${nombre}, dado de alta${alta.numeroHermano === null ? ' (sin número: lo pone Secretaría)' : ` con el n.º ${alta.numeroHermano}`}${apuntado}.${invitacion}`,
+        tono: (salida && !alta.solicitud) || (mandaInvitacion && alta.invitacion === 'no') ? 'warning' : 'success',
+        detalle: `Alta nueva · ${!mandaInvitacion ? 'sin invitación' : alta.invitacion === 'encolada' ? 'invitación enviada' : 'invitación sin enviar'}`,
+      })
     } catch (e: unknown) {
       setError(mensajeDe(e, 'No se ha podido dar de alta.'))
     } finally {
@@ -124,9 +158,24 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
         {campo('email', quien === 'ADULTO' ? 'Correo' : 'Correo (si no, el del tutor)', { type: 'email', required: quien === 'ADULTO' })}
       </Box>
 
+      {hayCorreo && (
+        <Box component="label" sx={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr)', alignItems: 'start', gap: 0.5, bgcolor: 'action.hover', borderRadius: 1, p: 1, cursor: 'pointer' }}>
+          <Checkbox checked={invitar} onChange={(e) => setInvitar(e.target.checked)} sx={{ p: 0.75 }} />
+          <Box sx={{ pt: 0.5 }}>
+            <Typography sx={{ fontWeight: 600 }}>Mandarle la invitación para entrar al área</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Pone su contraseña y completa lo que falta: bautismo, domicilio y foto. Vale 14 días.
+            </Typography>
+          </Box>
+        </Box>
+      )}
       {quien === 'ADULTO' && (
         <Typography variant="body2" color="text.secondary">
-          Se le abre su cuenta con ese correo. Para entrar al área de hermanos, «He olvidado mi contraseña».
+          Se le abre su cuenta con ese correo.{' '}
+          {mandaInvitacion
+            ? 'La invitación le llega al correo.'
+            : 'Sin la invitación, Secretaría se la manda luego.'}
+          {' '}Queda en activo para que pueda salir este año; Secretaría lo ve en Solicitudes, marcado «Alta en la mesa», para revisarlo y ponerle número.
         </Typography>
       )}
 
@@ -167,7 +216,7 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
 
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
         <Button onClick={onCancelar} disabled={enviando}>Cancelar</Button>
-        <Button type="submit" variant="contained" disabled={enviando || !listo}>Dar de alta</Button>
+        <Button type="submit" variant="contained" disabled={enviando || !listo}>Dar de alta, apuntar y mandar a Tesorería</Button>
       </Stack>
     </Stack>
   )

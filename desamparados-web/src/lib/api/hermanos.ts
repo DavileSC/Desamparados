@@ -157,6 +157,23 @@ export function solicitudesPendientes(pagina: { pagina: number; porPagina: numbe
   )
 }
 
+/** Una ficha dada de alta en la mesa de reparto que Secretaría aún no ha revisado: en activo y sin número. */
+export interface AltaEnLaMesa {
+  id: number
+  nombreCompleto: string
+  fechaNacimiento: string
+  altaEnMesaEn: string
+  /** De quién cuelga la cuenta, si es un menor. */
+  titularId?: number
+  tutorNombre?: string
+}
+
+export const altasEnLaMesa = () => llamarApi<AltaEnLaMesa[]>('/hermanos/admin/altas-en-mesa')
+
+/** «Dar por revisada»: la ficha deja de salir en Solicitudes. */
+export const darPorRevisadaLaAltaEnMesa = (id: number) =>
+  llamarApi<{ message: string }>(`/hermanos/admin/altas-en-mesa/${id}/revisada`, { method: 'POST' })
+
 /** De quién es un DNI que ya estaba registrado, como lo ve Secretaría. */
 export type ConQuienChoca =
   | { tipo: 'cuenta'; nombre: string; apellidos: string }

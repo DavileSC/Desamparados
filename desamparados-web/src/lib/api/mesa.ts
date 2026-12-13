@@ -6,9 +6,9 @@ import { deLaSalida } from './procesion'
 import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
 
 /**
- * La mesa de reparto por zonas: Inscripción y Tesorería apunta la solicitud
- * y cobra (o perdona las cuotas) y Túnicas da la ropa, que es cuando nace la
- * papeleta. Después de la salida, Devolución recibe la ropa: todo lo
+ * La mesa de reparto por zonas: Apuntar inscribe sin puesto ni cobro,
+ * Tesorería cobra (o perdona las cuotas) y Túnicas da el puesto y la ropa, que
+ * es cuando nace la papeleta. Después de la salida, Devolución recibe la ropa: todo lo
  * prestado vuelve al ropero. Cada ordenador se entera de lo que hacen los otros por un
  * canal en vivo (`URL_EVENTOS_MESA`).
  *
@@ -20,8 +20,12 @@ import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad
 export type Situacion = 'activo' | 'baja' | 'pendiente'
 export type OrigenTunica = 'ROPERO' | 'PROPIA' | 'NINGUNA'
 export type TipoRopa = 'TUNICA' | 'CAPIROTE' | 'FARAONA'
-/** `reparto`: Inscripción y Tesorería, quien aún no ha recogido (apuntado o no). */
-export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'
+/**
+ * `apuntar`: quien no está apuntado ni tiene papeleta en esa salida (de baja
+ * sale igual, con su situación). `reparto`: Tesorería, quien aún no ha
+ * recogido (apuntado o no).
+ */
+export type ZonaDeBusqueda = 'apuntar' | 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'
 /** Qué pasa con el cíngulo de una papeleta. Los cíngulos no van numerados: se cuentan. */
 export type Cingulo = 'PRESTADO' | 'DEBIDO' | 'PROPIO' | 'NINGUNO' | 'DEVUELTO'
 /** Lo que la mesa elige al dar la ropa (DEVUELTO lo pone la devolución). */
@@ -192,6 +196,15 @@ export interface FichaDeMesa {
   /** La cuota de la salida; null en las de donativo. */
   cuotaSalida: number | null
   /**
+   * `sin-cuenta`: la cuenta que gestiona la ficha (la propia o la del tutor)
+   * nunca puso contraseña. De ahí se sabe si Apuntar ofrece la invitación.
+   */
+  cuentaWeb: 'sin-cuenta' | 'activa'
+  /** Sin cuenta y con correo a donde mandar la invitación: la casilla solo sale si es true. */
+  invitable: boolean
+  /** «En 2026 salió de X», como dato en Apuntar. */
+  salidaAnterior: { anio: number; puesto: string } | null
+  /**
    * La cuota de hermano del año de la mesa, por su edad el 1 de enero.
    * `importe` es null mientras Tesorería no lo ponga; `emitida`, que ya tiene
    * recibo de ese año (y entonces, si lo debe, va en `requisitos`).
@@ -275,7 +288,8 @@ export interface EnCola {
   solicitudId: number
   hermano: { id: number; nombre: string; apellidos: string; fechaNacimiento: string; numeroHermano: number | null }
   puesto: string | null
-  origen: 'WEB' | 'MESA'
+  /** De dónde viene: la pidió por la web, la apuntó Apuntar o es un alta nueva hecha en la mesa. */
+  origen: 'web' | 'apuntar' | 'alta'
   conCitaHoy: boolean
   totalPendiente: number
   /** Lo pendiente más la cuota de hermano del año si aún no tiene recibo: lo que se le cobrará. */
@@ -292,22 +306,19 @@ export interface Colas {
   porRecoger: EnCola[]
 }
 
-interface RopaPorPreparar {
-  solicitudId: number
-  dia: string | null
-  hermano: { id: number; nombre: string; apellidos: string; fechaNacimiento: string; alturaHombro: number | null }
-  puesto: string | null
-  propuesta: FichaDeMesa['propuesta']
-  tallaTunica: string | null
-  cuotasPendientes: number
-}
-
 /**
  * Quién lleva el censo en la mesa (`ROLES_CENSO_EN_MESA` del backend): busca
  * por un trozo de cualquier dato, ve la ficha entera, corrige el contacto y da
- * de alta. El resto de la mesa (Tesorería, Albacería) cobra y da la ropa.
+ * de alta. «Mesa: apuntar» también: tiene que encontrar y corregir. El resto
+ * de la mesa (Tesorería, Albacería) cobra y da la ropa.
  */
-export const llevaElCensoEnMesa = (rol: string) => rol === 'ADMIN' || rol === 'SECRETARIA'
+export const llevaElCensoEnMesa = (rol: string) => rol === 'ADMIN' || rol === 'SECRETARIA' || rol === 'MESA_APUNTAR'
+
+/** Quién puede apuntar sin cobrar ni dar puesto: la pestaña Apuntar. */
+export const puedeApuntarEnMesa = (rol: string) => rol === 'ADMIN' || rol === 'SECRETARIA' || rol === 'MESA_APUNTAR'
+
+/** La invitación al área de hermanos que se manda al apuntar o dar de alta: `encolada` sale por correo; `no`, no salió (Secretaría se la manda luego). */
+export type ResultadoInvitacion = 'encolada' | 'no'
 
 /** El canal en vivo de la mesa (eventos del servidor). */
 export const URL_EVENTOS_MESA = `${(import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '')}/procesion/admin/mesa/eventos`
@@ -343,10 +354,6 @@ export function colasDeLaMesa(salida: string) {
   return llamarApi<Colas>(`/procesion/admin/mesa/colas${conSalida(salida)}`)
 }
 
-export function ropaPorPreparar(salida: string, turnoId?: number) {
-  return llamarApi<RopaPorPreparar[]>(`/procesion/admin/mesa/preparacion?${deLaSalida(salida)}${turnoId ? `&turnoId=${turnoId}` : ''}`)
-}
-
 export function sinDevolver() {
   return llamarApi<SinDevolver[]>('/procesion/admin/mesa/sin-devolver')
 }
@@ -370,6 +377,10 @@ export interface DatosDeAlta {
   /** Con su tipo: el servidor comprueba el número según sea DNI, NIE o pasaporte. */
   tipoDocumento?: TipoDocumento
   dni?: string
+  /** Mandarle la invitación al área (la del primer acceso, 14 días). */
+  invitar?: boolean
+  /** El slug de la salida: con él, en la misma operación se apunta sin puesto y pasa a Tesorería. */
+  salida?: string
   parentesco?: 'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'
   tutorHermanoId?: number
   tutorNuevo?: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string }
@@ -379,7 +390,12 @@ export interface DatosDeAlta {
 const documento = (dni: string, tipo: TipoDocumento = 'DNI') => ({ tipoDocumento: tipo, dni: normalizarDocumento(dni, tipo) })
 
 export function darDeAltaEnMesa({ dni, tipoDocumento, tutorNuevo, ...datos }: DatosDeAlta) {
-  return llamarApi<{ id: number; numeroHermano: number | null; nombre: string; apellidos: string }>('/procesion/admin/mesa/personas', {
+  return llamarApi<{
+    id: number; numeroHermano: number | null; nombre: string; apellidos: string
+    invitacion: ResultadoInvitacion
+    /** La solicitud creada, si se mandó `salida`. */
+    solicitud?: { solicitudId: number } | null
+  }>('/procesion/admin/mesa/personas', {
     method: 'POST',
     json: {
       ...datos,
@@ -413,15 +429,18 @@ interface Inscripcion {
   hermanoId: number
   /** El slug de la salida. */
   salida: string
-  puesto: string
+  /** Sin él, la solicitud queda sin puesto: se lo da Túnicas. */
+  puesto?: string
   observaciones?: string
   donativo?: number
   alturaHombro?: string
+  /** Mandarle la invitación al área, si su cuenta lo admite. */
+  invitar?: boolean
   clave: string
 }
 
 export function inscribirEnMesa(datos: Inscripcion) {
-  return llamarApi<{ solicitudId: number; puesto: string; requisitos: Requisitos }>(
+  return llamarApi<{ solicitudId: number; puesto: string | null; requisitos: Requisitos; invitacion: ResultadoInvitacion }>(
     '/procesion/admin/mesa/inscribir', { method: 'POST', json: datos },
   )
 }

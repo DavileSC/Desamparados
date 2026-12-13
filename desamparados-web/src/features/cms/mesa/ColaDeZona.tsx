@@ -9,15 +9,17 @@ interface Props {
   filas: EnCola[]
   seleccionado: number | null
   onElegir: (hermanoId: number) => void
+  /** Lo que va bajo el nombre; sin él, su fecha de nacimiento y su puesto. */
+  detalle?: (fila: EnCola) => string
 }
 
 /**
- * A quién espera esta zona ahora mismo, lo último arriba: Inscripción y
- * Tesorería ve a quien pidió la papeleta y tiene algo por pagar (con la
- * cuota del año aún sin emitir); Túnicas, a quien acaba de pagar o viene
- * con todo al día. Se actualiza sola cuando otra zona termina.
+ * A quién espera esta zona ahora mismo, lo último arriba: Tesorería ve
+ * a quien está por pagar (pidió la papeleta en su área, lo apuntó Apuntar o es
+ * un alta nueva, con la cuota del año aún sin emitir); Túnicas, a quien acaba
+ * de pagar o viene con todo al día. Se actualiza sola cuando otra zona termina.
  */
-export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegir }: Props) {
+export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegir, detalle }: Props) {
   return (
     <Paper component="section" aria-label={titulo} sx={{ p: 1.5 }}>
       <Typography sx={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'text.secondary', px: 1, pb: 1 }}>
@@ -38,7 +40,7 @@ export default function ColaDeZona({ titulo, vacia, filas, seleccionado, onElegi
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600, fontSize: 14.5 }}>{f.hermano.nombre} {f.hermano.apellidos}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {fechaCorta(f.hermano.fechaNacimiento)} · {puestoOPorConfirmar(f.puesto)}
+                  {detalle ? detalle(f) : `${fechaCorta(f.hermano.fechaNacimiento)} · ${puestoOPorConfirmar(f.puesto)}`}
                 </Typography>
               </Box>
               {f.debe > 0

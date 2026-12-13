@@ -11,7 +11,7 @@ import { fechaCorta, puestoOPorConfirmar } from './formato'
 interface Props {
   etiqueta?: string
   onElegir: (persona: { id: number; nombre: string; apellidos: string }) => void
-  /** Qué busca la zona: Inscripción no ve a los ya apuntados; Túnicas, solo a los que no han recogido. */
+  /** Qué busca la zona: Apuntar no ve a los ya apuntados; Túnicas, solo a los que no han recogido. */
   zona?: ZonaDeBusqueda
   /** El slug de la salida: «apuntado» y los esperados de hoy son de esa salida. */
   salida: string
@@ -135,7 +135,8 @@ export default function BuscadorPersonas({
         <Box role="list" aria-label="Resultados de la búsqueda" ref={lista}>
           {resultados.length === 0 && !buscando && (
             <Typography variant="body2" color="text.secondary" sx={{ px: 1.25, py: 1 }}>
-              {zona === 'inscripcion' ? `Nadie sin apuntar con «${texto.trim()}».`
+              {zona === 'apuntar' ? `Nadie por apuntar con «${texto.trim()}»: puede que ya esté apuntado o tenga su papeleta.`
+                : zona === 'inscripcion' ? `Nadie sin apuntar con «${texto.trim()}».`
                 : zona === 'tunicas' ? `Nadie con «${texto.trim()}» pendiente de recoger.`
                   : zona === 'devolucion' ? `Nadie con «${texto.trim()}» que tenga ropa sin devolver.`
                     : `Nadie con «${texto.trim()}» en el censo.`}

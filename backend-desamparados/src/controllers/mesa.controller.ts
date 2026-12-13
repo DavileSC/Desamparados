@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { esDelCensoEnMesa, MesaService, type AccesoMesa, type AltaEnMesaDto, type CorreccionFichaDto, type EdicionPapeletaDto, type EdicionSolicitudDto, type ZonaDeBusqueda } from '../services/procesion/mesa.service.js';
+import { esDeApuntar, esDelCensoEnMesa, MesaService, type AccesoMesa, type AltaEnMesaDto, type CorreccionFichaDto, type EdicionPapeletaDto, type EdicionSolicitudDto, type ZonaDeBusqueda } from '../services/procesion/mesa.service.js';
 import { PapeletasService } from '../services/procesion/papeletas.service.js';
 import { anioDeLaMesa, ZonasService, type CobroEnMesa, type DevolucionEnMesa, type EntregaEnMesa, type InscripcionEnMesa } from '../services/procesion/zonas.service.js';
 import { recuentoDeCingulos } from '../services/procesion/cingulos.js';
@@ -33,13 +33,14 @@ export async function canalSigueValiendo(sesion: AuthTokenPayload, ahora: number
 }
 
 /** Lo que ve y corrige quien pide: el censo entero, o solo lo que hace falta para cobrar y dar la ropa. */
-const accesoDe = (req: Request): AccesoMesa => ({ censo: esDelCensoEnMesa(req.user?.role) });
+const accesoDe = (req: Request): AccesoMesa => ({ censo: esDelCensoEnMesa(req.user?.role), soloContacto: esDeApuntar(req.user?.role) });
 
 /** La mesa de la procesión (ver `MesaService` y `ZonasService`). */
 export class MesaController {
   static buscar = manejar('Error buscando en el censo', async (req, res) => {
     res.json(await MesaService.buscarPersonas(String(req.query.q ?? ''), await salidaDe(req), {
-      zona: req.query.zona as ZonaDeBusqueda | undefined,
+      // El cargo de Apuntar solo ve la suya, pida lo que pida: las otras zonas enseñan lo de Tesorería y Túnicas.
+      zona: esDeApuntar(req.user?.role) ? 'apuntar' : req.query.zona as ZonaDeBusqueda | undefined,
       acceso: accesoDe(req),
     }));
   });
@@ -62,7 +63,10 @@ export class MesaController {
     };
     if (tutorHermanoId && tutorNuevo) throw new HttpError('Elige un tutor: el del censo o uno nuevo, no los dos.');
     const tutor = tutorHermanoId ? { hermanoId: tutorHermanoId } : tutorNuevo ? { nuevo: tutorNuevo } : undefined;
-    res.status(201).json(await MesaService.darDeAlta({ ...persona, tutor }, AuditoriaService.metaFromReq(req)));
+    // `salida` llega como el slug del cuerpo; sin él, solo se da de alta.
+    const { salida: slug, ...resto } = persona as typeof persona & { salida?: string };
+    const salida = slug ? await salidaDe(req) : undefined;
+    res.status(201).json(await MesaService.darDeAlta({ ...resto, tutor, salida }, AuditoriaService.metaFromReq(req)));
   });
 
   static corregir = manejar('Error corrigiendo la ficha', async (req, res) => {
@@ -112,6 +116,10 @@ export class MesaController {
 
   static inscribir = manejar('Error apuntando en la mesa', async (req, res) => {
     const { clave, dto } = sinClave(req.body as Omit<InscripcionEnMesa, 'salida'> & { salida: string; clave?: string });
+    // Apuntar no pone el puesto ni cobra ni toca la ficha: eso es de Tesorería y Túnicas.
+    if (esDeApuntar(req.user?.role) && (dto.puesto !== undefined || dto.donativo !== undefined || dto.observaciones !== undefined || dto.alturaHombro !== undefined)) {
+      throw new HttpError('Desde Apuntar solo se apunta a la persona: el puesto y lo demás se ponen en Túnicas.', 403);
+    }
     const salida = await salidaDe(req);
     res.status(201).json(await ZonasService.inscribir({ ...dto, salida }, clave, AuditoriaService.metaFromReq(req)));
   });
@@ -148,8 +156,13 @@ export class MesaController {
     res.json(await ZonasService.colas(await salidaDe(req)));
   });
 
-  static preparacion = manejar('Error leyendo la ropa por preparar', async (req, res) => {
-    res.json(await ZonasService.preparacion(await salidaDe(req), req.query.turnoId ? Number(req.query.turnoId) : undefined));
+  /** Las altas de la mesa que Secretaría aún no ha revisado (Solicitudes → «Alta en la mesa»). */
+  static altasEnMesa = manejar('Error leyendo las altas hechas en la mesa', async (_req, res) => {
+    res.json(await MesaService.altasEnMesa());
+  });
+
+  static altaRevisada = manejar('Error dando el alta por revisada', async (req, res) => {
+    res.json(await MesaService.darPorRevisada(Number(req.params.id), AuditoriaService.metaFromReq(req)));
   });
 
   /**

@@ -314,12 +314,14 @@ test('la mesa cobra junto la cuota de hermano del año (nace pagada, una sola ve
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
+    // Con la cuota de salida a 0 € no habría línea que cobrar (ver `mesa-apuntar-db.test.ts`): con precio, sí.
+    await db.salida.update({ where: { slug: PASION }, data: { importeCuota: 12.5 } });
     const h = await e.hermano();
     const { solicitudId } = await e.inscribir(h.id);
     const pasion = await salida(PASION);
     const antes = await MesaService.ficha(h.id, pasion);
     assert.equal(antes.cuotaDelAnio.emitida, false);
-    // La cuota de salida está a 0 en el escenario: nada cobrado todavía.
+    // Nada cobrado todavía.
     assert.equal(antes.solicitud?.cobrada, false);
 
     const cobro = await ZonasService.cobrar({
@@ -950,7 +952,7 @@ test('al cerrar el plazo, la solicitud de quien pidió día y no vino se cancela
   }
 });
 
-test('alta en la mesa: un adulto abre su cuenta y su ficha, activa y con número', async (t) => {
+test('alta en la mesa: un adulto abre su cuenta y su ficha, activa y sin número', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   const sufijo = `${process.pid}${Date.now() % 1_000_000}`;
@@ -962,11 +964,14 @@ test('alta en la mesa: un adulto abre su cuenta y su ficha, activa y con número
     const ficha = await db.hermano.findUniqueOrThrow({ where: { id: alta.id }, include: { user: true } });
     e.usuariosExtra.push(ficha.userId);
     assert.equal(ficha.activo, true);
-    assert.ok(ficha.numeroHermano);
+    assert.equal(ficha.numeroHermano, null, 'sin número aunque el ajuste esté encendido: lo pone Secretaría');
+    assert.ok(ficha.altaEnMesaEn, 'marcada para que Secretaría la revise');
     assert.equal(ficha.esTitular, true);
     assert.equal(ficha.apellidos, 'Elena Sedano');
     assert.equal(ficha.user.email, `mesa-${sufijo}@ejemplo.test`);
     assert.equal(ficha.user.active, true);
+    assert.equal(ficha.user.primerAccesoPendiente, true, 'la cuenta se estrena con la invitación del primer acceso');
+    assert.equal(ficha.user.contrasenaPuestaEn, null);
 
     // Un menor, colgado de la cuenta de su tutor, que ya está en el censo.
     const bebe = await MesaService.darDeAlta({
@@ -1208,7 +1213,7 @@ test('lo que se pide desde el área sale en la mesa: en el listado, en Túnicas 
 // se le propone la de su talla, sin dar la misma a dos en la hoja del ropero.
 // La altura es rara a propósito (2,15 m), para que las túnicas reales de la
 // base de desarrollo no entren en juego.
-test('la túnica de su talla: en su ficha y, sin repetir, en la hoja de preparación', async (t) => {
+test('la túnica de su talla: en su ficha y, sin repetir, una vez dada la de Ana', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
@@ -1221,11 +1226,6 @@ test('la túnica de su talla: en su ficha y, sin repetir, en la hoja de preparac
 
     const ficha = await MesaService.ficha(ana.id, await salida(PASION));
     assert.deepEqual(ficha.propuesta.tunica, { origen: 'ROPERO', numero: cerca.numero, porTalla: true }, 'la más cercana a su altura');
-
-    const hoja = await ZonasService.preparacion(await salida(PASION));
-    const de = (id: number) => hoja.find((f) => f.hermano.id === id)!.propuesta.tunica;
-    assert.deepEqual(new Set([de(ana.id).numero, de(bea.id).numero]), new Set([cerca.numero, lejos.numero]), 'una a cada una, sin repetir');
-    assert.equal(de(ana.id).porTalla && de(bea.id).porTalla, true);
 
     // Dada a Ana, ya no es libre: a Bea se le propone la otra.
     await e.entregar((await db.solicitud.findFirstOrThrow({ where: { hermanoId: ana.id, estado: 'PENDIENTE' } })).id, { origenTunica: 'ROPERO', numTunicaAsignada: cerca.numero, cingulo: 'NINGUNO' });

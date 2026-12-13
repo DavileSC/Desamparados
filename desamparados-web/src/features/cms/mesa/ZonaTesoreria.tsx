@@ -4,16 +4,15 @@ import {
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import {
-  cancelarSolicitud, cobrarEnMesa, corregirFicha, corregirSolicitud, inscribirEnMesa, perdonarCuotas,
+  cobrarEnMesa, inscribirEnMesa, perdonarCuotas,
   type FichaDeMesa, type MetodoEnMesa,
 } from '../../../lib/api/mesa'
 import type { Salida } from '../../../lib/api/salidas'
 import { useFormasDeCobro } from '../../../hooks/useFormasDeCobro'
-import DatosPersona from './DatosPersona'
 import CancelarInscripcion from './CancelarInscripcion'
-import { leyenda, useDatosPersona } from './datosDeLaFicha'
-import { AvisoCupoLleno, AvisoSituacion, CampoPuesto, CupoDelPuesto, type Aviso } from './piezas'
-import { METODOS, NOMBRE_METODO, alturaEnMetros, euros, puestoDelCatalogo } from './formato'
+import { leyenda } from './datosDeLaFicha'
+import { AvisoSituacion, type Aviso } from './piezas'
+import { METODOS, NOMBRE_METODO, euros } from './formato'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
 
 interface Props {
@@ -35,7 +34,7 @@ interface Linea {
   deOtro: boolean
   importe: number | null
   editable: boolean
-  /** La voluntad puede ser 0; una cuota, no. */
+  /** La voluntad puede ser 0 (y vacía cuenta como 0); una cuota, no. */
   admiteCero: boolean
   cuota: boolean
 }
@@ -50,19 +49,17 @@ function importeEscrito(texto: string): number | null {
 const comoTexto = (n: number | null) => (n === null ? '' : n.toFixed(2).replace('.', ','))
 
 /**
- * Inscripción y Tesorería, en una sola zona (Mesa de reparto, 07-12-2026):
- * arriba se apunta (o se confirma lo que pidió en su área) con el puesto del
- * año pasado ya elegido y su cupo al lado; abajo se cobra lo de este año, la
- * cuota de hermano (la de su edad el 1 de enero) y la de salida, con el
- * importe ya puesto y que se puede cambiar. Lo normal es comprobar y pulsar
- * «Apuntar y cobrar»; con todo pagado, pasa a Túnicas.
+ * Tesorería: solo cobra (Mesa de reparto, 13-12-2026). Ni puesto ni
+ * observaciones: eso es de Túnicas. Las líneas son la cuota de hermano del
+ * año (la de su edad el 1 de enero), lo que debe ya emitido, lo de la salida
+ * y, sin marcar, lo de su familia, con el importe ya puesto y que se puede
+ * cambiar. Con todo pagado (o perdonado), pasa a Túnicas.
+ *
+ * Si llega alguien sin apuntar se le apunta aquí mismo, sin puesto, y se
+ * cobra: no se le manda de vuelta a Apuntar.
  */
-export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }: Props) {
+export default function ZonaTesoreria({ ficha, salida, role, onHecho, onRecargar }: Props) {
   const solicitud = ficha.solicitud
-  const { datos, setDatos, correccion, contactoCompleto } = useDatosPersona(ficha)
-  const [puesto, setPuesto] = useState(solicitud ? (solicitud.puesto ?? ficha.propuesta.puesto) : ficha.propuesta.puesto)
-  const [altura, setAltura] = useState(alturaEnMetros(ficha.alturaHombro))
-  const [observaciones, setObservaciones] = useState(solicitud?.observaciones ?? '')
   const [metodo, setMetodo] = useState<MetodoEnMesa>('EFECTIVO')
   const formas = useFormasDeCobro().filtrar(METODOS)
   const [enviando, setEnviando] = useState(false)
@@ -76,6 +73,10 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
   const year = ficha.year
   const conDonativo = salida.cobro === 'DONATIVO'
   const cuotaDelAnio = ficha.cuotaDelAnio
+  // Una cuota de salida a 0 € no se cobra: sin línea (vacía bloqueaba el botón). Si la solicitud
+  // aún debe algo, sí sale. La solicitud se manda con importe 0 al cobrar para que no quede «por cobrar».
+  const salidaSinCuota = !conDonativo && salida.importeCuota === 0 && !(solicitud && solicitud.pendiente > 0)
+  const ceroPorMarcar = Boolean(solicitud && !solicitud.cobrada && salidaSinCuota)
   const lineas: Linea[] = [
     ...(!cuotaDelAnio.emitida ? [{
       clave: 'cuota-del-anio', tipo: 'cuota-del-anio' as const, titulo: `Cuota de hermano ${cuotaDelAnio.year}`,
@@ -88,14 +89,12 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
       detalle: c.estado === 'DEVUELTO' ? 'Devuelta por el banco: se cobra su reemisión' : 'Ya emitida',
       deOtro: false, importe: c.importe, editable: false, admiteCero: false, cuota: true,
     })),
-    ...(!solicitud?.cobrada ? [{
+    ...(solicitud && !solicitud.cobrada && !salidaSinCuota ? [{
       clave: 'salida', tipo: 'salida' as const,
       titulo: conDonativo ? `Donativo de ${salida.nombre} ${year}` : `Cuota de salida ${year}`,
-      detalle: conDonativo ? 'La voluntad: puede ser 0' : 'Un solo precio para todos los puestos',
+      detalle: conDonativo ? 'La voluntad: puede ser 0 y dejarse vacía' : 'Un solo precio para todos los puestos',
       deOtro: false,
-      importe: conDonativo
-        ? solicitud?.donativo ?? null
-        : solicitud && solicitud.pendiente > 0 ? solicitud.pendiente : salida.importeCuota > 0 ? salida.importeCuota : null,
+      importe: conDonativo ? solicitud.donativo : solicitud.pendiente > 0 ? solicitud.pendiente : salida.importeCuota,
       editable: true, admiteCero: conDonativo, cuota: false,
     }] : []),
     ...ficha.familia.flatMap((f) => f.cuotasPendientes.map((c) => ({
@@ -110,10 +109,11 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
   const [escritos, setEscritos] = useState<Record<string, string>>(() => Object.fromEntries(lineas.filter((l) => l.editable).map((l) => [l.clave, comoTexto(l.importe)])))
   const alternar = (clave: string) => setMarcadas((m) => (m.includes(clave) ? m.filter((x) => x !== clave) : [...m, clave]))
 
+  // Un donativo vacío es 0: no hay voluntad que escribir y no puede frenar el cobro.
   const importeDe = (l: Linea): number => {
     if (!l.editable) return l.importe ?? 0
     const n = importeEscrito(escritos[l.clave] ?? '')
-    return n === null ? NaN : n
+    return n === null ? (l.admiteCero ? 0 : NaN) : n
   }
   const lineaValida = (l: Linea) => {
     const n = importeDe(l)
@@ -130,17 +130,7 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
   const puedePerdonar = ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'].includes(role)
   // Lo suyo que se deja sin marcar se queda debiendo: lo dice al terminar.
   const sinMarcar = lineas.filter((l) => !l.deOtro && !marcadas.includes(l.clave))
-
-  const conAltura = !solicitud && Boolean(puestoDelCatalogo(puesto, salida.puestos)?.alturaHombro)
-  const actual = solicitud?.puesto ?? null
-  // Sin papeleta anterior, el puesto propuesto es el de la ficha: el censo
-  // importado trae ahí el del año pasado y aún no tiene papeletas.
-  const ayudaPuesto = ficha.anterior
-    ? `El de ${ficha.anterior.year}. Si pide otro, se cambia aquí.`
-    : ficha.propuesta.puesto
-      ? 'El de su ficha. Si pide otro, se cambia aquí.'
-      : 'Sin puesto el año pasado: elige uno.'
-  const quien = `${datos.nombre.trim()} ${datos.primerApellido.trim()}`
+  const quien = `${ficha.nombre} ${ficha.primerApellido ?? ficha.apellidos}`.trim()
 
   if (ficha.papeleta) {
     return (
@@ -150,77 +140,43 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
     )
   }
 
-  /**
-   * Apunta (o confirma) y, si `cobrar`, cobra lo marcado. Son dos operaciones,
-   * cada una con su clave: si el cobro falla después de apuntar, la persona
-   * queda apuntada y la ficha se recarga para volver a cobrar.
-   */
-  const hacer = async (cobrar: boolean) => {
+  /** Cobra lo marcado. Con la persona apuntada, de ahí pasa a Túnicas. */
+  const cobrar = async () => {
     setEnviando(true); setError(null)
-    let solicitudId = solicitud?.id ?? null
-    let apuntadoAhora = false
     try {
-      const cambios = correccion()
-      if (Object.keys(cambios).length > 0) await corregirFicha(ficha.id, cambios)
-      const lineaSalida = lineas.find((l) => l.tipo === 'salida')
       const salidaElegida = elegidas.find((l) => l.tipo === 'salida')
-      if (!solicitud) {
-        const r = await inscribirEnMesa({
-          hermanoId: ficha.id,
-          salida: ficha.salida,
-          puesto: puesto.trim(),
-          clave: inscripcion.clave,
-          ...(observaciones.trim() && { observaciones: observaciones.trim() }),
-          ...(conAltura && altura.trim() && { alturaHombro: altura.trim() }),
-          // La voluntad que dice dar se guarda aunque no se cobre ahora.
-          ...(conDonativo && lineaSalida && lineaValida(lineaSalida) && { donativo: importeDe(lineaSalida) }),
-        })
-        inscripcion.renovar()
-        solicitudId = r.solicitudId
-        apuntadoAhora = true
-      } else {
-        const nuevoPuesto = puesto.trim() !== (solicitud.puesto ?? '') ? puesto.trim() : undefined
-        const nuevasObservaciones = observaciones.trim() !== (solicitud.observaciones ?? '') ? observaciones.trim() || null : undefined
-        if (nuevoPuesto !== undefined || nuevasObservaciones !== undefined) {
-          await corregirSolicitud(solicitud.id, { ...(nuevoPuesto !== undefined && { puesto: nuevoPuesto }), ...(nuevasObservaciones !== undefined && { observaciones: nuevasObservaciones }) })
-        }
-      }
-
-      let cobrado = 0
-      if (cobrar && elegidas.length > 0) {
-        const cuota = elegidas.find((l) => l.tipo === 'cuota-del-anio')
-        const r = await cobrarEnMesa({
-          hermanoId: ficha.id,
-          reciboIds: elegidas.flatMap((l) => (l.reciboId ? [l.reciboId] : [])),
-          solicitudes: salidaElegida && solicitudId ? [{ solicitudId, importe: importeDe(salidaElegida) }] : [],
-          ...(cuota && { cuotaDelAnio: { year: cuotaDelAnio.year, importe: importeDe(cuota) } }),
-          metodoPago: metodo,
-          clave: cobro.clave,
-        })
-        cobro.renovar()
-        cobrado = r.total
-      }
-
-      const hecho = `${quien}, ${solicitud ? 'confirmado' : 'apuntado'} como ${puesto.trim()}.`
-      const pago = cobrado > 0 ? ` Cobrado ${euros(cobrado)} en ${NOMBRE_METODO[metodo].toLowerCase()}.` : ''
-      // Lo suyo que no se ha cobrado: todo si fue «sin cobrar», o lo que se desmarcó.
-      const queda = cobrar ? sinMarcar : lineas.filter((l) => !l.deOtro)
-      const despues = queda.length > 0 ? ` Queda por cobrar: ${queda.map((l) => l.titulo).join(', ')}.` : ' Que pase a Túnicas.'
-      // Recién apuntado y sin cobrar, un clic de más se deshace desde el aviso.
-      const id = solicitudId
-      const deshacer = apuntadoAhora && cobrado === 0 && id !== null
-        ? async (): Promise<Aviso> => { await cancelarSolicitud(id); return { tono: 'info', texto: `Deshecho: ${quien} ya no está apuntado.` } }
-        : undefined
-      onHecho({ tono: queda.length > 0 ? 'warning' : 'success', texto: `${hecho}${pago}${despues}`, ...(deshacer && { deshacer }) })
+      const cuota = elegidas.find((l) => l.tipo === 'cuota-del-anio')
+      const deLaSalida = solicitud && salidaElegida
+        ? [{ solicitudId: solicitud.id, importe: importeDe(salidaElegida) }]
+        : solicitud && ceroPorMarcar ? [{ solicitudId: solicitud.id, importe: 0 }] : []
+      const r = await cobrarEnMesa({
+        hermanoId: ficha.id,
+        reciboIds: elegidas.flatMap((l) => (l.reciboId ? [l.reciboId] : [])),
+        solicitudes: deLaSalida,
+        ...(cuota && { cuotaDelAnio: { year: cuotaDelAnio.year, importe: importeDe(cuota) } }),
+        metodoPago: metodo,
+        clave: cobro.clave,
+      })
+      cobro.renovar()
+      const pago = r.total > 0 ? `Cobrado ${euros(r.total)} en ${NOMBRE_METODO[metodo].toLowerCase()}.` : 'Nada que cobrar.'
+      const despues = sinMarcar.length > 0 ? ` Queda por cobrar: ${sinMarcar.map((l) => l.titulo).join(', ')}.` : ' Que pase a Túnicas.'
+      onHecho({ tono: sinMarcar.length > 0 ? 'warning' : 'success', texto: `${quien}. ${pago}${despues}` })
     } catch (e) {
-      const motivoDelFallo = mensajeDeFallo(e, cobrar ? 'No se ha podido cobrar.' : 'No se ha podido apuntar.')
-      if (apuntadoAhora) {
-        // Quedó apuntado: la ficha se recarga como «apuntado en la mesa» para volver a cobrar.
-        setError(`Apuntado, pero sin cobrar: ${motivoDelFallo}`)
-        onRecargar()
-      } else {
-        setError(motivoDelFallo)
-      }
+      setError(mensajeDeFallo(e, 'No se ha podido cobrar.'))
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  /** Quien llega sin apuntar: se le apunta aquí, sin puesto, y la ficha se recarga con su solicitud para cobrarla. */
+  const apuntarAqui = async () => {
+    setEnviando(true); setError(null)
+    try {
+      await inscribirEnMesa({ hermanoId: ficha.id, salida: ficha.salida, clave: inscripcion.clave })
+      inscripcion.renovar()
+      onRecargar()
+    } catch (e) {
+      setError(mensajeDeFallo(e, 'No se ha podido apuntar.'))
     } finally {
       setEnviando(false)
     }
@@ -234,8 +190,6 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
   const soloCuotas = async () => {
     setEnviando(true); setError(null)
     try {
-      const cambios = correccion()
-      if (Object.keys(cambios).length > 0) await corregirFicha(ficha.id, cambios)
       const cuota = cuotasSueltas.find((l) => l.tipo === 'cuota-del-anio')
       await cobrarEnMesa({
         hermanoId: ficha.id,
@@ -269,49 +223,32 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
     }
   }
 
+  const activo = ficha.situacion === 'activo'
   const cobraAlgo = elegidas.length > 0 && Number.isFinite(total) && total > 0
-  const puedeSeguir = ficha.situacion === 'activo' && puesto.trim() !== '' && importesValidos
-  const verbo = solicitud ? 'Confirmar' : 'Apuntar'
-  const principal = cobraAlgo ? `${verbo} y cobrar ${euros(total)}` : verbo
+  const hayQueHacer = elegidas.length > 0 || ceroPorMarcar
+  const puedeSeguir = activo && Boolean(solicitud) && importesValidos && hayQueHacer
+  const principal = cobraAlgo
+    ? `Cobrar ${euros(total)} en ${NOMBRE_METODO[metodo].toLowerCase()} · pasa a Túnicas`
+    : hayQueHacer ? 'Pasar a Túnicas' : 'Nada que cobrar'
 
   return (
-    <Stack spacing={2} component="form" onSubmit={(e) => { e.preventDefault(); if (puedeSeguir && !enviando) void hacer(true) }}>
+    <Stack spacing={2} component="form" onSubmit={(e) => { e.preventDefault(); if (puedeSeguir && !enviando) void cobrar() }}>
       <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
       {solicitud && (
         <Alert severity="info" icon={false}>
-          {solicitud.origen === 'WEB'
-            ? `Pidió la papeleta en su área${solicitud.puesto ? '' : ', sin puesto'}.${ficha.anterior ? ` Se le propone el de ${ficha.anterior.year}: si quiere otro, se cambia aquí.` : ''}`
-            : 'Apuntado en la mesa, sin cobrar todavía.'}
+          {solicitud.origen === 'WEB' ? 'Pidió la papeleta en su área.' : 'Apuntado en la mesa, sin cobrar todavía.'}
         </Alert>
       )}
       {ficha.requisitos.cuotasPendientes.length > 2 && (
         <Alert severity="warning">Debe {ficha.requisitos.cuotasPendientes.length} cuotas: más de dos atrasadas hacen perder la condición de hermano si no se ponen al día.</Alert>
       )}
 
-      <DatosPersona datos={datos} onCambiar={setDatos} plegados contactoCompleto={contactoCompleto} />
-
-      <Box component="fieldset" sx={{ border: 0, p: 0, m: 0, display: 'grid', gap: 1.25 }}>
-        <Typography component="legend" sx={leyenda}>Inscripción · {salida.nombre}</Typography>
-        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 2fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
-          <CampoPuesto valor={puesto} onCambiar={setPuesto} puestos={salida.puestos} actual={actual} ayuda={ayudaPuesto} />
-          <CupoDelPuesto puesto={puesto} puestos={salida.puestos} actual={actual} />
-        </Box>
-        <AvisoCupoLleno puesto={puesto} puestos={salida.puestos} actual={actual} />
-        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: conAltura ? { xs: '1fr', sm: 'minmax(0, 2fr) minmax(0, 1fr)' } : '1fr' }}>
-          <TextField size="small" label="Observaciones" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} multiline minRows={1} maxRows={4} />
-          {conAltura && (
-            <TextField size="small" label="Talla (hombro)" placeholder="1,45" value={altura} onChange={(e) => setAltura(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} helperText="En metros" />
-          )}
-        </Box>
-      </Box>
-
-      <Box component="fieldset" sx={{ border: 0, borderTop: 1, borderColor: 'divider', p: 0, pt: 1.5, m: 0 }}>
-        <Typography component="legend" sx={{ ...leyenda, color: 'success.main', display: 'flex', alignItems: 'center', gap: 0.875, pr: 1 }}>
-          <Box component="span" aria-hidden sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: 'success.main' }} />
-          Tesorería
-        </Typography>
+      <Box component="fieldset" sx={{ border: 0, p: 0, m: 0 }}>
+        <Typography component="legend" sx={{ ...leyenda, color: 'success.main' }}>Lo que paga hoy</Typography>
         {lineas.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">No tiene nada que pagar.</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {salidaSinCuota && solicitud ? `La cuota de ${salida.nombre} es de 0 €: no hay nada que pagar por la salida.` : 'No tiene nada que pagar.'}
+          </Typography>
         ) : (
           <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
             {lineas.map((l) => {
@@ -325,7 +262,7 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
                   </Box>
                   {l.editable ? (
                     <TextField
-                      size="small" value={escritos[l.clave] ?? ''} placeholder="Escríbelo"
+                      size="small" value={escritos[l.clave] ?? ''} placeholder={l.admiteCero ? '0,00' : 'Escríbelo'}
                       onChange={(e) => setEscritos({ ...escritos, [l.clave]: e.target.value })}
                       error={marcada && !lineaValida(l)}
                       slotProps={{
@@ -341,7 +278,7 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
             })}
           </Box>
         )}
-        {elegidas.some((l) => l.editable && importeEscrito(escritos[l.clave] ?? '') === null) && (
+        {elegidas.some((l) => l.editable && !l.admiteCero && importeEscrito(escritos[l.clave] ?? '') === null) && (
           <Typography variant="body2" sx={{ color: 'warning.dark', mt: 1 }}>
             Falta el importe: escríbelo, o desmarca lo que no se cobra hoy.
           </Typography>
@@ -362,13 +299,25 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
 
       {error && <Alert severity="error">{error}</Alert>}
 
+      {!solicitud && activo && (
+        <Box component="section" aria-label="Si llega sin apuntar" sx={{ border: 1, borderStyle: 'dashed', borderColor: 'divider', borderRadius: 1.5, p: 1.5, display: 'grid', gap: 1 }}>
+          <Alert
+            severity="warning" icon={false}
+            action={<Button color="inherit" size="small" onClick={() => void apuntarAqui()} disabled={enviando}>Apuntarlo aquí</Button>}
+          >
+            <b>{quien}</b> no está apuntado a la salida.
+          </Alert>
+          <Typography variant="body2" color="text.secondary">
+            Se le apunta sin puesto, se cobra y sigue a Túnicas: no se le manda atrás a la cola.
+          </Typography>
+        </Box>
+      )}
+
       <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          {solicitud
-            ? <CancelarInscripcion ficha={ficha} onHecho={onHecho} />
-            : cobraAlgo && <Button onClick={() => void hacer(false)} disabled={enviando || ficha.situacion !== 'activo' || !puesto.trim()}>Apuntar sin cobrar</Button>}
+          {solicitud && <CancelarInscripcion ficha={ficha} onHecho={onHecho} />}
           {!solicitud && cuotasSueltas.length > 0 && (
-            <Button onClick={() => void soloCuotas()} disabled={enviando || ficha.situacion !== 'activo' || !cuotasValidas}>
+            <Button onClick={() => void soloCuotas()} disabled={enviando || !activo || !cuotasValidas}>
               Solo cobrar la cuota{cuotasValidas ? ` ${euros(totalCuotas)}` : ''}
             </Button>
           )}
@@ -376,9 +325,11 @@ export default function ZonaReparto({ ficha, salida, role, onHecho, onRecargar }
             <Button onClick={() => setPerdonando(true)} disabled={enviando}>Perdonar {cuotasElegidas.length === 1 ? 'la cuota' : 'las cuotas'}</Button>
           )}
         </Stack>
-        <Button type="submit" variant="contained" size="large" disabled={enviando || !puedeSeguir}>
-          {enviando ? 'Un momento…' : principal}
-        </Button>
+        {solicitud && (
+          <Button type="submit" variant="contained" size="large" disabled={enviando || !puedeSeguir} sx={{ bgcolor: '#2e7d4f', '&:hover': { bgcolor: '#276b43' } }}>
+            {enviando ? 'Un momento…' : principal}
+          </Button>
+        )}
       </Stack>
 
       <Dialog open={perdonando} onClose={() => !enviando && setPerdonando(false)} maxWidth="xs" fullWidth>

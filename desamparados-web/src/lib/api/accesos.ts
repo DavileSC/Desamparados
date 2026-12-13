@@ -9,7 +9,7 @@ import { llamarApi } from './cliente'
  */
 
 /** Los cargos que dan acceso al CMS. `USER` es el hermano raso: no entra. */
-export const CARGOS_CMS = ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'REDES'] as const
+export const CARGOS_CMS = ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'REDES', 'MESA_APUNTAR'] as const
 export type CargoCms = (typeof CARGOS_CMS)[number]
 
 export interface MiembroDelStaff {

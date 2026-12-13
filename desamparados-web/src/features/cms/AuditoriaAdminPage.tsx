@@ -139,6 +139,7 @@ const ACCIONES: Record<string, string> = {
   SECCION_GUARDAR: 'Guardar una sección del constructor',
   SECCION_BORRAR: 'Borrar una sección del constructor',
   MESA_ALTA: 'Dar de alta en la mesa de procesión',
+  MESA_ALTA_REVISADA: 'Dar por revisada un alta hecha en la mesa',
   PAPELETA_EDITAR: 'Corregir una papeleta de sitio',
   MESA_INSCRIBIR: 'Inscribir en la mesa de procesión',
   MESA_COBRAR: 'Cobrar en la mesa de procesión',

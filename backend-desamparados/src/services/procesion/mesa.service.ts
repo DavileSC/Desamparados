@@ -18,20 +18,20 @@ import { comprobarEsAdulto, comprobarEsMenor } from '../../domain/fechas-hermano
 import { diaMadridComoIntervalo } from '../../domain/contabilidad.js';
 import { alturaHombroEnCm, normalizarNumeroPrenda, propuestaDeRopa, type Origen } from '../../domain/mesa-procesion.js';
 import { transaccionReintentable } from '../hermanos/comunes.js';
-import { comprobarCuentaLibre, comprobarDniSinFicha, contactoDelTutor, contrasenaQueNadieSabe, numeroDeLaFicha, tipoDeDocumento, tutorDelCenso } from '../hermanos/alta-directa.js';
+import { comprobarCuentaLibre, comprobarDniSinFicha, contactoDelTutor, contrasenaQueNadieSabe, tipoDeDocumento, tutorDelCenso } from '../hermanos/alta-directa.js';
 import { CensoService } from '../censo.service.js';
 import { SolicitudesService } from '../solicitudes.service.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from '../auditoria.service.js';
 import { CAMPO_DE_ROPA, comprobarQueNoVaEnOtraPapeleta, prestarRopaEnTransaccion, recogerRopaEnTransaccion, ropaPedida, tunicasLibres, type TipoRopa } from './ropa.js';
-import { anioDeLaMesa, cuotasQueCuentan, pendienteDe } from './zonas.service.js';
+import { anioDeLaMesa, cuotasQueCuentan, pendienteDe, ZonasService } from './zonas.service.js';
 import { CON_CINGULO_SIN_DEVOLVER, cingulosSinDevolverDe, prestarCinguloEnTransaccion, recuentoDeCingulos, type CinguloEnMesa } from './cingulos.js';
 import { avisarALaMesa } from './avisos-mesa.js';
+import { cuentaWebDe, invitarDesdeLaMesa, type InvitacionDeLaMesa } from './invitacion-en-mesa.js';
 import { enmascararEmail } from '../../utils/log-privacidad.js';
 import { conceptoDeSalida, requisitosParaRecoger, tocadoDelPuesto } from '../../domain/salidas.js';
 import { cuotaDe } from './plazo.service.js';
-import { exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
+import { exigirProximaFecha, exigirPuestoDeLaLista, type SalidaConActo } from './salidas.service.js';
 import { esCuentaDeCustodia } from '../../domain/cuenta-de-custodia.js';
-import { NumeroVisibleService } from '../numero-visible.service.js';
 import { CuotasDeHermanoService } from '../cuotas-de-hermano.service.js';
 import { cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
 
@@ -41,9 +41,10 @@ import { cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
  * ha recogido la papeleta, esté apuntado o no; Túnicas, a quien está
  * apuntado y no ha recogido; Devolución, a quien tiene algo del ropero sin
  * devolver. `inscripcion` (solo los no apuntados) y `tesoreria` (todos) son
- * de cuando eran dos zonas.
+ * de cuando eran dos zonas. `apuntar` es la de la pestaña Apuntar: el censo
+ * entero menos quien ya tiene solicitud o papeleta en esa salida.
  */
-export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas';
+export type ZonaDeBusqueda = 'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'apuntar' | 'todas';
 
 /** Cuántas personas devuelve el buscador: la mesa afina escribiendo más. */
 const RESULTADOS = 12;
@@ -54,7 +55,14 @@ const RESULTADOS = 12;
  * lista que puede «Reactivar» o «Aprobar alta» (`/activar`).
  */
 export const ROLES_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA];
-export const esDelCensoEnMesa = (rol: string | undefined): boolean => rol !== undefined && (ROLES_CENSO_EN_MESA as readonly string[]).includes(rol);
+/**
+ * Quien apunta en la mesa tiene que encontrar a cualquiera y corregirle el
+ * teléfono y el correo, así que cuenta como del censo; pero no lleva el censo
+ * (ver `soloContacto`), por eso no está en `ROLES_CENSO_EN_MESA`.
+ */
+export const esDeApuntar = (rol: string | undefined): boolean => rol === Role.MESA_APUNTAR;
+export const esDelCensoEnMesa = (rol: string | undefined): boolean =>
+  (rol !== undefined && (ROLES_CENSO_EN_MESA as readonly string[]).includes(rol)) || esDeApuntar(rol);
 
 /**
  * Lo que puede la persona de la mesa que pide. Tesorería y Albacería cobran y
@@ -65,6 +73,11 @@ export const esDelCensoEnMesa = (rol: string | undefined): boolean => rol !== un
  */
 export interface AccesoMesa {
   censo: boolean;
+  /**
+   * Quien apunta: ve el contacto y lo corrige, pero ni el DNI ni lo demás de la
+   * ficha. Un cargo que solo apunta no necesita más del censo.
+   */
+  soloContacto?: boolean;
 }
 const SIN_CENSO: AccesoMesa = { censo: false };
 
@@ -120,6 +133,10 @@ export interface AltaEnMesaDto {
   /** Solo los menores: de qué cuenta cuelgan. */
   tutor?: { hermanoId: number } | { nuevo: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string } };
   parentesco?: Parentesco;
+  /** Mandarle la invitación al área de hermanos (a la cuenta que lleve su ficha). */
+  invitar?: boolean;
+  /** La salida a la que apuntarla sin puesto en la misma operación: de ahí pasa a Tesorería. */
+  salida?: SalidaConActo;
 }
 
 export interface CorreccionFichaDto {
@@ -180,7 +197,7 @@ export class MesaService {
     // solicitud pendiente de recoger.
     const porZona: Prisma.HermanoWhereInput =
       zona === 'reparto' ? { papeletas: { none: { year, salidaId } } }
-      : zona === 'inscripcion' ? { papeletas: { none: { year, salidaId } }, solicitudes: { none: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
+      : zona === 'inscripcion' || zona === 'apuntar' ? { papeletas: { none: { year, salidaId } }, solicitudes: { none: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
         : zona === 'tunicas' ? { solicitudes: { some: { year, salidaId, estado: EstadoSolicitud.PENDIENTE } } }
           : zona === 'devolucion' ? CON_ROPA_SIN_DEVOLVER
             : {};
@@ -284,7 +301,8 @@ export class MesaService {
 
     // La familia (las fichas de la misma cuenta) suele pagar junta. Las de la
     // cuenta de custodia no son familia: solo comparten no tener cuenta.
-    const enCustodia = esCuentaDeCustodia(await db.user.findUnique({ where: { id: h.userId }, select: { email: true } }));
+    const cuenta = await db.user.findUnique({ where: { id: h.userId }, select: { email: true, active: true, primerAccesoPendiente: true, contrasenaPuestaEn: true } });
+    const enCustodia = esCuentaDeCustodia(cuenta);
     const familia = enCustodia ? [] : await db.hermano.findMany({
       where: { userId: h.userId, id: { not: h.id }, fechaBaja: null },
       orderBy: [{ esTitular: 'desc' }, { fechaNacimiento: 'asc' }],
@@ -316,11 +334,16 @@ export class MesaService {
 
     return {
       ...datos,
+      ...(acceso.soloContacto && { dni: null }),
       ...(!acceso.censo && {
         dni: null,
         telefono: datos.telefono && enmascararTelefono(datos.telefono),
         email: datos.email && enmascararEmail(datos.email),
       }),
+      /** Si la cuenta que gestiona esta ficha nunca se estrenó, y si se le puede mandar la invitación (hay correo). */
+      ...cuentaWebDe(cuenta),
+      /** «En 2026 salió de X»: la papeleta de la misma salida del año anterior, solo como dato. */
+      salidaAnterior: anterior && { anio: anterior.year, puesto: anterior.puesto },
       /** Si el DNI y el contacto van enteros: sin ellos, la pantalla no deja corregirlos. */
       contactoCompleto: acceso.censo,
       situacion: situacionDe({ activo, fechaBaja }),
@@ -340,11 +363,13 @@ export class MesaService {
         /** Lo que falta pagar de la salida (la cuota de salida o el donativo). */
         pendiente: pendienteSalida,
         /**
-         * Si lo de la salida ya está saldado (pagado o perdonado). Con la cuota
-         * de salida a 0, `pendiente` es 0 sin haber cobrado nada: la mesa pide
-         * entonces escribir el importe.
+         * Si lo de la salida ya está saldado (pagado, perdonado o, en las de
+         * cuota, con la cuota a 0 €: no hay nada que cobrar).
          */
-        cobrada: solicitud.recibo?.estado === EstadoPago.PAGADO || solicitud.recibo?.estado === EstadoPago.EXENTO,
+        cobrada: solicitud.recibo?.estado === EstadoPago.PAGADO || solicitud.recibo?.estado === EstadoPago.EXENTO
+          // Una cuota de salida a 0 € no se cobra: queda saldada sin recibo (el de 0 € nace al dar la ropa)
+          // y no bloquea ni la línea de Tesorería ni Túnicas. El donativo sí se pregunta aunque sea 0.
+          || (salida.cobro !== 'DONATIVO' && pendienteSalida === 0),
         /** Cómo se llamará el recibo de la salida al cobrarlo. */
         concepto: solicitud.recibo?.concepto ?? conceptoDeSalida(salida, year, []),
         cita: solicitud.cita && { fecha: solicitud.cita.turno.fecha, horaInicio: solicitud.cita.turno.horaInicio },
@@ -407,12 +432,19 @@ export class MesaService {
    *
    * Un adulto abre su propia cuenta (correo, DNI y teléfono) y su ficha; un
    * menor cuelga de la cuenta de su tutor, que puede estar ya en el censo o
-   * abrirse ahí mismo (solo la cuenta, sin ficha). La ficha nace activa y con
-   * número: la da de alta la Junta en persona, no hay solicitud que aprobar.
-   * La cuenta nace con una contraseña que nadie conoce; para entrar al área
-   * de hermanos, «He olvidado mi contraseña».
+   * abrirse ahí mismo (solo la cuenta, sin ficha). La ficha nace activa, para
+   * que pueda pagar y salir ese mismo día, pero sin número y marcada con
+   * `altaEnMesaEn`: Secretaría la revisa después y le pone el número a mano.
+   * La cuenta nace con una contraseña que nadie conoce y el primer acceso
+   * pendiente, como la que abre Secretaría: la invitación (si se pide) o
+   * Secretaría desde «Primer acceso» le dan el enlace para estrenarla.
+   *
+   * Con `salida` la apunta ahí sin puesto; con `invitar`, encola la
+   * invitación. Las dos cosas van después del alta y no la deshacen si fallan.
    */
   static async darDeAlta(dto: AltaEnMesaDto, meta?: MetaDeAuditoria) {
+    // Antes de crear nada: una salida sin fecha por delante no se puede apuntar, y el alta ya hecha no se deshace.
+    if (dto.salida) exigirProximaFecha(dto.salida);
     const fechaNacimiento = diaDelCenso(dto.fechaNacimiento);
     const nombreCompleto = `${dto.nombre} ${dto.primerApellido}`.trim();
     const apellidos = componerApellidos(dto.primerApellido, dto.segundoApellido ?? null);
@@ -453,12 +485,10 @@ export class MesaService {
       await comprobarCuentaLibre(cuenta.nueva.email, cuenta.nueva.dni);
     }
     const password = cuenta.nueva ? await contrasenaQueNadieSabe() : null;
-    // Con el número oculto entra sin él, como por Solicitudes: lo pone Secretaría.
-    const conNumero = await NumeroVisibleService.leer();
 
     const hermano = await transaccionReintentable(async (tx) => {
       const userId = cuenta.id ?? (await tx.user.create({
-        data: { ...cuenta.nueva!, password: password!, role: Role.USER, active: true },
+        data: { ...cuenta.nueva!, password: password!, role: Role.USER, active: true, primerAccesoPendiente: true },
         select: { id: true },
       })).id;
       return tx.hermano.create({
@@ -475,7 +505,9 @@ export class MesaService {
           ...contacto,
           activo: true,
           fechaAlta: new Date(),
-          numeroHermano: await numeroDeLaFicha(tx, conNumero),
+          // Sin número aunque esté encendido: lo pone Secretaría al revisarla.
+          numeroHermano: null,
+          altaEnMesaEn: new Date(),
         },
         select: { id: true, numeroHermano: true, nombre: true, apellidos: true },
       });
@@ -485,7 +517,49 @@ export class MesaService {
       despues: { numeroHermano: hermano.numeroHermano, menor: !!dto.tutor, cuentaNueva: !!cuenta.nueva },
     });
     avisarALaMesa({ que: 'alta', hermanoId: hermano.id });
-    return hermano;
+
+    // El alta ya está hecha: si apuntarla falla, se responde igual (sin solicitud)
+    // para que la mesa no la repita creyendo que no se dio de alta; la apunta después.
+    const solicitud = dto.salida
+      ? await ZonasService.inscribir({ hermanoId: hermano.id, salida: dto.salida }, undefined, meta).catch((error: unknown) => {
+        console.warn('[Mesa] Alta hecha, pero no se ha podido apuntar:', error instanceof Error ? error.message : error);
+        return null;
+      })
+      : null;
+    const invitacion: InvitacionDeLaMesa = dto.invitar ? await invitarDesdeLaMesa(hermano.id, meta ?? {}) : 'no';
+    return { ...hermano, invitacion, solicitud };
+  }
+
+  /**
+   * Las altas hechas en la mesa que Secretaría aún no ha revisado, las más
+   * antiguas primero. Cada una enlaza a su ficha, donde se le pone el número.
+   */
+  static async altasEnMesa() {
+    const fichas = await db.hermano.findMany({
+      where: { altaEnMesaEn: { not: null } },
+      orderBy: [{ altaEnMesaEn: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true, nombre: true, apellidos: true, fechaNacimiento: true, altaEnMesaEn: true, esTitular: true,
+        user: { select: { hermanos: { where: { esTitular: true }, select: { id: true, nombre: true, apellidos: true }, take: 1 } } },
+      },
+    });
+    return fichas.map(({ user, esTitular, nombre, apellidos, ...f }) => {
+      // Un menor cuelga de la cuenta de su tutor; un adulto es su propio titular.
+      const titular = esTitular ? null : user.hermanos[0] ?? null;
+      return {
+        ...f,
+        nombreCompleto: `${nombre} ${apellidos}`.trim(),
+        ...(titular && { titularId: titular.id, tutorNombre: `${titular.nombre} ${titular.apellidos}`.trim() }),
+      };
+    });
+  }
+
+  /** Secretaría da por revisada un alta de la mesa: deja de salir en Solicitudes. */
+  static async darPorRevisada(hermanoId: number, meta?: MetaDeAuditoria) {
+    const { count } = await db.hermano.updateMany({ where: { id: hermanoId, altaEnMesaEn: { not: null } }, data: { altaEnMesaEn: null } });
+    if (count !== 1) throw new NotFoundError('Esa alta ya no está pendiente de revisar.');
+    await AuditoriaService.log(ACCIONES_AUDITORIA.MESA_ALTA_REVISADA, meta ?? {}, 'hermano', hermanoId);
+    return { id: hermanoId };
   }
 
   /**
@@ -497,6 +571,10 @@ export class MesaService {
   static async corregirFicha(hermanoId: number, dto: CorreccionFichaDto, meta?: MetaDeAuditoria, acceso: AccesoMesa = SIN_CENSO) {
     if (!acceso.censo && (dto.telefono !== undefined || dto.email !== undefined)) {
       throw new HttpError('El teléfono y el correo los corrige Secretaría.', 403);
+    }
+    // Quien apunta corrige el contacto y nada más: ni el nombre, ni el nacimiento, ni la altura.
+    if (acceso.soloContacto && Object.keys(dto).some((campo) => campo !== 'telefono' && campo !== 'email')) {
+      throw new HttpError('Desde Apuntar solo se corrigen el teléfono y el correo.', 403);
     }
     const actual = await db.hermano.findFirst({ where: { id: hermanoId, ...(acceso.censo ? {} : EN_ACTIVO) } });
     if (!actual) throw new NotFoundError('No se encontró a esa persona en el censo.');

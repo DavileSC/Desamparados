@@ -8,6 +8,10 @@
  */
 export const rolesPorRutaCms = {
   panel: ['ADMIN', 'REDES', 'SECRETARIA', 'HERMANO_MAYOR', 'TESORERIA', 'ALBACERIA'],
+  // El marco del CMS (menú y barra) deja pasar también a «Mesa: apuntar», que
+  // solo ve la Mesa de reparto: no tiene panel, ni Inicio, ni «Mi seguridad».
+  // Aparte de `panel` para que el Inicio y los contadores sigan siendo de la Junta.
+  marco: ['ADMIN', 'REDES', 'SECRETARIA', 'HERMANO_MAYOR', 'TESORERIA', 'ALBACERIA', 'MESA_APUNTAR'],
   // Las páginas por bloques: el índice y la pantalla de cada una, con los
   // mismos roles que el resto del contenido. Las dos claves llevan la misma
   // lista a propósito: son la misma pantalla en dos pasos, y dejar entrar al
@@ -46,8 +50,9 @@ export const rolesPorRutaCms = {
   // Las salidas procesionales: la guarda de /api/cms/salidas. El Hermano Mayor
   // las ve, pero solo ADMIN y SECRETARIA pueden guardar (lo oculta la pantalla).
   'procesion/salidas': ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'],
-  // Los mismos que pueden inscribir y cobrar en el backend (rolesMesaReparto).
-  'procesion/mesa': ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'],
+  // Los mismos que pueden inscribir y cobrar en el backend (rolesMesaReparto),
+  // más «Mesa: apuntar», que dentro de ella solo ve la pestaña Apuntar.
+  'procesion/mesa': ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'MESA_APUNTAR'],
   tesoreria: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'],
   inventario: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'],
   contabilidad: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'],

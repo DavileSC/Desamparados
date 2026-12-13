@@ -113,7 +113,7 @@ export const plazoPapeletasSchema = type({
 export const mesaBuscarSchema = type({
     query: {
         q: type("string <= 100"),
-        "zona?": "'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'todas'",
+        "zona?": "'reparto' | 'inscripcion' | 'tesoreria' | 'tunicas' | 'devolucion' | 'apuntar' | 'todas'",
         salida,
     }
 });
@@ -151,6 +151,9 @@ export const mesaAltaSchema = type({
         "tipoDocumento?": tipoDocumento,
         "dni?": numeroDocumento,
         "parentesco?": "'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'",
+        // Mandarle la invitación al área, y apuntarla (sin puesto) a esa salida de una vez.
+        "invitar?": "boolean",
+        "salida?": salida,
         // El tutor de un menor: uno del censo o uno nuevo (solo la cuenta).
         "tutorHermanoId?": idCuerpo,
         "tutorNuevo?": type({
@@ -210,10 +213,12 @@ export const mesaInscribirSchema = type({
     body: {
         hermanoId: idCuerpo,
         salida: salida,
-        puesto: puesto,
+        // Sin puesto, lo elige Túnicas; quien apunta (Apuntar) no lo manda.
+        "puesto?": puesto,
         "observaciones?": observacionesMesa,
         "donativo?": donativo,
         "alturaHombro?": alturaHombro,
+        "invitar?": "boolean",
         "clave?": claveOperacion,
     }
 });
@@ -275,10 +280,6 @@ export const mesaEntregarSchema = type({
 export const mesaFichaSchema = type({
     params: { id: type("string").matching(/^[1-9]\d{0,9}$/) },
     query: { salida }
-});
-
-export const mesaPreparacionSchema = type({
-    query: { salida, "turnoId?": type("string").matching(/^[1-9]\d{0,9}$/) }
 });
 
 // El hermano paga en línea recibos de su familia, con tarjeta o Bizum.

@@ -142,6 +142,13 @@ borrado de la propia cuenta en `mis-datos.service`). En las pruebas,
 secreto. La que entre por contraseña en el CMS o active el 2FA pide
 `{ dobleFactor: false }`.
 
+**Un cargo nuevo va en dos listas del backend**, o no entra en el CMS o
+entra sin 2FA: `ROLES_STAFF` de `utils/jwt.handle.ts` (quién es del equipo)
+y `rolesStaffCMS` de `routes/auth.routes.ts` (a quién se le pide el 2FA al
+entrar). En la web, nunca en `TODOS` de `cmsNavegacion.ts` si solo debe ver
+una sección: así se hizo `MESA_APUNTAR` (13-12-2026), que ni siquiera tiene
+panel (`rolesCms.marco` guarda `/cms`).
+
 ---
 
 ## 5. Trampas al levantar los servidores en local

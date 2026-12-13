@@ -8,6 +8,7 @@ import { useModulos } from '../../hooks/useModulos'
 import { CLAVE_PANEL_HOY } from '../../app/usePanelDeHoy'
 import { aprobarSolicitud, cerrarHuecosDeNumero, descartarPeticionVuelta, descartarRetenida, solicitudesPendientes, reactivarHermano, rechazarPersona, reenviarInvitacion, buscarHermanos, tramitarRetenida, type AdminBrother, type AltaRetenida, type FiltrosCenso, type PendingRequest, type PeticionVuelta } from '../../lib/api/hermanos'
 import SolicitudFamiliar, { type PersonaDeSolicitud } from './censo/SolicitudFamiliar'
+import AltasEnLaMesa from './censo/AltasEnLaMesa'
 import AltasRetenidas from './censo/AltasRetenidas'
 import { usePaginacion } from '../../hooks/usePaginacion'
 import Paginador from '../../components/Paginador'
@@ -336,6 +337,7 @@ export default function HermanosAdminPage() {
       onCancelar={() => setPorAsignarNumeros(false)}
     />
     {vista === 'primer-acceso' ? <VistaPrimerAcceso /> : vista === 'difuntos' ? <VistaDifuntos puedeGestionar={puedeGestionar} /> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeGestionar} /> : vista === 'solicitudes' ? <Paper sx={{ p: 3 }}>
+    {puedeGestionar && <AltasEnLaMesa />}
     <AltasRetenidas
       retenidas={retenidas}
       ocupado={procesando !== null}

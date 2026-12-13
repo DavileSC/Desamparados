@@ -21,6 +21,7 @@ enum Role {
   HERMANO_MAYOR // Dashboard completo
   REDES // Community Manager
   SECRETARIA // Secretario
+  MESA_APUNTAR // Quien apunta en la mesa de reparto: solo ve la pestaña Apuntar
 }
 
 enum EstadoPago {
@@ -375,6 +376,11 @@ model Hermano {
   /// reactivarla o al rechazar la petición.
   reactivacionSolicitada DateTime?
 
+  /// Cuándo se dio de alta en la mesa de reparto, con la persona delante. Nace
+  /// activa y sin número: Secretaría la revisa y, al darla por revisada, se
+  /// limpia. Null = revisada o no viene de la mesa.
+  altaEnMesaEn DateTime?
+
   // --- DATOS LOGÍSTICOS (PROCESIÓN) ---
 
   tieneTunicaPropia Boolean @default(false)
@@ -432,6 +438,7 @@ model Hermano {
   // Las peticiones de reactivación son pocas y Secretaría las lee enteras cada
   // vez que abre la cola: así no hay que recorrer el censo para encontrarlas.
   @@index([reactivacionSolicitada])
+  @@index([altaEnMesaEn])
 }
 
 // ---------------------------------------------------------
