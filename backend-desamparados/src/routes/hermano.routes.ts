@@ -6,7 +6,7 @@ import { PrimerAccesoController } from '../controllers/primer-acceso.controller'
 import { AltaFamiliarController } from '../controllers/alta-familiar.controller';
 import { AltaEnSecretariaController } from '../controllers/alta-en-secretaria.controller';
 import { altaEnSecretariaSchema } from '../schemas/alta-en-secretaria.schema';
-import { altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
+import { altaDesdeElPrimerAccesoSchema, altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
 import { conIdSchema } from '../schemas/avisos-hermanos.schema.js';
 import { confirmarPrimerAccesoSchema, fichaAjenaSchema, invitarSchema, listadoPrimerAccesoSchema } from '../schemas/primer-acceso.schema';
@@ -155,6 +155,8 @@ hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipat
 // La revisión de la ficha en el primer acceso: darla por buena, o devolver a
 // Secretaría una ficha que el censo colgó de esta cuenta por error.
 hermanoRouter.post('/primer-acceso/confirmar', validate(confirmarPrimerAccesoSchema), PrimerAccesoController.confirmar);
+// Apuntar a la familia desde el asistente: el alta de «Mi familia» con la cuota del titular.
+hermanoRouter.post('/primer-acceso/familia', conModulo('alta-web'), recibirAlta, validate(altaDesdeElPrimerAccesoSchema), comprobarDocumentosDelAlta, PrimerAccesoController.apuntarFamilia);
 hermanoRouter.post('/primer-acceso/fichas/:id/ajena', validate(fichaAjenaSchema), PrimerAccesoController.fichaAjena);
 
 // La página Avisos: lo de la papeleta pendiente (sin recoger, la cita), para

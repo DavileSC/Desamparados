@@ -30,6 +30,10 @@ const CAMPOS_ADULTO: [readonly (keyof AdultoFormData)[], readonly (keyof AdultoF
 export const camposDeFamiliar = (lista: Lista, indice: number) =>
   [...(lista === 'menores' ? CAMPOS_MENOR : CAMPOS_ADULTO).flat()].map((c) => `${lista}.${indice}.${c}`)
 
+/** Las de una sola pantalla de un familiar, para validarla antes de pasar a la siguiente. */
+export const camposDePantalla = (lista: Lista, indice: number, pantalla: 0 | 1) =>
+  [...(lista === 'menores' ? CAMPOS_MENOR : CAMPOS_ADULTO)[pantalla]].map((c) => `${lista}.${indice}.${c}`)
+
 export const nombreDe = (persona: { nombre: string; primerApellido: string; segundoApellido: string }) =>
   [persona.nombre, persona.primerApellido, persona.segundoApellido].map((t) => t.trim()).filter(Boolean).join(' ')
 

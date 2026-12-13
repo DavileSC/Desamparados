@@ -33,4 +33,11 @@ export class PrimerAccesoController {
   static fichaAjena = manejar('Error devolviendo la ficha', async (req, res) => {
     res.status(200).json(await PrimerAccesoService.fichaAjena(req.user!.id, Number(req.params.id), AuditoriaService.metaFromReq(req)));
   });
+
+  static apuntarFamilia = manejar('Error enviando la solicitud', async (req, res) => {
+    const respuesta = await PrimerAccesoService.apuntarFamilia(req.user!.id, req.body, req.documentosDelAlta ?? {}, AuditoriaService.metaFromReq(req));
+    // Ya están en las fichas: que no los borre la limpieza de alta-documentos.
+    res.locals.conservarDocumentos = true;
+    res.status(201).json(respuesta);
+  });
 }

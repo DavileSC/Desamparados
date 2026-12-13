@@ -261,6 +261,12 @@ export function altaDesdeLaCuenta(data: { menores: MenorAlta[]; adultos: AdultoA
   )
 }
 
+/** El alta de familiares de una cuenta ya abierta, sin pago, contra la ruta que se diga. */
+export function altaFamiliar<T>(ruta: string, menores: MenorAlta[], adultos: AdultoAlta[]) {
+  const { json, ficheros } = familiaParaLaApi(menores, adultos)
+  return enviarAlta<T>(ruta, json, ficheros, true)
+}
+
 /**
  * El alta, en sus tres caminos: con `titular`, quien la manda se hace
  * hermano; con menores o adultos, apunta además a su familia; sin `titular`,

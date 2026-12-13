@@ -21,6 +21,8 @@ import { designTokens } from '../../../theme'
 import { site } from '../../../config/site'
 import PasoTusDatos from './PasoTusDatos'
 import PasoFamilia from './PasoFamilia'
+import { BloqueApuntar, ElegirQuienApuntar, FormularioApuntar, ListaApuntados, detalleDeApuntado, type Apuntado } from './ApuntarFamilia'
+import type { Lista } from '../../altas/public/familia'
 import { enUnaFrase, faltanDeLaCuota, faltanDeTusDatos, faltanDelFamiliar } from './obligatorios'
 import { MARCA, alfa } from '../../../theme/marca'
 import VentanaSesionCaducada from '../../../app/VentanaSesionCaducada'
@@ -41,11 +43,15 @@ const menoresDe = (fichas: ApiProfile[]) =>
 /** «Ana», «Ana y Luis», «Ana, Luis y Eva». */
 const enumerar = (nombres: string[]) => (nombres.length < 2 ? nombres.join('') : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`)
 
-/** Los pasos que tiene la revisión de estas fichas: sin titular o sin familia, sus pasos no están. */
-function pasosDe(fichas: ApiProfile[], conCuotas: boolean): ClavePaso[] {
+/**
+ * Los pasos que tiene la revisión de estas fichas: sin titular, los suyos no
+ * están. El de la familia sale con familia del censo o, con el alta en la web
+ * encendida, siempre: es donde se apunta a quien falte.
+ */
+function pasosDe(fichas: ApiProfile[], conCuotas: boolean, conAlta: boolean): ClavePaso[] {
   return [
     ...(titularDe(fichas) ? (['datos', ...(conCuotas ? ['cuota'] : [])] as ClavePaso[]) : []),
-    ...(familiaDe(fichas).length > 0 ? (['familia'] as ClavePaso[]) : []),
+    ...(familiaDe(fichas).length > 0 || conAlta ? (['familia'] as ClavePaso[]) : []),
     'confirmar',
   ]
 }
@@ -120,6 +126,7 @@ export default function RevisarFichaPage() {
   const hermano = useAuthStore((s) => s.hermano)
   const entrarSesion = useAuthStore((s) => s.entrarSesion)
   const conCuotas = activo('cuotas-en-linea')
+  const conAlta = activo('alta-web')
 
   const [fichas, setFichas] = useState<ApiProfile[] | null>(null)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
@@ -139,6 +146,10 @@ export default function RevisarFichaPage() {
   const [fotoMenores, setFotoMenores] = useState<boolean | null>(null)
   const [confirmando, setConfirmando] = useState(false)
   const [hecho, setHecho] = useState(false)
+  // Lo apuntado en este paso vive solo aquí: sus fichas nacen inactivas y `misFichas` aún no las trae.
+  const [apuntados, setApuntados] = useState<Apuntado[]>([])
+  const [apuntando, setApuntando] = useState<Lista | null>(null)
+  const [avisoApuntado, setAvisoApuntado] = useState<string | null>(null)
 
   const cuenta = hermano?.id
   useEffect(() => {
@@ -161,11 +172,11 @@ export default function RevisarFichaPage() {
   const titular = titularDe(fichas ?? [])
   const familia = familiaDe(fichas ?? [])
   const menores = menoresDe(fichas ?? [])
-  const pasos = pasosDe(fichas ?? [], conCuotas)
+  const pasos = pasosDe(fichas ?? [], conCuotas, conAlta)
   // Lo guardado puede apuntar más allá si desde entonces se fue alguien de la familia.
   const indice = Math.min(actual, pasos.length - 1)
   const paso = pasos[indice]
-  const etiquetaDe = (p: ClavePaso) => (p === 'familia' ? `${TITULO.familia} · ${familia.length}` : TITULO[p])
+  const etiquetaDe = (p: ClavePaso) => (p === 'familia' && familia.length > 0 ? `${TITULO.familia} · ${familia.length}` : TITULO[p])
 
   // Al cambiar de paso, el foco al título del nuevo: con solo subir la página,
   // el lector de pantalla seguía en el botón pulsado, que ya no existe.
@@ -176,7 +187,7 @@ export default function RevisarFichaPage() {
     tituloPaso.current?.focus({ preventScroll: true })
   }, [indice])
 
-  const ir = (i: number) => { setActual(i); setCambiandoCuota(false); setErrorPaso(null); window.scrollTo({ top: 0 }) }
+  const ir = (i: number) => { setActual(i); setCambiandoCuota(false); setErrorPaso(null); setApuntando(null); setAvisoApuntado(null); window.scrollTo({ top: 0 }) }
   const siguiente = () => { const i = indice + 1; setAlcanzado((a) => Math.max(a, i)); ir(i) }
   const guardada = (nueva: ApiProfile) => {
     setFichas((actuales) => actuales?.map((f) => (f.id === nueva.id ? nueva : f)) ?? actuales)
@@ -215,7 +226,7 @@ export default function RevisarFichaPage() {
           const activas = (await misFichas()).data.filter((f) => f.activo)
           setFichas(activas)
           const falta = pasoDelConflicto(e.payload) ?? pasoQueFalta(activas, conCuotas)
-          const destino = falta ? pasosDe(activas, conCuotas).indexOf(falta) : -1
+          const destino = falta ? pasosDe(activas, conCuotas, conAlta).indexOf(falta) : -1
           if (destino >= 0) ir(destino)
         } catch {
           // Sin poder releerlas se queda aquí, con el mensaje del servidor.
@@ -270,34 +281,81 @@ export default function RevisarFichaPage() {
         {!editando && <Pregunta onSi={siguiente} onCambiar={() => setCambiandoCuota(true)} cambiado={cambiados.has('cuota')} />}
       </>
     )
+  } else if (paso === 'familia' && apuntando) {
+    // El formulario sustituye el contenido del paso; el índice y el título se quedan.
+    contenido = (
+      <>
+        <Encabezado refTitulo={tituloPaso} antetitulo={antetitulo} titulo={TITULO.familia} texto="Rellena sus datos y se los mandamos a Secretaría, que revisa la solicitud como cualquier alta." />
+        <FormularioApuntar
+          lista={apuntando}
+          titular={titular}
+          onCancelar={() => setApuntando(null)}
+          onApuntado={(nuevo) => {
+            setApuntados((a) => [...a, nuevo])
+            setAvisoApuntado(`Ya tiene Secretaría la solicitud de ${nuevo.nombre.split(' ')[0]}.`)
+            setApuntando(null)
+            window.scrollTo({ top: 0 })
+          }}
+        />
+      </>
+    )
   } else if (paso === 'familia') {
     const uno = familia.length === 1
+    const lista = <ListaApuntados apuntados={apuntados} />
     contenido = (
       <>
         <Encabezado
           refTitulo={tituloPaso}
           antetitulo={antetitulo}
           titulo={TITULO.familia}
-          texto={`${uno ? 'Está en tu cuenta porque en el censo figuraba' : 'Están en tu cuenta porque en el censo figuraban'} con tu correo. Dinos qué ${uno ? 'es' : 'es cada uno'} para ti y echa un vistazo a sus datos.`}
+          texto={familia.length === 0
+            ? 'En tu cuenta solo estás tú. ¿Quieres hacer hermano a alguien de tu familia? Puedes apuntarlo ahora o más adelante, desde «Mi familia».'
+            : `${uno ? 'Está en tu cuenta porque en el censo figuraba' : 'Están en tu cuenta porque en el censo figuraban'} con tu correo. Dinos qué ${uno ? 'es' : 'es cada uno'} para ti y echa un vistazo a sus datos.`}
         />
-        <PasoFamilia familia={familia} titular={titular} conCuotas={conCuotas} onGuardada={guardada} onDevolver={setPorDevolver} onSeguir={siguiente} />
+        {/* Sin «apuntado» ni «apuntada»: el nombre no dice el sexo y la frase vale para los dos. */}
+        {avisoApuntado && <Alert severity="success" role="status">{avisoApuntado}</Alert>}
+        {familia.length > 0 ? (
+          <PasoFamilia
+            familia={familia}
+            titular={titular}
+            conCuotas={conCuotas}
+            onGuardada={guardada}
+            onDevolver={setPorDevolver}
+            onSeguir={siguiente}
+            despues={conAlta && (
+              <>
+                {lista}
+                <BloqueApuntar titulo={apuntados.length > 0 ? '¿Alguien más?' : '¿Falta alguien de tu familia?'} onApuntar={setApuntando} />
+              </>
+            )}
+          />
+        ) : (
+          <>
+            {lista}
+            <ElegirQuienApuntar hayApuntados={apuntados.length > 0} onApuntar={setApuntando} />
+            <Boton onClick={siguiente} sx={{ alignSelf: { sm: 'flex-start' }, py: 1.75, px: 4, fontSize: 16 }}>
+              {apuntados.length > 0 ? 'Seguir' : 'No, seguir'}
+            </Boton>
+          </>
+        )}
       </>
     )
   } else {
-    const revisados = [
+    const revisados: { clave: string; etiqueta: string; nota?: string }[] = [
       ...pasos.filter((p) => p === 'datos' || p === 'cuota').map((p) => ({ clave: p as string, etiqueta: TITULO[p] })),
       ...familia.map((f) => ({ clave: `ficha-${f.id}`, etiqueta: `${f.nombre}${f.numeroHermano ? ` · n.º ${f.numeroHermano}` : ''}` })),
+      ...apuntados.map((a, i) => ({ clave: `apuntado-${i}`, etiqueta: `${a.nombre} · ${detalleDeApuntado(a)}`, nota: 'Lo revisa Secretaría' })),
     ]
     contenido = (
       <>
         <Encabezado refTitulo={tituloPaso} antetitulo={antetitulo} titulo="Repaso final" texto="Esto es lo que has revisado. Si todo está bien, confirma y entrarás en tu área." />
         <TarjetaCristal component="ul" aria-label="Lo que has revisado" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-          {revisados.map(({ clave, etiqueta }, i) => {
+          {revisados.map(({ clave, etiqueta, nota }, i) => {
             const cambiado = cambiados.has(clave)
             return (
               <Box component="li" key={clave} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, px: { xs: 2, md: 3 }, py: 1.75, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
                 <Box component="span">{etiqueta}</Box>
-                <Box component="span" sx={{ fontSize: 14, fontWeight: 600, color: cambiado ? 'warning.light' : 'success.light' }}>{cambiado ? 'Cambiado' : 'Sin cambios'}</Box>
+                <Box component="span" sx={{ fontSize: 14, fontWeight: 600, color: nota || cambiado ? 'warning.light' : 'success.light' }}>{nota ?? (cambiado ? 'Cambiado' : 'Sin cambios')}</Box>
               </Box>
             )
           })}
@@ -393,7 +451,7 @@ export default function RevisarFichaPage() {
           <Box component="main" sx={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, maxWidth: 760 }}>
             {errorPaso && <Alert severity="error">{errorPaso}</Alert>}
             {contenido}
-            {mostrarIndice && indice > 0 && !cambiandoCuota && (
+            {mostrarIndice && indice > 0 && !cambiandoCuota && !apuntando && (
               <Button onClick={() => ir(indice - 1)} sx={{ alignSelf: 'flex-start', color: 'text.secondary', textTransform: 'none', letterSpacing: 0, fontSize: 15, px: 0.5 }}>
                 ← Atrás
               </Button>

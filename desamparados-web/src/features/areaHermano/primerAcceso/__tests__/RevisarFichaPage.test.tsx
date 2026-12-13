@@ -3,6 +3,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import RevisarFichaPage from '../RevisarFichaPage'
+import { CLAVES_MODULO } from '../../../../domain/modulos'
+
+// Con el alta en la web apagada, el paso de la familia solo sale con familia del censo.
+const SIN_ALTA = CLAVES_MODULO.filter((m) => m !== 'alta-web')
 
 function ficha(id: number, nombre: string, extra: Record<string, unknown> = {}) {
   return {
@@ -194,7 +198,7 @@ describe('RevisarFichaPage', () => {
   it('«No es de mi familia» devuelve la ficha a Secretaría y quita su paso', async () => {
     const usuario = userEvent.setup()
     const simulado = responder()
-    renderWithProviders(<RevisarFichaPage />)
+    renderWithProviders(<RevisarFichaPage />, { modulos: SIN_ALTA })
 
     await pasarFichaPropia(usuario)
     await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
@@ -219,7 +223,7 @@ describe('RevisarFichaPage', () => {
   it('lo cambiado se guarda con el avance: al volver, el repaso sigue diciendo «Cambiado»', async () => {
     const usuario = userEvent.setup()
     responder([ficha(1, 'Ana', { estadoCivil: null })])
-    const { unmount } = renderWithProviders(<RevisarFichaPage />)
+    const { unmount } = renderWithProviders(<RevisarFichaPage />, { modulos: SIN_ALTA })
 
     await screen.findByRole('heading', { level: 1, name: 'Tus datos' })
     // Con un solo dato que falta, la frase va en singular.
@@ -235,7 +239,7 @@ describe('RevisarFichaPage', () => {
 
     window.localStorage.setItem('primer-acceso:sin-cuenta', JSON.stringify({ actual: 2, alcanzado: 2, cambiados: ['datos'] }))
     responder([ficha(1, 'Ana')])
-    renderWithProviders(<RevisarFichaPage />)
+    renderWithProviders(<RevisarFichaPage />, { modulos: SIN_ALTA })
     const repaso = await screen.findByRole('list', { name: 'Lo que has revisado' })
     expect(within(repaso).getByText('Tus datos').parentElement).toHaveTextContent('Cambiado')
     expect(within(repaso).getByText('Cuota y pago').parentElement).toHaveTextContent('Sin cambios')
@@ -254,7 +258,7 @@ describe('RevisarFichaPage', () => {
       const fichas = [ficha(1, 'Ana', lecturas > 1 ? { poblacion: null } : {})]
       return Promise.resolve(json({ data: fichas, meta: { total: 1, page: 1, limit: 50, totalPages: 1 } }))
     })
-    renderWithProviders(<RevisarFichaPage />)
+    renderWithProviders(<RevisarFichaPage />, { modulos: SIN_ALTA })
 
     await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
     await contestarElRepaso(usuario, { propias: 'Sí' })
@@ -286,7 +290,7 @@ describe('RevisarFichaPage', () => {
     const usuario = userEvent.setup()
     window.localStorage.setItem('primer-acceso:sin-cuenta', JSON.stringify({ actual: 2, alcanzado: 2 }))
     const simulado = responder([ficha(1, 'Ana')])
-    const { unmount } = renderWithProviders(<RevisarFichaPage />)
+    const { unmount } = renderWithProviders(<RevisarFichaPage />, { modulos: SIN_ALTA })
     await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
     expect(screen.getAllByRole('radiogroup')).toHaveLength(1)
     expect(screen.queryByText(/aparezca Bruno/)).not.toBeInTheDocument()
@@ -299,7 +303,7 @@ describe('RevisarFichaPage', () => {
     // El tutor de la cuenta creada en Secretaría: solo menores, ninguna ficha titular.
     window.localStorage.setItem('primer-acceso:sin-cuenta', JSON.stringify({ actual: 1, alcanzado: 1 }))
     const otro = responder([hijo(2, 'Bruno', { parentesco: 'HIJO' }), hijo(3, 'Carla', { parentesco: 'HIJO' })])
-    renderWithProviders(<RevisarFichaPage />)
+    renderWithProviders(<RevisarFichaPage />, { modulos: SIN_ALTA })
     await screen.findByRole('heading', { level: 1, name: 'Repaso final' })
     expect(screen.getAllByRole('radiogroup')).toHaveLength(1)
     expect(screen.getByRole('radiogroup', { name: /aparezcan Bruno y Carla/ })).toBeInTheDocument()

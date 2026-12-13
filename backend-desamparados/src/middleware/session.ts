@@ -110,6 +110,9 @@ export const PRIMER_ACCESO_PENDIENTE = 'PRIMER_ACCESO_PENDIENTE';
 const RUTAS_DE_LA_REVISION: { metodo: string; ruta: RegExp }[] = [
   { metodo: 'GET', ruta: /^\/api\/hermanos\/mis-perfiles\/?$/i },
   { metodo: 'PUT', ruta: /^\/api\/hermanos\/mis-perfiles\/[^/]+\/?$/i },
+  // El apartado «Hay algo que cambiar» de la revisión enseña y cambia el certificado de bautismo.
+  { metodo: 'GET', ruta: /^\/api\/hermanos\/mis-perfiles\/[^/]+\/certificado-bautismo\/?$/i },
+  { metodo: 'PUT', ruta: /^\/api\/hermanos\/mis-perfiles\/[^/]+\/certificado-bautismo\/?$/i },
   { metodo: '*', ruta: /^\/api\/hermanos\/primer-acceso\/./i },
 ];
 

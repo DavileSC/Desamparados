@@ -1202,6 +1202,14 @@ Trampas:
   cuenta» (`alta_familiar_cuenta_creada`), por si no fue él. Entra, como
   todos, cuando Secretaría aprueba. Sin `acceso`, la invitación de siempre
   (`RegistroService.avisarAdultos` decide cuál).
+- **Desde el asistente del primer acceso** (`POST
+  /hermanos/primer-acceso/familia`, 13-12-2026) la cuota no se pregunta ni se
+  lee del cuerpo: `pagoDelTitular` la saca de la ficha titular activa
+  (domiciliada solo con IBAN y remesas encendidas; si no, efectivo) y llama a
+  `altaDesdeLaCuenta`. Solo con `primerAccesoPendiente` (si no, 409). Lo
+  apuntado nace `activo: false`, así que no frena `confirmar`. Cuelga de
+  `/primer-acceso/`, ya abierto en `RUTAS_DE_LA_REVISION`; el certificado de
+  bautismo de «Tus datos» necesitó sus dos rutas propias (la foto, no).
 
 ## 19 bis. Documento de identidad: DNI, NIE o pasaporte
 

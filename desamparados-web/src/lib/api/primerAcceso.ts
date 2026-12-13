@@ -1,4 +1,5 @@
 import { llamarApi } from './cliente'
+import { altaFamiliar, type AdultoAlta, type MenorAlta } from './auth'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
 
 /**
@@ -64,4 +65,13 @@ export function listarPrimerAcceso(filtros: { estado?: EstadoPrimerAcceso; q?: s
 /** Sin `ids`, a todos los que faltan; con ellos, solo a esos (reenviar). Los correos salen después. */
 export function invitarPrimerAcceso(ids?: number[]) {
   return llamarApi<{ encoladas: number }>('/hermanos/admin/primer-acceso/invitar', { method: 'POST', json: ids ? { ids } : {} })
+}
+
+/**
+ * Apunta a un familiar sin salir de la revisión: la misma solicitud que desde
+ * «Mi familia» pero sin `pago`, porque la cuota la pone el servidor desde la
+ * ficha del titular. Va a Solicitudes y la aprueba Secretaría.
+ */
+export function apuntarFamiliaEnElPrimerAcceso(data: { menores: MenorAlta[]; adultos: AdultoAlta[] }) {
+  return altaFamiliar<{ message: string; menores: number; adultos: number }>('/hermanos/primer-acceso/familia', data.menores, data.adultos)
 }

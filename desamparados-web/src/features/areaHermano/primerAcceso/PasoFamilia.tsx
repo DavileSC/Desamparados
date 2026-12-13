@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert, Box, Button, Collapse, Typography } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
@@ -35,13 +35,15 @@ function contactoFrenteA(f: ApiProfile, titular: ApiProfile | null): string {
  * guarda en el acto. Lo demás se lee en una línea y, si algo no está bien, se
  * abre su ficha entera. «Están bien, seguir» espera a que no falte nada.
  */
-export default function PasoFamilia({ familia, titular, conCuotas, onGuardada, onDevolver, onSeguir }: {
+export default function PasoFamilia({ familia, titular, conCuotas, onGuardada, onDevolver, onSeguir, despues }: {
   familia: ApiProfile[]
   titular: ApiProfile | null
   conCuotas: boolean
   onGuardada: (ficha: ApiProfile) => void
   onDevolver: (ficha: ApiProfile) => void
   onSeguir: () => void
+  /** Lo que va tras las tarjetas y antes de seguir: lo apuntado y «¿Falta alguien?». */
+  despues?: ReactNode
 }) {
   const [abiertas, setAbiertas] = useState<Set<number>>(new Set())
   const [guardando, setGuardando] = useState<Set<number>>(new Set())
@@ -164,6 +166,8 @@ export default function PasoFamilia({ familia, titular, conCuotas, onGuardada, o
           </TarjetaCristal>
         )
       })}
+
+      {despues}
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Boton onClick={onSeguir} disabled={listos < familia.length} sx={{ alignSelf: { sm: 'flex-start' }, py: 1.75, px: 4, fontSize: 16 }}>Están bien, seguir</Boton>

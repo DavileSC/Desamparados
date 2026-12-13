@@ -25,6 +25,9 @@ import { cuentaDeCustodia } from './censo-hoja.service.js';
 import { EmailService } from './email.service.js';
 import { ModulosService } from './modulos.service.js';
 import { contarIntentoDeDni } from './mis-fichas.service.js';
+import { AltaFamiliarService, type AltaDesdeLaCuentaDto } from './alta-familiar.service.js';
+import { pagoDelTitular } from './pago-del-alta.js';
+import type { DocumentosDelAltaDto } from '../dtos/auth.dto.js';
 
 /** Dos semanas: es un correo que mucha gente abre días después. */
 const VALIDEZ_INVITACION_HORAS = 14 * 24;
@@ -263,6 +266,24 @@ export class PrimerAccesoService {
   }
 
   // --- El hermano ---------------------------------------------------------------
+
+  /**
+   * Apunta a un familiar desde el asistente: el alta de «Mi familia» con la
+   * cuota del titular, sin paso de cuota. Va a Solicitudes (`activo: false`),
+   * así que no frena `confirmar`, que solo mira las fichas activas.
+   */
+  static async apuntarFamilia(
+    userId: number, { menores, adultos }: Omit<AltaDesdeLaCuentaDto, 'pago'>,
+    documentos: Pick<DocumentosDelAltaDto, 'menores' | 'adultos'>, meta: MetaDeAuditoria,
+  ) {
+    const cuenta = await db.user.findUnique({ where: { id: userId }, select: { primerAccesoPendiente: true } });
+    if (!cuenta) throw new NotFoundError('Cuenta no encontrada.');
+    if (!cuenta.primerAccesoPendiente) {
+      throw new HttpError('Tu revisión ya está hecha: apunta a tu familia desde «Mi familia».', 409);
+    }
+    const pago = await pagoDelTitular(userId);
+    return AltaFamiliarService.altaDesdeLaCuenta(userId, { menores, adultos, pago }, documentos, meta);
+  }
 
   /**
    * Da la ficha por revisada. Ninguna se confirma con un obligatorio vacío
