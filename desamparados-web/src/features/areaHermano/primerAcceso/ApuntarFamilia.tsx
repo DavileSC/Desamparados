@@ -62,7 +62,9 @@ export function FormularioApuntar({ lista, titular, onCancelar, onApuntado }: {
   })
   const form = useForm<FamiliaFormData>({
     resolver: zodResolver(schema),
-    defaultValues: lista === 'menores' ? { menores: [{ ...menorVacio }], adultos: [] } : { menores: [], adultos: [{ ...adultoVacio }] },
+    // El adulto no está delante: le llega la invitación. Con `presente` (el de
+    // `adultoVacio`) el esquema pediría una contraseña que aquí no se enseña.
+    defaultValues: lista === 'menores' ? { menores: [{ ...menorVacio }], adultos: [] } : { menores: [], adultos: [{ ...adultoVacio, presente: false }] },
     mode: 'onTouched',
   })
   const { handleSubmit, trigger, getValues, formState: { isSubmitting } } = form

@@ -118,6 +118,34 @@ describe('apuntar a la familia en el primer acceso', () => {
     expect(within(repaso).getByText(/Pablo Pérez/).parentElement).toHaveTextContent('Lo revisa Secretaría')
   })
 
+  it('apuntar a un adulto manda la solicitud sin contraseña: le llega la invitación', async () => {
+    const usuario = userEvent.setup()
+    const simulado = responder([ficha(1, 'Ana')], () => json({ message: 'Solicitud enviada.', menores: 0, adultos: 1 }))
+    renderWithProviders(<RevisarFichaPage />)
+    await pasarFichaPropia(usuario)
+    await screen.findByRole('heading', { level: 1, name: 'Tu familia' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Apuntar a un adulto' }))
+    await usuario.type(await screen.findByLabelText('Nombre'), 'Lucía')
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Pérez')
+    fireEvent.change(screen.getByLabelText('Fecha de nacimiento'), { target: { value: '1982-09-15' } })
+    await usuario.click(screen.getByRole('radio', { name: 'DNI' }))
+    await usuario.type(screen.getByLabelText('Número'), '00000005M')
+    for (const [campo, opcion] of [['Sexo', 'Mujer'], ['Estado civil', 'Casado o casada']]) {
+      await usuario.click(screen.getByRole('combobox', { name: campo }))
+      await usuario.click(await screen.findByRole('option', { name: opcion }))
+    }
+    await usuario.type(screen.getByLabelText('Su correo'), 'lucia@ejemplo.test')
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Apuntar a Lucía' }))
+
+    expect(await screen.findByText('Ya tiene Secretaría la solicitud de Lucía.')).toBeInTheDocument()
+    const [, init] = envios(simulado)[0]
+    const cuerpo = JSON.parse(String((init as RequestInit).body)) as { adultos: Record<string, unknown>[] }
+    expect(cuerpo.adultos[0]).toMatchObject({ nombre: 'Lucía', email: 'lucia@ejemplo.test' })
+    expect(cuerpo.adultos[0].acceso).toBeUndefined()
+  })
+
   it('un error de la API se queda en el formulario con lo escrito', async () => {
     const usuario = userEvent.setup()
     const simulado = responder([ficha(1, 'Ana')], () => json({ message: 'Ese DNI ya está registrado.' }, 409))
