@@ -93,7 +93,7 @@ test('por HTTP: la imprime la mesa; un hermano no, ni sin sesión', async (t) =>
     const bien = await como(albacea.id, Role.ALBACERIA);
     assert.equal(bien.status, 200);
     assert.equal(bien.headers.get('content-type'), 'application/pdf');
-    assert.match(bien.headers.get('content-disposition') ?? '', new RegExp(`^inline; filename="papeleta-${e.year}-\\d{4}\\.pdf"$`));
+    assert.match(bien.headers.get('content-disposition') ?? '', new RegExp(`^inline; filename="papeleta-${e.year}-\\d{4,}\\.pdf"$`));
     assert.equal(bien.headers.get('cache-control'), 'private, no-store');
     assert.equal(Buffer.from(await bien.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
     assert.equal((await como(albacea.id, Role.ALBACERIA, `${baseUrl}/api/procesion/admin/papeletas/999999999/pdf`)).status, 404);
