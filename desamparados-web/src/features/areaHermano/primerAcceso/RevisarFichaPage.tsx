@@ -311,7 +311,12 @@ export default function RevisarFichaPage() {
           refTitulo={tituloPaso}
           antetitulo={antetitulo}
           titulo={TITULO.familia}
-          texto={familia.length === 0
+          // Con alguien apuntado, «solo estás tú» es cierto (no entra en la
+          // cuenta hasta que lo aprueba Secretaría), pero encima de su nombre
+          // parece que no se ha guardado.
+          texto={familia.length === 0 && apuntados.length > 0
+            ? 'Secretaría revisa a quien apuntes antes de que pase a tu cuenta. Puedes apuntar a alguien más ahora o más adelante, desde «Mi familia».'
+            : familia.length === 0
             ? 'En tu cuenta solo estás tú. ¿Quieres hacer hermano a alguien de tu familia? Puedes apuntarlo ahora o más adelante, desde «Mi familia».'
             : `${uno ? 'Está en tu cuenta porque en el censo figuraba' : 'Están en tu cuenta porque en el censo figuraban'} con tu correo. Dinos qué ${uno ? 'es' : 'es cada uno'} para ti y echa un vistazo a sus datos.`}
         />

@@ -126,6 +126,9 @@ describe('apuntar a la familia en el primer acceso', () => {
     expect(within(apuntados).getByText('Pablo Pérez')).toBeInTheDocument()
     expect(within(apuntados).getByText('Pendiente de Secretaría')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '¿Alguien más?' })).toBeInTheDocument()
+    // Encima de la lista no puede decir que en la cuenta no hay nadie más.
+    expect(screen.queryByText(/solo estás tú/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Secretaría revisa a quien apuntes/)).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Seguir' }))
 
     // En el repaso, la línea del apuntado dice quién lo revisa.
