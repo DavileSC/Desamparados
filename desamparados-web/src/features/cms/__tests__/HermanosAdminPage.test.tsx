@@ -515,7 +515,7 @@ describe('los filtros de más y las listas guardadas', () => {
   }
   const buscadas = (llamadas: ReturnType<typeof servidor>) => llamadas.filter((l) => l.url.includes('/admin/search')).map((l) => new URL(l.url, 'http://x').searchParams)
 
-  it('«Más filtros» abre los de edad, correo, cuenta, medalla y boletín, y filtran el censo', async () => {
+  it('«Más filtros» abre los de edad, correo, cuenta y boletín, y filtran el censo', async () => {
     const user = userEvent.setup()
     const llamadas = servidor()
     renderWithProviders(<HermanosAdminPage />)

@@ -349,11 +349,12 @@ describe('PerfilPage: lo que se arregló en la revisión de octubre', () => {
     await user.click(screen.getByRole('button', { name: /editar datos personales/i }))
     expect(screen.getByRole('textbox', { name: /^Número/ })).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText(/Revisa el DNI.*Corrígelo cuando puedas/)).toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: 'Profesión' }), 'Maestra')
+    await user.clear(screen.getByRole('textbox', { name: 'Segundo apellido' }))
+    await user.type(screen.getByRole('textbox', { name: 'Segundo apellido' }), 'Maestra')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(cuerpoDelPut(simulado)).not.toBeNull())
-    expect(cuerpoDelPut(simulado)).toMatchObject({ profesion: 'Maestra' })
+    expect(cuerpoDelPut(simulado)).toMatchObject({ segundoApellido: 'Maestra' })
     expect(cuerpoDelPut(simulado)).not.toHaveProperty('dni')
   })
 
@@ -428,13 +429,13 @@ describe('PerfilPage: lo que se arregló en la revisión de octubre', () => {
 
     await screen.findByText('Ana Pérez Ruiz')
     await user.click(screen.getByRole('button', { name: /editar datos personales/i }))
-    await user.type(screen.getByRole('textbox', { name: 'Profesión' }), 'Maestra')
+    await user.type(screen.getByRole('textbox', { name: 'Segundo apellido' }), 'Maestra')
     await user.click(screen.getByRole('tab', { name: 'Contacto y domicilio' }))
 
     expect(await screen.findByRole('dialog', { name: 'Hay cambios sin guardar' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Seguir editando' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('textbox', { name: 'Profesión' })).toHaveValue('Maestra')
+    expect(screen.getByRole('textbox', { name: 'Segundo apellido' })).toHaveValue('RuizMaestra')
     expect(screen.getByRole('tab', { name: 'Datos personales' })).toHaveAttribute('aria-selected', 'true')
 
     await user.click(screen.getByRole('tab', { name: 'Contacto y domicilio' }))
@@ -495,6 +496,7 @@ describe('PerfilPage: lo que se arregló en la revisión de octubre', () => {
     await user.click(screen.getByRole('button', { name: /editar datos personales/i }))
     expect(screen.queryByRole('combobox', { name: /Estado civil/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Profesión' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Natural de' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     await user.click(screen.getByRole('tab', { name: 'Contacto y domicilio' }))
     expect(screen.getByText('Publicar sus fotos')).toBeInTheDocument()

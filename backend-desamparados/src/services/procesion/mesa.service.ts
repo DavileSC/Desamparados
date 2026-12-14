@@ -26,7 +26,6 @@ import { CAMPO_DE_ROPA, comprobarQueNoVaEnOtraPapeleta, prestarRopaEnTransaccion
 import { anioDeLaMesa, cuotasQueCuentan, pendienteDe, ZonasService } from './zonas.service.js';
 import { CON_CINGULO_SIN_DEVOLVER, cingulosSinDevolverDe, prestarCinguloEnTransaccion, recuentoDeCingulos, type CinguloEnMesa } from './cingulos.js';
 import { avisarALaMesa } from './avisos-mesa.js';
-import { cuentaWebDe, invitarDesdeLaMesa, type InvitacionDeLaMesa } from './invitacion-en-mesa.js';
 import { enmascararEmail } from '../../utils/log-privacidad.js';
 import { conceptoDeSalida, requisitosParaRecoger, tocadoDelPuesto } from '../../domain/salidas.js';
 import { cuotaDe } from './plazo.service.js';
@@ -127,8 +126,6 @@ export interface AltaEnMesaDto {
   /** Solo los menores: de qué cuenta cuelgan. */
   tutor?: { hermanoId: number } | { nuevo: { nombre: string; primerApellido: string; segundoApellido?: string; tipoDocumento?: TipoDocumento; dni: string; telefono: string; email: string } };
   parentesco?: Parentesco;
-  /** Mandarle la invitación al área de hermanos (a la cuenta que lleve su ficha). */
-  invitar?: boolean;
   /** La salida a la que apuntarla sin puesto en la misma operación: de ahí pasa a Tesorería. */
   salida?: SalidaConActo;
 }
@@ -297,7 +294,7 @@ export class MesaService {
 
     // La familia (las fichas de la misma cuenta) suele pagar junta. Las de la
     // cuenta de custodia no son familia: solo comparten no tener cuenta.
-    const cuenta = await db.user.findUnique({ where: { id: h.userId }, select: { email: true, active: true, primerAccesoPendiente: true, contrasenaPuestaEn: true } });
+    const cuenta = await db.user.findUnique({ where: { id: h.userId }, select: { email: true } });
     const enCustodia = esCuentaDeCustodia(cuenta);
     const familia = enCustodia ? [] : await db.hermano.findMany({
       where: { userId: h.userId, id: { not: h.id }, fechaBaja: null },
@@ -335,8 +332,8 @@ export class MesaService {
         telefono: datos.telefono && enmascararTelefono(datos.telefono),
         email: datos.email && enmascararEmail(datos.email),
       }),
-      /** Si la cuenta que gestiona esta ficha nunca se estrenó, y si se le puede mandar la invitación (hay correo). */
-      ...cuentaWebDe(cuenta),
+      /** Sin cuenta: la ficha cuelga de la de custodia, que no es de nadie. */
+      cuentaWeb: enCustodia ? 'sin-cuenta' : 'activa',
       /** «En 2026 salió de X»: la papeleta de la misma salida del año anterior, solo como dato. */
       salidaAnterior: anterior && { anio: anterior.year, puesto: anterior.puesto },
       /** Si el DNI y el contacto van enteros: sin ellos, la pantalla no deja corregirlos. */
@@ -430,12 +427,10 @@ export class MesaService {
    * abrirse ahí mismo (solo la cuenta, sin ficha). La ficha nace activa, para
    * que pueda pagar y salir ese mismo día, pero sin número y marcada con
    * `altaEnMesaEn`: Secretaría la revisa después y le pone el número a mano.
-   * La cuenta nace con una contraseña que nadie conoce y el primer acceso
-   * pendiente, como la que abre Secretaría: la invitación (si se pide) o
-   * Secretaría desde «Primer acceso» le dan el enlace para estrenarla.
+   * La cuenta nace con una contraseña que nadie conoce: la persona entra con
+   * «He olvidado mi contraseña».
    *
-   * Con `salida` la apunta ahí sin puesto; con `invitar`, encola la
-   * invitación. Las dos cosas van después del alta y no la deshacen si fallan.
+   * Con `salida` la apunta ahí sin puesto, después del alta y sin deshacerla si falla.
    */
   static async darDeAlta(dto: AltaEnMesaDto, meta?: MetaDeAuditoria) {
     // Antes de crear nada: una salida sin fecha por delante no se puede apuntar, y el alta ya hecha no se deshace.
@@ -483,7 +478,7 @@ export class MesaService {
 
     const hermano = await transaccionReintentable(async (tx) => {
       const userId = cuenta.id ?? (await tx.user.create({
-        data: { ...cuenta.nueva!, password: password!, role: Role.USER, active: true, primerAccesoPendiente: true },
+        data: { ...cuenta.nueva!, password: password!, role: Role.USER, active: true },
         select: { id: true },
       })).id;
       return tx.hermano.create({
@@ -521,8 +516,7 @@ export class MesaService {
         return null;
       })
       : null;
-    const invitacion: InvitacionDeLaMesa = dto.invitar ? await invitarDesdeLaMesa(hermano.id, meta ?? {}) : 'no';
-    return { ...hermano, invitacion, solicitud };
+    return { ...hermano, solicitud };
   }
 
   /**
@@ -563,10 +557,10 @@ export class MesaService {
    * teléfono, el correo ni el documento: no los ve enteros, y son los datos con
    * que se entra al área de hermanos y se recupera la contraseña.
    *
-   * Si la ficha es la titular de una cuenta sin estrenar, corregir el correo
-   * cambia también el de la cuenta (para que la invitación llegue al correcto)
-   * y anula la invitación que hubiera salido al viejo. `User.dni` no se toca:
-   * lo copia `confirmar` en el primer acceso (notas §19 ter).
+   * Si la ficha es la titular de una cuenta que abrió la mesa y nadie ha
+   * estrenado, corregir el correo cambia también el de la cuenta (con el viejo
+   * no podría recuperar la contraseña) y anula el enlace que hubiera salido a
+   * él. `User.dni` no se toca.
    */
   static async corregirFicha(hermanoId: number, dto: CorreccionFichaDto, meta?: MetaDeAuditoria, acceso: AccesoMesa = SIN_CENSO) {
     if (!acceso.censo && (dto.telefono !== undefined || dto.email !== undefined || dto.dni !== undefined)) {
@@ -616,21 +610,21 @@ export class MesaService {
       if (nuevoCorreo && actual.esTitular) {
         const user = await tx.user.findUnique({
           where: { id: actual.userId },
-          select: { email: true, active: true, primerAccesoPendiente: true, contrasenaPuestaEn: true },
+          select: { email: true, active: true, contrasenaPuestaEn: true },
         });
-        // Solo la cuenta sin estrenar y de verdad de esta persona: ni la de
-        // custodia (no es de nadie), ni una de baja, ni una que ya entró y
-        // cuyo correo es su acceso.
-        if (user && user.active && !esCuentaDeCustodia(user) && user.primerAccesoPendiente && user.contrasenaPuestaEn === null && user.email !== nuevoCorreo) {
+        // Solo la cuenta que abrió la mesa y nadie ha estrenado (sin contraseña
+        // puesta por su dueño): ni la de custodia (no es de nadie), ni una de
+        // baja, ni una que ya entró o se registró sola, cuyo correo es su acceso.
+        // `altaEnMesaEn` es lo que distingue la de la mesa de una registrada,
+        // que tampoco tiene `contrasenaPuestaEn`.
+        if (user && user.active && !esCuentaDeCustodia(user) && actual.altaEnMesaEn !== null && user.contrasenaPuestaEn === null && user.email !== nuevoCorreo) {
           if (await tx.user.findFirst({ where: { email: nuevoCorreo, id: { not: actual.userId } }, select: { id: true } })) {
             throw new HttpError('Ese correo ya lo usa otra cuenta.', 409);
           }
-          // Una invitación anterior iría al buzón viejo: se invalida (el
-          // token, su caducidad y la fecha de envío) y la cuenta vuelve a
-          // «sin invitar».
+          // Un enlace anterior iría al buzón viejo: se invalida con su caducidad.
           await tx.user.update({
             where: { id: actual.userId },
-            data: { email: nuevoCorreo, resetPasswordToken: null, resetPasswordExpires: null, invitacionCaducaEn: null, invitadoEn: null },
+            data: { email: nuevoCorreo, resetPasswordToken: null, resetPasswordExpires: null, invitacionCaducaEn: null },
           });
           cuenta = { antes: user.email, despues: nuevoCorreo };
         }

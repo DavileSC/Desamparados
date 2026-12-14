@@ -38,11 +38,10 @@ const TITULARIDAD: Record<TitularidadCuenta, string> = {
 
 /** Cómo se cuenta lo del correo al volver al censo (maqueta 2): lo que ha pasado de verdad, según el servidor. */
 const AVISO_DEL_CORREO: Record<CorreoDelAlta, string> = {
-  invitacion: 'Le llegará un correo para poner su contraseña.',
+  'cuenta-nueva': 'Tiene cuenta con su correo, sin contraseña: entrará en la web con «He olvidado mi contraseña».',
   'aviso-al-tutor': 'Se le ha avisado por correo de que tiene menores nuevos.',
   'sin-correo': 'No tiene cuenta. Si luego quiere entrar al área de hermanos, usará «Ya soy hermano».',
-  'area-apagada': 'El área de hermanos está apagada: invítalo más adelante desde «Primer acceso».',
-  'correo-fallido': 'El correo no ha salido: avísale tú o, si su cuenta es nueva, invítalo desde «Primer acceso».',
+  'correo-fallido': 'El correo no ha salido: avísale tú de que puede entrar con «He olvidado mi contraseña».',
 }
 
 const correoValido = (valor: string) => z.email().max(254).safeParse(valor.trim()).success

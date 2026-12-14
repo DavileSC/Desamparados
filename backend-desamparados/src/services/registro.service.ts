@@ -141,6 +141,8 @@ export class RegistroService {
     const confirmacion = {
       sexo: titular?.sexo,
       certificadoAdjunto: todosTraenPartida({ titular, menores, adultos, documentos }),
+      // Quien llega por «Ya soy hermano» no tiene alta que completar en Secretaría.
+      yaEsHermano: diceQueYaEsHermano === true,
     };
     // El correo primero: si es de una cuenta, el buzón es de su dueño y a él sí
     // se le puede contar que esa alta no sigue. Otra cuenta con ese correo no

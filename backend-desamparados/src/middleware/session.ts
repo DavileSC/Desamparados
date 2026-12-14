@@ -17,11 +17,8 @@ declare global {
       user?: AuthTokenPayload;
       /**
        * Las dos sesiones que trae el navegador, cada una ya validada.
-       * `hermanoSinConfirmar`: había una del área, buena, pero `authenticateToken`
-       * la ha apartado por el primer acceso pendiente. `exigirAreaHermanos` la
-       * necesita para responder 403 (ir a la revisión) y no 401 (volver a entrar).
        */
-      sesiones: { cms: AuthTokenPayload | null; hermano: AuthTokenPayload | null; hermanoSinConfirmar?: boolean };
+      sesiones: { cms: AuthTokenPayload | null; hermano: AuthTokenPayload | null };
     }
   }
 }
@@ -47,7 +44,7 @@ export async function validateSessionAgainstDb(
   const dbUser = await db.user.findUnique({
     where: { id: payload.id },
     select: {
-      role: true, active: true, twoFactorEnabled: true, primerAccesoPendiente: true,
+      role: true, active: true, twoFactorEnabled: true,
       tokenValidAfter: true, cmsValidoDesde: true, hermanoValidoDesde: true,
     }
   });
@@ -63,7 +60,7 @@ export async function validateSessionAgainstDb(
   if (issuedAtMs < corte) return null;
 
   // Devolvemos el payload con el rol REAL de la BD (no el que viajaba en el JWT)
-  return { ...payload, role: dbUser.role, dobleFactor: dbUser.twoFactorEnabled, primerAccesoPendiente: dbUser.primerAccesoPendiente };
+  return { ...payload, role: dbUser.role, dobleFactor: dbUser.twoFactorEnabled };
 }
 
 /** Lee una cookie de sesión y la valida; `null` si no está, no vale o no es de su área. */
@@ -96,61 +93,11 @@ export const resolverSesiones = async (req: Request, _res: Response, next: NextF
   next();
 };
 
-/** Código del 403 por primer acceso sin confirmar (lo lee el cliente de la API de la web). */
-export const PRIMER_ACCESO_PENDIENTE = 'PRIMER_ACCESO_PENDIENTE';
-
-/**
- * Lo único que abre una sesión del área con el primer acceso sin confirmar:
- * lo que llaman de verdad las pantallas de la revisión
- * (`desamparados-web/src/features/areaHermano/primerAcceso/` y los apartados
- * de «Mi perfil» que reutiliza). `/auth/me` y `/auth/logout` no pasan por
- * aquí: no llevan `authenticateToken`. Una pantalla nueva en la revisión que
- * llame a otra ruta tiene que añadirla aquí, o recibirá el 403.
- */
-const RUTAS_DE_LA_REVISION: { metodo: string; ruta: RegExp }[] = [
-  { metodo: 'GET', ruta: /^\/api\/hermanos\/mis-perfiles\/?$/i },
-  { metodo: 'PUT', ruta: /^\/api\/hermanos\/mis-perfiles\/[^/]+\/?$/i },
-  // El apartado «Hay algo que cambiar» de la revisión enseña y cambia el certificado de bautismo.
-  { metodo: 'GET', ruta: /^\/api\/hermanos\/mis-perfiles\/[^/]+\/certificado-bautismo\/?$/i },
-  { metodo: 'PUT', ruta: /^\/api\/hermanos\/mis-perfiles\/[^/]+\/certificado-bautismo\/?$/i },
-  { metodo: '*', ruta: /^\/api\/hermanos\/primer-acceso\/./i },
-];
-
-function esDeLaRevision(req: Request): boolean {
-  const ruta = req.originalUrl.split('?')[0];
-  return RUTAS_DE_LA_REVISION.some((r) => (r.metodo === '*' || r.metodo === req.method) && r.ruta.test(ruta));
-}
-
-/**
- * Estricto: sin ninguna de las dos sesiones, bloquea.
- *
- * Y frena aquí a la cuenta que aún no ha confirmado su ficha del primer
- * acceso: la web la manda a la revisión, pero la API no puede fiarse de la
- * web, y con la cookie a mano se pedían papeletas, se veían los recibos o se
- * daba de baja a un familiar sin que Secretaría lo viera llegar. Va aquí, y
- * no en cada router del área, por lo mismo que el 2FA va en `checkRole`: es
- * el paso obligado de todas sus rutas, y un router olvidado quedaría abierto.
- *
- * Solo cuenta para la sesión del área de hermanos, que es la que la revisión
- * bloquea: fuera de la revisión esa sesión se descarta, y si además hay una
- * del CMS la petición sigue con ella (es la que usan las rutas de staff, que
- * `checkRole` vuelve a mirar). El dato sale de la base en cada petición
- * (`validateSessionAgainstDb`), así que confirmar abre el área al instante.
- */
+/** Estricto: sin ninguna de las dos sesiones, bloquea. */
 export const authenticateToken = async (req: Request, res: Response, next: NextFunction) => {
   await resolverSesiones(req, res, () => {});
   if (!req.sesiones.cms && !req.sesiones.hermano) {
     return res.status(401).json({ error: 'NO_TOKEN_PROVIDED', message: 'Se requiere una sesión iniciada' });
-  }
-  if (req.sesiones.hermano?.primerAccesoPendiente && !esDeLaRevision(req)) {
-    req.sesiones = { cms: req.sesiones.cms, hermano: null, hermanoSinConfirmar: true };
-    req.user = req.sesiones.cms ?? undefined;
-    if (!req.sesiones.cms) {
-      return res.status(403).json({
-        error: PRIMER_ACCESO_PENDIENTE,
-        message: 'Antes de usar el área de hermanos tienes que revisar y confirmar tu ficha.',
-      });
-    }
   }
   next();
 };
@@ -158,13 +105,11 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
 const guardaDelArea = conModulo('area-hermanos');
 
 /**
- * La guarda de las rutas propias del área de hermanos (mis fichas, el primer
- * acceso, mi procesión, mis recibos y certificados), detrás de `authenticateToken`; nunca en las `/admin`.
+ * La guarda de las rutas propias del área de hermanos (mis fichas, mi procesión, mis recibos y certificados), detrás de `authenticateToken`; nunca en las `/admin`.
  *
  * Solo vale la sesión del área: `authenticateToken` deja pasar con cualquiera
  * de las dos, y caer a la del CMS hacía dos daños. Uno, un cargo pedía
- * papeletas o daba de alta a un menor por la API con el área apagada o sin
- * haber revisado su ficha. Otro, en un ordenador con el CMS abierto, la sesión
+ * papeletas o daba de alta a un menor por la API con el área apagada. Otro, en un ordenador con el CMS abierto, la sesión
  * del área caducaba sin 401: la web no se enteraba, y sus pantallas pasaban
  * a ser las de la cuenta del CMS, que puede ser otra persona. Con las dos cookies, `req.user` queda en la del área.
  */
@@ -172,12 +117,6 @@ export const exigirAreaHermanos = (req: Request, res: Response, next: NextFuncti
   guardaDelArea(req, res, (error?: unknown) => {
     if (error) return next(error);
     const hermano = req.sesiones?.hermano;
-    if (req.sesiones?.hermanoSinConfirmar || (hermano?.primerAccesoPendiente && !esDeLaRevision(req))) {
-      return res.status(403).json({
-        error: PRIMER_ACCESO_PENDIENTE,
-        message: 'Antes de usar el área de hermanos tienes que revisar y confirmar tu ficha.',
-      });
-    }
     if (!hermano) {
       return res.status(401).json({ error: 'NO_TOKEN_PROVIDED', message: 'Se requiere una sesión del área de hermanos' });
     }

@@ -151,8 +151,7 @@ export const mesaAltaSchema = type({
         "tipoDocumento?": tipoDocumento,
         "dni?": numeroDocumento,
         "parentesco?": "'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'",
-        // Mandarle la invitación al área, y apuntarla (sin puesto) a esa salida de una vez.
-        "invitar?": "boolean",
+        // Apuntarla (sin puesto) a esa salida de una vez.
         "salida?": salida,
         // El tutor de un menor: uno del censo o uno nuevo (solo la cuenta).
         "tutorHermanoId?": idCuerpo,
@@ -220,7 +219,6 @@ export const mesaInscribirSchema = type({
         "observaciones?": observacionesMesa,
         "donativo?": donativo,
         "alturaHombro?": alturaHombro,
-        "invitar?": "boolean",
         "clave?": claveOperacion,
     }
 });

@@ -1237,6 +1237,15 @@ Desde el 03-12-2026 el número sigue en la columna `dni` de `User` y de
 
 ## 19 ter. Cuenta sin DNI hasta el primer acceso
 
+**El primer acceso se quitó el 14-12-2026** (asistente, invitaciones, pestaña
+del CMS y casilla de la mesa). Todos entran por la web: quien no tiene cuenta,
+por «Ya soy hermano»; quien ya la tiene porque la abrió la mesa o Secretaría
+(con su correo y DNI, contraseña inutilizable), con «He olvidado mi
+contraseña». Si esa persona prueba «Ya soy hermano» con el mismo correo, le
+llega «no tramitada», que la manda ahí. Las columnas `primerAccesoPendiente`,
+`invitadoEn` y `fichaConfirmadaEn` siguen en la base sin uso. Lo que sigue
+queda como historia del importador.
+
 El DNI sigue siendo obligatorio en todo registro. La única excepción es la
 cuenta que crea el importador del censo viejo cuando el fichero no lo traía:
 `User.dni` es `null` y `primerAccesoPendiente` es `true`. **Invariante:

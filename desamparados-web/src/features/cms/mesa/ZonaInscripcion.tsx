@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
   Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import {
@@ -34,8 +34,7 @@ const NOMBRE_SITUACION = { activo: 'En activo', baja: 'De baja', pendiente: 'Alt
  * Inscripción (Mesa de reparto, 13-12-2026): lo que antes eran Apuntar y
  * Tesorería, en una sola pantalla y de uno en uno. Quien ya está apuntado
  * (por la web o antes) solo cobra; quien no lo está se apunta y se cobra en
- * el mismo paso, con el contacto y el documento corregibles y la invitación
- * al área. El puesto no se pide aquí: se pone en Túnicas, adonde pasa al
+ * el mismo paso, con el contacto y el documento corregibles. El puesto no se pide aquí: se pone en Túnicas, adonde pasa al
  * terminar. Las líneas son la cuota de hermano del año, lo ya emitido, la de
  * la salida y, sin marcar, lo de su familia (lo paga quien está delante o no).
  */
@@ -47,13 +46,12 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
   const [metodo, setMetodo] = useState<MetodoEnMesa>('EFECTIVO')
   const formas = useFormasDeCobro().filtrar(METODOS)
   // Marcada por defecto: lo normal es que quien viene sin cuenta la reciba.
-  const [invitar, setInvitar] = useState(true)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [perdonando, setPerdonando] = useState(false)
   const [motivo, setMotivo] = useState('')
   // Si apuntar salió bien y cobrar falló, ya está apuntado: el reintento solo cobra.
-  const [apuntadaAhora, setApuntadaAhora] = useState<{ solicitudId: number; aparte: string } | null>(null)
+  const [apuntadaAhora, setApuntadaAhora] = useState<{ solicitudId: number } | null>(null)
   const inscripcion = useClaveDeOperacion()
   const cobro = useClaveDeOperacion()
   const perdon = useClaveDeOperacion()
@@ -125,8 +123,6 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
   const salioAntes = ficha.salidaAnterior ?? (ficha.anterior ? { anio: ficha.anterior.year, puesto: ficha.anterior.puesto } : null)
 
   const dniMal = contactoCompleto && documentoMal(datos.tipoDocumento, datos.dni)
-  const conInvitacion = ficha.invitable
-  const mandaInvitacion = conInvitacion && invitar && !yaApuntada
 
   if (ficha.papeleta) {
     return (
@@ -140,7 +136,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
   const hayQueCobrar = elegidas.length > 0 || ceroPorMarcar
 
   /** Cobra lo marcado de la solicitud dada (la de ahora o la recién creada) y, si no queda nada suyo, pasa a Túnicas. */
-  const cobrar = async (solicitudId: number | undefined, aparte = '') => {
+  const cobrar = async (solicitudId: number | undefined) => {
     const salidaElegida = elegidas.find((l) => l.tipo === 'salida')
     const cuota = elegidas.find((l) => l.tipo === 'cuota-del-anio')
     const deLaSalida = solicitudId === undefined ? []
@@ -157,7 +153,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
     cobro.renovar()
     const pago = r.total > 0 ? `Cobrado ${euros(r.total)} en ${NOMBRE_METODO[metodo].toLowerCase()}.` : 'Nada que cobrar.'
     const despues = sinMarcar.length > 0 ? ` Queda por cobrar: ${sinMarcar.map((l) => l.titulo).join(', ')}.` : ' Pasa a Túnicas.'
-    const aviso: Aviso = { tono: sinMarcar.length > 0 ? 'warning' : 'success', texto: `${quien}. ${pago}${despues}${aparte}` }
+    const aviso: Aviso = { tono: sinMarcar.length > 0 ? 'warning' : 'success', texto: `${quien}. ${pago}${despues}` }
     if (sinMarcar.length > 0) onHecho(aviso)
     else onAvanzar(ficha.id, aviso)
   }
@@ -166,7 +162,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
   const soloCobrar = async () => {
     setEnviando(true); setError(null)
     try {
-      await cobrar(solicitud?.id ?? apuntadaAhora?.solicitudId, apuntadaAhora?.aparte)
+      await cobrar(solicitud?.id ?? apuntadaAhora?.solicitudId)
     } catch (e) {
       setError(mensajeDeFallo(e, 'No se ha podido cobrar.'))
     } finally {
@@ -178,25 +174,21 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
   const apuntarYCobrar = async () => {
     setEnviando(true); setError(null)
     let solicitudId: number
-    let aparte = ''
     try {
       const cambios = correccion()
       if (Object.keys(cambios).length > 0) await corregirFicha(ficha.id, cambios)
-      const r = await inscribirEnMesa({ hermanoId: ficha.id, salida: ficha.salida, clave: inscripcion.clave, ...(mandaInvitacion && { invitar: true }) })
+      const r = await inscribirEnMesa({ hermanoId: ficha.id, salida: ficha.salida, clave: inscripcion.clave })
       inscripcion.renovar()
       solicitudId = r.solicitudId
-      aparte = mandaInvitacion
-        ? (r.invitacion === 'encolada' ? ' Le llega la invitación al área por correo.' : ' No se ha podido mandar la invitación: Secretaría se la manda luego.')
-        : ''
-      setApuntadaAhora({ solicitudId, aparte })
+      setApuntadaAhora({ solicitudId })
     } catch (e) {
       setError(mensajeDeFallo(e, 'No se ha podido apuntar.'))
       setEnviando(false)
       return
     }
     try {
-      if (hayQueCobrar) await cobrar(solicitudId, aparte)
-      else onAvanzar(ficha.id, { tono: 'success', texto: `${quien}, apuntado. Pasa a Túnicas.${aparte}` })
+      if (hayQueCobrar) await cobrar(solicitudId)
+      else onAvanzar(ficha.id, { tono: 'success', texto: `${quien}, apuntado. Pasa a Túnicas.` })
     } catch (e) {
       setError(`${quien} ya está apuntado, pero no se ha podido cobrar. ${mensajeDeFallo(e, 'Vuelve a pulsar «Cobrar».')}`)
     } finally {
@@ -301,21 +293,6 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
             slotProps={{ htmlInput: { readOnly: !contactoCompleto } }}
           />
         </Box>
-      )}
-
-      {!yaApuntada && activo && conInvitacion && (
-        <Box component="label" sx={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr)', alignItems: 'start', gap: 0.5, bgcolor: 'action.hover', borderRadius: 1, p: 1, cursor: 'pointer' }}>
-          <Checkbox checked={invitar} onChange={(e) => setInvitar(e.target.checked)} sx={{ p: 0.75 }} />
-          <Box sx={{ pt: 0.5 }}>
-            <Typography sx={{ fontWeight: 600 }}>Mandarle la invitación para entrar al área</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Le llega al correo un enlace para poner su contraseña y revisar sus datos. Vale 14 días.
-            </Typography>
-          </Box>
-        </Box>
-      )}
-      {!yaApuntada && activo && !conInvitacion && ficha.cuentaWeb === 'sin-cuenta' && (
-        <Typography variant="body2" color="text.secondary">Sin correo en su ficha no se le puede mandar la invitación al área.</Typography>
       )}
 
       <Box component="fieldset" sx={{ border: 0, p: 0, m: 0 }}>

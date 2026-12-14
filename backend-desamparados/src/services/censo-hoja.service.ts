@@ -17,8 +17,8 @@
  *
  * Las cuentas: cada correo da una cuenta, sin contraseña, a su titular (el
  * marcado en la hoja; si no, el que sale en el correo; si no, el adulto de
- * más edad; si no, el primero), tenga DNI o no: entra por la invitación del
- * primer acceso, que le pide revisar su ficha y, si falta, poner su DNI.
+ * más edad; si no, el primero), tenga DNI o no: entra pidiendo contraseña
+ * nueva con «He olvidado mi contraseña».
  * Quien comparte ese correo (los hijos que el censo apuntaba con el correo de
  * su padre o su madre) cuelga de esa cuenta. El resto (sin correo, o de baja
  * cuando el titular está en alta) queda bajo una cuenta de custodia que nadie
@@ -382,9 +382,6 @@ export class CensoHojaService {
               email: f.email!, dni: f.dni, tipoDocumento: f.tipoDocumento ?? undefined, nombre: f.nombre, apellidos: apellidosDe(f),
               telefono: f.telefono ?? '', direccion: f.direccion, poblacion: f.poblacion, codigoPostal: f.codigoPostal,
               password: inutilizable, role: Role.USER, active: !f.fechaBaja,
-              // Una cuenta de baja no entra: no tiene nada que revisar. Sin DNI,
-              // lo pone en su primer acceso.
-              primerAccesoPendiente: !f.fechaBaja,
             },
             select: { id: true },
           });
@@ -455,7 +452,7 @@ export class CensoHojaService {
         ? `${resumen.sinNumero === 1 ? 'El activo que no traía número lo ha recibido' : `Los ${resumen.sinNumero} activos que no traían número lo han recibido`} a continuación del último, por antigüedad.`
         : `${resumen.sinNumero === 1 ? 'El activo que no traía número se queda' : `Los ${resumen.sinNumero} activos que no traían número se quedan`} sin él: lo pondrá Secretaría.`);
     }
-    if (resumen.conCuenta) partes.push(`${resumen.conCuenta === 1 ? 'La cuenta nueva espera' : `Las ${resumen.conCuenta} cuentas nuevas esperan`} su invitación en la pestaña «Primer acceso».`);
+    if (resumen.conCuenta) partes.push(`${resumen.conCuenta === 1 ? 'La cuenta nueva espera' : `Las ${resumen.conCuenta} cuentas nuevas esperan`} entrarán pidiendo contraseña con «He olvidado mi contraseña».`);
     return { message: partes.join(' '), importadas: fichas.length };
   }
 }

@@ -166,11 +166,14 @@ model User {
   // censo de antes y el hermano tiene que revisarlos (los suyos y los de quien
   // cuelga de su cuenta) antes de usar el área. Un alta por la web los acaba
   // de escribir él mismo y nunca pasa por aquí.
+  // Sin uso desde el 14-12-2026: el primer acceso se quitó. La columna se queda.
   primerAccesoPendiente Boolean   @default(false)
   // Cuándo se le mandó la última invitación por correo (Secretaría reenvía).
+  // Sin uso para el primer acceso desde el 14-12-2026 (el alta familiar sí lo escribe).
   invitadoEn            DateTime?
   // Cuándo confirmó su ficha. Queda aunque la marca de arriba ya esté quitada:
   // es lo que distingue «confirmó» de «nunca tuvo que hacerlo».
+  // Sin uso desde el 14-12-2026. La columna se queda.
   fichaConfirmadaEn     DateTime?
   // Hasta cuándo vale el enlace de la invitación. El token es el mismo campo
   // que el de «¿Has olvidado tu contraseña?», así que no basta con mirar si

@@ -430,7 +430,7 @@ export type CuerpoDeAltaEnSecretaria =
   | { tutor: TutorDeAltaEnSecretaria; menores: MenorDeAltaEnSecretaria[] }
 
 /** Qué ha pasado con el correo: de ello depende el aviso con el que se vuelve al censo. */
-export type CorreoDelAlta = 'invitacion' | 'aviso-al-tutor' | 'sin-correo' | 'area-apagada' | 'correo-fallido'
+export type CorreoDelAlta = 'cuenta-nueva' | 'aviso-al-tutor' | 'sin-correo' | 'correo-fallido'
 
 export interface RespuestaDeAltaEnSecretaria {
   hermanoIds: number[]

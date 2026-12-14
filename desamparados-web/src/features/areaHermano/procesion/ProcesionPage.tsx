@@ -436,7 +436,7 @@ function Apuntadas({ fichas, salida, onHecho, onError }: { fichas: FichaEnLaProc
       {!todasRecogidas && (
         <Typography sx={{ mt: 2, fontSize: 13.5, color: 'text.secondary' }}>
           {salida.conRopa
-            ? 'La papeleta se recoge el día del reparto, con la túnica: si la tienes en casa del año pasado, tráela. Llevad el DNI.'
+            ? 'La papeleta se recoge el día del reparto, con la túnica: si la tienes en casa del año pasado, tráela.'
             : 'Se va en traje. La papeleta se recoge el día del reparto, cuando se confirma el puesto.'}
         </Typography>
       )}

@@ -83,21 +83,6 @@ export class EmailService {
   }
 
   /**
-   * La invitación al primer acceso de quien entró con el censo importado: el
-   * enlace pone la contraseña y lleva derecho a revisar la ficha. Va a otra
-   * página que la recuperación porque saluda por el nombre y entra sin pasar
-   * por el acceso.
-   */
-  static async enviarInvitacionPrimerAcceso(emailDestino: string, nombre: string, token: string, opciones: { horas: number; sexo?: Sexo }) {
-    const enlace = urlDeLaWeb(`/primer-acceso?token=${encodeURIComponent(token)}`);
-    const { asunto, html, uso } = await PlantillasCorreoService.correo('primer_acceso_invitacion', {
-      campos: { saludo: textoDeSaludo(nombre, opciones.sexo), nombre, plazo: plazo(opciones.horas) },
-      bloques: { enlace: boton('Entrar por primera vez', enlace) },
-    });
-    return await enviarCorreo(emailDestino, asunto, html, { uso });
-  }
-
-  /**
    * Al adulto que otro apuntó en su solicitud: el enlace para poner lo suyo.
    * Sin sexo en el saludo: aún no lo ha dicho él.
    */
@@ -262,15 +247,19 @@ export class EmailService {
     return await enviarCorreo(emailDestino, asunto, html, { uso });
   }
 
-  static async enviarConfirmacionRegistro(emailDestino: string, nombreHermano: string, opciones: { sexo?: Sexo; certificadoAdjunto?: boolean } = {}) {
-    const { sexo, certificadoAdjunto = false } = opciones;
+  static async enviarConfirmacionRegistro(emailDestino: string, nombreHermano: string, opciones: { sexo?: Sexo; certificadoAdjunto?: boolean; yaEsHermano?: boolean } = {}) {
+    const { sexo, certificadoAdjunto = false, yaEsHermano = false } = opciones;
     const documentos = ['DNI original.'];
     if (!certificadoAdjunto) documentos.push('Certificado de bautismo (copia expedida por su parroquia).');
     const { asunto, html, uso } = await PlantillasCorreoService.correo('solicitud_recibida', {
       campos: { saludo: textoDeSaludo(nombreHermano, sexo), nombre: nombreHermano },
       bloques: {
-        documentos: recuadro('Próximo paso: pasar por Secretaría',
-          `Según nuestras Reglas, para completar su alta en el censo de hermanos debe acudir en persona a la Casa ${deLaCorporacion()} con:${lista(documentos, '10px 0 0 0')}`),
+        // Quien llega por «Ya soy hermano» ya está en el censo: no tiene alta
+        // que completar ni documentos que llevar. Sin el bloque no queda ni hueco.
+        ...(!yaEsHermano && {
+          documentos: recuadro('Próximo paso: pasar por Secretaría',
+            `Según nuestras Reglas, para completar su alta en el censo de hermanos debe acudir en persona a la Casa ${deLaCorporacion()} con:${lista(documentos, '10px 0 0 0')}`),
+        }),
         secretaria: bloqueDeSecretaria('Atención en Secretaría'),
       },
     });
@@ -433,7 +422,7 @@ export class EmailService {
         // El cobro sale de la salida y no de la plantilla: una plantilla vale para todas, y cada una cobra a su manera.
         cobro: parrafo(salida.cobro === 'DONATIVO'
           ? 'Para participar se pide la voluntad, y hay que estar al día con la cuota de hermano: puede pagarla desde el área de hermanos o el día del reparto.'
-          : 'Para recoger la papeleta hay que estar al día con la cuota de hermano: puede pagarla desde el área de hermanos o el día del reparto. Recuerde llevar el DNI.'),
+          : 'Para recoger la papeleta hay que estar al día con la cuota de hermano: puede pagarla desde el área de hermanos o el día del reparto.'),
         indicaciones: indicacionesDe(salida),
         boton: boton('Pedir la papeleta', urlDeLaWeb('/area-hermano/procesion')),
       },

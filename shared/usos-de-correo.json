@@ -137,47 +137,6 @@
       }
     },
     {
-      "clave": "primer_acceso_invitacion",
-      "grupo": "Cuenta",
-      "nombre": "Invitación al primer acceso",
-      "descripcion": "Cuando Secretaría invita a los hermanos que entraron con el censo importado a estrenar su cuenta y revisar su ficha.",
-      "antetitulo": "Área de hermanos",
-      "firma": "La Secretaría",
-      "campos": [
-        {
-          "clave": "saludo",
-          "etiqueta": "Saludo",
-          "ayuda": "«Estimado Juan:», según el sexo de la ficha",
-          "ejemplo": "Estimado Juan:"
-        },
-        {
-          "clave": "nombre",
-          "etiqueta": "Nombre",
-          "ayuda": "El nombre de pila",
-          "ejemplo": "Juan"
-        },
-        {
-          "clave": "plazo",
-          "etiqueta": "Plazo del enlace",
-          "ayuda": "Cuánto vale el enlace",
-          "ejemplo": "14 días"
-        }
-      ],
-      "bloques": [
-        {
-          "clave": "enlace",
-          "ayuda": "El botón con el enlace para entrar por primera vez",
-          "obligatorio": true
-        }
-      ],
-      "porDefecto": {
-        "asunto": "Su cuenta en el área de hermanos ya está lista",
-        "titulo": "Su cuenta en el área de hermanos",
-        "cuerpo": "{{saludo}}\n\nLa Secretaría {{de_la_corporacion}} ha pasado el censo a la nueva web y ya tiene **cuenta propia en el área de hermanos**, con este mismo correo.\n\nLa primera vez que entre le pediremos que elija su contraseña y que compruebe sus datos y los de los familiares que figuran con este correo. Son unos minutos y nos ayuda a tener el censo al día.\n\n[[enlace]]\n\nEl enlace caduca en {{plazo}} y solo puede usarse una vez. Si caduca, pida otro a la Secretaría o use «¿Has olvidado tu contraseña?» en la entrada del área de hermanos.",
-        "despedida": ""
-      }
-    },
-    {
       "clave": "alta_familiar_invitacion",
       "grupo": "Cuenta",
       "nombre": "Invitación a completar el alta",
@@ -444,7 +403,7 @@
       "bloques": [
         {
           "clave": "documentos",
-          "ayuda": "Lo que tiene que llevar a Secretaría (el certificado de bautismo, solo si no lo subió)"
+          "ayuda": "Lo que tiene que llevar a Secretaría (el certificado de bautismo, solo si no lo subió). No sale a quien llega por «Ya soy hermano»"
         },
         {
           "clave": "secretaria",
@@ -827,7 +786,7 @@
       "porDefecto": {
         "asunto": "Recordatorio: su papeleta {{de_la_salida}} está sin recoger",
         "titulo": "Su papeleta sigue sin recoger",
-        "cuerpo": "{{saludo}}\n\nTenía cita el **{{fecha_cita}}** para recoger su papeleta {{de_la_salida}} y, según nuestros registros, no pudo pasar.\n\nLa organización del cortejo depende de que cada hermano recoja su papeleta dentro del plazo de reparto. Si quiere salir este año, pase a recogerla en cuanto pueda, o pida una cita nueva desde el área de hermanos.\n\n> **Qué llevar**\n> - DNI.\n> - El recibo de la cuota anual, si la tiene pendiente.\n\n[[secretaria]]\n\n[[boton]]\n\nSi ya la ha recogido en las últimas horas, no haga caso de este mensaje.",
+        "cuerpo": "{{saludo}}\n\nTenía cita el **{{fecha_cita}}** para recoger su papeleta {{de_la_salida}} y, según nuestros registros, no pudo pasar.\n\nLa organización del cortejo depende de que cada hermano recoja su papeleta dentro del plazo de reparto. Si quiere salir este año, pase a recogerla en cuanto pueda, o pida una cita nueva desde el área de hermanos.\n\n> **Qué llevar**\n> - El recibo de la cuota anual, si la tiene pendiente.\n\n[[secretaria]]\n\n[[boton]]\n\nSi ya la ha recogido en las últimas horas, no haga caso de este mensaje.",
         "despedida": "Esperamos contar con su presencia acompañando a {{titular}}."
       }
     },
@@ -899,7 +858,7 @@
       "porDefecto": {
         "asunto": "Mañana, recogida de la papeleta {{de_la_salida}}",
         "titulo": "Mañana le esperamos",
-        "cuerpo": "{{saludo}}\n\nLe recordamos que **mañana, {{fecha_cita}}**, {{horario}}, tiene cita para recoger la papeleta {{de_la_salida}}.\n\n[[fichas]]\n\n> **Qué llevar**\n> - DNI.\n> - El recibo de la cuota anual, si la tiene pendiente.\n\n[[secretaria]]\n\nSi no puede venir, cambie el día desde el área de hermanos.\n\n[[boton]]",
+        "cuerpo": "{{saludo}}\n\nLe recordamos que **mañana, {{fecha_cita}}**, {{horario}}, tiene cita para recoger la papeleta {{de_la_salida}}.\n\n[[fichas]]\n\n> **Qué llevar**\n> - El recibo de la cuota anual, si la tiene pendiente.\n\n[[secretaria]]\n\nSi no puede venir, cambie el día desde el área de hermanos.\n\n[[boton]]",
         "despedida": "Esperamos contar con su presencia acompañando a {{titular}}."
       }
     },

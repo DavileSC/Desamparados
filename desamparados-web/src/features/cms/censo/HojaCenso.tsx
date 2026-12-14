@@ -122,12 +122,12 @@ export default function HojaCenso({ onImportado, onError }: Props) {
           <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
             {previa.conCuenta > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.conCuenta, 'recibe', 'reciben')} su propia cuenta ({previa.conCuenta === 1 ? 'lleva' : 'llevan'} el correo): {previa.conCuenta === 1 ? 'se le invita' : 'se les invita'} desde la pestaña «Primer acceso».
+                {plural(previa.conCuenta, 'recibe', 'reciben')} su propia cuenta ({previa.conCuenta === 1 ? 'lleva' : 'llevan'} el correo): {previa.conCuenta === 1 ? 'entra' : 'entran'} por la web con «He olvidado mi contraseña», con ese correo.
               </Typography>
             )}
             {previa.aCargo > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.aCargo, 'trae', 'traen')} el correo de otro hermano: {previa.aCargo === 1 ? 'queda' : 'quedan'} en su cuenta, y él {previa.aCargo === 1 ? 'la revisa' : 'las revisa'} en su primer acceso.
+                {plural(previa.aCargo, 'trae', 'traen')} el correo de otro hermano: {previa.aCargo === 1 ? 'queda' : 'quedan'} en su cuenta, y él {previa.aCargo === 1 ? 'la ve' : 'las ve'} al entrar por la web.
               </Typography>
             )}
             {previa.importables - previa.conCuenta - previa.aCargo > 0 && (
@@ -144,7 +144,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
             )}
             {previa.sinDni > 0 && (
               <Typography component="li" variant="body2">
-                {plural(previa.sinDni, 'entra sin DNI', 'entran sin DNI')}: {previa.sinDni === 1 ? 'lo pone' : 'lo ponen'} al confirmar su primer acceso o en su ficha.
+                {plural(previa.sinDni, 'entra sin DNI', 'entran sin DNI')}: {previa.sinDni === 1 ? 'lo pone' : 'lo ponen'} en su ficha.
               </Typography>
             )}
             {previa.conPuesto > 0 && (

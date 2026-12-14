@@ -23,7 +23,6 @@ import HojaCenso from './censo/HojaCenso'
 import { site } from '../../config/site'
 import ListasGuardadas from './censo/ListasGuardadas'
 import VistaDifuntos from './difuntos/VistaDifuntos'
-import VistaPrimerAcceso from './censo/VistaPrimerAcceso'
 import InterruptorNumeroVisible from './censo/InterruptorNumeroVisible'
 import TuneIcon from '@mui/icons-material/Tune'
 
@@ -42,9 +41,8 @@ const CON_SIN = (con: string, sin: string): Opcion[] => [{ valor: 'con', etiquet
 const CORREO: Opcion[] = [...CON_SIN('Con correo', 'Sin correo'), { valor: 'rebota', etiqueta: 'Correo que rebota' }]
 const CUENTA = CON_SIN('Con cuenta bancaria', 'Sin cuenta bancaria')
 const EDADES: Opcion[] = [{ valor: 'menores', etiqueta: 'Menores de 18' }, { valor: 'adultos', etiqueta: 'Adultos' }]
-const MEDALLA = CON_SIN('Con medalla', 'Sin medalla')
 const BOLETIN: Opcion[] = [{ valor: 'si', etiqueta: 'Reciben el boletín' }]
-const FILTROS_AVANZADOS = ['correo', 'cuenta', 'edad', 'medalla', 'boletin'] as const
+const FILTROS_AVANZADOS = ['correo', 'cuenta', 'edad', 'boletin'] as const
 
 const ORDENES_CENSO: Opcion[] = [
   { valor: 'apellidos', etiqueta: 'Apellidos (A-Z)' },
@@ -60,7 +58,6 @@ const FILTROS_CENSO = {
   correo: { validos: valoresDe(CORREO) },
   cuenta: { validos: valoresDe(CUENTA) },
   edad: { validos: valoresDe(EDADES) },
-  medalla: { validos: valoresDe(MEDALLA) },
   boletin: { validos: valoresDe(BOLETIN) },
   orden: { porDefecto: 'apellidos', validos: valoresDe(ORDENES_CENSO) },
 }
@@ -84,14 +81,12 @@ export default function HermanosAdminPage() {
   const puedeGestionar = role === 'ADMIN' || role === 'SECRETARIA' || role === 'HERMANO_MAYOR'
   const { activo } = useModulos()
   const conDifuntos = activo('difuntos')
-  // Las invitaciones llevan al área de hermanos: sin ella no hay a dónde invitar.
-  const conPrimerAcceso = puedeGestionar && activo('area-hermanos')
   const [params, setParams] = useSearchParams()
   // La vista vive en la URL: así se puede volver a las solicitudes desde una
   // ficha sin perder dónde se estaba.
   const pedida = params.get('vista')
   // Una vista de un módulo apagado (un enlace guardado) cae en el censo.
-  const vista = pedida === 'solicitudes' || pedida === 'impagos' || (pedida === 'difuntos' && conDifuntos) || (pedida === 'primer-acceso' && conPrimerAcceso) ? pedida : 'censo'
+  const vista = pedida === 'solicitudes' || pedida === 'impagos' || (pedida === 'difuntos' && conDifuntos) ? pedida : 'censo'
   // La ficha abierta a la derecha, también en la URL: «Editar ficha» y el botón
   // de atrás del navegador vuelven a ella, con la lista como estaba.
   const fichaAbierta = Number(params.get('ficha')) || null
@@ -296,7 +291,6 @@ export default function HermanosAdminPage() {
         <Tab value="solicitudes" label={`Solicitudes (${(metaSolicitudes?.total ?? 0) + retenidas.length})`} />
         <Tab value="impagos" label="Impagos" />
         {conDifuntos && <Tab value="difuntos" label="Difuntos" />}
-        {conPrimerAcceso && <Tab value="primer-acceso" label="Primer acceso" />}
       </Tabs>
       {puedeGestionar && (
         <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>
@@ -336,7 +330,7 @@ export default function HermanosAdminPage() {
       onConfirmar={() => { setPorAsignarNumeros(false); void asignarNumeros() }}
       onCancelar={() => setPorAsignarNumeros(false)}
     />
-    {vista === 'primer-acceso' ? <VistaPrimerAcceso /> : vista === 'difuntos' ? <VistaDifuntos puedeGestionar={puedeGestionar} /> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeGestionar} /> : vista === 'solicitudes' ? <Paper sx={{ p: 3 }}>
+    {vista === 'difuntos' ? <VistaDifuntos puedeGestionar={puedeGestionar} /> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeGestionar} /> : vista === 'solicitudes' ? <Paper sx={{ p: 3 }}>
     {puedeGestionar && <AltasEnLaMesa />}
     <AltasRetenidas
       retenidas={retenidas}
@@ -418,7 +412,6 @@ export default function HermanosAdminPage() {
             { clave: 'correo', etiqueta: 'Correo', todos: 'Con y sin correo', opciones: CORREO },
             { clave: 'cuenta', etiqueta: 'Cuenta bancaria', todos: 'Con y sin cuenta', opciones: CUENTA },
             { clave: 'edad', etiqueta: 'Edad', todos: 'Todas las edades', opciones: EDADES },
-            { clave: 'medalla', etiqueta: 'Medalla', todos: 'Con y sin medalla', opciones: MEDALLA },
             { clave: 'boletin', etiqueta: 'Boletín', todos: 'Lo reciban o no', opciones: BOLETIN },
           ]}
         />

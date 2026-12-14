@@ -72,7 +72,7 @@ export default function TarjetaPapeleta({ ficha, salida }: { ficha: FichaEnLaPro
       </Box>
 
       <Typography sx={{ py: 1.75, fontSize: 12, color: GRIS, textAlign: 'center', lineHeight: 1.45 }}>
-        Enséñala en la puerta junto a tu DNI · Personal e intransferible
+        Enséñala en la puerta · Personal e intransferible
       </Typography>
       <Box sx={{ height: 4, mx: -3, bgcolor: BURDEOS }} />
     </Box>

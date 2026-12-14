@@ -177,10 +177,10 @@ export default function HacermeHermanoPage() {
   const casilla = { slotProps: { typography: { sx: { fontSize: 16, lineHeight: 1.5, pt: '3px' } } }, sx: { alignItems: 'flex-start' } } as const
   const hermanoA = sexo === 'MUJER' ? 'hermana' : 'hermano'
 
-  // Sin documento la cuenta está en su primer acceso y el área bloqueada: esto es por si llega; con ficha, ya está hecho.
+  // Una cuenta sin documento no puede añadir su ficha aquí: esto es por si llega; con ficha, ya está hecho.
   const noPuede = datos && (datos.yaTieneFicha
     ? 'Ya tienes tu ficha en esta cuenta: la ves en «Mi familia».'
-    : !datos.dni ? 'Tu cuenta aún no tiene documento. Termina primero la revisión de tu ficha, que te lo pide.' : null)
+    : !datos.dni ? 'Tu cuenta aún no tiene documento. Pídele a Secretaría que lo añada a tu ficha.' : null)
 
   return (
     <>

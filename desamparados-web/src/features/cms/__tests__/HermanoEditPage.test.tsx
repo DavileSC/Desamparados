@@ -194,12 +194,15 @@ describe('HermanoEditPage', () => {
     expect(guardado.cuerpo).not.toHaveProperty('fechaNacimiento')
   })
 
-  it('la medalla y el tratamiento los pone Secretaría y viajan al guardar', async () => {
+  it('no enseña ni manda los datos ocultos (natural de, profesión, segundo correo, jura, medalla, presentado por, tratamiento)', async () => {
     const user = userEvent.setup()
     const llamadas = servidor(() => ficha)
     montar()
-    fireEvent.change(await screen.findByLabelText('Imposición de la medalla'), { target: { value: '2020-12-08' } })
-    await user.type(screen.getByRole('textbox', { name: 'Tratamiento' }), 'Rvdo. P.')
+    await screen.findByLabelText('Fecha de bautismo')
+    for (const etiqueta of ['Natural de', 'Profesión', 'Segundo correo', 'Fecha de jura', 'Imposición de la medalla', 'Presentado por', 'Presentado también por', 'Tratamiento']) {
+      expect(screen.queryByLabelText(etiqueta)).not.toBeInTheDocument()
+    }
+    await user.type(screen.getByRole('textbox', { name: 'Bautizado/a en' }), 'Málaga')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
@@ -208,7 +211,10 @@ describe('HermanoEditPage', () => {
       expect(put).toBeDefined()
       return put!
     })
-    expect(guardado.cuerpo).toMatchObject({ fechaMedalla: '2020-12-08', tratamiento: 'Rvdo. P.' })
+    // Lo guardado de antes se queda: ni se vacía ni se reescribe.
+    for (const campo of ['lugarNacimiento', 'profesion', 'email2', 'fechaJura', 'fechaMedalla', 'presentadoPor', 'presentadoPor2', 'tratamiento']) {
+      expect(guardado.cuerpo).not.toHaveProperty(campo)
+    }
   })
 
   it('enseña el alta en el día de Madrid, no en el de UTC', async () => {

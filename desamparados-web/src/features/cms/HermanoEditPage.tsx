@@ -66,14 +66,13 @@ const esCuentaSuprimida = (f: AdminBrother) => f.user?.email?.endsWith('@elimina
 // dar de baja y reactivar (en la ficha del censo), y la fecha de baja solo se corrige si ya la hay.
 type Formulario = {
   nombre: string; primerApellido: string; segundoApellido: string; tipoDocumento: TipoDocumento; dni: string; fechaNacimiento: string
-  sexo: string; estadoCivil: string; profesion: string; lugarNacimiento: string; parentesco: string
-  telefono: string; telefonoFijo: string; email: string; email2: string
+  sexo: string; estadoCivil: string; parentesco: string
+  telefono: string; telefonoFijo: string; email: string
   direccion: string; poblacion: string; codigoPostal: string; provincia: string; comunidadAutonoma: string; pais: string
   boletin: boolean
   autorizaImagen: boolean
   numeroHermano: string; fechaAlta: string; fechaBaja: string
-  fechaJura: string; presentadoPor: string; presentadoPor2: string; fechaBautismo: string; lugarBautismo: string; parroquiaBautismo: string
-  fechaMedalla: string; tratamiento: string
+  fechaBautismo: string; lugarBautismo: string; parroquiaBautismo: string
   tieneTunicaPropia: boolean; tunica: string; alturaHombro: string; puesto: string
   tallaNueva: string; tunicaNueva: string; tocadoNuevo: string
 }
@@ -89,13 +88,11 @@ const camposDeEstado = (f: AdminBrother) => ({
 const desdeFicha = (f: AdminBrother & { parentesco?: string | null }): Formulario => ({
   nombre: f.nombre, primerApellido: f.primerApellido ?? f.apellidos, segundoApellido: f.segundoApellido ?? '',
   tipoDocumento: f.tipoDocumento ?? 'DNI', dni: f.dni ?? '', fechaNacimiento: aDia(f.fechaNacimiento),
-  sexo: f.sexo ?? '', estadoCivil: f.estadoCivil ?? '', profesion: f.profesion ?? '', lugarNacimiento: f.lugarNacimiento ?? '',
+  sexo: f.sexo ?? '', estadoCivil: f.estadoCivil ?? '',
   parentesco: f.parentesco ?? '',
-  telefono: f.telefono ?? '', telefonoFijo: f.telefonoFijo ?? '', email: f.email ?? '', email2: f.email2 ?? '',
+  telefono: f.telefono ?? '', telefonoFijo: f.telefonoFijo ?? '', email: f.email ?? '',
   direccion: f.direccion ?? '', poblacion: f.poblacion ?? '', codigoPostal: f.codigoPostal ?? '',
   provincia: f.provincia ?? '', comunidadAutonoma: f.comunidadAutonoma ?? '', pais: f.pais ?? '', boletin: f.boletin, autorizaImagen: f.autorizaImagen,
-  fechaJura: aDia(f.fechaJura), presentadoPor: f.presentadoPor ?? '', presentadoPor2: f.presentadoPor2 ?? '',
-  fechaMedalla: aDia(f.fechaMedalla), tratamiento: f.tratamiento ?? '',
   fechaBautismo: aDia(f.fechaBautismo), lugarBautismo: f.lugarBautismo ?? '', parroquiaBautismo: f.parroquiaBautismo ?? '',
   ...camposDeEstado(f),
   tieneTunicaPropia: f.tieneTunicaPropia, tunica: f.tunica ?? '',
@@ -169,8 +166,10 @@ export default function HermanoEditPage() {
     // hora: reenviar un alta sin cambiarla la reescribía (y, leída como día UTC,
     // la movía al día anterior sin rastro en la auditoría).
     const tocada = (clave: 'fechaNacimiento' | 'fechaAlta' | 'fechaBaja') => !!form[clave] && form[clave] !== inicial?.[clave]
-    // Bautismo, jura y medalla se pueden vaciar: si se tocan, viajan (vacías, como null).
-    const cambiada = (clave: 'fechaBautismo' | 'fechaJura' | 'fechaMedalla') => form[clave] !== inicial?.[clave]
+    // El bautismo se puede vaciar: si se toca, viaja (vacío, como null).
+    // «Natural de», profesión, segundo correo, jura, medalla, quién le presentó y
+    // tratamiento no se enseñan: no se mandan, y lo que hubiera guardado se queda.
+    const cambiada = (clave: 'fechaBautismo') => form[clave] !== inicial?.[clave]
     try {
       await actualizarHermano(Number(id), {
         nombre: form.nombre,
@@ -179,11 +178,8 @@ export default function HermanoEditPage() {
         ...(documentoCambiado && form.dni.trim() ? { tipoDocumento: form.tipoDocumento, dni: form.dni.trim() } : {}),
         sexo: (form.sexo || null) as DatosDeFichaDeHermano['sexo'],
         estadoCivil: (form.estadoCivil || null) as DatosDeFichaDeHermano['estadoCivil'],
-        profesion: opcional(form.profesion),
-        lugarNacimiento: opcional(form.lugarNacimiento),
         ...(!ficha.esTitular && form.parentesco ? { parentesco: form.parentesco as DatosDeFichaDeHermano['parentesco'] } : {}),
         telefonoFijo: opcional(form.telefonoFijo),
-        email2: opcional(form.email2),
         provincia: opcional(form.provincia),
         comunidadAutonoma: opcional(form.comunidadAutonoma),
         pais: opcional(form.pais),
@@ -192,11 +188,6 @@ export default function HermanoEditPage() {
         ...(cambiada('fechaBautismo') ? { fechaBautismo: form.fechaBautismo || null } : {}),
         lugarBautismo: opcional(form.lugarBautismo),
         parroquiaBautismo: opcional(form.parroquiaBautismo),
-        ...(cambiada('fechaJura') ? { fechaJura: form.fechaJura || null } : {}),
-        presentadoPor: opcional(form.presentadoPor),
-        presentadoPor2: opcional(form.presentadoPor2),
-        ...(cambiada('fechaMedalla') ? { fechaMedalla: form.fechaMedalla || null } : {}),
-        tratamiento: opcional(form.tratamiento),
         ...(tocada('fechaNacimiento') ? { fechaNacimiento: form.fechaNacimiento } : {}),
         ...(form.telefono ? { telefono: form.telefono } : {}),
         ...(form.email ? { email: form.email } : {}),
@@ -311,8 +302,6 @@ export default function HermanoEditPage() {
               {texto('fechaNacimiento', 'Fecha de nacimiento', 'date')}
               {opciones('sexo', 'Sexo', SEXO)}
               {opciones('estadoCivil', 'Estado civil', ESTADO_CIVIL)}
-              {texto('profesion', 'Profesión')}
-              {texto('lugarNacimiento', 'Natural de')}
               {!ficha.esTitular && opciones('parentesco', 'Parentesco con el titular de la cuenta', PARENTESCO, false)}
             </Stack>
           </Box>
@@ -323,7 +312,6 @@ export default function HermanoEditPage() {
               {texto('telefono', 'Teléfono móvil')}
               {texto('telefonoFijo', 'Teléfono fijo')}
               {texto('email', 'Correo electrónico')}
-              {texto('email2', 'Segundo correo')}
               {texto('direccion', 'Dirección')}
               {texto('poblacion', 'Población')}
               {texto('codigoPostal', 'Código postal')}
@@ -367,15 +355,6 @@ export default function HermanoEditPage() {
                 helperText: 'Lo asignan «Aprobar» o «Reactivar».',
               })}
               {texto('fechaAlta', 'Fecha de alta', 'date')}
-              {texto('fechaJura', 'Fecha de jura', 'date')}
-              {texto('presentadoPor', 'Presentado por')}
-              {texto('presentadoPor2', 'Presentado también por')}
-              {texto('fechaMedalla', 'Imposición de la medalla', 'date')}
-              {texto('tratamiento', 'Tratamiento', 'text', {
-                placeholder: 'D., Dña., Rvdo. P., Ilmo. Sr. D.…',
-                helperText: 'Cómo se le nombra en la papeleta y las cartas. Vacío: «D.» o «Dña.» según el sexo.',
-                slotProps: { htmlInput: { maxLength: 40 } },
-              })}
               {texto('fechaBautismo', 'Fecha de bautismo', 'date', { helperText: 'Opcional. Dato religioso: solo lo ven el hermano y la gestión del censo.' })}
               {texto('lugarBautismo', 'Bautizado/a en')}
               {texto('parroquiaBautismo', 'Parroquia de bautismo')}

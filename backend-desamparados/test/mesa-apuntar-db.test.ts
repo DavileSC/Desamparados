@@ -1,5 +1,5 @@
 // La mesa de reparto, pestaña Inscripción (apuntar sin puesto, con Tesorería
-// al teclado): la invitación, el documento, el correo de la cuenta. Del alta en la mesa a Secretaría («Alta en la mesa», revisada) y de la cuota
+// al teclado): el documento, el correo de la cuenta. Del alta en la mesa a Secretaría («Alta en la mesa», revisada) y de la cuota
 // de salida a 0 €. Cada prueba siembra lo suyo y lo recoge al terminar.
 
 import './fixtures/almacen-temporal.js';
@@ -13,7 +13,6 @@ import db from '../src/config/db.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { ModulosService } from '../src/services/modulos.service.js';
-import { PrimerAccesoService } from '../src/services/primer-acceso.service.js';
 import { ZonasService, anioDeLaMesa } from '../src/services/procesion/zonas.service.js';
 import { MesaService } from '../src/services/procesion/mesa.service.js';
 import { PASION, salida, idDeSalida } from './fixtures/salidas.js';
@@ -54,15 +53,11 @@ async function escenario() {
   await db.salida.update({ where: { slug: PASION }, data: { importeCuota: 0 } });
   const restaurar = await encenderModulos(['area-hermanos']);
 
-  /** Una cuenta sin estrenar (la del importador o la de una alta de la mesa) con su ficha. */
+  /** Una cuenta con su ficha. */
   const hermano = async (extra: { estrenada?: boolean; nombre?: string } = {}) => {
     serie += 1;
     const cuenta = await crearUsuarioPrueba(Role.USER);
     titulares.push(cuenta.id);
-    await db.user.update({
-      where: { id: cuenta.id },
-      data: extra.estrenada ? {} : { primerAccesoPendiente: true },
-    });
     const h = await db.hermano.create({
       data: {
         userId: cuenta.id, esTitular: true, nombre: extra.nombre ?? 'Apuntar', apellidos: `Prueba ${SUFIJO}${serie}`,
@@ -86,7 +81,6 @@ async function escenario() {
   };
 
   const recoger = async () => {
-    await PrimerAccesoService.esperarCola();
     const delAlta = await db.hermano.findMany({ where: { dni: { startsWith: `PA${SUFIJO}` } }, select: { id: true, userId: true } });
     const todos = [...fichas, ...delAlta.map((h) => h.id)];
     const hijos = await db.hermano.findMany({ where: { userId: { in: delAlta.map((h) => h.userId) } }, select: { id: true } });
@@ -127,7 +121,7 @@ test('sin sesión, las rutas nuevas responden 401', async (t) => {
   }
 });
 
-test('Inscripción encuentra también al ya apuntado; la ficha dice si tiene cuenta, si se le puede invitar y cómo salió el año pasado', async (t) => {
+test('Inscripción encuentra también al ya apuntado; la ficha dice cómo salió el año pasado', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
@@ -148,17 +142,15 @@ test('Inscripción encuentra también al ya apuntado; la ficha dice si tiene cue
     await db.papeletaSitio.create({ data: { year: YEAR - 1, salidaId: await idDeSalida(PASION), hermanoId: libre.id, reciboId: recibo.id, puesto: 'Cirio' } });
     const ficha = await e.llamar(yo, 'GET', `/procesion/admin/mesa/personas/${libre.id}?salida=${PASION}`);
     assert.equal(ficha.status, 200);
-    assert.equal(ficha.json.cuentaWeb, 'sin-cuenta');
-    assert.equal(ficha.json.invitable, true);
+    assert.equal(ficha.json.cuentaWeb, 'activa');
+    assert.equal(ficha.json.invitable, undefined, 'ya no se invita desde la mesa');
     assert.deepEqual(ficha.json.salidaAnterior, { anio: YEAR - 1, puesto: 'Cirio' });
     assert.equal(ficha.json.dni, null, 'esta ficha aún no tiene documento');
     assert.equal(ficha.json.telefono, '600111222', 'pero sí el teléfono, entero');
 
-    // Con la cuenta ya estrenada no hay a quién invitar.
     const estrenado = await e.hermano({ estrenada: true });
     const f2 = await e.llamar(yo, 'GET', `/procesion/admin/mesa/personas/${estrenado.id}?salida=${PASION}`);
     assert.equal(f2.json.cuentaWeb, 'activa');
-    assert.equal(f2.json.invitable, false);
     assert.equal(f2.json.salidaAnterior, null);
 
     // Corrige el teléfono y el correo, y nada más.
@@ -170,18 +162,16 @@ test('Inscripción encuentra también al ya apuntado; la ficha dice si tiene cue
   }
 });
 
-test('apuntar sin puesto con invitación: se encola; Túnicas acepta la solicitud y pide el puesto', async (t) => {
+test('apuntar sin puesto: Túnicas acepta la solicitud y pide el puesto', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
     const yo = comoApuntar(e);
     const h = await e.hermano();
-    const r = await e.llamar(yo, 'POST', '/procesion/admin/mesa/inscribir', { hermanoId: h.id, salida: PASION, invitar: true });
+    const r = await e.llamar(yo, 'POST', '/procesion/admin/mesa/inscribir', { hermanoId: h.id, salida: PASION });
     assert.equal(r.status, 201, JSON.stringify(r.json));
-    assert.equal(r.json.invitacion, 'encolada');
+    assert.equal(r.json.invitacion, undefined, 'ya no hay invitación');
     assert.equal(r.json.puesto, null);
-    await PrimerAccesoService.esperarCola();
-    // Dentro de los tests el correo no sale: basta con que la cola lo aceptara y se vaciara.
 
     const s = await db.solicitud.findUniqueOrThrow({ where: { id: r.json.solicitudId } });
     assert.equal(s.puesto, null);
@@ -199,37 +189,7 @@ test('apuntar sin puesto con invitación: se encola; Túnicas acepta la solicitu
   }
 });
 
-test('la invitación nunca rompe la inscripción: cuenta ya estrenada o área de hermanos apagada devuelven «no»', async (t) => {
-  if (!dbDisponible) return t.skip(SIN_DB);
-  const e = await escenario();
-  const antes = await db.modulo.findUnique({ where: { clave: 'area-hermanos' }, select: { activo: true } });
-  try {
-    const yo = comoApuntar(e);
-    const estrenado = await e.hermano({ estrenada: true });
-    const a = await e.llamar(yo, 'POST', '/procesion/admin/mesa/inscribir', { hermanoId: estrenado.id, salida: PASION, invitar: true });
-    assert.equal(a.status, 201);
-    assert.equal(a.json.invitacion, 'no');
-
-    const sinEstrenar = await e.hermano();
-    await db.modulo.update({ where: { clave: 'area-hermanos' }, data: { activo: false } });
-    ModulosService.olvidar();
-    const b = await e.llamar(yo, 'POST', '/procesion/admin/mesa/inscribir', { hermanoId: sinEstrenar.id, salida: PASION, invitar: true });
-    assert.equal(b.status, 201, JSON.stringify(b.json));
-    assert.equal(b.json.invitacion, 'no');
-    assert.equal(await db.solicitud.count({ where: { hermanoId: sinEstrenar.id } }), 1, 'queda apuntado');
-
-    // Sin pedirla, tampoco hay invitación.
-    const otro = await e.hermano();
-    const c = await e.llamar(yo, 'POST', '/procesion/admin/mesa/inscribir', { hermanoId: otro.id, salida: PASION });
-    assert.equal(c.json.invitacion, 'no');
-  } finally {
-    if (antes) await db.modulo.update({ where: { clave: 'area-hermanos' }, data: { activo: antes.activo } });
-    ModulosService.olvidar();
-    await e.recoger();
-  }
-});
-
-test('alta en la mesa por Apuntar: cuenta con primer acceso pendiente, ficha sin número y marcada, apuntada sin puesto y con invitación', async (t) => {
+test('alta en la mesa por Apuntar: cuenta sin estrenar, ficha sin número y marcada, apuntada sin puesto', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
@@ -237,10 +197,10 @@ test('alta en la mesa por Apuntar: cuenta con primer acceso pendiente, ficha sin
     const dni = `PA${SUFIJO}`;
     const r = await e.llamar(yo, 'POST', '/procesion/admin/mesa/personas', {
       nombre: 'Nueva', primerApellido: 'Alta', fechaNacimiento: '1985-05-05', telefono: '655443322',
-      email: `alta-${SUFIJO}@ejemplo.test`, tipoDocumento: 'PASAPORTE', dni, invitar: true, salida: PASION,
+      email: `alta-${SUFIJO}@ejemplo.test`, tipoDocumento: 'PASAPORTE', dni, salida: PASION,
     });
     assert.equal(r.status, 201, JSON.stringify(r.json));
-    assert.equal(r.json.invitacion, 'encolada');
+    assert.equal(r.json.invitacion, undefined);
     assert.equal(r.json.numeroHermano, null);
     assert.ok(r.json.solicitud?.solicitudId, 'apuntada en la misma operación');
 
@@ -248,12 +208,11 @@ test('alta en la mesa por Apuntar: cuenta con primer acceso pendiente, ficha sin
     assert.equal(ficha.activo, true);
     assert.equal(ficha.numeroHermano, null);
     assert.ok(ficha.altaEnMesaEn);
-    assert.equal(ficha.user.primerAccesoPendiente, true);
+    assert.equal(ficha.user.primerAccesoPendiente, false, 'ya no se marca el primer acceso');
     assert.equal(ficha.user.contrasenaPuestaEn, null);
     const s = await db.solicitud.findUniqueOrThrow({ where: { id: r.json.solicitud.solicitudId } });
     assert.equal(s.puesto, null);
     assert.equal(s.origen, 'MESA');
-    await PrimerAccesoService.esperarCola();
 
     // En las colas sale como «alta» (con la cuota a 0 espera ya en Túnicas).
     const colas = await e.llamar({ id: e.tesoreria.id, role: Role.TESORERIA }, 'GET', `/procesion/admin/mesa/colas?salida=${PASION}`);
@@ -444,13 +403,15 @@ test('Inscripción ve el documento y lo corrige o lo añade; un documento ajeno 
   }
 });
 
-test('corregir el correo de una titular sin estrenar cambia el de su cuenta y anula su invitación; estrenada, no; otro correo ya usado, 409', async (t) => {
+test('corregir el correo de una titular sin estrenar cambia el de su cuenta y anula su enlace; estrenada, no; otro correo ya usado, 409', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
     const yo = comoApuntar(e);
     const sinEstrenar = await e.hermano({ nombre: 'Sinestrenar' });
-    await db.user.update({ where: { id: sinEstrenar.userId }, data: { invitadoEn: new Date(), resetPasswordToken: 'token-viejo', resetPasswordExpires: new Date(Date.now() + 1e7), invitacionCaducaEn: new Date(Date.now() + 1e7) } });
+    // La cuenta que abrió la mesa: su ficha lleva `altaEnMesaEn` y nadie ha puesto contraseña.
+    await db.hermano.update({ where: { id: sinEstrenar.id }, data: { altaEnMesaEn: new Date() } });
+    await db.user.update({ where: { id: sinEstrenar.userId }, data: { resetPasswordToken: 'token-viejo', resetPasswordExpires: new Date(Date.now() + 1e7), invitacionCaducaEn: new Date(Date.now() + 1e7) } });
     const nuevo = `corregido-${SUFIJO}@ejemplo.test`;
     const ok = await e.llamar(yo, 'PATCH', PATCH(sinEstrenar.id), { email: nuevo.toUpperCase() });
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
@@ -458,15 +419,14 @@ test('corregir el correo de una titular sin estrenar cambia el de su cuenta y an
     assert.equal(cuenta.email, nuevo);
     assert.equal(cuenta.resetPasswordToken, null, 'la invitación al buzón viejo ya no vale');
     assert.equal(cuenta.invitacionCaducaEn, null);
-    assert.equal(cuenta.invitadoEn, null);
-    const ficha = await e.llamar(yo, 'GET', `${PATCH(sinEstrenar.id)}?salida=${PASION}`);
-    assert.equal(ficha.json.invitable, true, 'se le puede volver a invitar, ya al correo bueno');
     const rastro = await db.auditLog.findFirst({ where: { userId: e.tesoreria.id, entityType: 'hermano', entityId: String(sinEstrenar.id) }, orderBy: { id: 'desc' } });
     assert.match(JSON.stringify(rastro?.detalles), /correoDeLaCuenta/);
     assert.ok(!JSON.stringify(rastro?.detalles).includes(`correoDeLaCuenta":{"antes":"${sinEstrenar.email}`), 'el correo de la cuenta va enmascarado');
 
     // Cuenta ya estrenada: la ficha cambia, la cuenta no.
     const estrenada = await e.hermano({ estrenada: true });
+    await db.hermano.update({ where: { id: estrenada.id }, data: { altaEnMesaEn: new Date() } });
+    await db.user.update({ where: { id: estrenada.userId }, data: { contrasenaPuestaEn: new Date() } });
     const antes = (await db.user.findUniqueOrThrow({ where: { id: estrenada.userId } })).email;
     assert.equal((await e.llamar(yo, 'PATCH', PATCH(estrenada.id), { email: `ficha-${SUFIJO}@ejemplo.test` })).status, 200);
     assert.equal((await db.user.findUniqueOrThrow({ where: { id: estrenada.userId } })).email, antes);
@@ -474,6 +434,7 @@ test('corregir el correo de una titular sin estrenar cambia el de su cuenta y an
 
     // Correo de otra cuenta: 409 y nada cambia, ni la ficha.
     const otra = await e.hermano({ nombre: 'Otra' });
+    await db.hermano.update({ where: { id: otra.id }, data: { altaEnMesaEn: new Date() } });
     const choque = await e.llamar(yo, 'PATCH', PATCH(otra.id), { email: nuevo });
     assert.equal(choque.status, 409);
     assert.equal((await db.hermano.findUniqueOrThrow({ where: { id: otra.id } })).email, otra.email);

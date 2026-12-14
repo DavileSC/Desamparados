@@ -8,7 +8,6 @@ import {
   normalizarIban, normalizarTelefono, type TipoDocumento,
 } from '../../../lib/validacion/identidad'
 import { aniosCumplidos } from '../../altas/public/schema'
-import { EDAD_DEL_DOCUMENTO_OBLIGATORIO } from '../primerAcceso/obligatorios'
 import { useAuthStore } from '../../altas/auth/store'
 import Apartado, { Dato, Rejilla } from './Apartado'
 import { enfocarCampo } from './enfocarCampo'
@@ -18,24 +17,10 @@ import { euros } from '../../../lib/euros'
 import { useNumeroVisible } from '../../../hooks/useNumeroVisible'
 import { CertificadoDeBautismo } from './DocumentosDeLaFicha'
 
-/**
- * Cómo se usa el apartado dentro de la revisión del primer acceso: sin lápiz
- * (allí se cambia con «Hay algo que cambiar»), abierto ya en edición si hace
- * falta, y avisando al terminar, guarde o cancele.
- */
-export interface Revision {
-  sinLapiz?: boolean
-  editando?: boolean
-  /** El título ya lo da la pantalla: se queda solo para los lectores de pantalla. */
-  tituloOculto?: boolean
-  alTerminar?: () => void
-}
-
 interface PropsApartado {
   ficha: ApiProfile
   /** La ficha tal como la devuelve el servidor tras guardar. */
   onGuardada: (ficha: ApiProfile) => void
-  revision?: Revision
   /**
    * Avisa de si hay una edición a medias (abierta y con algo cambiado): «Mi
    * perfil» lo usa para preguntar antes de cambiar de pestaña, de ficha o de
@@ -69,14 +54,20 @@ function conEtiquetas<T>(valores: T, campos: (keyof T & string)[]): Fallo<T> | n
 /** Hoy, AAAA-MM-DD, para comparar con lo que da un campo de fecha. */
 const hoy = () => aDia(new Date().toISOString())
 
+/**
+ * Desde esta edad el documento es obligatorio en la ficha de un familiar (lo
+ * mismo que exige el servidor); antes, opcional.
+ */
+const EDAD_DEL_DOCUMENTO_OBLIGATORIO = 14
+
 const iguales = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * Lo común a los cuatro apartados: sus valores mientras se editan, validar,
  * mandar solo sus campos y volver a leer con lo que devuelve el servidor.
  */
-function useApartado<T>(ficha: ApiProfile, desde: (f: ApiProfile) => T, validar: (v: T) => Fallo<T> | null, cambios: (v: T) => CambiosDeFicha, onGuardada: (f: ApiProfile) => void, revision?: Revision, onSucio?: (sucio: boolean) => void) {
-  const [editando, setEditando] = useState(revision?.editando === true)
+function useApartado<T>(ficha: ApiProfile, desde: (f: ApiProfile) => T, validar: (v: T) => Fallo<T> | null, cambios: (v: T) => CambiosDeFicha, onGuardada: (f: ApiProfile) => void, onSucio?: (sucio: boolean) => void) {
+  const [editando, setEditando] = useState(false)
   const [valores, setValores] = useState<T>(() => desde(ficha))
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,7 +88,7 @@ function useApartado<T>(ficha: ApiProfile, desde: (f: ApiProfile) => T, validar:
     setValores((actuales) => ({ ...actuales, [clave]: valor }))
     setErrores((actuales) => (actuales[clave] ? { ...actuales, [clave]: undefined } : actuales))
   }
-  const terminar = () => { setEditando(false); setError(null); setErrores({}); revision?.alTerminar?.() }
+  const terminar = () => { setEditando(false); setError(null); setErrores({}) }
 
   return {
     editando, valores, guardando, error, hecho, campo, formulario,
@@ -112,15 +103,13 @@ function useApartado<T>(ficha: ApiProfile, desde: (f: ApiProfile) => T, validar:
         enfocarCampo(formulario.current, clave)
         return
       }
-      // Guardar sin tocar nada no es un cambio: ni petición ni «Guardado» (en
-      // la revisión del primer acceso salía «Cambiado» en el repaso).
+      // Guardar sin tocar nada no es un cambio: ni petición ni «Guardado».
       if (sinCambios) { terminar(); return }
       setGuardando(true); setError(null); setErrores({})
       try {
         const { data } = await actualizarFicha(ficha.id, cambios(valores))
         onGuardada(data)
         setEditando(false); setHecho(true)
-        revision?.alTerminar?.()
       } catch (e: unknown) {
         // Lo que el servidor diga de un campo de este apartado, en ese campo.
         const propios = e instanceof ErrorDeApi ? Object.entries(e.fields).filter(([clave]) => clave in (valores as object)) : []
@@ -175,11 +164,11 @@ function Opciones<V extends string>({ nombre, etiqueta, valor, onCambiar, opcion
 
 // --------------------------------------------------------------- Datos personales
 
-export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsApartado) {
+export function DatosPersonales({ ficha, onGuardada, onSucio }: PropsApartado) {
   const aCargo = !ficha.esTitular
   const fechaFija = aCargo && ficha.activo
   const edad = ficha.fechaNacimiento ? aniosCumplidos(aDia(ficha.fechaNacimiento)) : null
-  // A un menor no se le pregunta por su estado civil ni por su profesión.
+  // A un menor no se le pregunta por su estado civil.
   const menor = edad !== null && edad < 18
   const dniGuardado = (ficha.dni ?? '').trim()
   const tipoGuardado: TipoDocumento = ficha.tipoDocumento ?? 'DNI'
@@ -189,7 +178,7 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
     (f) => ({
       nombre: f.nombre, primerApellido: f.primerApellido ?? f.apellidos, segundoApellido: f.segundoApellido ?? '',
       tipoDocumento: (f.tipoDocumento ?? 'DNI') as TipoDocumento, dni: f.dni ?? '', fechaNacimiento: aDia(f.fechaNacimiento), sexo: (f.sexo ?? '') as Sexo | '',
-      estadoCivil: (f.estadoCivil ?? '') as EstadoCivil | '', profesion: f.profesion ?? '', lugarNacimiento: f.lugarNacimiento ?? '',
+      estadoCivil: (f.estadoCivil ?? '') as EstadoCivil | '',
       parentesco: (f.parentesco ?? '') as Parentesco | '',
     }),
     (v) => {
@@ -199,8 +188,8 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
       if (apellido) return ['primerApellido', apellido]
       // El titular entró con su DNI y no puede quedarse sin él; un menor pequeño no tiene.
       if (!aCargo && !v.dni.trim()) return ['dni', 'Tu ficha necesita el número de tu documento.']
-      // En la revisión del primer acceso, desde los 14 años el familiar también lo necesita para poder confirmar.
-      if (aCargo && revision && v.fechaNacimiento && aniosCumplidos(v.fechaNacimiento) >= EDAD_DEL_DOCUMENTO_OBLIGATORIO && !v.dni.trim()) {
+      // Desde los 14 años el documento del familiar también es obligatorio (como en el servidor).
+      if (aCargo && v.fechaNacimiento && aniosCumplidos(v.fechaNacimiento) >= EDAD_DEL_DOCUMENTO_OBLIGATORIO && !v.dni.trim()) {
         return ['dni', `Con ${EDAD_DEL_DOCUMENTO_OBLIGATORIO} años o más hace falta su documento.`]
       }
       // Solo si lo ha cambiado: uno del censo con la letra mal no debe impedir
@@ -214,19 +203,19 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
         if (!aCargo && aniosCumplidos(v.fechaNacimiento) < 18) return ['fechaNacimiento', 'Con esa fecha serías menor de edad: revísala.']
         if (aCargo && menor && aniosCumplidos(v.fechaNacimiento) >= 18) return ['fechaNacimiento', 'Para que pase a mayor de edad, habla con Secretaría.']
       }
-      return conEtiquetas(v, ['segundoApellido', 'lugarNacimiento', ...(menor ? [] : ['profesion' as const])])
+      return conEtiquetas(v, ['segundoApellido'])
     },
     (v) => ({
       nombre: v.nombre.trim(), primerApellido: v.primerApellido.trim(), segundoApellido: opcional(v.segundoApellido),
       fechaNacimiento: v.fechaNacimiento,
       // El documento solo viaja si cambia: así uno guardado con la letra mal no se reenvía y no tumba el guardado.
       ...(v.dni.trim() && documentoCambiado(v) ? { tipoDocumento: v.tipoDocumento, dni: v.dni.trim() } : {}),
-      sexo: v.sexo || null, lugarNacimiento: opcional(v.lugarNacimiento),
-      ...(menor ? {} : { estadoCivil: v.estadoCivil || null, profesion: opcional(v.profesion) }),
+      sexo: v.sexo || null,
+      // «Natural de» y «Profesión» no se enseñan: no se mandan, y lo guardado se queda.
+      ...(menor ? {} : { estadoCivil: v.estadoCivil || null }),
       ...(aCargo && v.parentesco ? { parentesco: v.parentesco } : {}),
     }),
     onGuardada,
-    revision,
     onSucio,
   )
   const v = a.valores
@@ -235,8 +224,8 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
   return (
     <Apartado
       titulo="Datos personales"
-      editando={a.editando} onEditar={revision?.sinLapiz ? undefined : a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
-      tituloOculto={revision?.tituloOculto} refFormulario={a.formulario}
+      editando={a.editando} onEditar={a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
+      refFormulario={a.formulario}
       guardando={a.guardando} error={a.error} hecho={a.hecho}
       vista={
         <Rejilla lista>
@@ -245,10 +234,8 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
           <Dato etiqueta="Segundo apellido" valor={ficha.segundoApellido} />
           <Dato etiqueta={NOMBRE_DOCUMENTO[tipoGuardado]} valor={ficha.dni} />
           <Dato etiqueta="Fecha de nacimiento" valor={ficha.fechaNacimiento ? `${diaLegible(ficha.fechaNacimiento)}${edad !== null ? ` · ${edad} años` : ''}` : null} />
-          <Dato etiqueta="Natural de" valor={ficha.lugarNacimiento} />
           <Dato etiqueta="Sexo" valor={ficha.sexo ? SEXO[ficha.sexo] : null} />
           {!menor && <Dato etiqueta="Estado civil" valor={ficha.estadoCivil ? ESTADO_CIVIL[ficha.estadoCivil] : null} />}
-          {!menor && <Dato etiqueta="Profesión" valor={ficha.profesion} />}
           {aCargo && <Dato etiqueta="Qué es para ti" valor={ficha.parentesco ? PARENTESCO[ficha.parentesco] : null} />}
         </Rejilla>
       }
@@ -259,7 +246,7 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
           <Campo nombre="segundoApellido" etiqueta="Segundo apellido" valor={v.segundoApellido} onCambiar={a.campo('segundoApellido')} error={a.errorDe('segundoApellido')} />
           <Opciones nombre="tipoDocumento" etiqueta="Documento" valor={v.tipoDocumento} onCambiar={(t) => a.campo('tipoDocumento')((t || 'DNI') as TipoDocumento)} opciones={NOMBRE_DOCUMENTO} />
           <Campo
-            nombre="dni" etiqueta="Número" valor={v.dni} onCambiar={a.campo('dni')} obligatorio={!aCargo || (!!revision && edad !== null && edad >= EDAD_DEL_DOCUMENTO_OBLIGATORIO)}
+            nombre="dni" etiqueta="Número" valor={v.dni} onCambiar={a.campo('dni')} obligatorio={!aCargo || (edad !== null && edad >= EDAD_DEL_DOCUMENTO_OBLIGATORIO)}
             error={a.errorDe('dni') ?? (dniGuardadoMal ? `${ESPERADO_DOCUMENTO[tipoGuardado]}. Corrígelo cuando puedas.` : undefined)}
             ayuda={aCargo ? 'Si ya lo tiene' : undefined}
           />
@@ -268,8 +255,6 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
             deshabilitado={fechaFija} error={a.errorDe('fechaNacimiento')} ayuda={fechaFija ? 'Para corregirla, habla con Secretaría' : undefined} />
           <Opciones nombre="sexo" etiqueta="Sexo" valor={v.sexo} onCambiar={a.campo('sexo')} opciones={SEXO} vacio="Sin indicar" />
           {!menor && <Opciones nombre="estadoCivil" etiqueta="Estado civil" valor={v.estadoCivil} onCambiar={a.campo('estadoCivil')} opciones={ESTADO_CIVIL} vacio="Sin indicar" />}
-          {!menor && <Campo nombre="profesion" etiqueta="Profesión" valor={v.profesion} onCambiar={a.campo('profesion')} error={a.errorDe('profesion')} />}
-          <Campo nombre="lugarNacimiento" etiqueta="Natural de" valor={v.lugarNacimiento} onCambiar={a.campo('lugarNacimiento')} error={a.errorDe('lugarNacimiento')} ayuda="Dónde nació" />
           {aCargo && (
             <TextField select name="parentesco" label="Qué es para ti" value={v.parentesco} onChange={(e) => a.campo('parentesco')(e.target.value as Parentesco)} fullWidth sx={{ gridColumn: '1 / -1' }}>
               {PARENTESCOS.map((p) => <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>)}
@@ -283,7 +268,7 @@ export function DatosPersonales({ ficha, onGuardada, revision, onSucio }: PropsA
 
 // --------------------------------------------------------------- Contacto y domicilio
 
-export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado) {
+export function Contacto({ ficha, onGuardada, onSucio }: PropsApartado) {
   // El de la cuenta (con el que entra y al que llegan los avisos) no es el de
   // la ficha: cambiando este, el titular creía haber cambiado aquel.
   const correoDeLaCuenta = useAuthStore((s) => s.hermano?.email) ?? null
@@ -291,14 +276,13 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
   const a = useApartado(
     ficha,
     (f) => ({
-      email: f.email ?? '', email2: f.email2 ?? '', telefono: f.telefono ?? '', telefonoFijo: f.telefonoFijo ?? '',
+      email: f.email ?? '', telefono: f.telefono ?? '', telefonoFijo: f.telefonoFijo ?? '',
       direccion: f.direccion ?? '', codigoPostal: f.codigoPostal ?? '', poblacion: f.poblacion ?? '',
       provincia: f.provincia ?? '', comunidadAutonoma: f.comunidadAutonoma ?? '', pais: f.pais ?? '', boletin: f.boletin,
       autorizaImagen: f.autorizaImagen,
     }),
     (v) => {
       if (!EMAIL.test(v.email.trim())) return ['email', v.email.trim() ? 'Revisa el correo: falta algo o sobra un espacio.' : 'Escribe un correo de contacto.']
-      if (v.email2.trim() && !EMAIL.test(v.email2.trim())) return ['email2', 'Revisa el segundo correo.']
       if (!esTelefonoValido(v.telefono)) return ['telefono', 'Tiene que tener 9 cifras.']
       if (v.telefonoFijo.trim() && !esTelefonoValido(v.telefonoFijo)) return ['telefonoFijo', 'Tiene que tener 9 cifras.']
       const direccion = textoObligatorio(v.direccion, 'Escribe la dirección.', 'La dirección')
@@ -309,7 +293,7 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
       return conEtiquetas(v, ['provincia', 'comunidadAutonoma', 'pais'])
     },
     (v) => ({
-      email: v.email.trim(), email2: opcional(v.email2),
+      email: v.email.trim(),
       telefono: normalizarTelefono(v.telefono), telefonoFijo: v.telefonoFijo.trim() ? normalizarTelefono(v.telefonoFijo) : null,
       direccion: v.direccion.trim(), codigoPostal: v.codigoPostal.trim(), poblacion: v.poblacion.trim(),
       provincia: opcional(v.provincia), comunidadAutonoma: opcional(v.comunidadAutonoma), pais: opcional(v.pais),
@@ -317,7 +301,6 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
       autorizaImagen: v.autorizaImagen,
     }),
     onGuardada,
-    revision,
     onSucio,
   )
   const v = a.valores
@@ -326,8 +309,8 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
   return (
     <Apartado
       titulo="Contacto y domicilio"
-      editando={a.editando} onEditar={revision?.sinLapiz ? undefined : a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
-      tituloOculto={revision?.tituloOculto} refFormulario={a.formulario}
+      editando={a.editando} onEditar={a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
+      refFormulario={a.formulario}
       guardando={a.guardando} error={a.error} hecho={a.hecho}
       // Bajo el título, como en «Vida de hermano»: debajo del correo alargaba
       // toda la primera fila y la ficha no cabía sin desplazarse.
@@ -336,7 +319,6 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
         <Rejilla lista>
           {deLaCuenta && <Dato etiqueta="Correo con el que entras" valor={correoDeLaCuenta} completo />}
           <Dato etiqueta="Correo de contacto" valor={ficha.email} />
-          <Dato etiqueta="Segundo correo" valor={ficha.email2} />
           <Dato etiqueta="Teléfono móvil" valor={ficha.telefono} />
           <Dato etiqueta="Teléfono fijo" valor={ficha.telefonoFijo} />
           <Dato etiqueta="Dirección" valor={ficha.direccion} completo />
@@ -358,7 +340,6 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
           <Rejilla>
             <Campo nombre="email" etiqueta="Correo de contacto" valor={v.email} onCambiar={a.campo('email')} error={a.errorDe('email')} tipo="email" obligatorio autoComplete="email"
               ayuda={deLaCuenta ? 'El de la ficha; no cambia el de entrar' : undefined} />
-            <Campo nombre="email2" etiqueta="Segundo correo" valor={v.email2} onCambiar={a.campo('email2')} error={a.errorDe('email2')} tipo="email" ayuda="Opcional" />
             <Campo nombre="telefono" etiqueta="Teléfono móvil" valor={v.telefono} onCambiar={a.campo('telefono')} error={a.errorDe('telefono')} tipo="tel" obligatorio autoComplete="tel" />
             <Campo nombre="telefonoFijo" etiqueta="Teléfono fijo" valor={v.telefonoFijo} onCambiar={a.campo('telefonoFijo')} error={a.errorDe('telefonoFijo')} tipo="tel" ayuda="Opcional" />
             <Campo nombre="direccion" etiqueta="Dirección" valor={v.direccion} onCambiar={a.campo('direccion')} error={a.errorDe('direccion')} obligatorio completo autoComplete="street-address" />
@@ -386,7 +367,7 @@ export function Contacto({ ficha, onGuardada, revision, onSucio }: PropsApartado
 
 // --------------------------------------------------------------- Vida de hermano
 
-export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApartado) {
+export function VidaDeHermano({ ficha, onGuardada, onSucio }: PropsApartado) {
   const conNumero = useNumeroVisible()
   const a = useApartado(
     ficha,
@@ -401,7 +382,6 @@ export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApa
     },
     (v) => ({ fechaBautismo: v.fechaBautismo || null, lugarBautismo: opcional(v.lugarBautismo), parroquiaBautismo: opcional(v.parroquiaBautismo) }),
     onGuardada,
-    revision,
     onSucio,
   )
   const v = a.valores
@@ -409,8 +389,8 @@ export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApa
   return (
     <Apartado
       titulo="Vida de hermano"
-      editando={a.editando} onEditar={revision?.sinLapiz ? undefined : a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
-      tituloOculto={revision?.tituloOculto} refFormulario={a.formulario}
+      editando={a.editando} onEditar={a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
+      refFormulario={a.formulario}
       guardando={a.guardando} error={a.error} hecho={a.hecho}
       candado={conNumero ? 'Número, alta y puesto los lleva Secretaría' : undefined}
       vista={
@@ -422,8 +402,7 @@ export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApa
           <Dato etiqueta="Parroquia de bautismo" valor={ficha.parroquiaBautismo} />
           {conNumero && <Dato etiqueta="Puesto habitual" valor={ficha.puesto} />}
           {ficha.alturaHombro ? <Dato etiqueta="Altura al hombro" valor={`${ficha.alturaHombro} cm`} /> : null}
-          {/* En la revisión del primer acceso no: allí se confirma la ficha, no se suben documentos. */}
-          {!revision && <Dato etiqueta="Certificado de bautismo" valor={<CertificadoDeBautismo ficha={ficha} />} completo />}
+          <Dato etiqueta="Certificado de bautismo" valor={<CertificadoDeBautismo ficha={ficha} />} completo />
         </Rejilla>
       }
       formulario={
@@ -447,7 +426,7 @@ export function VidaDeHermano({ ficha, onGuardada, revision, onSucio }: PropsApa
 /** «15 de noviembre de 2026», del día AAAA-MM-DD del cargo. */
 const diaLargo = (dia: string) => new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' })
 
-export function CuotaYPago({ ficha, onGuardada, revision, onSucio }: PropsApartado) {
+export function CuotaYPago({ ficha, onGuardada, onSucio }: PropsApartado) {
   const a = useApartado(
     ficha,
     (f) => ({ formaPagoPref: f.formaPagoPref, iban: '', titularidadCuenta: (f.titularidadCuenta ?? '') as TitularidadCuenta | '', titularCuenta: f.titularCuenta ?? '', quitarCuenta: false }),
@@ -456,9 +435,6 @@ export function CuotaYPago({ ficha, onGuardada, revision, onSucio }: PropsAparta
       if (v.formaPagoPref !== 'DOMICILIACION') return null
       if (v.iban.trim() && !esIbanValido(v.iban)) return ['iban', 'Revisa el IBAN: los dígitos de control no cuadran.']
       if (!v.iban.trim() && !ficha.ibanEnmascarado) return ['iban', 'Para domiciliar los recibos hace falta el IBAN de la cuenta.']
-      // En el primer acceso se pide como en el alta (el banco necesita saber si
-      // la cuenta es suya o de otro); «Mi perfil» sigue dejándolo sin indicar.
-      if (revision && !v.titularidadCuenta) return ['titularidadCuenta', 'Di de quién es la cuenta.']
       if (CON_ETIQUETAS.test(v.titularCuenta)) return ['titularCuenta', 'No puede llevar «<» ni «>».']
       if (v.titularidadCuenta && v.titularidadCuenta !== 'PROPIA' && !v.titularCuenta.trim()) return ['titularCuenta', 'Escribe el nombre del titular de la cuenta.']
       return null
@@ -474,7 +450,6 @@ export function CuotaYPago({ ficha, onGuardada, revision, onSucio }: PropsAparta
       }
       : { formaPagoPref: v.formaPagoPref, ...(v.quitarCuenta ? { iban: null, titularidadCuenta: null, titularCuenta: null } : {}) }),
     onGuardada,
-    revision,
     onSucio,
   )
   const v = a.valores
@@ -486,8 +461,8 @@ export function CuotaYPago({ ficha, onGuardada, revision, onSucio }: PropsAparta
   return (
     <Apartado
       titulo="Cuota y pago"
-      editando={a.editando} onEditar={revision?.sinLapiz ? undefined : a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
-      tituloOculto={revision?.tituloOculto} refFormulario={a.formulario}
+      editando={a.editando} onEditar={a.editar} onCancelar={a.cancelar} onGuardar={() => void a.guardar()}
+      refFormulario={a.formulario}
       guardando={a.guardando} error={a.error} hecho={a.hecho}
       vista={
         <Rejilla lista>
@@ -520,7 +495,7 @@ export function CuotaYPago({ ficha, onGuardada, revision, onSucio }: PropsAparta
                 ayuda={ficha.ibanEnmascarado ? `Ahora: ${ficha.ibanEnmascarado}. Déjalo en blanco para no cambiarlo.` : undefined}
               />
               <Opciones nombre="titularidadCuenta" etiqueta="¿De quién es la cuenta?" valor={v.titularidadCuenta} onCambiar={a.campo('titularidadCuenta')} opciones={TITULARIDAD_CUENTA}
-                vacio={revision ? undefined : 'Sin indicar'} obligatorio={!!revision} error={a.errorDe('titularidadCuenta')} />
+                vacio="Sin indicar" error={a.errorDe('titularidadCuenta')} />
               {v.titularidadCuenta !== 'PROPIA' && (
                 <Campo nombre="titularCuenta" etiqueta="Nombre del titular" valor={v.titularCuenta} onCambiar={a.campo('titularCuenta')} error={a.errorDe('titularCuenta')} ayuda="Si no es el propio hermano" />
               )}

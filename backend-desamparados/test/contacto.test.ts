@@ -172,6 +172,20 @@ describe('EmailService', () => {
     assert.doesNotMatch(registro.html, /O'Brien <b>/);
   });
 
+  test('el acuse de la solicitud lleva el recuadro de Secretaría salvo a quien llega por «Ya soy hermano»', async () => {
+    const general = transporteFalso();
+    ponerTransporte(general);
+    process.env.EMAIL_USER = 'secretaria@example.es';
+
+    await EmailService.enviarConfirmacionRegistro('hermano@example.es', 'Ana');
+    await EmailService.enviarConfirmacionRegistro('hermano@example.es', 'Ana', { yaEsHermano: true });
+
+    const [nuevo, yaHermano] = general.enviados;
+    assert.match(nuevo.html, /Próximo paso: pasar por Secretaría/);
+    assert.doesNotMatch(yaHermano.html, /Próximo paso|DNI original/);
+    assert.match(yaHermano.html, /Hemos recibido su solicitud/, 'el resto del correo sale igual');
+  });
+
   test('con EMAIL_FROM, el remitente es ella y no el usuario de entrada, y se responde a Secretaría', async () => {
     const general = transporteFalso();
     ponerTransporte(general);

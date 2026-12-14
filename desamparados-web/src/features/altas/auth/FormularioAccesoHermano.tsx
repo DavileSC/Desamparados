@@ -37,8 +37,7 @@ interface Props {
 /**
  * Los dos pasos de entrar al área de hermanos (contraseña y segundo factor).
  * Vive aparte de `AccesoPage`, como `FormularioAccesoCms`, porque se usa
- * también en la ventana que sale cuando la sesión caduca con Mi perfil o la
- * revisión del primer acceso a medias: dos copias del login acabarían
+ * también en la ventana que sale cuando la sesión caduca con Mi perfil a medias: dos copias del login acabarían
  * tratando distinto el segundo factor.
  */
 export default function FormularioAccesoHermano({ alEntrar, subtitulo, emailInicial = '', sinEnlaceDeOlvido = false, alIzquierda = false }: Props) {

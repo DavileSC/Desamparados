@@ -51,7 +51,7 @@ const FICHA: FichaDeMesa = {
   anterior: { year: 2026, puesto: 'Nazareno', origenTunica: 'ROPERO', numTunicaAsignada: '140-107', numCapiroteAsignado: '150', numFaraonaAsignada: null, cingulo: 'DEVUELTO' },
   propuesta: { puesto: 'Nazareno', tunica: { origen: 'ROPERO', numero: '140-107' }, capirote: '150', faraona: null, cingulo: 'PRESTADO' },
   cuotaSalida: 0,
-  cuentaWeb: 'sin-cuenta', invitable: true, salidaAnterior: { anio: 2026, puesto: 'Nazareno' },
+  cuentaWeb: 'sin-cuenta', salidaAnterior: { anio: 2026, puesto: 'Nazareno' },
   // La cuota de 2027 ya está emitida (va en DEBE): no se ofrece otra.
   cuotaDelAnio: { year: 2027, edad: 13, tramo: 'MAYOR_DE_11', importe: null, emitida: true },
 }
@@ -187,7 +187,7 @@ describe('MesaProcesionPage · pestañas por cargo', () => {
 })
 
 describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
-  const RESPUESTA = { solicitudId: 99, puesto: null, requisitos: DEBE, invitacion: 'encolada' }
+  const RESPUESTA = { solicitudId: 99, puesto: null, requisitos: DEBE }
   const sinApuntar = SIN_CUOTA_DEL_ANIO
   const entero = { salidas: [conCuotaDeSalida, salidaRosario] }
 
@@ -200,7 +200,7 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     expect(screen.getByRole('heading', { name: 'Inscripción' })).toBeInTheDocument()
   })
 
-  it('muestra su estado, el contacto y la invitación, y «Apuntar y cobrar» apunta y cobra, en ese orden, y pasa a Túnicas', async () => {
+  it('muestra su estado y el contacto, y «Apuntar y cobrar» apunta y cobra, en ese orden, y pasa a Túnicas', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': RESPUESTA, '/mesa/cobrar': COBRADO_50 } })
     renderWithProviders(<MesaProcesionPage />)
@@ -208,7 +208,6 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     expect(llamadas.some((l) => l.url.includes('/mesa/personas?') && l.url.includes('zona=inscripcion'))).toBe(true)
 
     expect(await screen.findByText(/Sin cuenta en la web · En activo · No está apuntado · En 2026 salió de Nazareno/)).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /Mandarle la invitación/ })).toBeChecked()
     expect(screen.queryByRole('combobox', { name: 'Puesto' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar 50,00\s€ · pasa a Túnicas$/ }))
 
@@ -217,12 +216,12 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     const orden = llamadas.filter((l) => l.metodo === 'POST').map((l) => l.url.split('?')[0].split('/').pop())
     expect(orden).toEqual(['inscribir', 'cobrar'])
     const inscribir = post(llamadas, '/mesa/inscribir')[0].cuerpo
-    expect(inscribir).toMatchObject({ hermanoId: 20, salida: 'sabado-de-pasion', invitar: true })
+    expect(inscribir).toMatchObject({ hermanoId: 20, salida: 'sabado-de-pasion' })
     expect(inscribir).not.toHaveProperty('puesto')
     expect(post(llamadas, '/mesa/cobrar')[0].cuerpo).toMatchObject({
       hermanoId: 20, reciboIds: [], solicitudes: [{ solicitudId: 99, importe: 20 }], cuotaDelAnio: { year: 2027, importe: 30 }, metodoPago: 'EFECTIVO',
     })
-    expect(await screen.findByText(/Abel Reyes\. Cobrado 50,00\s€ en efectivo\. Pasa a Túnicas\. Le llega la invitación al área por correo\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Abel Reyes\. Cobrado 50,00\s€ en efectivo\. Pasa a Túnicas\./)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -240,42 +239,6 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     const [primero, segundo] = post(llamadas, '/mesa/cobrar')
     expect(segundo.cuerpo?.clave).toBe(primero.cuerpo?.clave)
     expect(segundo.cuerpo).toMatchObject({ solicitudes: [{ solicitudId: 99, importe: 20 }] })
-  })
-
-  it('con la casilla desmarcada no manda `invitar`', async () => {
-    const user = userEvent.setup()
-    const llamadas = servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': { ...RESPUESTA, invitacion: 'no' }, '/mesa/cobrar': COBRADO_50 } })
-    renderWithProviders(<MesaProcesionPage />)
-    await buscarAbel(user)
-    await user.click(await screen.findByRole('checkbox', { name: /Mandarle la invitación/ }))
-    await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar/ }))
-    await waitFor(() => expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1))
-    expect(post(llamadas, '/mesa/inscribir')[0].cuerpo).not.toHaveProperty('invitar')
-  })
-
-  it('la casilla no sale si la ficha no es invitable (ya tiene cuenta, o no tiene correo)', async () => {
-    const user = userEvent.setup()
-    servidor({ ficha: { ...sinApuntar, cuentaWeb: 'activa', invitable: false } })
-    const { unmount } = renderWithProviders(<MesaProcesionPage />)
-    await buscarAbel(user)
-    expect(await screen.findByText(/Ya tiene cuenta en la web/)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /Mandarle la invitación/ })).not.toBeInTheDocument()
-    unmount()
-
-    servidor({ ficha: { ...sinApuntar, email: null, invitable: false } })
-    renderWithProviders(<MesaProcesionPage />)
-    await buscarAbel(user)
-    expect(await screen.findByText(/Sin correo en su ficha no se le puede mandar la invitación/)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /Mandarle la invitación/ })).not.toBeInTheDocument()
-  })
-
-  it('si la invitación no pudo salir, lo dice y Secretaría se la manda luego', async () => {
-    const user = userEvent.setup()
-    servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': { ...RESPUESTA, invitacion: 'no' }, '/mesa/cobrar': COBRADO_50 } })
-    renderWithProviders(<MesaProcesionPage />)
-    await buscarAbel(user)
-    await user.click(await screen.findByRole('button', { name: /^Apuntar y cobrar/ }))
-    expect(await screen.findByText(/No se ha podido mandar la invitación: Secretaría se la manda luego\./)).toBeInTheDocument()
   })
 
   it('el teléfono corregido va a la ficha antes de apuntar, y solo él', async () => {
@@ -342,9 +305,8 @@ describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
     expect(screen.getByText(/Lo que paga hoy, en efectivo/)).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Puesto' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Observaciones' })).not.toBeInTheDocument()
-    // Ya está apuntada: ni teléfono que corregir ni invitación.
+    // Ya está apuntada: ni teléfono que corregir.
     expect(screen.queryByRole('textbox', { name: 'Teléfono' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /Mandarle la invitación/ })).not.toBeInTheDocument()
   })
 
   it('cobra la cuota de hermano del año y la de salida de una vez, en efectivo, y pasa a Túnicas', async () => {
@@ -549,7 +511,7 @@ describe('MesaProcesionPage · Inscripción: no es hermano', () => {
     const llamadas = servidor({
       salidas: [conCuotaDeSalida, salidaRosario],
       respuestas: {
-        '/mesa/personas': { id: 7, numeroHermano: null, nombre: 'Lucía', apellidos: 'Vega', invitacion: 'encolada', solicitud: { solicitudId: 55 } },
+        '/mesa/personas': { id: 7, numeroHermano: null, nombre: 'Lucía', apellidos: 'Vega', solicitud: { solicitudId: 55 } },
         '/mesa/cobrar': COBRADO_50,
       },
     })
@@ -568,7 +530,7 @@ describe('MesaProcesionPage · Inscripción: no es hermano', () => {
     await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar 50,00\s€$/ }))
 
     await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
-    expect(post(llamadas, '/mesa/personas')[0].cuerpo).toMatchObject({ salida: 'sabado-de-pasion', invitar: true })
+    expect(post(llamadas, '/mesa/personas')[0].cuerpo).toMatchObject({ salida: 'sabado-de-pasion' })
     expect(post(llamadas, '/mesa/cobrar')[0].cuerpo).toMatchObject({
       hermanoId: 7, solicitudes: [{ solicitudId: 55, importe: 20 }], cuotaDelAnio: { year: 2027, importe: 30 }, metodoPago: 'EFECTIVO',
     })

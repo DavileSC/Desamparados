@@ -183,7 +183,7 @@ export function leerFila(valores: unknown[], columnas: (ClaveColumna | null)[], 
   else if (fechaNacimiento > hoy) errores.push('La fecha de nacimiento es posterior a hoy.');
 
   // Un DNI mal escrito no deja fuera a la persona: entra sin él y se avisa
-  // (se completa luego en la ficha o en su primer acceso). La misma
+  // (se completa luego en la ficha). La misma
   // comprobación que `comprobarDocumento`, con el tipo deducido del número.
   const textoDni = texto(celda('dni'));
   let dni: string | null = null;

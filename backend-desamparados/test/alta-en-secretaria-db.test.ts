@@ -1,7 +1,7 @@
 // El alta de Secretaría en CMS → Hermanos contra MariaDB: un adulto (con y sin
 // correo, con menores), solo menores con un tutor del censo o nuevo, los 409,
 // las edades y el documento de los menores, el número oculto y visible, las
-// invitaciones y el aviso al tutor, los permisos, y que si falla a mitad no
+// el aviso al tutor, los permisos, y que si falla a mitad no
 // queda nada a medias. Cada prueba siembra lo suyo y lo recoge al terminar.
 
 import assert from 'node:assert/strict';
@@ -14,7 +14,6 @@ import db from '../src/config/db.js';
 import { generateToken } from '../src/utils/jwt.handle.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { ponerTransporte } from '../src/services/correos/envio.js';
-import { PrimerAccesoService } from '../src/services/primer-acceso.service.js';
 import { ModulosService } from '../src/services/modulos.service.js';
 import { AltaEnSecretariaService } from '../src/services/hermanos/alta-en-secretaria.service.js';
 import { ACCIONES_AUDITORIA } from '../src/services/auditoria.service.js';
@@ -100,7 +99,6 @@ async function escenario() {
     return { status: res.status, json };
   };
   const recoger = async () => {
-    await PrimerAccesoService.esperarCola();
     const dnis = creadas.dnis.map((d) => d.toUpperCase());
     await db.hermano.deleteMany({ where: { OR: [{ id: { in: creadas.fichas } }, { dni: { in: dnis } }] } });
     await db.user.deleteMany({ where: { OR: [{ email: { in: creadas.correos } }, { dni: { in: dnis } }, { id: { in: creadas.usuarios } }] } });
@@ -117,14 +115,14 @@ const SIN_BASE = (t: { skip: (m: string) => void }) => { t.skip(SIN_DB); };
 
 // --- Un adulto -----------------------------------------------------------------------
 
-test('un adulto con correo: ficha activa, cuenta pendiente de primer acceso e invitación por correo', async (t) => {
+test('un adulto con correo: ficha activa y cuenta con contraseña inutilizable, sin correo de invitación', async (t) => {
   if (!dbDisponible) return SIN_BASE(t);
   const e = await escenario();
   try {
     const adulto = adultoBase();
     const { status, json } = await e.pedir({ adulto });
     assert.equal(status, 201);
-    assert.equal(json.correo, 'invitacion');
+    assert.equal(json.correo, 'cuenta-nueva');
     assert.equal(json.hermanoIds?.length, 1);
     assert.equal(json.titularId, json.hermanoIds![0]);
 
@@ -141,40 +139,13 @@ test('un adulto con correo: ficha activa, cuenta pendiente de primer acceso e in
     assert.equal(ficha.user.email, adulto.email);
     assert.equal(ficha.user.role, Role.USER);
     assert.equal(ficha.user.active, true);
-    assert.equal(ficha.user.primerAccesoPendiente, true);
-
-    await PrimerAccesoService.esperarCola();
-    const correo = enviados.find((c) => c.to === adulto.email);
-    assert.ok(correo, 'la invitación sale sola');
-    assert.match(String(correo.html), /\/primer-acceso\?token=[a-f0-9]{64}/);
+    assert.equal(ficha.user.primerAccesoPendiente, false, 'ya no se marca el primer acceso');
+    assert.equal(enviados.some((c) => c.to === adulto.email), false, 'no sale ninguna invitación');
 
     const auditoria = await db.auditLog.findFirst({ where: { action: ACCIONES_AUDITORIA.ALTA_EN_SECRETARIA, userId: e.staff.id } });
     assert.ok(auditoria, 'queda en la auditoría');
     assert.ok(!JSON.stringify(auditoria.detalles ?? '').includes(IBAN));
   } finally { await e.recoger(); }
-});
-
-test('con el área de hermanos apagada el alta se hace y no se invita', async (t) => {
-  if (!dbDisponible) return SIN_BASE(t);
-  const e = await escenario();
-  const antes = await db.modulo.findUnique({ where: { clave: 'area-hermanos' }, select: { activo: true } });
-  await db.modulo.update({ where: { clave: 'area-hermanos' }, data: { activo: false } });
-  ModulosService.olvidar();
-  try {
-    const adulto = adultoBase();
-    const { status, json } = await e.pedir({ adulto });
-    assert.equal(status, 201);
-    assert.equal(json.correo, 'area-apagada');
-    await PrimerAccesoService.esperarCola();
-    assert.equal(enviados.some((c) => c.to === adulto.email), false);
-    const cuenta = await db.user.findUniqueOrThrow({ where: { email: adulto.email } });
-    assert.equal(cuenta.primerAccesoPendiente, true);
-    assert.equal(cuenta.invitadoEn, null, 'queda «sin invitar» para mandarla luego desde Primer acceso');
-  } finally {
-    await db.modulo.update({ where: { clave: 'area-hermanos' }, data: { activo: antes?.activo ?? true } });
-    ModulosService.olvidar();
-    await e.recoger();
-  }
 });
 
 test('un adulto sin correo cuelga de la cuenta de custodia y no recibe correo; la cuota domiciliada queda guardada', async (t) => {
@@ -262,7 +233,6 @@ test('solo menores con un tutor del censo: a su cuenta y con el aviso por correo
     const tutor = adultoBase();
     const primera = await e.pedir({ adulto: tutor });
     assert.equal(primera.status, 201);
-    await PrimerAccesoService.esperarCola();
     enviados.length = 0;
 
     const { status, json } = await e.pedir({ tutor: { hermanoId: primera.json.titularId }, menores: [menorBase({ nombre: 'Marta', parentesco: 'NIETO' })] });
@@ -284,30 +254,22 @@ test('solo menores con un tutor del censo: a su cuenta y con el aviso por correo
   } finally { await e.recoger(); }
 });
 
-test('solo menores con un tutor nuevo: su cuenta sin ficha, invitación, y su primer acceso se confirma', async (t) => {
+test('solo menores con un tutor nuevo: su cuenta sin ficha y sin invitación', async (t) => {
   if (!dbDisponible) return SIN_BASE(t);
   const e = await escenario();
   try {
     const nuevo = tutorNuevoBase();
     const { status, json } = await e.pedir({ tutor: { nuevo }, menores: [menorBase(), menorBase({ nombre: 'Álvaro', parentesco: 'AHIJADO' })] });
     assert.equal(status, 201);
-    assert.equal(json.correo, 'invitacion');
+    assert.equal(json.correo, 'cuenta-nueva');
     assert.equal(json.titularId, null);
     const cuenta = await db.user.findUniqueOrThrow({ where: { email: nuevo.email }, include: { hermanos: true } });
-    assert.equal(cuenta.primerAccesoPendiente, true);
+    assert.equal(cuenta.primerAccesoPendiente, false);
     assert.equal(cuenta.active, true);
     assert.equal(cuenta.dni, nuevo.dni);
     assert.equal(cuenta.hermanos.length, 2);
     assert.ok(cuenta.hermanos.every((h) => !h.esTitular && h.activo));
-    await PrimerAccesoService.esperarCola();
-    assert.ok(enviados.some((c) => c.to === nuevo.email), 'recibe su invitación');
-
-    // El primer acceso de una cuenta sin ficha titular que solo lleva menores.
-    assert.deepEqual(await PrimerAccesoService.confirmar(cuenta.id, { aceptarPolitica: true, autorizaImagenMenores: true }, { userId: e.staff.id }), { confirmada: true });
-    const despues = await db.user.findUniqueOrThrow({ where: { id: cuenta.id } });
-    assert.equal(despues.primerAccesoPendiente, false);
-    assert.ok(despues.fichaConfirmadaEn);
-    assert.equal(despues.dni, nuevo.dni);
+    assert.equal(enviados.some((c) => c.to === nuevo.email), false, 'no recibe invitación');
   } finally { await e.recoger(); }
 });
 

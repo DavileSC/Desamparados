@@ -197,11 +197,9 @@ export interface FichaDeMesa {
   cuotaSalida: number | null
   /**
    * `sin-cuenta`: la cuenta que gestiona la ficha (la propia o la del tutor)
-   * nunca puso contraseña. De ahí se sabe si Apuntar ofrece la invitación.
+   * nunca puso contraseña.
    */
   cuentaWeb: 'sin-cuenta' | 'activa'
-  /** Sin cuenta y con correo a donde mandar la invitación: la casilla solo sale si es true. */
-  invitable: boolean
   /** «En 2026 salió de X», como dato en Apuntar. */
   salidaAnterior: { anio: number; puesto: string } | null
   /**
@@ -293,9 +291,6 @@ export interface SinDevolver {
  */
 export const llevaElCensoEnMesa = (rol: string) => ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'].includes(rol)
 
-/** La invitación al área de hermanos que se manda al apuntar o dar de alta: `encolada` sale por correo; `no`, no salió (Secretaría se la manda luego). */
-export type ResultadoInvitacion = 'encolada' | 'no'
-
 /** El canal en vivo de la mesa (eventos del servidor). */
 export const URL_EVENTOS_MESA = `${(import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '')}/procesion/admin/mesa/eventos`
 
@@ -349,8 +344,6 @@ export interface DatosDeAlta {
   /** Con su tipo: el servidor comprueba el número según sea DNI, NIE o pasaporte. */
   tipoDocumento?: TipoDocumento
   dni?: string
-  /** Mandarle la invitación al área (la del primer acceso, 14 días). */
-  invitar?: boolean
   /** El slug de la salida: con él, en la misma operación se apunta sin puesto y pasa a Tesorería. */
   salida?: string
   parentesco?: 'HIJO' | 'SOBRINO' | 'NIETO' | 'AHIJADO' | 'OTRO'
@@ -364,7 +357,6 @@ const documento = (dni: string, tipo: TipoDocumento = 'DNI') => ({ tipoDocumento
 export function darDeAltaEnMesa({ dni, tipoDocumento, tutorNuevo, ...datos }: DatosDeAlta) {
   return llamarApi<{
     id: number; numeroHermano: number | null; nombre: string; apellidos: string
-    invitacion: ResultadoInvitacion
     /** La solicitud creada, si se mandó `salida`. */
     solicitud?: { solicitudId: number } | null
   }>('/procesion/admin/mesa/personas', {
@@ -408,13 +400,11 @@ interface Inscripcion {
   observaciones?: string
   donativo?: number
   alturaHombro?: string
-  /** Mandarle la invitación al área, si su cuenta lo admite. */
-  invitar?: boolean
   clave: string
 }
 
 export function inscribirEnMesa(datos: Inscripcion) {
-  return llamarApi<{ solicitudId: number; puesto: string | null; requisitos: Requisitos; invitacion: ResultadoInvitacion }>(
+  return llamarApi<{ solicitudId: number; puesto: string | null; requisitos: Requisitos}>(
     '/procesion/admin/mesa/inscribir', { method: 'POST', json: datos },
   )
 }

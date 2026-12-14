@@ -16,7 +16,7 @@ function servidor() {
     // Los importes de la cuota de hermano los lee el alta; el resto es lo que responde un alta con su solicitud.
     const cuerpo = String(url).includes('/cuotas-de-hermano')
       ? { mayorDe11: 30, hasta11: 15 }
-      : { id: 7, numeroHermano: null, nombre: 'Lucía', apellidos: 'Vega', invitacion: 'encolada', solicitud: { solicitudId: 55 }, total: 0 }
+      : { id: 7, numeroHermano: null, nombre: 'Lucía', apellidos: 'Vega', solicitud: { solicitudId: 55 }, total: 0 }
     return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
   return llamadas
@@ -100,7 +100,7 @@ describe('AltaEnMesa', () => {
     expect(cuerpo.tutorNuevo).toMatchObject({ tipoDocumento: 'PASAPORTE', dni: 'P1234567' })
   })
 
-  it('apunta a la salida y manda la invitación si hay correo: casilla marcada por defecto', async () => {
+  it('apunta a la salida y cobra', async () => {
     const user = userEvent.setup()
     const llamadas = servidor()
     const onHecha = vi.fn()
@@ -108,39 +108,18 @@ describe('AltaEnMesa', () => {
     await rellenarPersona(user, '1990-03-01')
     await user.type(screen.getByRole('textbox', { name: /^Número/ }), '12345678z')
     await user.type(screen.getByRole('textbox', { name: /^Teléfono/ }), '600111222')
-    // Sin correo, no hay a dónde mandarla: la casilla no sale.
-    expect(screen.queryByRole('checkbox', { name: /Mandarle la invitación/ })).not.toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: /^Correo/ }), 'lucia@ejemplo.invalido')
-    expect(screen.getByRole('checkbox', { name: /Mandarle la invitación/ })).toBeChecked()
     await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ }))
 
     const { cuerpo } = await vi.waitFor(() => {
       expect(llamadas.length).toBeGreaterThan(0)
       return llamadas[0]
     })
-    expect(cuerpo).toMatchObject({ salida: 'semana-santa', invitar: true })
+    expect(cuerpo).toMatchObject({ salida: 'semana-santa' })
     await vi.waitFor(() => expect(onHecha).toHaveBeenCalledTimes(1))
     expect(onHecha.mock.calls[0][0]).toMatchObject({ id: 7, tono: 'success', cobrado: true })
     // Apunta y cobra: la cuota de hermano (30) y la de la salida (20), en efectivo.
     expect(llamadas.some((l) => l.url.includes('/mesa/cobrar') && JSON.stringify(l.cuerpo).includes('"solicitudId":55'))).toBe(true)
-    expect(onHecha.mock.calls[0][0].texto).toMatch(/Lucía Vega, dado de alta \(sin número: lo pone Secretaría\), apuntado y cobrado \(50,00\s€\)\. Pasa a Túnicas\. Le llega la invitación/)
-  })
-
-  it('con la casilla desmarcada no manda invitar', async () => {
-    const user = userEvent.setup()
-    const llamadas = servidor()
-    montar()
-    await rellenarPersona(user, '1990-03-01')
-    await user.type(screen.getByRole('textbox', { name: /^Número/ }), '12345678z')
-    await user.type(screen.getByRole('textbox', { name: /^Teléfono/ }), '600111222')
-    await user.type(screen.getByRole('textbox', { name: /^Correo/ }), 'lucia@ejemplo.invalido')
-    await user.click(screen.getByRole('checkbox', { name: /Mandarle la invitación/ }))
-    await user.click(screen.getByRole('button', { name: /^Dar de alta, apuntar y cobrar/ }))
-    const { cuerpo } = await vi.waitFor(() => {
-      expect(llamadas.length).toBeGreaterThan(0)
-      return llamadas[0]
-    })
-    expect(cuerpo).not.toHaveProperty('invitar')
-    expect(cuerpo).toMatchObject({ salida: 'semana-santa' })
+    expect(onHecha.mock.calls[0][0].texto).toMatch(/Lucía Vega, dado de alta \(sin número: lo pone Secretaría\), apuntado y cobrado \(50,00\s€\)\. Pasa a Túnicas\.$/)
   })
 })

@@ -970,7 +970,7 @@ test('alta en la mesa: un adulto abre su cuenta y su ficha, activa y sin número
     assert.equal(ficha.apellidos, 'Elena Sedano');
     assert.equal(ficha.user.email, `mesa-${sufijo}@ejemplo.test`);
     assert.equal(ficha.user.active, true);
-    assert.equal(ficha.user.primerAccesoPendiente, true, 'la cuenta se estrena con la invitación del primer acceso');
+    assert.equal(ficha.user.primerAccesoPendiente, false, 'ya no se marca el primer acceso');
     assert.equal(ficha.user.contrasenaPuestaEn, null);
 
     // Un menor, colgado de la cuenta de su tutor, que ya está en el censo.

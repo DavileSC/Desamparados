@@ -173,7 +173,6 @@ test('sin ninguna cookie, las rutas con sesión dan 401', async (t) => {
 const RUTAS_DEL_AREA: { ruta: string; method?: string; body?: unknown }[] = [
   { ruta: '/api/hermanos/mis-perfiles' },
   { ruta: '/api/hermanos/mis-perfiles', method: 'POST', body: { nombre: 'Ana', primerApellido: 'Ruiz', fechaNacimiento: '1980-01-01', dni: '12345678Z' } },
-  { ruta: '/api/hermanos/primer-acceso/confirmar', method: 'POST' },
   { ruta: '/api/procesion/mi-estado' },
   { ruta: '/api/procesion/mis-papeletas' },
   { ruta: '/api/recibos/mis-recibos' },

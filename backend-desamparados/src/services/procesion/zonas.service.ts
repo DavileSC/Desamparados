@@ -44,7 +44,6 @@ import { unaVez } from './una-vez.js';
 import { CuotasDeHermanoService } from '../cuotas-de-hermano.service.js';
 import { conceptoCuotaDeHermano, cuotaDeHermanoPara } from '../../domain/cuotas-de-hermano.js';
 import { avisarALaMesa } from './avisos-mesa.js';
-import { invitarDesdeLaMesa, type InvitacionDeLaMesa } from './invitacion-en-mesa.js';
 
 type Tx = Prisma.TransactionClient;
 type Cliente = Tx | typeof db;
@@ -70,8 +69,6 @@ export interface InscripcionEnMesa {
   donativo?: number;
   /** «1,45» o «145»: se guarda en la ficha. */
   alturaHombro?: string;
-  /** Mandarle la invitación al área de hermanos si su cuenta nunca se estrenó. */
-  invitar?: boolean;
 }
 
 export interface CobroEnMesa {
@@ -219,10 +216,8 @@ export class ZonasService {
       });
       avisarALaMesa({ que: 'inscrito', hermanoId: dto.hermanoId, salidaId: dto.salida.id });
     }
-    // Después de la transacción y sin romperla: ver `invitarDesdeLaMesa`.
-    const invitacion: InvitacionDeLaMesa = dto.invitar && !repetida ? await invitarDesdeLaMesa(dto.hermanoId, meta ?? {}) : 'no';
     const requisitos = await ZonasService.requisitos(db, dto.hermanoId, dto.salida, year);
-    return { ...resultado, requisitos, invitacion };
+    return { ...resultado, requisitos };
   }
 
   // =================================================================

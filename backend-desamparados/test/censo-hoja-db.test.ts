@@ -115,8 +115,7 @@ test('importar: la vista previa separa lo bueno de lo malo, y al importar cada u
     assert.equal(ana.formaPagoPref, 'DOMICILIACION');
     assert.equal(ana.iban, 'ES9121000418450200051332');
     assert.ok(ana.fechaMandato);
-    // Su cuenta tiene que pasar por el primer acceso antes de usar el área.
-    assert.equal(ana.user.primerAccesoPendiente, true);
+    assert.equal(ana.user.primerAccesoPendiente, false, 'ya no se marca el primer acceso');
     const marta = await db.hermano.findFirstOrThrow({ where: { nombre: 'Marta', apellidos: { contains: e.marca } } });
     assert.equal(marta.userId, ana.userId);
     assert.equal(marta.esTitular, false);
@@ -242,9 +241,9 @@ test('importar: el titular de un correo compartido es el marcado, el que sale en
     assert.equal((await de('Abuelo')).userId, hija.userId);
     assert.equal((await de('Luis')).esTitular, true);
     assert.equal((await de('Paco')).userId, (await de('Luis')).userId);
-    // Sin DNI también recibe cuenta, con el primer acceso pendiente (ahí pondrá su DNI).
+    // Sin DNI también recibe cuenta.
     const madre = await de('Madre');
-    assert.deepEqual([madre.esTitular, madre.user.dni, madre.user.primerAccesoPendiente, madre.user.email], [true, null, true, `familia@${dominio}`]);
+    assert.deepEqual([madre.esTitular, madre.user.dni, madre.user.primerAccesoPendiente, madre.user.email], [true, null, false, `familia@${dominio}`]);
     assert.equal((await de('Niño')).userId, madre.userId);
     assert.equal((await de('Primero')).esTitular, true);
     assert.equal((await de('Segundo')).esTitular, false);

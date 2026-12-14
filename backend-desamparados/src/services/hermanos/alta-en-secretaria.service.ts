@@ -21,15 +21,13 @@ import { comprobarPagoDelAlta } from '../pago-del-alta.js';
 import { comprobarBautismoDelAlta } from '../registro.service.js';
 import { cuentaDeCustodia } from '../censo-hoja.service.js';
 import { NumeroVisibleService } from '../numero-visible.service.js';
-import { ModulosService } from '../modulos.service.js';
-import { PrimerAccesoService } from '../primer-acceso.service.js';
 import { EmailService } from '../email.service.js';
 import { enmascararEmail } from '../../utils/log-privacidad.js';
 import { transaccionReintentable } from './comunes.js';
 import { comprobarCuentaLibre, comprobarDniSinFicha, contactoDelTutor, contrasenaQueNadieSabe, numeroDeLaFicha, tipoDeDocumento, tutorDelCenso } from './alta-directa.js';
 
 /** Qué correo ha salido (o por qué no) para que la pantalla se lo diga a Secretaría. */
-export type CorreoDelAlta = 'invitacion' | 'aviso-al-tutor' | 'sin-correo' | 'area-apagada' | 'correo-fallido';
+export type CorreoDelAlta = 'cuenta-nueva' | 'aviso-al-tutor' | 'sin-correo' | 'correo-fallido';
 
 type Contacto = {
   telefono: string | null; email: string | null;
@@ -109,7 +107,7 @@ export class AltaEnSecretariaService {
             userId = (await tx.user.create({
               data: {
                 email: emailAdulto, dni: dniAdulto!, tipoDocumento: tipoDeDocumento(dniAdulto, adulto.tipoDocumento)!, password: password!,
-                role: Role.USER, active: true, primerAccesoPendiente: true,
+                role: Role.USER, active: true,
                 nombre: adulto.nombre.trim(), apellidos: apellidos.apellidos, fechaNacimiento: nacimientoDelAdulto,
                 telefono: adulto.telefono.trim(), direccion: contacto.direccion, poblacion: contacto.poblacion, codigoPostal: contacto.codigoPostal,
               },
@@ -130,7 +128,7 @@ export class AltaEnSecretariaService {
           userId = (await tx.user.create({
             data: {
               email: contacto.email!, dni: dniTutorNuevo!, tipoDocumento: tipoDeDocumento(dniTutorNuevo, t.tipoDocumento)!, password: password!,
-              role: Role.USER, active: true, primerAccesoPendiente: true,
+              role: Role.USER, active: true,
               nombre: t.nombre.trim(), apellidos: apellidos.apellidos, telefono: t.telefono.trim(),
             },
             select: { id: true },
@@ -202,25 +200,21 @@ export class AltaEnSecretariaService {
       },
     });
 
-    const correo = await AltaEnSecretariaService.avisar(creado.cuentaNueva ? creado.userId : null, tutorDelCensoFicha, menores, meta);
+    const correo = await AltaEnSecretariaService.avisar(creado.cuentaNueva ? creado.userId : null, tutorDelCensoFicha, menores);
     return { hermanoIds, titularId: adulto ? hermanoIds[0] : null, correo };
   }
 
   /**
-   * Lo que se le dice a quien ha quedado a cargo: la invitación si su cuenta
-   * es nueva, el aviso si ya tenía una y los menores son nuevos. Un fallo
-   * aquí se apunta y no deshace el alta: Secretaría reenvía desde «Primer acceso».
+   * Lo que se le dice a quien ha quedado a cargo: el aviso si ya tenía cuenta
+   * y los menores son nuevos. Un fallo aquí se apunta y no deshace el alta.
    */
   private static async avisar(
     cuentaNueva: number | null, tutorCenso: Awaited<ReturnType<typeof tutorDelCenso>> | null,
-    menores: { nombre: string; apellidos: { apellidos: string } }[], meta: MetaDeAuditoria,
+    menores: { nombre: string; apellidos: { apellidos: string } }[],
   ): Promise<CorreoDelAlta> {
     try {
-      if (cuentaNueva !== null) {
-        if (!(await ModulosService.activo('area-hermanos'))) return 'area-apagada';
-        await PrimerAccesoService.invitar([cuentaNueva], meta);
-        return 'invitacion';
-      }
+      // La cuenta nueva no recibe invitación: entra con «He olvidado mi contraseña».
+      if (cuentaNueva !== null) return 'cuenta-nueva';
       if (tutorCenso) {
         const correo = tutorCenso.user.email;
         if (esDireccionDeNadie(correo)) return 'correo-fallido';

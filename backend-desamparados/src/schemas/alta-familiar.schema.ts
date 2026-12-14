@@ -48,18 +48,6 @@ export const altaDesdeLaCuentaSchema = type({
   },
 });
 
-/**
- * Lo mismo desde el asistente del primer acceso, sin `pago`: la cuota la pone
- * el servidor con la del titular. `validate` descarta las claves no declaradas,
- * así que un `pago` en el cuerpo no llega al servicio.
- */
-export const altaDesdeElPrimerAccesoSchema = type({
-  body: {
-    'menores?': menorSchema.array().moreThanLength(0).atMostLength(MAXIMO_MENORES_POR_ALTA),
-    'adultos?': adultoSchema.array().moreThanLength(0).atMostLength(MAXIMO_ADULTOS_POR_ALTA),
-  },
-});
-
 /** Aprobar la familia entera, o solo a quien ya está completo. */
 export const aprobarFamiliaSchema = type({
   params: { id: idParam },

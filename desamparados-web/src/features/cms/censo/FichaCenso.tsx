@@ -100,7 +100,6 @@ export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerra
   const telefono = ficha.telefono ?? ficha.user?.telefono ?? null
   const poblacion = [ficha.codigoPostal, ficha.poblacion].filter(Boolean).join(' ')
   const provincia = [ficha.provincia, ficha.comunidadAutonoma, ficha.pais].filter(Boolean).join(' · ')
-  const presentado = [ficha.presentadoPor, ficha.presentadoPor2].filter(Boolean).join(' y ')
   const bautismo = [ficha.fechaBautismo ? dia(ficha.fechaBautismo) : null, ficha.lugarBautismo, ficha.parroquiaBautismo].filter(Boolean).join(' · ')
   const personal = [ficha.sexo ? SEXO[ficha.sexo] : null, ficha.estadoCivil ? ESTADO_CIVIL[ficha.estadoCivil] : null].filter(Boolean).join(' · ')
   const familia = ficha.user?.hermanos ?? []
@@ -111,20 +110,14 @@ export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerra
   const campos: [string, string | null][] = [
     ['DNI', ficha.dni],
     ['Fecha de nacimiento', `${dia(ficha.fechaNacimiento)} · ${edad(ficha.fechaNacimiento)} años`],
-    ['Natural de', ficha.lugarNacimiento],
     ['Sexo y estado civil', personal || null],
-    ['Profesión', ficha.profesion],
     ['Teléfono', [telefono, ficha.telefonoFijo].filter(Boolean).join(' · ') || null],
-    ['Correo', [correo, ficha.email2].filter(Boolean).join(' · ') || null],
+    ['Correo', correo],
     ['Dirección', ficha.direccion],
     ['Población', poblacion || null],
     ['Provincia, comunidad y país', provincia || null],
     ['Boletín de noticias', ficha.boletin ? 'Sí' : 'No'],
     ['Publicar sus fotos', ficha.autorizaImagen ? 'Autorizado' : 'No autorizado'],
-    ['Fecha de jura', ficha.fechaJura ? dia(ficha.fechaJura) : null],
-    ['Presentado por', presentado || null],
-    ['Medalla', ficha.fechaMedalla ? `Impuesta el ${dia(ficha.fechaMedalla)}` : null],
-    ['Tratamiento', ficha.tratamiento || null],
     ['Bautismo', bautismo || null],
     ['Túnica', ficha.tieneTunicaPropia ? `Propia${ficha.tunica ? ` · talla ${ficha.tunica}` : ''}` : ficha.tunica ? `Talla ${ficha.tunica}` : null],
     ['Altura al hombro', ficha.alturaHombro ? `${ficha.alturaHombro} cm` : null],

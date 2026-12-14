@@ -75,9 +75,9 @@ async function rellenarAdulto(user: ReturnType<typeof userEvent.setup>, correo?:
 }
 
 describe('AltaEnSecretariaPage', () => {
-  it('un adulto con correo: manda el cuerpo y vuelve al censo con la ficha abierta y el aviso de la invitación', async () => {
+  it('un adulto con correo: manda el cuerpo y vuelve al censo con la ficha abierta y el aviso de cómo entrará', async () => {
     const user = userEvent.setup()
-    const llamadas = servidor(() => ({ cuerpo: { hermanoIds: [77], titularId: 77, correo: 'invitacion' } }))
+    const llamadas = servidor(() => ({ cuerpo: { hermanoIds: [77], titularId: 77, correo: 'cuenta-nueva' } }))
     montar()
     expect(botonDarDeAlta()).toBeDisabled()
     await rellenarAdulto(user, 'marta@ejemplo.es')
@@ -85,7 +85,7 @@ describe('AltaEnSecretariaPage', () => {
     await user.click(botonDarDeAlta())
 
     expect(await screen.findByText(/Censo\?ficha=77/)).toBeInTheDocument()
-    expect(screen.getByText(/Le llegará un correo para poner su contraseña/)).toBeInTheDocument()
+    expect(screen.getByText(/entrará en la web con «He olvidado mi contraseña»/)).toBeInTheDocument()
     const [alta] = llamadas.filter((l) => l.metodo === 'POST')
     expect(alta.url).toContain('/hermanos/admin/alta')
     expect(alta.cuerpo).toEqual({
@@ -158,7 +158,7 @@ describe('AltaEnSecretariaPage', () => {
 
   it('solo menores con un tutor que no es hermano: manda sus datos y los apellidos del tutor a un hijo, no a un sobrino', async () => {
     const user = userEvent.setup()
-    const llamadas = servidor(() => ({ cuerpo: { hermanoIds: [5, 6], titularId: null, correo: 'invitacion' } }))
+    const llamadas = servidor(() => ({ cuerpo: { hermanoIds: [5, 6], titularId: null, correo: 'cuenta-nueva' } }))
     montar()
     await user.click(screen.getByRole('button', { name: 'Solo menores' }))
     await user.click(screen.getByRole('button', { name: 'No es hermano' }))

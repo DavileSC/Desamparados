@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
-import { visuallyHidden } from '@mui/utils'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import TarjetaCristal from '../../../components/TarjetaCristal'
@@ -24,14 +23,12 @@ interface Props {
   hecho?: boolean
   /** Lo que el hermano ve pero no toca: «Número, alta y jura los lleva Secretaría». */
   candado?: ReactNode
-  /** El título lo pone ya la pantalla de alrededor: solo para lectores de pantalla. */
-  tituloOculto?: boolean
   /** El formulario, para que quien valida pueda llevar el foco al campo que falla. */
   refFormulario?: RefObject<HTMLFormElement | null>
 }
 
 /**
- * Cómo se pinta un apartado. «tarjeta», la de siempre (el primer acceso).
+ * Cómo se pinta un apartado. «tarjeta», la de siempre.
  * «perfil», la de «Mi perfil» bajo la credencial (forma B, 16-10-2026): la
  * misma tarjeta, sin líneas dentro, con el título en serifa como el nombre de
  * la credencial, lo de Secretaría debajo y «Editar» con su palabra a su
@@ -48,7 +45,7 @@ const PRIMER_CAMPO = 'input:not([type="hidden"]):not([disabled]):not([aria-hidde
  * Un apartado de la ficha: se lee y, si se puede, se edita él solo, sin tocar
  * los demás. Cada uno guarda sus propios campos.
  */
-export default function Apartado({ titulo, vista, formulario, editando, onEditar, onCancelar, onGuardar, guardando = false, error, hecho, candado, tituloOculto = false, refFormulario }: Props) {
+export default function Apartado({ titulo, vista, formulario, editando, onEditar, onCancelar, onGuardar, guardando = false, error, hecho, candado, refFormulario }: Props) {
   const idTitulo = useId()
   const enviar = (evento: FormEvent) => { evento.preventDefault(); onGuardar?.() }
   const propio = useRef<HTMLFormElement>(null)
@@ -104,7 +101,7 @@ export default function Apartado({ titulo, vista, formulario, editando, onEditar
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography id={idTitulo} component="h2" sx={tituloOculto ? visuallyHidden : perfil
+          <Typography id={idTitulo} component="h2" sx={perfil
             ? { fontFamily: SERIFA, fontWeight: 400, fontSize: { xs: 20, sm: 22 }, lineHeight: 1.2 }
             : { fontSize: 20, fontWeight: 600 }}>{titulo}</Typography>
           {editando && <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.25 }}>Editando</Typography>}

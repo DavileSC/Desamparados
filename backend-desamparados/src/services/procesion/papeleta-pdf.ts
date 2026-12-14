@@ -245,7 +245,7 @@ function dibujar(doc: Doc, d: DatosDeLaPapeleta) {
     const yTexto = yQr + 19.5 + (lado + 18) / 2 - 51;
     rotulo(doc, 'Enséñala en la puerta del templo', xQr, yTexto, { letra: LETRA.titulo, tam: 18, color: NEGRO, ancho: anchoQr });
     doc.font(LETRA.texto).fontSize(11).fillColor(NEGRO).text(
-      'El diputado de tramo lee este código al entrar. Vale impresa o en la pantalla del móvil, junto a tu DNI.',
+      'El diputado de tramo lee este código al entrar. Vale impresa o en la pantalla del móvil.',
       xQr, yTexto + 28, { width: anchoQr, lineGap: 3 },
     );
     rotulo(doc, 'Personal e intransferible.', xQr, yTexto + 82, { tam: 9.75, color: GRIS });

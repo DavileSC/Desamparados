@@ -71,7 +71,7 @@ export default function ListasGuardadas({ consulta, onAplicar }: { consulta: str
             <TextField
               label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus fullWidth
               slotProps={{ htmlInput: { maxLength: 80 } }}
-              helperText="Como «Menores sin medalla» o «Sin correo, para las cartas». Con un nombre que ya existe, se sustituye."
+              helperText="Como «Adultos sin boletín» o «Sin correo, para las cartas». Con un nombre que ya existe, se sustituye."
             />
             {guardar.isError && <Typography color="error" variant="body2">{guardar.error instanceof Error ? guardar.error.message : 'No se ha podido guardar.'}</Typography>}
           </Stack>

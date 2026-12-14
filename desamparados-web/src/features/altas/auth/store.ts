@@ -18,11 +18,6 @@ export interface AuthUser {
   twoFactorEnabled?: boolean
   /** De qué login nació la sesión: el CMS solo acepta tokens creados allí. */
   origen?: 'cms' | 'hermanos'
-  /**
-   * La cuenta vino del censo importado y aún no ha revisado su ficha: el área
-   * de hermanos la manda a la revisión hasta que la confirme.
-   */
-  primerAccesoPendiente?: boolean
 }
 
 type AreaSesion = 'cms' | 'hermanos'
@@ -57,8 +52,8 @@ interface AuthState {
   cmsCaducada: boolean
   /**
    * Lo mismo en el área de hermanos (su sesión dura 4 h sin «Recuérdame»):
-   * `hermano` se conserva para que `ExigeSesion` no cambie Mi perfil o la
-   * revisión del primer acceso por el acceso con lo escrito dentro, y el
+   * `hermano` se conserva para que `ExigeSesion` no cambie Mi perfil
+   * por el acceso con lo escrito dentro, y el
    * marco del área abre la ventana para volver a entrar.
    */
   hermanoCaducada: boolean

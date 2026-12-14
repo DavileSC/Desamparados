@@ -2,15 +2,13 @@ import { Router } from 'express';
 import { type } from 'arktype';
 import { HermanoController } from '../controllers/hermano.controller';
 import { CensoHojaController } from '../controllers/censo-hoja.controller';
-import { PrimerAccesoController } from '../controllers/primer-acceso.controller';
 import { AltaFamiliarController } from '../controllers/alta-familiar.controller';
 import { AltaEnSecretariaController } from '../controllers/alta-en-secretaria.controller';
 import { MesaController } from '../controllers/mesa.controller.js';
 import { altaEnSecretariaSchema } from '../schemas/alta-en-secretaria.schema';
-import { altaDesdeElPrimerAccesoSchema, altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
+import { altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
 import { conIdSchema } from '../schemas/avisos-hermanos.schema.js';
-import { confirmarPrimerAccesoSchema, fichaAjenaSchema, invitarSchema, listadoPrimerAccesoSchema } from '../schemas/primer-acceso.schema';
 import { ficheroDeDatosMiddleware } from '../middleware/upload.middleware';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
@@ -108,12 +106,6 @@ hermanoRouter.post('/admin/difuntos/:id/sufragios', checkRole(rolesGestionCenso)
 hermanoRouter.post('/admin/difuntos/:id/pesame', checkRole(rolesGestionCenso), validateId, validate(pesameSchema), HermanoController.enviarPesame);
 hermanoRouter.delete('/admin/sufragios/:id', checkRole(rolesGestionCenso), conModulo('difuntos'), validateId, HermanoController.borrarSufragio);
 
-// Primer acceso del censo importado: quién falta por invitar, quién ya entró y
-// mandar las invitaciones. Antes de /admin/:id, que se tragaría «primer-acceso».
-hermanoRouter.use('/admin/primer-acceso', conModulo('area-hermanos'));
-hermanoRouter.get('/admin/primer-acceso', checkRole(rolesGestionCenso), validate(listadoPrimerAccesoSchema), PrimerAccesoController.listar);
-hermanoRouter.post('/admin/primer-acceso/invitar', checkRole(rolesGestionCenso), validate(invitarSchema), PrimerAccesoController.invitar);
-
 // El alta en persona de Secretaría: un adulto, o menores con su tutor. Antes de /admin/:id.
 hermanoRouter.post('/admin/alta', checkRole(rolesGestionCenso), validate(altaEnSecretariaSchema), AltaEnSecretariaController.alta);
 
@@ -135,9 +127,8 @@ hermanoRouter.post('/admin/:id/emancipar', checkRole(rolesGestionCenso), validat
 // --- RUTAS FAMILIARES (Usuario normal) ---
 // ==========================================
 
-// Del área de hermanos y solo con su sesión: con el área apagada, la ficha
-// sin confirmar o solo la sesión del CMS, no se abren (ver `exigirAreaHermanos`).
-hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/primer-acceso', '/mis-avisos'], exigirAreaHermanos);
+// Del área de hermanos y solo con su sesión: con el área apagada o solo la sesión del CMS, no se abren (ver `exigirAreaHermanos`).
+hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/mis-avisos'], exigirAreaHermanos);
 
 // Apuntar a familiares desde la cuenta: la misma solicitud que «Hazte
 // hermano» sin los datos propios, que ya están. Va a Solicitudes.
@@ -157,13 +148,6 @@ hermanoRouter.get('/mis-perfiles/:id/certificado-bautismo', validateId, HermanoC
 hermanoRouter.put('/mis-perfiles/:id/certificado-bautismo', validateId, HermanoController.exigirFichaPropia, recibirDocumentoPropio('certificadoBautismo'), HermanoController.ponerDocumento('certificadoBautismo'));
 hermanoRouter.delete('/mis-perfiles/:id', validateId, HermanoController.deleteProfile);
 hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipateSchema), HermanoController.emancipate);
-
-// La revisión de la ficha en el primer acceso: darla por buena, o devolver a
-// Secretaría una ficha que el censo colgó de esta cuenta por error.
-hermanoRouter.post('/primer-acceso/confirmar', validate(confirmarPrimerAccesoSchema), PrimerAccesoController.confirmar);
-// Apuntar a la familia desde el asistente: el alta de «Mi familia» con la cuota del titular.
-hermanoRouter.post('/primer-acceso/familia', conModulo('alta-web'), recibirAlta, validate(altaDesdeElPrimerAccesoSchema), comprobarDocumentosDelAlta, PrimerAccesoController.apuntarFamilia);
-hermanoRouter.post('/primer-acceso/fichas/:id/ajena', validate(fichaAjenaSchema), PrimerAccesoController.fichaAjena);
 
 // La página Avisos: lo de la papeleta pendiente (sin recoger, la cita), para
 // leerlo entero aunque se haya borrado el correo.

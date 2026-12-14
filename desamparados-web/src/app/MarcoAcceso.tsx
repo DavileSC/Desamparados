@@ -8,7 +8,7 @@ import { MarcaEscritorio } from '../components/barra/MarcaDeLaBarra'
 /**
  * `aPantalla`: la página ocupa toda la pantalla, sin el contenedor centrado ni
  * sus márgenes. Es el acceso de hermanos, con sus fotos de lado a lado; las
- * demás pantallas de este marco (nueva contraseña, primer acceso) siguen en
+ * demás pantallas de este marco (nueva contraseña) siguen en
  * su caja.
  */
 export default function MarcoAcceso({ aPantalla = false }: { aPantalla?: boolean }) {
@@ -76,7 +76,7 @@ export default function MarcoAcceso({ aPantalla = false }: { aPantalla?: boolean
           </TransicionDePagina>
         </Box>
       ) : (
-        // Las pantallas sueltas (nueva contraseña, primer acceso) fijan su ancho, estrecho.
+        // Las pantallas sueltas (nueva contraseña) fijan su ancho, estrecho.
         <Container
           maxWidth="lg"
           sx={{
