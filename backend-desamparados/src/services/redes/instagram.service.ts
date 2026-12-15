@@ -46,6 +46,8 @@ const enCamino = new Set<number>();
 /** El mensaje para el CMS de un error de Instagram. */
 function errorParaElCms(e: unknown): HttpError {
   if (e instanceof ErrorDeInstagram) {
+    // Sin el token ni la URL, que no salen de instagram-api.ts.
+    console.warn(`⚠️ [Instagram] ${e.message} (código ${e.codigo ?? '-'}, subcódigo ${e.subcodigo ?? '-'}, traza ${e.traza ?? '-'})`);
     if (e.tokenCaducado) return new HttpError('La conexión con Instagram ha caducado o se ha retirado: vuelve a conectar la cuenta.', 409);
     return new HttpError(`Instagram no lo ha aceptado: ${e.message}`, 502);
   }

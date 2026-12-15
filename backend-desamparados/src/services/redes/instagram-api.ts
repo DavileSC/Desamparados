@@ -32,9 +32,14 @@ const baseDe = (token: string) => (esTokenDeFacebook(token) ? BASE_FACEBOOK : BA
 const ESPERAS_AL_PREPARAR = 10;
 const PAUSA_AL_PREPARAR = 2000;
 
-/** Un error que dice Instagram, con su código para distinguir el token caducado. */
+/**
+ * Un error que dice Instagram, con su código para distinguir el token caducado.
+ * El subcódigo y la traza solo van al registro: el mensaje de Meta no basta
+ * para saber la causa («API access blocked» puede ser verificación del negocio,
+ * app restringida o un permiso), y con la traza lo puede buscar su soporte.
+ */
 export class ErrorDeInstagram extends Error {
-  constructor(mensaje: string, readonly codigo?: number) {
+  constructor(mensaje: string, readonly codigo?: number, readonly subcodigo?: number, readonly traza?: string) {
     super(mensaje);
     this.name = 'ErrorDeInstagram';
   }
@@ -65,7 +70,7 @@ async function llamar(metodo: 'GET' | 'POST', ruta: string, parametros: Record<s
   if (!respuesta.ok || cuerpo?.error) {
     const error = cuerpo?.error;
     // `error_user_msg` es el que Meta escribe para personas; el otro, para programadores.
-    throw new ErrorDeInstagram(error?.error_user_msg || error?.message || `Instagram respondió ${respuesta.status}.`, error?.code);
+    throw new ErrorDeInstagram(error?.error_user_msg || error?.message || `Instagram respondió ${respuesta.status}.`, error?.code, error?.error_subcode, error?.fbtrace_id);
   }
   return cuerpo;
 }
