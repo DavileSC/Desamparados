@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { URL_EVENTOS_MESA } from '../../../lib/api/mesa'
+import { useAlCambiar, useCanalConectado } from '../../../app/canalCms'
 import { ErrorDeApi } from '../../../lib/api/cliente'
 
 /** Todo lo que la mesa lee cuelga de esta clave: un aviso de otro puesto la refresca entera. */
@@ -41,53 +41,29 @@ export function mensajeDeFallo(e: unknown, porDefecto: string) {
 }
 
 /**
- * El canal en vivo de la mesa: cada vez que otro puesto apunta, cobra o da la
- * ropa, se vuelve a leer lo que hay en pantalla. Dice también si hay
- * conexión: sin ella, la mesa lo avisa para que nadie crea que ha guardado.
- * El navegador reconecta solo; al reconectar se recarga todo, por si se
- * perdió algún aviso mientras tanto.
+ * El canal en vivo de la mesa: cada vez que otro puesto apunta, cobra, da la
+ * ropa o toca una lista, se vuelve a leer lo que hay en pantalla. Usa el canal
+ * común del CMS (una conexión por pestaña); las ráfagas y la recarga al
+ * reconectar las resuelve él. Dice también si hay conexión: sin ella, la mesa
+ * lo avisa para que nadie crea que ha guardado.
  */
 export function useMesaEnVivo() {
   const queryClient = useQueryClient()
-  const [conectado, setConectado] = useState(true)
+  const canalConectado = useCanalConectado()
   const [enLinea, setEnLinea] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
-  const espera = useRef<number | null>(null)
+
+  useAlCambiar('mesa', () => { void queryClient.invalidateQueries({ queryKey: CLAVE_MESA }) })
 
   useEffect(() => {
-    const refrescar = () => {
-      // Varios avisos seguidos (cobrar tres cuotas) son una sola recarga.
-      if (espera.current !== null) return
-      espera.current = window.setTimeout(() => {
-        espera.current = null
-        void queryClient.invalidateQueries({ queryKey: CLAVE_MESA })
-      }, 150)
-    }
-
     const conRed = () => setEnLinea(true)
     const sinRed = () => setEnLinea(false)
     window.addEventListener('online', conRed)
     window.addEventListener('offline', sinRed)
-
-    let canal: EventSource | null = null
-    if (typeof EventSource !== 'undefined') {
-      canal = new EventSource(URL_EVENTOS_MESA, { withCredentials: true })
-      let caido = false
-      canal.onopen = () => {
-        setConectado(true)
-        if (caido) refrescar()
-        caido = false
-      }
-      canal.onmessage = refrescar
-      canal.onerror = () => { caido = true; setConectado(false) }
-    }
-
     return () => {
-      canal?.close()
       window.removeEventListener('online', conRed)
       window.removeEventListener('offline', sinRed)
-      if (espera.current !== null) window.clearTimeout(espera.current)
     }
-  }, [queryClient])
+  }, [])
 
-  return { conectado: conectado && enLinea }
+  return { conectado: canalConectado && enLinea }
 }

@@ -4,6 +4,7 @@ import { InventarioController } from '../controllers/inventario.controller.js';
 import { RoperoController } from '../controllers/ropero.controller.js';
 import { authenticateToken } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js';
+import { avisaAlEscribir } from '../middleware/avisa-cms.js';
 import { ROLES_PATRIMONIO } from './roles.js';
 import { validate } from '../config/validate.js';
 import { idParam } from '../config/common.js';
@@ -20,6 +21,8 @@ import {
  * lleve el ropero. Los controladores siguen siendo los del inventario.
  */
 const roperoRoutes = Router();
+// El ropero es del tema `inventario` del canal: lo ve quien gestiona el patrimonio.
+roperoRoutes.use(avisaAlEscribir('inventario'));
 roperoRoutes.use(authenticateToken);
 const validateId = validate(type({ params: { id: idParam } }));
 

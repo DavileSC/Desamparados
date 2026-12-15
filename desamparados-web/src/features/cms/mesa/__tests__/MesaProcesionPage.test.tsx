@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import { useAuthStore } from '../../../altas/auth/store'
 import MesaProcesionPage from '../MesaProcesionPage'
-import type { Apuntados, FichaDeMesa, PrendaDelRopero, Requisitos, SinDevolver } from '../../../../lib/api/mesa'
+import { CanalCmsProvider } from '../../../../app/canalCms'
+import { instalarEventSourceFalso } from '../../../../test/eventSourceFalso'
+import type { Apuntados, FichaDeMesa, PersonaEnLista, PrendaDelRopero, Requisitos, SinDevolver } from '../../../../lib/api/mesa'
 import type { Salida } from '../../../../lib/api/salidas'
 import { salidasDePrueba, salidaPasion, salidaRosario, esListaDeSalidas } from '../../../../test/salidas'
 
@@ -74,6 +76,8 @@ interface Opciones {
   fichas?: Record<number, FichaDeMesa>
   /** Las salidas activas: las dos de siempre si no se dice otra cosa; `'error'` simula que no se pueden cargar. */
   salidas?: Salida[] | 'error'
+  /** Las listas compartidas al empezar, por zona (el servidor las guarda y las cambian las órdenes). */
+  listas?: Partial<Record<'INSCRIPCION' | 'TUNICAS', PersonaEnLista[]>>
   /** Los importes de la cuota de hermano (solo los lee Tesorería); los de siempre si no se dice otra cosa. */
   cuotas?: { mayorDe11: number | null; hasta11: number | null }
 }
@@ -81,12 +85,30 @@ interface Opciones {
 function servidor(opciones: Opciones = {}) {
   const llamadas: { url: string; metodo: string; cuerpo?: Record<string, unknown> }[] = []
   const ficha = opciones.ficha ?? FICHA
+  // Las listas compartidas viven «en el servidor»: lo que se añade o se quita lo ve la lectura siguiente.
+  const listas: Record<string, PersonaEnLista[]> = { INSCRIPCION: [...(opciones.listas?.INSCRIPCION ?? [])], TUNICAS: [...(opciones.listas?.TUNICAS ?? [])] }
+  const fichaDe = (id: number) => [ficha, ...Object.values(opciones.fichas ?? {})].find((f) => f.id === id) ?? ficha
   vi.stubGlobal('fetch', vi.fn().mockImplementation((entrada: string, init: RequestInit = {}) => {
     const url = String(entrada)
     const metodo = init.method ?? 'GET'
     llamadas.push({ url, metodo, cuerpo: init.body ? JSON.parse(String(init.body)) : undefined })
     const ruta = url.split('?')[0]
     if (esListaDeSalidas(url)) return Promise.resolve(opciones.salidas === 'error' ? json({ error: 'Fallo' }, 500) : json(opciones.salidas ?? salidasDePrueba))
+    if (ruta.endsWith('/mesa/lista') && metodo === 'GET') {
+      const zona = new URL(url, 'http://x').searchParams.get('zona') ?? ''
+      return Promise.resolve(json({ personas: listas[zona] ?? [] }))
+    }
+    if (metodo === 'POST' && /\/mesa\/lista(\/atender|\/quitar)?$/.test(ruta)) {
+      const { zona, hermanoId } = JSON.parse(String(init.body)) as { zona: string; hermanoId: number }
+      const yo = { id: 1, nombre: 'Mesa' }
+      if (ruta.endsWith('/quitar')) listas[zona] = listas[zona].filter((p) => p.hermanoId !== hermanoId)
+      else if (ruta.endsWith('/atender')) listas[zona] = listas[zona].map((p) => (p.hermanoId === hermanoId ? { ...p, atiende: yo } : p))
+      else if (!listas[zona].some((p) => p.hermanoId === hermanoId)) {
+        const f = fichaDe(hermanoId)
+        listas[zona] = [...listas[zona], { hermanoId, nombre: f.nombre, apellidos: f.apellidos, atiende: yo, desde: '2027-03-08T17:00:00.000Z' }]
+      }
+      return Promise.resolve(json({}))
+    }
     for (const [final, respuesta] of Object.entries(opciones.respuestas ?? {})) {
       if (metodo === 'POST' && ruta.endsWith(final)) {
         return respuesta === 'red' ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(json(respuesta))
@@ -107,7 +129,7 @@ function servidor(opciones: Opciones = {}) {
     }
     return Promise.resolve(json({}))
   }))
-  return llamadas
+  return Object.assign(llamadas, { listas })
 }
 
 const post = (llamadas: ReturnType<typeof servidor>, final: string) => llamadas.filter((l) => l.metodo === 'POST' && l.url.split('?')[0].endsWith(final))
@@ -213,7 +235,8 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
 
     await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
     expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1)
-    const orden = llamadas.filter((l) => l.metodo === 'POST').map((l) => l.url.split('?')[0].split('/').pop())
+    // Las órdenes de las listas compartidas (apuntarle en Inscripción y pasarlo a Túnicas) van aparte.
+    const orden = llamadas.filter((l) => l.metodo === 'POST' && !l.url.includes('/mesa/lista')).map((l) => l.url.split('?')[0].split('/').pop())
     expect(orden).toEqual(['inscribir', 'cobrar'])
     const inscribir = post(llamadas, '/mesa/inscribir')[0].cuerpo
     expect(inscribir).toMatchObject({ hermanoId: 20, salida: 'sabado-de-pasion' })
@@ -505,6 +528,42 @@ describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
 })
 
 
+describe('MesaProcesionPage · Inscripción: perdonar no es terminar', () => {
+  const PERDONADA = { perdonadas: [{ id: 30, concepto: 'Cuota 2027' }], repetida: false }
+
+  it('perdonar con algo suyo pendiente lo deja en la lista y en su ficha, con lo que queda', async () => {
+    const user = userEvent.setup()
+    // Sin apuntar: aún falta apuntarlo, además de la cuota perdonada.
+    const llamadas = servidor({ respuestas: { '/mesa/perdonar': PERDONADA } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await user.click(await screen.findByRole('button', { name: 'Perdonar la cuota' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Perdonar' }))
+
+    expect(await screen.findByText(/cuota perdonada.*Queda por cobrar: .*apuntarlo a la salida/)).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Inscripción' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('textbox', { name: /buscar/i })).not.toBeInTheDocument()
+    expect(ordenesDeLista(llamadas).filter((o) => o.startsWith('INSCRIPCION/quitar'))).toEqual([])
+    expect(llamadas.listas.INSCRIPCION.map((p) => p.hermanoId)).toEqual([20])
+  })
+
+  it('perdonar lo último que debe lo pasa a Túnicas, como al cobrarlo todo', async () => {
+    const user = userEvent.setup()
+    const ficha = { ...FICHA, solicitud: { ...SOLICITUD, cobrada: true }, requisitos: DEBE }
+    const llamadas = servidor({ ficha, respuestas: { '/mesa/perdonar': PERDONADA } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await user.click(await screen.findByRole('button', { name: 'Perdonar la cuota' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Perdonar' }))
+
+    expect(await screen.findByText(/cuota perdonada.*Pasa a Túnicas\./)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(ordenesDeLista(llamadas)).toContain('INSCRIPCION/quitar/20'))
+    expect(ordenesDeLista(llamadas)).toContain('TUNICAS/anadir/20')
+  })
+})
+
+
 describe('MesaProcesionPage · Inscripción: no es hermano', () => {
   it('«No es hermano: dar de alta» da de alta, apunta y cobra la cuota por su edad y la de salida, y pasa a Túnicas', async () => {
     const user = userEvent.setup()
@@ -700,7 +759,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Dar la ropa' })).toBeDisabled())
   })
 
-  it('sin pagar no sale la túnica: lo dice y manda a Inscripción', async () => {
+  it('sin pagar no sale la túnica: lo dice y no ofrece volver a Inscripción', async () => {
     const user = userEvent.setup()
     servidor({ ficha: { ...apuntado, requisitos: DEBE } })
     renderWithProviders(<MesaProcesionPage />)
@@ -708,9 +767,7 @@ describe('MesaProcesionPage · Túnicas', () => {
 
     expect(await screen.findByText('La túnica no sale todavía.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dar la ropa' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'A Inscripción' }))
-    expect(await screen.findByRole('checkbox', { name: 'Cobrar Cuota 2027' })).toBeChecked()
-    expect(screen.getByRole('tab', { name: 'Inscripción' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: /Inscripción/ })).not.toBeInTheDocument()
   })
 
   it('una túnica que tiene otra persona dice quién y no deja darla', async () => {
@@ -843,6 +900,194 @@ describe('MesaProcesionPage · En el probador', () => {
     await user.click(screen.getByRole('button', { name: 'Quitar a María Luna Gil del probador' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', { name: 'Buscar en el censo' })).toBeInTheDocument()
+  })
+})
+
+/** Las órdenes de las listas compartidas, como `zona/accion/hermano`. */
+const ordenesDeLista = (llamadas: ReturnType<typeof servidor>) => llamadas
+  .filter((l) => l.metodo === 'POST' && /\/mesa\/lista/.test(l.url))
+  .map((l) => `${l.cuerpo?.zona}/${l.url.split('?')[0].split('/').pop() === 'lista' ? 'anadir' : l.url.split('/').pop()}/${l.cuerpo?.hermanoId}`)
+
+describe('MesaProcesionPage · listas compartidas', () => {
+  const abel = { ...FICHA, solicitud: SOLICITUD, requisitos: AL_DIA }
+  const enLista = (hermanoId: number, nombre: string, apellidos: string, atiende: PersonaEnLista['atiende'] = null): PersonaEnLista => (
+    { hermanoId, nombre, apellidos, atiende, desde: '2027-03-08T16:00:00.000Z' }
+  )
+
+  describe('Túnicas', () => {
+    beforeEach(() => localStorage.setItem('mesa.zona', 'tunicas'))
+
+    it('«En el probador» sale de la lista del servidor, pidiéndola de la salida y la zona', async () => {
+      const llamadas = servidor({ ficha: abel, listas: { TUNICAS: [enLista(21, 'María', 'Luna Gil')] } })
+      renderWithProviders(<MesaProcesionPage />)
+      const lista = await screen.findByRole('region', { name: 'En el probador' })
+      expect(await within(lista).findByRole('button', { name: /^María Luna Gil/ })).toBeInTheDocument()
+      expect(llamadas.some((l) => l.metodo === 'GET' && l.url.includes('/mesa/lista?salidaId=1&zona=TUNICAS'))).toBe(true)
+    })
+
+    it('abrir a alguien lo añade a la lista; ya atendido por uno mismo, no repite la orden', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ficha: abel })
+      renderWithProviders(<MesaProcesionPage />)
+      await buscarAbel(user)
+      await screen.findByRole('textbox', { name: 'N.º de túnica' })
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['TUNICAS/anadir/20']))
+      expect(llamadas.find((l) => l.metodo === 'POST' && l.url.endsWith('/mesa/lista'))?.cuerpo).toEqual({ salidaId: 1, zona: 'TUNICAS', hermanoId: 20 })
+      expect(await within(await screen.findByRole('region', { name: 'En el probador' })).findByRole('button', { name: /^Abel Reyes Díaz/ })).toBeInTheDocument()
+    })
+
+    it('si lo atiende otro usuario lo dice, y al abrirlo pasa a atenderlo quien lo abre', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ficha: abel, listas: { TUNICAS: [enLista(20, 'Abel', 'Reyes Díaz', { id: 7, nombre: 'Lola' })] } })
+      renderWithProviders(<MesaProcesionPage />)
+      const lista = await screen.findByRole('region', { name: 'En el probador' })
+      expect(await within(lista).findByText('Atiende: Lola')).toBeInTheDocument()
+
+      await user.click(within(lista).getByRole('button', { name: /^Abel Reyes Díaz/ }))
+      await screen.findByRole('textbox', { name: 'N.º de túnica' })
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['TUNICAS/atender/20']))
+      await waitFor(() => expect(within(lista).queryByText(/Atiende:/)).not.toBeInTheDocument())
+    })
+
+    it('quien lo atiende uno mismo no lleva «Atiende:»', async () => {
+      servidor({ ficha: abel, listas: { TUNICAS: [enLista(20, 'Abel', 'Reyes Díaz', { id: 1, nombre: 'Mesa' })] } })
+      renderWithProviders(<MesaProcesionPage />)
+      const lista = await screen.findByRole('region', { name: 'En el probador' })
+      await within(lista).findByRole('button', { name: /^Abel Reyes Díaz/ })
+      expect(within(lista).queryByText(/Atiende:/)).not.toBeInTheDocument()
+    })
+
+    it('la × y «Dar la ropa» lo quitan de la lista del servidor', async () => {
+      const user = userEvent.setup()
+      const maria: FichaDeMesa = { ...abel, id: 21, nombre: 'María', primerApellido: 'Luna', segundoApellido: 'Gil', apellidos: 'Luna Gil', solicitud: { ...SOLICITUD, id: 100 } }
+      const llamadas = servidor({
+        ficha: abel, fichas: { 21: maria },
+        listas: { TUNICAS: [enLista(21, 'María', 'Luna Gil', { id: 1, nombre: 'Mesa' })] },
+        respuestas: { '/mesa/entregar': { papeletaId: 99, puesto: 'Nazareno', numTunicaAsignada: '140-107', repetida: false } },
+      })
+      renderWithProviders(<MesaProcesionPage />)
+      await buscarAbel(user)
+      await screen.findByRole('textbox', { name: 'N.º de túnica' })
+
+      await user.click(await screen.findByRole('button', { name: 'Quitar a María Luna Gil del probador' }))
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toContain('TUNICAS/quitar/21'))
+
+      await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toContain('TUNICAS/quitar/20'))
+      expect(llamadas.some((l) => l.metodo === 'POST' && l.url.includes('/mesa/entregar'))).toBe(true)
+    })
+
+    it('los borradores se quedan en este aparato, por salida, y no van al servidor', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ficha: abel })
+      renderWithProviders(<MesaProcesionPage />)
+      await buscarAbel(user)
+      await user.clear(await screen.findByRole('textbox', { name: 'N.º de túnica' }))
+      await user.type(screen.getByRole('textbox', { name: 'N.º de túnica' }), '150-01')
+
+      await waitFor(() => expect(JSON.parse(localStorage.getItem('mesa.borradores.sabado-de-pasion') ?? '{}')['20']?.datos.tunica).toBe('150-01'))
+      expect(JSON.parse(localStorage.getItem('mesa.borradores.sabado-de-pasion')!)['20'].sucio).toBe(true)
+      expect(llamadas.every((l) => !JSON.stringify(l.cuerpo ?? {}).includes('150-01'))).toBe(true)
+      expect(within(await screen.findByRole('region', { name: 'En el probador' })).getByRole('button', { name: /^Abel Reyes Díaz/ })).toHaveTextContent('(sin guardar)')
+    })
+
+    it('un aviso del canal en vivo vuelve a leer la lista: lo que añade otro puesto aparece sin recargar', async () => {
+      const canal = instalarEventSourceFalso()
+      const llamadas = servidor({ ficha: abel })
+      renderWithProviders(<CanalCmsProvider><MesaProcesionPage /></CanalCmsProvider>)
+      const lista = await screen.findByRole('region', { name: 'En el probador' })
+      expect(within(lista).queryByRole('button', { name: /^Lucía/ })).not.toBeInTheDocument()
+
+      // Otro puesto añade a Lucía: el servidor ya la tiene y avisa.
+      const lecturas = () => llamadas.filter((l) => l.url.includes('/mesa/lista?') && l.url.includes('TUNICAS')).length
+      const antes = lecturas()
+      llamadas.listas.TUNICAS.push(enLista(30, 'Lucía', 'Vega', { id: 7, nombre: 'Lola' }))
+      act(() => canal.abiertos()[0].emitir({ tema: 'mesa', que: 'lista', zona: 'TUNICAS', salidaId: 1 }))
+      expect(await within(lista).findByRole('button', { name: /^Lucía Vega/ })).toBeInTheDocument()
+      expect(lecturas()).toBeGreaterThan(antes)
+      expect(within(lista).getByText('Atiende: Lola')).toBeInTheDocument()
+    })
+
+    it('sin conexión con el canal, la mesa lo avisa; al volver, deja de avisar', async () => {
+      const canal = instalarEventSourceFalso()
+      servidor({ ficha: abel })
+      renderWithProviders(<CanalCmsProvider><MesaProcesionPage /></CanalCmsProvider>)
+      await screen.findByRole('region', { name: 'En el probador' })
+      act(() => canal.abiertos()[0].caer())
+      expect(await screen.findByText(/Sin conexión con el servidor/)).toBeInTheDocument()
+      act(() => canal.abiertos()[0].abrir())
+      await waitFor(() => expect(screen.queryByText(/Sin conexión con el servidor/)).not.toBeInTheDocument())
+    })
+  })
+
+  describe('Inscripción', () => {
+    const sinApuntar = { ...FICHA, requisitos: AL_DIA, cuotaDelAnio: { year: 2027, edad: 13, tramo: 'MAYOR_DE_11' as const, importe: 30, emitida: false } }
+    const entero = { salidas: [{ ...salidaPasion, importeCuota: 20 }, salidaRosario] }
+    const COBRADO = { cobrados: [], total: 50, repetida: false }
+
+    it('lleva «En Inscripción» a la derecha, vacía al principio', async () => {
+      const llamadas = servidor()
+      renderWithProviders(<MesaProcesionPage />)
+      const lista = await screen.findByRole('region', { name: 'En Inscripción' })
+      expect(within(lista).getByText(/Nadie todavía/)).toBeInTheDocument()
+      expect(within(lista).getByRole('button', { name: 'Añadir' })).toBeInTheDocument()
+      expect(llamadas.some((l) => l.url.includes('/mesa/lista?salidaId=1&zona=INSCRIPCION'))).toBe(true)
+    })
+
+    it('quien se busca entra en la lista y se queda hasta que se acaba con él', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ...entero, ficha: sinApuntar })
+      renderWithProviders(<MesaProcesionPage />)
+      await buscarAbel(user)
+      await screen.findByText(/No está apuntado/)
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['INSCRIPCION/anadir/20']))
+      const lista = screen.getByRole('region', { name: 'En Inscripción' })
+      expect(await within(lista).findByRole('button', { name: /^Abel Reyes Díaz/ })).toHaveAttribute('aria-current', 'true')
+    })
+
+    it('al cobrarlo todo sale de Inscripción y entra en Túnicas, que se abre con él', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': { solicitudId: 99, puesto: null, requisitos: AL_DIA }, '/mesa/cobrar': COBRADO } })
+      renderWithProviders(<MesaProcesionPage />)
+      await buscarAbel(user)
+      await user.click(await screen.findByRole('button', { name: /^Apuntar y cobrar 50,00\s€ · pasa a Túnicas$/ }))
+
+      expect(await screen.findByText(/Pasa a Túnicas\./)).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toContain('INSCRIPCION/quitar/20'))
+      expect(ordenesDeLista(llamadas)).toContain('TUNICAS/anadir/20')
+      expect(llamadas.listas.INSCRIPCION).toHaveLength(0)
+      expect(llamadas.listas.TUNICAS.map((p) => p.hermanoId)).toEqual([20])
+    })
+
+    it('«Solo cobrar la cuota» lo saca de la lista y no lo mete en Túnicas', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ficha: sinApuntar, respuestas: { '/mesa/cobrar': { cobrados: [], total: 30, repetida: false } } })
+      renderWithProviders(<MesaProcesionPage />)
+      await buscarAbel(user)
+      await user.click(await screen.findByRole('button', { name: /^Solo cobrar la cuota \(no sale\)/ }))
+
+      expect(await screen.findByText(/No está apuntado a la salida\./)).toBeInTheDocument()
+      await waitFor(() => expect(llamadas.listas.INSCRIPCION).toHaveLength(0))
+      expect(ordenesDeLista(llamadas).filter((o) => o.startsWith('TUNICAS'))).toEqual([])
+    })
+
+    it('la × lo quita de la lista, pregunta nada si no hay borrador y vuelve a buscar', async () => {
+      const user = userEvent.setup()
+      const llamadas = servidor({ ficha: sinApuntar, listas: { INSCRIPCION: [enLista(20, 'Abel', 'Reyes Díaz', { id: 1, nombre: 'Mesa' })] } })
+      renderWithProviders(<MesaProcesionPage />)
+      const lista = await screen.findByRole('region', { name: 'En Inscripción' })
+      await user.click(await within(lista).findByRole('button', { name: 'Quitar a Abel Reyes Díaz de Inscripción' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['INSCRIPCION/quitar/20']))
+      await waitFor(() => expect(within(lista).queryByRole('button', { name: /^Abel/ })).not.toBeInTheDocument())
+    })
+
+    it('«Atiende: nombre» también en Inscripción', async () => {
+      servidor({ listas: { INSCRIPCION: [enLista(20, 'Abel', 'Reyes Díaz', { id: 7, nombre: 'Lola' })] } })
+      renderWithProviders(<MesaProcesionPage />)
+      expect(await within(await screen.findByRole('region', { name: 'En Inscripción' })).findByText('Atiende: Lola')).toBeInTheDocument()
+    })
   })
 })
 

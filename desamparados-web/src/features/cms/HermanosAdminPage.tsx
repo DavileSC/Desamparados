@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRecargaSilenciosa } from '../../app/canalCms'
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Tab, Tabs, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -172,6 +173,9 @@ export default function HermanosAdminPage() {
       .finally(() => { if (!cancelado) setLoading(false) })
     return () => { cancelado = true }
   }, [cargar])
+
+  // Otro puesto cambió algo del censo (o entró un alta de fuera): se vuelve a leer en silencio.
+  useRecargaSilenciosa('hermanos', cargar)
 
   /**
    * Recarga el censo y refresca de paso los contadores del menú («hermanos sin

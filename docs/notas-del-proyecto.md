@@ -30,6 +30,7 @@ Se lee solo el apartado que toca, no el fichero entero.
 - 19. El alta familiar: un adulto apuntado por otro tiene su propia cuenta (al tocar el alta familiar)
 - 19 bis. Documento de identidad: DNI, NIE o pasaporte (al validar documentos de identidad)
 - 19 ter. Cuenta sin DNI hasta el primer acceso (al tocar `User.dni`, el importador o el primer acceso)
+- 20. El CMS en directo: un canal en memoria y un solo proceso de la API (al añadir un tema de aviso o al plantear dos procesos)
 
 ---
 
@@ -1262,3 +1263,43 @@ como la de custodia, que ya llevan uno relleno). Por eso `User.dni` es
   confirmar (`EDAD_DEL_DOCUMENTO_OBLIGATORIO`, en `domain/ficha-obligatoria.ts`
   y su espejo en la web); las de menos, opcional. Sin fecha de nacimiento no se
   exige.
+
+## 20. El CMS en directo: un canal en memoria y un solo proceso de la API
+
+Especificación y contrato: `docs/tiempo-real.md`.
+
+- **`GET /api/cms/eventos`** (SSE) es el único canal del CMS: una conexión por
+  pestaña. Lo alimenta `services/avisos-cms.ts`, un `EventEmitter` **en
+  memoria**. Con **dos procesos** de la API (idea de `docs/servidor.md`) un
+  aviso emitido en uno no llegaría a las sesiones del otro y las pantallas
+  dejarían de refrescarse sin que nada falle. Antes de escalar a más de un
+  proceso hace falta un bus común (Redis o similar) detrás de `avisar` y
+  `escucharCms`; el resto del código no cambia.
+- **Los avisos no llevan datos**: `{ tema }` y, en `mesa`, `que`, `hermanoId`,
+  `salidaId`, `puesto`, `zona`. Cada pantalla vuelve a pedir lo suyo por su
+  ruta, con sus permisos.
+- **Qué recibe cada cargo** sale de `CARGOS_DEL_TEMA`, que reutiliza las listas
+  de `routes/roles.ts` (`ROLES_CENSO`, `ROLES_PATRIMONIO`, `ROLES_NOTICIAS`,
+  `ROLES_MESA_REPARTO`): los mismos cargos que las rutas admin de la sección.
+  Si cambia el cargo de una sección, se cambia en `roles.ts` y el canal lo sigue.
+- **Cómo se añade un tema nuevo**: 1) ampliar `TemaCms` y `CARGOS_DEL_TEMA`;
+  2) emitir tras la escritura: lo normal es `avisaAlEscribir('tema')`
+  (`middleware/avisa-cms.ts`) puesto con `router.use` al principio del router,
+  que avisa en cada POST/PUT/PATCH/DELETE que acabe con un código menor que 400
+  (con `salvo` se dejan fuera las escrituras que no cambian nada, como una
+  previa); si el aviso lleva datos o sale de un servicio, `avisar(tema, datos)`
+  **después** de la transacción, nunca dentro; 3) probarlo en
+  `test/tiempo-real-db.test.ts`; 4) avisar al frontend, que tiene su propio mapa
+  de temas.
+- **Un router que escribe sobre varios temas** pone `avisaAlEscribir` en cada
+  ruta (la mesa lo hace en el alta, la corrección y la reactivación de
+  fichas: tocan `hermanos` además de `mesa`).
+- **nginx**: `/api/cms/eventos` tiene su `location` (sin búfer ni caché, lectura
+  de 1 h) en `docker/nginx/ubicaciones.conf` y `sitio-local.conf`. El nginx del
+  sistema (`docker/servidor/nginx-principal.conf`) no necesita cambios: la API
+  manda `X-Accel-Buffering: no`, el de dentro lo deja pasar y el latido de 25 s
+  cabe en sus 120 s de lectura.
+- **Listas compartidas de la mesa** (`PersonaEnMesa`): lo que se guarda es quién
+  está en «En Inscripción» o «En el probador» y quién lo atiende; lo escrito sin
+  guardar se queda en el aparato. `atiende.nombre` es `User.nombre`, nunca el
+  correo.

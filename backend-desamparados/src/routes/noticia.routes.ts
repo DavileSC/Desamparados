@@ -3,7 +3,8 @@ import { type } from 'arktype';
 import { NoticiaController } from '../controllers/noticia.controller.js';
 import { authenticateToken } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js'; // Usamos el global
-import { Role } from '@prisma/client';
+import { ROLES_NOTICIAS } from './roles.js';
+import { avisaAlEscribir } from '../middleware/avisa-cms.js';
 import { validate } from '../config/validate.js';
 import { cachePublica } from '../middleware/cache-publica.js';
 import { idParam } from '../config/common.js';
@@ -11,11 +12,14 @@ import { crearNoticiaSchema, actualizarNoticiaSchema, slugParamSchema, archivoCm
 
 const noticiaRoutes = Router();
 
+// Toda escritura que acabe bien (crear, editar, borrar) avisa a los CMS abiertos.
+noticiaRoutes.use(avisaAlEscribir('noticias'));
+
 const validateId = validate(type({ params: { id: idParam } }));
 // Gestión de contenido, no administración del sistema: el Hermano Mayor ve y
 // edita todo salvo promover/degradar cargos y la configuración global (esas
 // dos siguen siendo solo de ADMIN, en admin.routes.ts).
-const rolesCMS = [Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR];
+const rolesCMS = ROLES_NOTICIAS;
 
 // --- RUTAS PÚBLICAS ---
 noticiaRoutes.get('/latest', cachePublica, NoticiaController.getLatest);

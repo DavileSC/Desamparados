@@ -24,7 +24,7 @@ import ZonaInscripcion from './ZonaInscripcion'
 import ZonaTunicas from './ZonaTunicas'
 import ZonaDevolucion from './ZonaDevolucion'
 import ProbadorLateral from './ProbadorLateral'
-import { useProbador } from './useProbador'
+import { useListaDeMesa, useProbador } from './useProbador'
 import type { Aviso } from './piezas'
 import { OcupacionDePuestos } from './ocupacionDePuestos'
 import { CLAVE_MESA, mensajeDeFallo, useMesaEnVivo } from './enVivo'
@@ -92,8 +92,8 @@ export default function MesaProcesionPage() {
   const zonaVisible: Zona = visibles.some((z) => z.valor === zona) ? zona : (visibles[0]?.valor ?? 'listado')
   const colorDeZona = ZONAS.find((z) => z.valor === zonaVisible)?.color ?? 'divider'
   const operativa = zonaVisible !== 'listado'
-  // Inscripción se atiende de uno en uno: sin cola ni lista al lado, el panel ocupa el ancho.
-  const conLateral = operativa && zonaVisible !== 'inscripcion'
+  // Todas las zonas operativas llevan su lista al lado: «En Inscripción», «En el probador» o lo que falta devolver.
+  const conLateral = operativa
 
   const listado = useQuery({
     queryKey: [...CLAVE_MESA, 'apuntados', slug, filtro.q, filtro.puesto, filtro.faltaCingulo],
@@ -113,15 +113,25 @@ export default function MesaProcesionPage() {
     enabled: idFicha !== null && Boolean(salida),
   })
 
-  // Túnicas: quien se abre entra en el probador y se queda hasta que se le da la ropa.
-  const probador = useProbador(slug)
+  // Las dos listas son del servidor y las ven todos los puestos. Túnicas: quien se abre
+  // entra en el probador y se queda hasta que se le da la ropa. Inscripción: quien se
+  // abre entra en «En Inscripción» y sale al acabar con él.
+  const probador = useProbador(slug, salida?.id)
+  const enInscripcion = useListaDeMesa(salida?.id, 'INSCRIPCION')
   const { entrar } = probador
+  const { entrar: entrarEnInscripcion } = enInscripcion
   const abiertaEnTunicas = zonaVisible === 'tunicas' && ficha.data?.id === idFicha ? ficha.data : undefined
   useEffect(() => {
     if (abiertaEnTunicas?.solicitud && !abiertaEnTunicas.papeleta) {
       entrar({ id: abiertaEnTunicas.id, nombre: abiertaEnTunicas.nombre, apellidos: abiertaEnTunicas.apellidos })
     }
   }, [abiertaEnTunicas, entrar])
+  const abiertaEnInscripcion = zonaVisible === 'inscripcion' && ficha.data?.id === idFicha ? ficha.data : undefined
+  useEffect(() => {
+    if (abiertaEnInscripcion && !abiertaEnInscripcion.papeleta) {
+      entrarEnInscripcion({ id: abiertaEnInscripcion.id, nombre: abiertaEnInscripcion.nombre, apellidos: abiertaEnInscripcion.apellidos })
+    }
+  }, [abiertaEnInscripcion, entrarEnInscripcion])
 
   const buscar = useCallback(() => {
     setModo({ tipo: 'buscar' })
@@ -138,32 +148,30 @@ export default function MesaProcesionPage() {
   }
   /** Con todo cobrado, la persona pasa a Túnicas y se abre su ficha allí. */
   const aTunicas = (id: number, a: Aviso) => {
+    // Sale de Inscripción y entra en el probador (con su nombre, si la ficha es la suya: si no, lo hace la ficha al abrirse en Túnicas).
+    enInscripcion.salir(id)
+    if (ficha.data?.id === id) entrar({ id, nombre: ficha.data.nombre, apellidos: ficha.data.apellidos })
     setZona('tunicas'); recordar('mesa.zona', 'tunicas')
     setAviso(a)
     setModo({ tipo: 'ficha', id })
     void queryClient.invalidateQueries({ queryKey: CLAVE_MESA })
-  }
-  /** Túnicas manda de vuelta a Inscripción a quien aún debe algo, con su ficha abierta. */
-  const aInscripcion = (id: number) => {
-    setZona('inscripcion'); recordar('mesa.zona', 'inscripcion')
-    setAviso(null)
-    setModo({ tipo: 'ficha', id })
   }
   /**
    * Fuera del probador (se le dio la ropa, se canceló o se quitó con la ×):
    * si era el abierto, se abre el siguiente (el de debajo, o el de encima si
    * era el último).
    */
-  const salirDelProbador = (id: number, a: Aviso | null) => {
-    const resto = probador.personas.filter((p) => p.id !== id)
-    const donde = probador.personas.findIndex((p) => p.id === id)
+  const salirDeLaLista = (lista: { personas: { id: number }[]; salir: (id: number) => void }, id: number, a: Aviso | null) => {
+    const resto = lista.personas.filter((p) => p.id !== id)
+    const donde = lista.personas.findIndex((p) => p.id === id)
     const siguiente = resto[donde] ?? resto[donde - 1]
-    probador.salir(id)
+    lista.salir(id)
     if (a) { setAviso(a); void queryClient.invalidateQueries({ queryKey: CLAVE_MESA }) }
     if (modo.tipo !== 'ficha' || id !== idFicha) return
     if (siguiente) setModo({ tipo: 'ficha', id: siguiente.id })
     else buscar()
   }
+  const salirDelProbador = (id: number, a: Aviso | null) => salirDeLaLista(probador, id, a)
   const hecho = (a: Aviso) => {
     setAviso(a)
     buscar()
@@ -295,7 +303,8 @@ export default function MesaProcesionPage() {
                 const f = ficha.data
                 const clave = `${zonaVisible}-${f.id}-${f.salida}-${f.solicitud?.id ?? 'sin'}-${f.papeleta?.id ?? 'sin'}-${f.papeleta?.cingulo ?? 'sin'}-${f.situacion}-${f.prendas.map((p) => p.id).join('.')}-${f.cingulosSinDevolver.length}-${f.cuotaDelAnio.emitida}-${f.requisitos.cuotasPendientes.map((c) => c.id).join('.')}-${f.solicitud?.cobrada ?? 'sin'}`
                 const comun = { ficha: f, salida, role, onHecho: hecho, onRecargar: () => void ficha.refetch() }
-                if (zonaVisible === 'inscripcion') return <ZonaInscripcion key={clave} {...comun} onAvanzar={aTunicas} />
+                // La zona dice si ha terminado con la persona: solo entonces sale de la lista; con algo pendiente, se queda.
+                if (zonaVisible === 'inscripcion') return <ZonaInscripcion key={clave} {...comun} onHecho={(a, { terminado }) => { if (terminado) enInscripcion.salir(f.id); hecho(a) }} onAviso={setAviso} onAvanzar={aTunicas} />
                 if (zonaVisible === 'devolucion') return <ZonaDevolucion key={clave} ficha={f} onHecho={hecho} />
                 if (zonaVisible === 'tunicas') {
                   const solicitudId = f.solicitud?.id
@@ -304,8 +313,7 @@ export default function MesaProcesionPage() {
                       key={clave}
                       {...comun}
                       onHecho={(a) => salirDelProbador(f.id, a)}
-                      onAInscripcion={() => aInscripcion(f.id)}
-                      borrador={solicitudId ? probador.borrador(f.id, solicitudId) : undefined}
+                                      borrador={solicitudId ? probador.borrador(f.id, solicitudId) : undefined}
                       onBorrador={(b, sucio) => { if (solicitudId) probador.guardar(f.id, solicitudId, b, sucio) }}
                       repetidos={probador.repetidos(f.id)}
                       onAbrirOtro={abrir}
@@ -382,9 +390,26 @@ export default function MesaProcesionPage() {
             {zonaVisible === 'devolucion' && (
               <ListaSinDevolver filas={pendientesDeDevolver.data} error={pendientesDeDevolver.isError} seleccionado={idFicha} onElegir={abrir} />
             )}
+            {zonaVisible === 'inscripcion' && (
+              <ProbadorLateral
+                titulo="En Inscripción"
+                vacio="Nadie todavía. Busca a quien llega y se queda aquí hasta que se acabe con él."
+                deLaLista="de Inscripción"
+                personas={enInscripcion.personas}
+                abierta={modo.tipo === 'ficha' ? idFicha : null}
+                alto={altoLibre}
+                sinGuardar={() => false}
+                resumen={() => ''}
+                onAbrir={abrir}
+                onAnadir={buscar}
+                onQuitar={(id) => salirDeLaLista(enInscripcion, id, null)}
+              />
+            )}
             {zonaVisible === 'tunicas' && (
               <ProbadorLateral
                 titulo={conRopa ? 'En el probador' : 'Por confirmar'}
+                vacio="Nadie todavía. Busca a quien llega y se queda aquí hasta que se le dé la ropa."
+                deLaLista="del probador"
                 personas={probador.personas}
                 abierta={modo.tipo === 'ficha' ? idFicha : null}
                 alto={altoLibre}

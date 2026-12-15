@@ -282,6 +282,24 @@ export const mesaFichaSchema = type({
     query: { salida }
 });
 
+// Las listas compartidas de la mesa («En Inscripción», «En el probador»). La
+// salida va por su id, no por el slug de las demás rutas de la mesa: es lo que
+// guarda la tabla y lo que lleva el aviso del canal.
+const zonaDeMesa = type("'INSCRIPCION' | 'TUNICAS'");
+export const mesaListaQuerySchema = type({
+    query: {
+        salidaId: type("string").matching(/^[1-9]\d{0,9}$/),
+        zona: zonaDeMesa,
+    }
+});
+export const mesaListaCuerpoSchema = type({
+    body: {
+        salidaId: idCuerpo,
+        zona: zonaDeMesa,
+        hermanoId: idCuerpo,
+    }
+});
+
 // El hermano paga en línea recibos de su familia, con tarjeta o Bizum.
 export const pagarEnLineaSchema = type({
     body: {

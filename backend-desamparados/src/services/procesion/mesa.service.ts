@@ -81,6 +81,14 @@ const CON_ROPA_SIN_DEVOLVER: Prisma.HermanoWhereInput = {
   OR: [{ prendas: { some: { estado: EstadoPrenda.PRESTADA } } }, CON_CINGULO_SIN_DEVOLVER],
 };
 
+/**
+ * A quién puede atender la mesa: lo mismo que `ficha` y la búsqueda (todo el
+ * censo con `acceso.censo`; si no, solo quien está en activo o debe ropa).
+ * Lo comparte la lista compartida de la mesa para no repetir la regla.
+ */
+export const hermanoAtendibleEnMesa = (acceso: AccesoMesa): Prisma.HermanoWhereInput =>
+  acceso.censo ? {} : { OR: [EN_ACTIVO, CON_ROPA_SIN_DEVOLVER] };
+
 /** `623577927` → `••••••927`: lo justo para confirmar con la persona delante. */
 const enmascararTelefono = (telefono: string) => {
   const digitos = telefono.replace(/\s+/g, '');

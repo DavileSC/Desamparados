@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useRecargaSilenciosa } from '../../app/canalCms'
 import { Alert, Box, Button, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
 import AddIcon from '@mui/icons-material/Add'
@@ -151,6 +152,9 @@ export default function InventarioAdminPage() {
     if (b) { setListaPrendas(b.data); setMetaPrendas(b.meta) }
     if (conRopero) { setCingulos(c); setRecuento(Array.isArray(d) ? d : []) }
   }), [conEnseres, conRopero, enFichas, enseres.pagina, enseres.porPagina, prendas.pagina, prendas.porPagina, filtrosEnseres, filtrosPrendas])
+
+  // Otro puesto tocó enseres o ropero: se vuelve a leer en silencio, sin perder pestaña, filtros ni diálogos.
+  useRecargaSilenciosa('inventario', cargar)
 
   /** Tras cambiar algo: el listado y los recuentos. */
   const recargar = () => cargar()

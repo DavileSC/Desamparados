@@ -10,7 +10,7 @@ import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad
  * Tesorería cobra (o perdona las cuotas) y Túnicas da el puesto y la ropa, que
  * es cuando nace la papeleta. Después de la salida, Devolución recibe la ropa: todo lo
  * prestado vuelve al ropero. Cada ordenador se entera de lo que hacen los otros por un
- * canal en vivo (`URL_EVENTOS_MESA`).
+ * canal en vivo del CMS (`lib/api/eventos.ts`).
  *
  * Las operaciones que mueven algo llevan una `clave` que el ordenador genera
  * al abrirlas y repite si reintenta: si la WiFi se corta después de cobrar,
@@ -291,8 +291,36 @@ export interface SinDevolver {
  */
 export const llevaElCensoEnMesa = (rol: string) => ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'].includes(rol)
 
-/** El canal en vivo de la mesa (eventos del servidor). */
-export const URL_EVENTOS_MESA = `${(import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '')}/procesion/admin/mesa/eventos`
+/** Las listas compartidas de la mesa: quién está en Inscripción y quién en el probador de Túnicas. */
+export type ZonaDeLista = 'INSCRIPCION' | 'TUNICAS'
+
+export interface PersonaEnLista {
+  hermanoId: number
+  nombre: string
+  apellidos: string
+  /** Quien la atiende ahora (el nombre del usuario, nunca su correo); null si nadie. */
+  atiende: { id: number; nombre: string } | null
+  desde: string
+}
+
+const cuerpoDeLista = (salidaId: number, zona: ZonaDeLista, hermanoId: number) => ({ salidaId, zona, hermanoId })
+
+export async function listaDeMesa(salidaId: number, zona: ZonaDeLista): Promise<PersonaEnLista[]> {
+  const r = await llamarApi<{ personas: PersonaEnLista[] }>(`/procesion/admin/mesa/lista?salidaId=${salidaId}&zona=${zona}`)
+  return r.personas
+}
+
+/** La añade (si ya estaba, no falla) y pasa a atenderla quien llama. */
+export const anadirALista = (salidaId: number, zona: ZonaDeLista, hermanoId: number) =>
+  llamarApi<unknown>('/procesion/admin/mesa/lista', { method: 'POST', json: cuerpoDeLista(salidaId, zona, hermanoId) })
+
+/** Pasa a atenderla quien llama. */
+export const atenderEnLista = (salidaId: number, zona: ZonaDeLista, hermanoId: number) =>
+  llamarApi<unknown>('/procesion/admin/mesa/lista/atender', { method: 'POST', json: cuerpoDeLista(salidaId, zona, hermanoId) })
+
+/** La quita (si no estaba, no falla). */
+export const quitarDeLista = (salidaId: number, zona: ZonaDeLista, hermanoId: number) =>
+  llamarApi<unknown>('/procesion/admin/mesa/lista/quitar', { method: 'POST', json: cuerpoDeLista(salidaId, zona, hermanoId) })
 
 /** La salida va siempre: el servidor no supone ninguna. */
 const conSalida = (salida: string, params = new URLSearchParams()) => {

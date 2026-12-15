@@ -20,3 +20,22 @@ export const ROLES_CENSO: Role[] = [Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MA
 
 /** Albacería: los enseres del inventario y el ropero (prendas y cíngulos). */
 export const ROLES_PATRIMONIO: Role[] = [Role.ADMIN, Role.ALBACERIA, Role.HERMANO_MAYOR];
+
+/** Noticias: gestión de contenido, no administración del sistema (ver `noticia.routes.ts`). */
+export const ROLES_NOTICIAS: Role[] = [Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR];
+
+/** La mesa de reparto de la procesión (ver `procesion.routes.ts`). */
+export const ROLES_MESA_REPARTO: Role[] = [Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.ALBACERIA];
+
+/**
+ * Todos los cargos que abren el CMS: lo ve la junta entera y los roles acotan
+ * la edición, no la lectura (panel, canal de eventos). Un USER no entra.
+ */
+export const ROLES_STAFF: Role[] = [
+  Role.ADMIN,
+  Role.HERMANO_MAYOR,
+  Role.SECRETARIA,
+  Role.TESORERIA,
+  Role.REDES,
+  Role.ALBACERIA,
+];

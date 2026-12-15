@@ -95,9 +95,10 @@ model Salida {
   /// Vestimenta y comportamiento: van en la papeleta y en los correos.
   indicaciones    String?     @db.Text
 
-  turnos      Turno[]
-  papeletas   PapeletaSitio[]
-  solicitudes Solicitud[]
+  turnos         Turno[]
+  papeletas      PapeletaSitio[]
+  solicitudes    Solicitud[]
+  personasEnMesa PersonaEnMesa[]
 }
 
 enum EstadoCita {
@@ -122,18 +123,18 @@ model User {
   // Al tener estos datos aquí, el Admin puede loguearse sin ser Hermano.
   /// Obligatorio salvo en la cuenta importada del censo antiguo que no traía
   /// documento: puede estar a null solo hasta su primer acceso (docs/notas-del-proyecto.md).
-  dni          String? @unique
+  dni             String?       @unique
   /// Qué documento es `dni`: el número va en esa columna sea cual sea.
-  tipoDocumento TipoDocumento @default(DNI)
-  nombre       String
-  apellidos    String
+  tipoDocumento   TipoDocumento @default(DNI)
+  nombre          String
+  apellidos       String
   /// La de quien abre la cuenta. Sobre todo la del tutor que apunta a un
   /// menor sin hacerse hermano: no tiene ficha donde guardarla.
   fechaNacimiento DateTime?
-  telefono     String
-  direccion    String?
-  poblacion    String?
-  codigoPostal String?
+  telefono        String
+  direccion       String?
+  poblacion       String?
+  codigoPostal    String?
 
   role   Role    @default(USER)
   active Boolean @default(true) // Soft Delete del usuario
@@ -221,6 +222,8 @@ model User {
   backupCodes TwoFactorBackupCode[]
 
   avisosPersonales AvisoPersonal[]
+  /// Las personas de las listas de la mesa que este usuario atiende.
+  atiendeEnMesa    PersonaEnMesa[]
 
   // Registro de auditoría de las acciones que realiza este usuario (staff)
   auditLogs AuditLog[]
@@ -309,7 +312,7 @@ model Hermano {
   apellidos       String
   primerApellido  String?
   segundoApellido String?
-  dni             String?      @unique // Puede ser null (niños)
+  dni             String?        @unique // Puede ser null (niños)
   /// Qué documento es `dni`; null cuando no tiene (un niño).
   tipoDocumento   TipoDocumento?
   fechaNacimiento DateTime
@@ -436,6 +439,7 @@ model Hermano {
   /// Los cabildos a los que asistió.
   asistenciasCabildo CabildoAsistencia[]
   sufragios          Sufragio[]
+  personasEnMesa     PersonaEnMesa[]
 
   // Las peticiones de reactivación son pocas y Secretaría las lee enteras cada
   // vez que abre la cola: así no hay que recorrer el censo para encontrarlas.
@@ -672,6 +676,32 @@ model CinguloSinPapeleta {
   createdAt  DateTime @default(now())
 
   @@index([hermanoId])
+}
+
+/// A qué lista de la mesa pertenece una persona: Inscripción o el probador de Túnicas.
+enum ZonaDeMesa {
+  INSCRIPCION
+  TUNICAS
+}
+
+/// Las listas compartidas de la mesa («En Inscripción», «En el probador»):
+/// las ven todos los aparatos y cada persona la atiende quien la abrió. Lo
+/// escrito sin guardar no está aquí: se queda en el aparato.
+model PersonaEnMesa {
+  id        Int        @id @default(autoincrement())
+  salidaId  Int
+  salida    Salida     @relation(fields: [salidaId], references: [id], onDelete: Cascade)
+  zona      ZonaDeMesa
+  hermanoId Int
+  hermano   Hermano    @relation(fields: [hermanoId], references: [id], onDelete: Cascade)
+  /// Quién la atiende ahora. SetNull: si se borra la cuenta, la persona sigue en la lista.
+  atiendeId Int?
+  atiende   User?      @relation(fields: [atiendeId], references: [id], onDelete: SetNull)
+  desde     DateTime   @default(now())
+
+  @@unique([salidaId, zona, hermanoId])
+  @@index([hermanoId])
+  @@index([atiendeId])
 }
 
 model PapeletaSitio {
@@ -1285,16 +1315,16 @@ model AvisoPersonal {
 /// tramita, o la descarta. No se crea la cuenta porque el DNI es único en
 /// `User` y en `Hermano`. Ver `services/altas-retenidas.service.ts`.
 model AltaRetenida {
-  id       Int      @id @default(autoincrement())
-  creadaEl DateTime @default(now())
+  id               Int      @id @default(autoincrement())
+  creadaEl         DateTime @default(now())
   /// El formulario tal como llegó (RegisterDto sin la contraseña) y los
   /// documentos que se adjuntaron.
-  datos    Json
+  datos            Json
   /// La contraseña ya cifrada, para crear la cuenta al tramitarla.
-  password String
+  password         String
   /// Los choques al recibirla: [{ motivo, quien, dni, con }]. Al listarla y al
   /// tramitarla se vuelven a buscar: lo que hubiera entonces puede haber cambiado.
-  choques  Json
+  choques          Json
   /// Las contraseñas, ya cifradas, de los otros adultos que pusieron su
   /// acceso en el mismo envío: una por posición de `datos.adultos`, null si
   /// no lo pusieron (les irá la invitación). Fuera de `datos` para que el
@@ -1365,9 +1395,9 @@ model Pagina {
 // El CMS las sustituye en bloque (PUT /api/portada/imagenes); con la tabla
 // vacía, la web pública enseña su foto de siempre.
 model ImagenPortada {
-  id          Int      @id @default(autoincrement())
-  url         String
-  descripcion String?
+  id               Int      @id @default(autoincrement())
+  url              String
+  descripcion      String?
   /// Qué punto de la foto queda a la vista en cada pantalla, de 0 a 100 en
   /// cada eje: la cabecera es apaisada en el PC y vertical en la tableta y el
   /// móvil, y cada forma recorta la foto por un sitio distinto. Nulos, la
@@ -1379,8 +1409,8 @@ model ImagenPortada {
   encuadreTabletaY Int?
   encuadreMovilX   Int?
   encuadreMovilY   Int?
-  orden       Int
-  createdAt   DateTime @default(now())
+  orden            Int
+  createdAt        DateTime @default(now())
 
   @@index([orden])
 }

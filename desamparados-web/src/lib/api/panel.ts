@@ -98,6 +98,8 @@ export interface PanelResponse {
     altas12m: number
     bajas12m: number
     sinNumeroHermano: number
+    /** Lo mismo que «Solicitudes (n)» en Hermanos: pendientes y retenidas. Opcional: un backend anterior no lo manda. */
+    solicitudesPendientes?: number
     serieMensual: PuntoCenso[]
     movimientosMensuales: { mes: string; altas: number; bajas: number }[]
     porEdad: { tramo: string; total: number }[]

@@ -21,8 +21,6 @@ interface Props {
   role: string
   onHecho: (aviso: Aviso) => void
   onRecargar: () => void
-  /** Mandarla de vuelta a Inscripción (donde se cobra) si aún debe algo. */
-  onAInscripcion: () => void
   /** Lo que se le llevaba escrito en el probador: se sigue donde se dejó. */
   borrador?: BorradorTunicas
   /** Cada cambio, al probador; `sucio` es que difiere de lo propuesto. */
@@ -41,9 +39,10 @@ const NOMBRE_PRENDA: Record<TipoRopa, string> = { TUNICA: 'Túnica', CAPIROTE: '
  * cíngulo, su talla—: se prueba, se cambia lo que haga falta y se pulsa. En
  * una salida sin ropa (de traje) solo se confirma el puesto.
  *
- * Sin pagar no sale la túnica: si debe algo, se le manda a Inscripción.
+ * Sin pagar no sale la túnica. El proceso es lineal: no hay vuelta a Inscripción;
+ * si algo falla, se corrige en la lista de Inscripción desde la que pasó.
  */
-export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, onAInscripcion, borrador, onBorrador, repetidos = [], onAbrirOtro }: Props) {
+export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, borrador, onBorrador, repetidos = [], onAbrirOtro }: Props) {
   const solicitud = ficha.solicitud
   const sinRopa = !salida.conRopa
   const propuesto = useMemo(() => borradorInicial(ficha, salida), [ficha, salida])
@@ -257,7 +256,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
     <Stack useFlexGap component="form" onSubmit={(e) => { e.preventDefault(); void entregar() }} sx={{ flexGrow: 1, gap: crece(7, 20, 0.04), containerType: 'inline-size', ...botonesEnUnaLinea }}>
       <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
       {!requisitos.puedeRecoger && (
-        <Alert severity="error" action={<Button color="inherit" size="small" onClick={onAInscripcion}>A Inscripción</Button>}>
+        <Alert severity="error">
           <strong>{sinRopa ? 'Todavía no se le confirma el puesto.' : 'La túnica no sale todavía.'}</strong> {requisitos.motivos.join(' ')}
         </Alert>
       )}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useRecargaSilenciosa } from '../../app/canalCms'
 import { Alert, Button, CircularProgress, Paper, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
 import AddIcon from '@mui/icons-material/Add'
@@ -71,6 +72,9 @@ export default function NoticiasAdminPage() {
       .finally(() => { if (!cancelado) setLoading(false) })
     return () => { cancelado = true }
   }, [cargar])
+
+  // Otro puesto creó, editó o borró una noticia: se vuelve a leer en silencio.
+  useRecargaSilenciosa('noticias', cargar)
 
   // El menú cuenta los borradores con el panel del Inicio: tras borrar o
   // publicar, se le pide el número nuevo en vez de esperar a que caduque.

@@ -40,6 +40,29 @@ export function estadoDelInvitado(c: { altaCompletadaEn: Date | null; invitacion
  */
 export class SolicitudesService {
 
+  /** Una solicitud por familia: lo que cuenta la pestaña «Solicitudes» (ver `getSolicitudesPendientes`). */
+  private static dondeSolicitudPendiente(): Prisma.UserWhereInput {
+    return {
+      OR: [
+        { hermanos: { some: FICHA_PENDIENTE }, NOT: INVITADO_PENDIENTE },
+        { altasFamiliares: { some: { active: false, hermanos: { some: FICHA_PENDIENTE } } } },
+      ],
+    };
+  }
+
+  /**
+   * La cifra de la pestaña «Solicitudes (n)» de Hermanos: las solicitudes
+   * pendientes más las altas retenidas por DNI repetido. Usa el mismo `where`
+   * que el listado, así que no pueden separarse.
+   */
+  static async contarPendientes(): Promise<number> {
+    const [solicitudes, retenidas] = await Promise.all([
+      db.user.count({ where: SolicitudesService.dondeSolicitudPendiente() }),
+      db.altaRetenida.count(),
+    ]);
+    return solicitudes + retenidas;
+  }
+
   /**
    * Solicitudes pendientes: cuentas con alguna ficha sin aprobar (activo:false y sin
    * fecha de baja). Incluye tanto registros nuevos (cuenta inactiva) como familiares añadidos
@@ -58,12 +81,7 @@ export class SolicitudesService {
     // Una solicitud por familia: la cuenta que la mandó, con fichas pendientes
     // o con algún familiar invitado aún fuera del censo. Los invitados no
     // salen sueltos: van dentro de la suya (`familiares`).
-    const where: Prisma.UserWhereInput = {
-      OR: [
-        { hermanos: { some: FICHA_PENDIENTE }, NOT: INVITADO_PENDIENTE },
-        { altasFamiliares: { some: { active: false, hermanos: { some: FICHA_PENDIENTE } } } },
-      ],
-    };
+    const where = SolicitudesService.dondeSolicitudPendiente();
 
     const [data, total] = await db.$transaction([
       db.user.findMany({

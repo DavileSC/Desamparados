@@ -21,6 +21,7 @@ import { useModoCms, useTemaCms } from './useTemaCms'
 import { superficiesCms } from '../theme/cms'
 import { GRUPOS, NOMBRE_CARGO, contadoresDelPanel, itemsMenu, menuCmsVisible, type Grupo, type ItemMenu } from './cmsNavegacion'
 import { usePanelDeHoy } from './usePanelDeHoy'
+import { CanalCmsProvider } from './canalCms'
 import { useModulos } from '../hooks/useModulos'
 import { designTokens } from '../theme'
 import { site } from '../config/site'
@@ -523,7 +524,10 @@ export default function MarcoCms() {
   // El proveedor va fuera para que `Contenido` pueda leer el modo con useTemaCms.
   return (
     <TemaCmsProvider>
-      <Contenido />
+      {/* Un único canal en vivo por pestaña, para todas las pantallas del CMS. */}
+      <CanalCmsProvider>
+        <Contenido />
+      </CanalCmsProvider>
       <VentanaSesionCaducada />
     </TemaCmsProvider>
   )

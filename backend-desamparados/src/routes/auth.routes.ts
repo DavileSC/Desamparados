@@ -4,6 +4,7 @@ import { AuthController } from '../controllers/auth.controller';
 import { authenticateToken, exigirAreaHermanos, resolverSesiones } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
 import { conModulo } from '../middleware/modulos';
+import { avisaAlEscribir } from '../middleware/avisa-cms.js';
 import { Role } from '@prisma/client';
 
 // 1. Validadores
@@ -63,7 +64,8 @@ const rolesStaffCMS = [
 // Registro (Crea solicitud inactiva)
 // El alta llega en multipart cuando trae la foto o el certificado de bautismo
 // (ver alta-documentos.middleware), y en JSON cuando no.
-authRoutes.post('/register', conModulo('alta-web'), authLimiter, recibirAlta, validate(registerSchema), comprobarDocumentosDelAlta, AuthController.register);
+// Las altas que entran desde fuera llegan a Solicitudes: los CMS abiertos las ven al momento.
+authRoutes.post('/register', conModulo('alta-web'), avisaAlEscribir('hermanos'), authLimiter, recibirAlta, validate(registerSchema), comprobarDocumentosDelAlta, AuthController.register);
 
 // Pedir volver tras una baja: la web lo ofrece cuando el registro topa con un
 // DNI que ya está en el censo. Lleva el mismo limitador que el resto, porque es
@@ -90,8 +92,8 @@ authRoutes.post('/reset-password/confirmar', limitadorEntrada, validate(resetPas
 // certificado, como el alta) o dice que no quiere. Sin sesión: la cuenta
 // sigue bloqueada hasta que Secretaría apruebe. Módulo y limitador del alta.
 authRoutes.post('/alta-invitada/datos', conModulo('alta-web'), limitadorEntrada, validate(testigoAltaInvitadaSchema), AltaFamiliarController.datosDeLaInvitacion);
-authRoutes.post('/alta-invitada', conModulo('alta-web'), limitadorEntrada, recibirAlta, validate(completarAltaInvitadaSchema), comprobarDocumentosDelAlta, AltaFamiliarController.completar);
-authRoutes.post('/alta-invitada/renunciar', conModulo('alta-web'), limitadorEntrada, validate(testigoAltaInvitadaSchema), AltaFamiliarController.renunciar);
+authRoutes.post('/alta-invitada', conModulo('alta-web'), avisaAlEscribir('hermanos'), limitadorEntrada, recibirAlta, validate(completarAltaInvitadaSchema), comprobarDocumentosDelAlta, AltaFamiliarController.completar);
+authRoutes.post('/alta-invitada/renunciar', conModulo('alta-web'), avisaAlEscribir('hermanos'), limitadorEntrada, validate(testigoAltaInvitadaSchema), AltaFamiliarController.renunciar);
 
 // ==========================================
 //  RUTAS PRIVADAS (Gestión del Perfil)

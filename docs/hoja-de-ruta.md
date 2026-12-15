@@ -120,7 +120,7 @@ Lo hecho, en `hoja-de-ruta-hecho.md`.
 
 | | PC | Tarea | Notas |
 |---|---|---|---|
-| 🔨 | A | El CMS en directo y listas compartidas de la mesa | Pedido y con «adelante» el 15-12-2026. Hermanos, Inventario, Noticias y la Mesa de reparto se refrescan solos por un canal común; «En el probador» y una lista nueva «En Inscripción» se guardan en el servidor y se ven en todos los aparatos (lo escrito sin guardar, en cada uno); el número del menú de Hermanos cuenta las solicitudes pendientes. Migración `lista_de_mesa`. Especificación en `docs/tiempo-real.md` |
+| ✅ | A | El CMS en directo y listas compartidas de la mesa | Hecho y probado en local el 15-12-2026, **sin desplegar** (al desplegar, migración `lista_de_mesa`; nada a mano en el servidor). Además: perdonar no saca de «En Inscripción» si queda algo, y nadie vuelve de Túnicas a Inscripción (proceso lineal). Hermanos, Inventario, Noticias y la Mesa de reparto se refrescan solos por un canal común; «En el probador» y una lista nueva «En Inscripción» se guardan en el servidor y se ven en todos los aparatos (lo escrito sin guardar, en cada uno); el número del menú de Hermanos cuenta las solicitudes pendientes. Migración `lista_de_mesa`. Especificación en `docs/tiempo-real.md` |
 | 🔨 | A | Ficha del hermano en pestañas y ropa antigua y nueva | Pedido y con «adelante» el 08-12-2026 (para una sesión nueva). Editar hermano en cuatro pestañas (en el móvil, desplegables); en Procesión, nº de túnica y nº de capirote o faraona, antiguo y nuevo, los cuatro editables; sin talla en ninguna parte (sin migración). El ropero aún no está renumerado. Especificación en `docs/ficha-en-pestanas.md` |
 
 ## Fase 5 · Tesorería avanzada

@@ -46,6 +46,7 @@ import { numeroVisibleRoutes, numeroVisibleCmsRoutes } from './routes/numero-vis
 import { cuotasDeHermanoRoutes } from './routes/cuotas-de-hermano.routes.js';
 import { conModulo, nucleo } from './middleware/modulos.js';
 import { roperoRoutes } from './routes/ropero.routes.js';
+import { cmsEventosRoutes } from './routes/cms-eventos.routes.js';
 import { SitemapController } from './controllers/sitemap.controller.js';
 import helmetConfig from './config/helmet'; // Configuración de seguridad
 import { globalLimiter } from './config/limiter'; // Rate Limiting
@@ -206,6 +207,7 @@ app.use('/api/procesion', conModulo('procesion'), procesionRoutes); // Citas, pa
 app.use('/api/salidas', conModulo('procesion'), salidasRoutes);  // Las salidas activas, para la web y el área de hermanos
 app.use('/api/cms/salidas', conModulo('procesion'), salidasCmsRoutes); // Alta, edición y fecha de las salidas, desde el CMS
 app.use('/api/transacciones', conModulo('contabilidad'), transaccionRoutes); // Contabilidad: las pantallas; los apuntes se escriben siempre
+app.use('/api/cms/eventos', nucleo, cmsEventosRoutes); // El canal en directo del CMS (SSE): un solo proceso de la API
 app.use('/api/panel', nucleo, panelRoutes);      // Panel del CMS
 app.use('/api/datos', nucleo, datosRoutes);      // Datos e informes de la junta (el Informe anual lleva dentro su guarda)
 app.use('/api/comunicados', conModulo('comunicados'), comunicadosRoutes); // Boletín y avisos por correo

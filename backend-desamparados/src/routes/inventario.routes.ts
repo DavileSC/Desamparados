@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { InventarioController } from '../controllers/inventario.controller.js';
 import { authenticateToken } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js';
+import { avisaAlEscribir } from '../middleware/avisa-cms.js';
 import { ROLES_PATRIMONIO } from './roles.js';
 
 import { validate } from '../config/validate.js';
@@ -14,6 +15,9 @@ import {
 } from '../schemas/inventario.schema.js';
 
 const inventarioRoutes = Router();
+
+// Las escrituras que acaben bien avisan a los CMS abiertos.
+inventarioRoutes.use(avisaAlEscribir('inventario'));
 
 // Middleware Global: Nadie entra sin JWT
 inventarioRoutes.use(authenticateToken);

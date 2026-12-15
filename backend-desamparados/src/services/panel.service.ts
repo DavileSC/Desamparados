@@ -10,6 +10,7 @@ import {
   rangoDeMeses,
   rangoDelEjercicio,
 } from '../domain/panel-ejercicio.js';
+import { SolicitudesService } from './solicitudes.service.js';
 import { devueltosPendientes } from './recibos/comunes.js';
 
 /**
@@ -39,6 +40,8 @@ interface PanelResponse {
     altas12m: number;
     bajas12m: number;
     sinNumeroHermano: number;
+    /** Lo que cuenta la pestaña «Solicitudes (n)» de Hermanos: pendientes más retenidas. */
+    solicitudesPendientes: number;
     serieMensual: { mes: string; activos: number }[];
     /** Altas y bajas de cada uno de los meses de `serieMensual`. */
     movimientosMensuales: { mes: string; altas: number; bajas: number }[];
@@ -180,6 +183,7 @@ export class PanelService {
       altas12m,
       bajas12m,
       sinNumeroHermano,
+      solicitudesPendientes,
       fechasAlta,
       fechasBaja,
       porEdadCounts,
@@ -209,6 +213,8 @@ export class PanelService {
       db.hermano.count({ where: altasUltimoAnio }),
       db.hermano.count({ where: { fechaBaja: { gte: haceUnAnio } } }),
       db.hermano.count({ where: { activo: true, numeroHermano: null } }),
+      // La misma consulta que el listado de Solicitudes: la cifra del menú y la de la pestaña no se separan.
+      SolicitudesService.contarPendientes(),
       db.hermano.groupBy({
         by: ['fechaAlta'],
         _count: { _all: true },
@@ -370,6 +376,7 @@ export class PanelService {
         altas12m,
         bajas12m,
         sinNumeroHermano,
+        solicitudesPendientes,
         serieMensual: serieCenso,
         movimientosMensuales,
         porEdad,

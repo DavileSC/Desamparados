@@ -22,7 +22,10 @@ interface Props {
   ficha: FichaDeMesa
   salida: Salida
   role: string
-  onHecho: (aviso: Aviso) => void
+  /** `terminado`: se ha acabado con la persona y sale de la lista; si algo queda por cobrar o hacer, sigue en ella. */
+  onHecho: (aviso: Aviso, opciones: { terminado: boolean }) => void
+  /** Solo muestra el aviso y se queda en la ficha (tras perdonar con algo pendiente, que se recarga). */
+  onAviso: (aviso: Aviso) => void
   onRecargar: () => void
   /** Con todo cobrado, la persona pasa a Túnicas: la mesa abre esa pestaña con ella. */
   onAvanzar: (hermanoId: number, aviso: Aviso) => void
@@ -38,7 +41,7 @@ const NOMBRE_SITUACION = { activo: 'En activo', baja: 'De baja', pendiente: 'Alt
  * terminar. Las líneas son la cuota de hermano del año, lo ya emitido, la de
  * la salida y, sin marcar, lo de su familia (lo paga quien está delante o no).
  */
-export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecargar, onAvanzar }: Props) {
+export default function ZonaInscripcion({ ficha, salida, role, onHecho, onAviso, onRecargar, onAvanzar }: Props) {
   const solicitud = ficha.solicitud
   // La maqueta era de una mujer: el texto concuerda con quien está delante (sin sexo en la ficha, en masculino).
   const mujer = ficha.sexo === 'MUJER'
@@ -154,7 +157,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
     const pago = r.total > 0 ? `Cobrado ${euros(r.total)} en ${NOMBRE_METODO[metodo].toLowerCase()}.` : 'Nada que cobrar.'
     const despues = sinMarcar.length > 0 ? ` Queda por cobrar: ${sinMarcar.map((l) => l.titulo).join(', ')}.` : ' Pasa a Túnicas.'
     const aviso: Aviso = { tono: sinMarcar.length > 0 ? 'warning' : 'success', texto: `${quien}. ${pago}${despues}` }
-    if (sinMarcar.length > 0) onHecho(aviso)
+    if (sinMarcar.length > 0) onHecho(aviso, { terminado: false })
     else onAvanzar(ficha.id, aviso)
   }
 
@@ -214,7 +217,11 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
         clave: cobro.clave,
       })
       cobro.renovar()
-      onHecho({ tono: 'success', texto: `${quien}, cobrada la cuota (${euros(totalCuotas)} en ${NOMBRE_METODO[metodo].toLowerCase()}). No está apuntado a la salida.` })
+      // Si dejó alguna cuota suya sin marcar, sigue debiéndola: no sale de la lista.
+      const sinCobrar = sinMarcar.filter((l) => l.tipo !== 'salida')
+      const pago = `${quien}, cobrada la cuota (${euros(totalCuotas)} en ${NOMBRE_METODO[metodo].toLowerCase()}). No está apuntado a la salida.`
+      if (sinCobrar.length > 0) onHecho({ tono: 'warning', texto: `${pago} Queda por cobrar: ${sinCobrar.map((l) => l.titulo).join(', ')}.` }, { terminado: false })
+      else onHecho({ tono: 'success', texto: pago }, { terminado: true })
     } catch (e) {
       setError(mensajeDeFallo(e, 'No se ha podido cobrar.'))
     } finally {
@@ -228,7 +235,18 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
       await perdonarCuotas({ reciboIds: cuotasElegidas.map((l) => l.reciboId!), clave: perdon.clave, ...(motivo.trim() && { motivo: motivo.trim() }) })
       perdon.renovar()
       setPerdonando(false)
-      onHecho({ tono: 'success', texto: `${ficha.nombre}: ${cuotasElegidas.length === 1 ? 'cuota perdonada' : `${cuotasElegidas.length} cuotas perdonadas`}.` })
+      // Perdonar una línea no termina con la persona: lo que le quede (la salida, otras cuotas sin marcar, apuntarla) sigue pendiente.
+      const queda = [
+        ...lineas.filter((l) => !l.deOtro && !cuotasElegidas.includes(l)).map((l) => l.titulo),
+        ...(yaApuntada ? [] : [`apuntar${mujer ? 'la' : 'lo'} a la salida`]),
+      ]
+      const perdonado = `${quien}: ${cuotasElegidas.length === 1 ? 'cuota perdonada' : `${cuotasElegidas.length} cuotas perdonadas`} (${cuotasElegidas.map((l) => l.titulo).join(', ')}).`
+      if (queda.length > 0) {
+        onAviso({ tono: 'warning', texto: `${perdonado} Queda por cobrar: ${queda.join(', ')}.` })
+        onRecargar()
+      } else {
+        onAvanzar(ficha.id, { tono: 'success', texto: `${perdonado} Pasa a Túnicas.` })
+      }
     } catch (e) {
       setPerdonando(false)
       setError(mensajeDeFallo(e, 'No se ha podido perdonar.'))
@@ -331,7 +349,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onRecarg
 
       <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          {solicitud && <CancelarInscripcion ficha={ficha} onHecho={onHecho} />}
+          {solicitud && <CancelarInscripcion ficha={ficha} onHecho={(a) => onHecho(a, { terminado: a.tono !== 'warning' })} />}
           {!yaApuntada && cuotasSueltas.length > 0 && (
             <Button onClick={() => void soloCuotas()} disabled={enviando || !activo || !cuotasValidas}>
               Solo cobrar la cuota (no sale){cuotasValidas ? ` ${euros(totalCuotas)}` : ''}

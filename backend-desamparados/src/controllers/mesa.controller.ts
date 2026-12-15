@@ -1,11 +1,10 @@
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { esDelCensoEnMesa, MesaService, type AccesoMesa, type AltaEnMesaDto, type CorreccionFichaDto, type EdicionPapeletaDto, type EdicionSolicitudDto, type ZonaDeBusqueda } from '../services/procesion/mesa.service.js';
 import { PapeletasService } from '../services/procesion/papeletas.service.js';
 import { anioDeLaMesa, ZonasService, type CobroEnMesa, type DevolucionEnMesa, type EntregaEnMesa, type InscripcionEnMesa } from '../services/procesion/zonas.service.js';
 import { recuentoDeCingulos } from '../services/procesion/cingulos.js';
-import { escucharLaMesa } from '../services/procesion/avisos-mesa.js';
-import { validateSessionAgainstDb } from '../middleware/session.js';
-import type { AuthTokenPayload } from '../utils/jwt.handle.js';
+import { ListaMesaService, type ClaveDeLista } from '../services/procesion/lista-mesa.service.js';
+import type { ZonaDeMesa } from '@prisma/client';
 import type { TipoRopa } from '../services/procesion/ropa.js';
 import { AuditoriaService } from '../services/auditoria.service.js';
 import { manejar } from '../utils/manejar.js';
@@ -18,19 +17,6 @@ const sinClave = <T extends { clave?: string }>(cuerpo: T) => {
   const { clave, ...dto } = cuerpo;
   return { clave, dto };
 };
-
-/** Cada cuánto se manda un latido por el canal: los proxies cortan las conexiones calladas. */
-const LATIDO_MS = 25_000;
-
-/**
- * Si la sesión con que se abrió el canal de la mesa sigue valiendo: sin
- * caducar, sin revocar (`validateSessionAgainstDb`) y con el mismo cargo.
- */
-export async function canalSigueValiendo(sesion: AuthTokenPayload, ahora: number = Date.now()): Promise<boolean> {
-  if ((sesion.exp ?? Infinity) * 1000 <= ahora) return false;
-  const vigente = await validateSessionAgainstDb(sesion, 'cms').catch(() => null);
-  return vigente !== null && vigente.role === sesion.role;
-}
 
 /** Lo que ve y corrige quien pide: el censo entero, o solo lo que hace falta para cobrar y dar la ropa. */
 const accesoDe = (req: Request): AccesoMesa => ({ censo: esDelCensoEnMesa(req.user?.role) });
@@ -160,30 +146,24 @@ export class MesaController {
     res.json(await MesaService.darPorRevisada(Number(req.params.id), AuditoriaService.metaFromReq(req)));
   });
 
-  /**
-   * El canal por el que cada ordenador de la mesa se entera de lo que hacen
-   * los otros (eventos del servidor). El navegador reconecta solo si se
-   * corta; al reconectar, la mesa vuelve a leer lo que tiene en pantalla.
-   */
-  static eventos = (req: Request, res: Response) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      // Que un nginx por delante no lo retenga en su búfer.
-      'X-Accel-Buffering': 'no',
-    });
-    res.write('retry: 3000\n\n');
-    const dejar = escucharLaMesa((aviso) => res.write(`data: ${JSON.stringify(aviso)}\n\n`));
-    // La sesión se comprobó al abrir el canal, que puede seguir abierto toda
-    // la tarde: con cada latido se vuelve a mirar en la base (cerrar sesión,
-    // un cargo quitado, la cuenta bloqueada, la sesión caducada). Si ya no
-    // vale o cambió de cargo, se cierra; el navegador reconecta solo y
-    // `checkRole` decide de nuevo (auditoría del 22-10-2026, AUD-011).
-    const sesion = req.sesiones.cms!;
-    const latido = setInterval(() => {
-      void canalSigueValiendo(sesion).then((vale) => (vale ? res.write(': latido\n\n') : res.end()));
-    }, LATIDO_MS);
-    req.on('close', () => { clearInterval(latido); dejar(); });
-  };
+  // --- Las listas compartidas («En Inscripción», «En el probador») ---
+
+  static lista = manejar('Error leyendo la lista de la mesa', async (req, res) => {
+    res.json(await ListaMesaService.listar(Number(req.query.salidaId), req.query.zona as ZonaDeMesa));
+  });
+
+  static listaAnadir = manejar('Error apuntando en la lista de la mesa', async (req, res) => {
+    await ListaMesaService.anadir(req.body as ClaveDeLista, req.user!.id, accesoDe(req));
+    res.status(201).json({ ok: true });
+  });
+
+  static listaAtender = manejar('Error cambiando quién atiende', async (req, res) => {
+    await ListaMesaService.atender(req.body as ClaveDeLista, req.user!.id);
+    res.json({ ok: true });
+  });
+
+  static listaQuitar = manejar('Error quitando de la lista de la mesa', async (req, res) => {
+    await ListaMesaService.quitar(req.body as ClaveDeLista);
+    res.json({ ok: true });
+  });
 }

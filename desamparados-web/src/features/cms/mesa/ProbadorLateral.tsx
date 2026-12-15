@@ -8,6 +8,10 @@ import type { EnElProbador } from './useProbador'
 
 interface Props {
   titulo: string
+  /** Lo que dice la lista vacía. */
+  vacio: string
+  /** Cómo se dice de dónde se quita («del probador», «de Inscripción»): va en la × y en la pregunta. */
+  deLaLista: string
   personas: EnElProbador[]
   abierta: number | null
   /** El alto que queda hasta el pie: la lista baja por dentro, el título y «Añadir» siempre a la vista. */
@@ -20,11 +24,12 @@ interface Props {
 }
 
 /**
- * «En el probador», a lo largo de la columna de Túnicas: los que se están
- * probando a la vez. Cada uno guarda lo que se le lleva escrito; el punto
- * naranja dice que tiene cambios sin dar.
+ * Una lista compartida de la mesa, a lo largo de la columna: «En el probador»
+ * (Túnicas, los que se prueban a la vez, cada uno con lo que se le lleva
+ * escrito: el punto naranja dice que tiene cambios sin dar) y «En Inscripción»
+ * (sin borradores). Si otro usuario atiende a alguien, se dice quién.
  */
-export default function ProbadorLateral({ titulo, personas, abierta, alto, sinGuardar, resumen, onAbrir, onAnadir, onQuitar }: Props) {
+export default function ProbadorLateral({ titulo, vacio, deLaLista, personas, abierta, alto, sinGuardar, resumen, onAbrir, onAnadir, onQuitar }: Props) {
   const [quitando, setQuitando] = useState<EnElProbador | null>(null)
   const quitar = (p: EnElProbador) => (sinGuardar(p.id) ? setQuitando(p) : onQuitar(p.id))
 
@@ -39,7 +44,7 @@ export default function ProbadorLateral({ titulo, personas, abierta, alto, sinGu
         </Tooltip>
       </Stack>
       {personas.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 1 }}>Nadie todavía. Busca a quien llega y se queda aquí hasta que se le dé la ropa.</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ px: 1 }}>{vacio}</Typography>
       )}
       <Box role="list" sx={{ display: 'grid', alignContent: 'start', gap: 0.25, flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {personas.map((p) => {
@@ -63,9 +68,10 @@ export default function ProbadorLateral({ titulo, personas, abierta, alto, sinGu
                     {sucio && <Box component="span" sx={visuallyHidden}> (sin guardar)</Box>}
                   </Typography>
                   {detalle && <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>{detalle}</Typography>}
+                  {p.atiendeOtro && <Typography variant="body2" color="text.secondary">Atiende: {p.atiendeOtro}</Typography>}
                 </Box>
               </ButtonBase>
-              <IconButton size="small" aria-label={`Quitar a ${p.nombre} ${p.apellidos} del probador`} onClick={() => quitar(p)} sx={{ mr: 0.5 }}>
+              <IconButton size="small" aria-label={`Quitar a ${p.nombre} ${p.apellidos} ${deLaLista}`} onClick={() => quitar(p)} sx={{ mr: 0.5 }}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             </Stack>
@@ -74,7 +80,7 @@ export default function ProbadorLateral({ titulo, personas, abierta, alto, sinGu
       </Box>
       <DialogoConfirmacion
         abierto={quitando !== null}
-        titulo={quitando ? `¿Quitar a ${quitando.nombre} del probador?` : ''}
+        titulo={quitando ? `¿Quitar a ${quitando.nombre} ${deLaLista}?` : ''}
         mensaje="Tiene cambios sin dar: lo que se le había escrito se pierde."
         textoConfirmar="Quitar"
         peligro

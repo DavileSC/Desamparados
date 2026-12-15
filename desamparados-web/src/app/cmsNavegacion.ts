@@ -81,7 +81,7 @@ export type Grupo = (typeof GRUPOS)[number]
 export type Lugar = Grupo | 'suelta' | 'cuenta'
 
 /** De dónde sale el número que se enseña junto a una sección. */
-export type ClaveContador = 'noticiasBorradores' | 'hermanosSinNumero'
+export type ClaveContador = 'noticiasBorradores' | 'hermanosPendientes'
 
 export interface ItemMenu {
   label: string
@@ -113,7 +113,7 @@ export const itemsMenu: ItemMenu[] = [
   // Las visitas de la web pública (GoAccess): la guarda de /api/estadisticas-de-visitas.
   { label: 'Estadísticas de visitas', href: '/cms/estadisticas', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Web', icono: QueryStatsOutlinedIcon, modulo: 'estadisticas-de-visitas' },
   { label: 'Agenda', href: '/cms/agenda', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Web', icono: CalendarMonthOutlinedIcon, modulo: 'agenda' },
-  { label: 'Hermanos', href: '/cms/hermanos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: GroupsOutlinedIcon, contador: { de: 'hermanosSinNumero', tono: 'aviso' }, modulo: 'nucleo' },
+  { label: 'Hermanos', href: '/cms/hermanos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: GroupsOutlinedIcon, contador: { de: 'hermanosPendientes', tono: 'aviso' }, modulo: 'nucleo' },
   // Los días de reparto y el plazo de la papeleta: los ve la Junta del censo, los cambia Secretaría.
   { label: 'Cartas', href: '/cms/cartas', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: MailOutlinedIcon, modulo: 'cartas' },
   { label: 'Procesión', href: '/cms/procesion', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: DirectionsWalkOutlinedIcon, modulo: 'procesion' },
@@ -173,7 +173,7 @@ export { rolesPorRutaCms } from './rolesCms'
 export function contadoresDelPanel(panel?: PanelResponse): Record<ClaveContador, number> {
   return {
     noticiasBorradores: panel?.actividad.noticias.borradores ?? 0,
-    hermanosSinNumero: panel?.censo.sinNumeroHermano ?? 0,
+    hermanosPendientes: panel?.censo.solicitudesPendientes ?? 0,
   }
 }
 

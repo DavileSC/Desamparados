@@ -13,6 +13,7 @@ import { ficheroDeDatosMiddleware } from '../middleware/upload.middleware';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
 import { conModulo } from '../middleware/modulos';
+import { avisaAlEscribir } from '../middleware/avisa-cms.js';
 import { comprobarDocumentosDelAlta, recibirAlta, recibirDocumentoPropio } from '../middleware/alta-documentos.middleware';
 
 import { validate } from '../config/validate';
@@ -48,6 +49,11 @@ import {
 const rolesGestionCenso = ROLES_CENSO;
 
 const hermanoRouter = Router();
+
+// Cualquier escritura de hermanos o solicitudes que acabe bien avisa a los CMS
+// abiertos (también las altas y cambios del área de hermanos). La previa de la
+// importación no escribe nada.
+hermanoRouter.use(avisaAlEscribir('hermanos', (req) => req.path === '/admin/censo/importar/previa'));
 
 hermanoRouter.use(authenticateToken); 
 

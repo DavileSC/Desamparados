@@ -121,7 +121,7 @@ describe('MarcoCms', () => {
 const PANEL_MINIMO = {
   generadoEn: '2026-09-11T08:00:00.000Z',
   ejercicio: { anio: 2026, cerrado: false },
-  censo: { activos: 1284, altas12m: 34, bajas12m: 12, sinNumeroHermano: 3, serieMensual: [], movimientosMensuales: [], porEdad: [] },
+  censo: { activos: 1284, altas12m: 34, bajas12m: 12, sinNumeroHermano: 5, solicitudesPendientes: 3, serieMensual: [], movimientosMensuales: [], porEdad: [] },
   dinero: {
     porEstado: [{ estado: 'DEVUELTO', total: 14, importe: 420 }],
     devueltosPendientes: { total: 14, importe: 420 },
@@ -178,7 +178,7 @@ describe('el menú del Inicio', () => {
   it('los contadores salen de los datos del panel', async () => {
     entrarComo('SECRETARIA')
     renderWithProviders(<MarcoCms />)
-    // 3 hermanos sin número: el número está en la sección aunque su grupo esté plegado.
+    // 3 solicitudes pendientes (y 5 hermanos sin número, que el menú ya no cuenta): el número está en la sección aunque su grupo esté plegado.
     expect(await screen.findByLabelText('Hermanos: 3 pendientes')).toHaveTextContent('3')
     // Tesorería no lleva número aunque haya 14 devueltos: se ven en su tarjeta.
     expect(screen.queryByLabelText(/^Tesorería:/)).not.toBeInTheDocument()
@@ -187,7 +187,8 @@ describe('el menú del Inicio', () => {
   it('sin nada pendiente no pinta contadores', async () => {
     responder({
       ...PANEL_MINIMO,
-      censo: { ...PANEL_MINIMO.censo, sinNumeroHermano: 0 },
+      // Con hermanos sin número pero sin solicitudes, el menú no pinta nada en Hermanos.
+      censo: { ...PANEL_MINIMO.censo, solicitudesPendientes: 0 },
       dinero: { ...PANEL_MINIMO.dinero, porEstado: [], devueltosPendientes: { total: 0, importe: 0 } },
       actividad: { ...PANEL_MINIMO.actividad, noticias: { publicadas: 4, borradores: 0 } },
     })

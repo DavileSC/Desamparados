@@ -15,7 +15,7 @@ import { EstadoCita, EstadoPago, EstadoPrenda, MetodoPago, Prisma, Role, TipoPre
 import app from '../src/app.js';
 import db from '../src/config/db.js';
 import { generateToken, verifyToken } from '../src/utils/jwt.handle.js';
-import { canalSigueValiendo } from '../src/controllers/mesa.controller.js';
+import { canalSigueValiendo } from '../src/controllers/cms-eventos.controller.js';
 import { COOKIE_CMS } from '../src/utils/cookies.js';
 import { PapeletasService } from '../src/services/procesion/papeletas.service.js';
 import { MesaService } from '../src/services/procesion/mesa.service.js';
@@ -1147,7 +1147,7 @@ test('el canal en vivo avisa a los demás puestos de lo que se hace en uno', asy
   const corte = new AbortController();
   try {
     const h = await e.hermano();
-    const canal = await fetch(`${baseUrl}/api/procesion/admin/mesa/eventos`, {
+    const canal = await fetch(`${baseUrl}/api/cms/eventos`, {
       headers: { Cookie: `${COOKIE_CMS}=${generateToken(e.admin.id, Role.ADMIN)}` },
       signal: corte.signal,
     });
@@ -1163,8 +1163,8 @@ test('el canal en vivo avisa a los demás puestos de lo que se hace en uno', asy
       if (done) break;
       leido += decodificador.decode(value);
     }
-    const aviso = JSON.parse(leido.slice(leido.indexOf('data:') + 5).split('\n')[0]) as { que: string; hermanoId: number; salidaId: number };
-    assert.deepEqual(aviso, { que: 'inscrito', hermanoId: h.id, salidaId: await idDeSalida(PASION) });
+    const aviso = JSON.parse(leido.slice(leido.indexOf('data:') + 5).split('\n')[0]) as { tema: string; que: string; hermanoId: number; salidaId: number };
+    assert.deepEqual(aviso, { tema: 'mesa', que: 'inscrito', hermanoId: h.id, salidaId: await idDeSalida(PASION) });
   } finally {
     corte.abort();
     await e.recoger();
