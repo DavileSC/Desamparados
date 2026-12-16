@@ -10,7 +10,7 @@ import { validate } from '../config/validate.js';
 import { idParam } from '../config/common.js';
 import {
   createPrendaSchema, updatePrendaSchema, queryPrendaSchema,
-  asignarPrendaSchema, devolverPrendaSchema, prendasLavadasSchema, totalCingulosSchema, buscarHermanosRoperoSchema,
+  asignarPrendaSchema, devolverPrendaSchema, totalCingulosSchema, buscarHermanosRoperoSchema,
 } from '../schemas/inventario.schema.js';
 
 /**
@@ -42,8 +42,6 @@ roperoRoutes.delete('/prendas/:id', checkRole(ROLES_PATRIMONIO), validateId, Inv
 roperoRoutes.get('/hermanos', checkRole(ROLES_PATRIMONIO), validate(buscarHermanosRoperoSchema), RoperoController.buscarHermanos);
 roperoRoutes.post('/prendas/:id/asignar', checkRole(ROLES_PATRIMONIO), validateId, validate(asignarPrendaSchema), InventarioController.asignarPrenda);
 roperoRoutes.post('/prendas/:id/devolver', checkRole(ROLES_PATRIMONIO), validateId, validate(devolverPrendaSchema), InventarioController.devolverPrenda);
-// Las del lavado que ya están limpias vuelven a estar disponibles.
-roperoRoutes.post('/prendas/lavadas', checkRole(ROLES_PATRIMONIO), validate(prendasLavadasSchema), InventarioController.prendasLavadas);
 // Los cíngulos no van numerados: se cuentan.
 roperoRoutes.get('/cingulos', checkRole(ROLES_PATRIMONIO), InventarioController.cingulos);
 roperoRoutes.put('/cingulos', checkRole(ROLES_PATRIMONIO), validate(totalCingulosSchema), InventarioController.cambiarCingulos);

@@ -119,7 +119,7 @@ export default function FichaCenso({ id, puedeGestionar, volver, enlace, onCerra
     ['Boletín de noticias', ficha.boletin ? 'Sí' : 'No'],
     ['Publicar sus fotos', ficha.autorizaImagen ? 'Autorizado' : 'No autorizado'],
     ['Bautismo', bautismo || null],
-    ['Túnica', ficha.tieneTunicaPropia ? `Propia${ficha.tunica ? ` · talla ${ficha.tunica}` : ''}` : ficha.tunica ? `Talla ${ficha.tunica}` : null],
+    ['Túnica', ficha.tieneTunicaPropia ? 'Propia' : ficha.numeroTunica ?? null],
     ['Altura al hombro', ficha.alturaHombro ? `${ficha.alturaHombro} cm` : null],
     ['Puesto habitual', ficha.puesto],
   ]

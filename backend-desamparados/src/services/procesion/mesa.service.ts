@@ -22,7 +22,7 @@ import { comprobarCuentaLibre, comprobarDniSinFicha, contactoDelTutor, contrasen
 import { CensoService } from '../censo.service.js';
 import { SolicitudesService } from '../solicitudes.service.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from '../auditoria.service.js';
-import { CAMPO_DE_ROPA, comprobarQueNoVaEnOtraPapeleta, prestarRopaEnTransaccion, recogerRopaEnTransaccion, ropaPedida, tunicasLibres, type TipoRopa } from './ropa.js';
+import { CAMPO_DE_ROPA, comprobarQueNoVaEnOtraPapeleta, prestarRopaEnTransaccion, recogerRopaEnTransaccion, ropaPedida, type TipoRopa } from './ropa.js';
 import { anioDeLaMesa, cuotasQueCuentan, pendienteDe, ZonasService } from './zonas.service.js';
 import { CON_CINGULO_SIN_DEVOLVER, cingulosSinDevolverDe, prestarCinguloEnTransaccion, recuentoDeCingulos, type CinguloEnMesa } from './cingulos.js';
 import { avisarALaMesa } from './avisos-mesa.js';
@@ -263,8 +263,7 @@ export class MesaService {
         fechaNacimiento: true, sexo: true, telefono: true, email: true, dni: true, tipoDocumento: true, numeroHermano: true,
         activo: true, fechaBaja: true, userId: true, esTitular: true,
         tieneTunicaPropia: true, alturaHombro: true, puesto: true,
-        tallaAntigua: true, tunicaAntigua: true, tocadoAntiguo: true,
-        tallaNueva: true, tunicaNueva: true, tocadoNuevo: true,
+        numeroTunica: true, numeroTocado: true,
         prendas: {
           where: { estado: EstadoPrenda.PRESTADA },
           orderBy: [{ tipo: 'asc' }, { numero: 'asc' }],
@@ -327,10 +326,8 @@ export class MesaService {
       prestadas: prendas,
       tieneTunicaPropia: h.tieneTunicaPropia,
       puestoDeLaFicha: h.puesto,
-      ropaNueva: { tunica: h.tunicaNueva, tocado: h.tocadoNuevo },
+      ropaDeLaFicha: { tunica: h.numeroTunica, tocado: h.numeroTocado },
       tocadoDelPuesto: tocadoDelPuesto(salida.puestos, anterior?.puesto ?? h.puesto),
-      // En las salidas sin ropa se va de traje: no hay túnica que buscar.
-      ...(salida.conRopa && { ropero: { libres: await tunicasLibres(db, year, salida.id), alturaHombro: h.alturaHombro } }),
     });
 
     return {

@@ -22,8 +22,7 @@ const CAMPOS_PERSONALES: ReadonlySet<string> = new Set([
   'email', 'telefono', 'direccion', 'poblacion', 'codigoPostal',
   'iban', 'titularCuenta',
   // Tallas y medidas: no identifican solas, pero describen el cuerpo de alguien.
-  'tunica', 'alturaHombro',
-  'tallaAntigua', 'tunicaAntigua', 'tocadoAntiguo', 'tallaNueva', 'tunicaNueva', 'tocadoNuevo',
+  'alturaHombro', 'numeroTunica', 'numeroTocado',
 ]);
 
 /**

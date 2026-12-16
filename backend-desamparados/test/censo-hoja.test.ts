@@ -23,14 +23,14 @@ describe('columnas', () => {
     assert.deepEqual(detectarColumnas(COLUMNAS_EXPORTACION.map(tituloDe)), COLUMNAS_EXPORTACION);
   });
 
-  test('las columnas de puesto, ropa antigua y titular, con sus alias', () => {
+  test('las columnas de puesto, ropa y titular, con sus alias; la talla suelta se ignora', () => {
     assert.deepEqual(
       detectarColumnas(['Puesto procesión', 'Talla', 'Nº Túnica', 'Capirote o faraona', 'Principal']),
-      ['puesto', 'tallaAntigua', 'tunicaAntigua', 'tocadoAntiguo', 'titular'],
+      ['puesto', null, 'numeroTunica', 'numeroTocado', 'titular'],
     );
     assert.deepEqual(
       detectarColumnas(['Sitio', 'Talla antigua', 'Túnica antigua', 'Faraona', 'Titular']),
-      ['puesto', 'tallaAntigua', 'tunicaAntigua', 'tocadoAntiguo', 'titular'],
+      ['puesto', null, 'numeroTunica', 'numeroTocado', 'titular'],
     );
   });
 
@@ -71,7 +71,7 @@ describe('una fila', () => {
       fila: 2, nombre: 'Ana María', primerApellido: 'García de la Vega', segundoApellido: null, dni: '01234567L', tipoDocumento: 'DNI',
       fechaNacimiento: '1990-03-15', sexo: 'MUJER', telefono: null, email: 'ana@ejemplo.es', direccion: null, poblacion: null,
       codigoPostal: null, provincia: null, fechaAlta: '2010-01-01', fechaBaja: null, iban: 'ES9121000418450200051332', numeroHermano: 12,
-      puesto: null, tallaAntigua: null, tunicaAntigua: null, tocadoAntiguo: null, titular: false, avisos: [],
+      puesto: null, numeroTunica: null, numeroTocado: null, titular: false, avisos: [],
     });
   });
 
@@ -109,12 +109,12 @@ describe('una fila', () => {
     assert.deepEqual([r.ficha.dni, r.ficha.tipoDocumento], ['X1234567L', 'NIE']);
   });
 
-  test('el puesto, la ropa antigua y «titular»; lo largo se corta con aviso', () => {
+  test('el puesto, la ropa y «titular»; lo largo se corta con aviso', () => {
     const c = detectarColumnas(['Nombre', 'Apellidos', 'Fecha de nacimiento', 'Puesto', 'Talla', 'Túnica', 'Capirote', 'Titular']);
     const largo = 'x'.repeat(45);
     const r = leerFila(['Eva', 'Ruiz', '1970-01-01', ' Cirio ', 'L', '15', largo, 'Sí'], c, 2, HOY);
     assert.ok('ficha' in r);
-    assert.deepEqual([r.ficha.puesto, r.ficha.tallaAntigua, r.ficha.tunicaAntigua, r.ficha.tocadoAntiguo, r.ficha.titular], ['Cirio', 'L', '15', 'x'.repeat(40), true]);
+    assert.deepEqual([r.ficha.puesto, r.ficha.numeroTunica, r.ficha.numeroTocado, r.ficha.titular], ['Cirio', '15', 'x'.repeat(40), true]);
     assert.equal(r.ficha.avisos.length, 1);
     assert.match(r.ficha.avisos[0], /capirote o la faraona/);
   });
@@ -147,7 +147,7 @@ describe('repeticiones dentro del fichero', () => {
     fila, nombre: 'Ana', primerApellido: 'Gil', segundoApellido: null, dni: null, fechaNacimiento: '1990-01-01', sexo: null,
     telefono: null, email: null, direccion: null, poblacion: null, codigoPostal: null, provincia: null,
     fechaAlta: '2010-01-01', fechaBaja: null, iban: null, numeroHermano: null, tipoDocumento: null,
-    puesto: null, tallaAntigua: null, tunicaAntigua: null, tocadoAntiguo: null, titular: false, avisos: [], ...cambios,
+    puesto: null, numeroTunica: null, numeroTocado: null, titular: false, avisos: [], ...cambios,
   });
 
   test('el mismo DNI de la misma persona, el mismo número o la misma persona sin DNI: se queda la primera', () => {
@@ -171,7 +171,7 @@ describe('un DNI repetido de otra persona', () => {
   test('la segunda entra sin DNI y con aviso', () => {
     const base = { fila: 2, nombre: 'Ana', primerApellido: 'Gil', segundoApellido: null, dni: '01234567L', tipoDocumento: 'DNI', fechaNacimiento: '1990-01-01', sexo: null,
       telefono: null, email: null, direccion: null, poblacion: null, codigoPostal: null, provincia: null, fechaAlta: '2010-01-01', fechaBaja: null, iban: null,
-      numeroHermano: null, puesto: null, tallaAntigua: null, tunicaAntigua: null, tocadoAntiguo: null, titular: false, avisos: [] } as FichaImportada;
+      numeroHermano: null, puesto: null, numeroTunica: null, numeroTocado: null, titular: false, avisos: [] } as FichaImportada;
     const { fichas, errores } = quitarRepetidas([base, { ...base, fila: 3, nombre: 'Luis' }]);
     assert.deepEqual(errores, []);
     assert.deepEqual(fichas.map((f) => [f.fila, f.dni, f.tipoDocumento]), [[2, '01234567L', 'DNI'], [3, null, null]]);

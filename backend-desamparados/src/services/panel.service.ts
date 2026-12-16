@@ -2,6 +2,7 @@ import { EstadoPago, TipoRecibo, TipoTransaccion, type TipoEvento } from '@prism
 import db from '../config/db.js';
 import { serieCensoMensual, claveMes, whereAltasAprobadas, type MovimientoMensual } from '../domain/panel-censo.js';
 import { diaMadrid, inicioDiaMadrid, unAnioAntes } from '../domain/contabilidad.js';
+import { tallaDeTunica } from '../domain/mesa-procesion.js';
 import { agruparPorTextoLibre, type Recuento } from '../domain/panel-agrupar.js';
 import {
   leerEjercicio,
@@ -269,7 +270,7 @@ export class PanelService {
       // gráfica.
       db.papeletaSitio.groupBy({ by: ['year'], _count: { _all: true }, where: { year: { lte: anio } } }),
       db.papeletaSitio.groupBy({ by: ['puesto'], _count: { _all: true }, where: { year: anio } }),
-      db.hermano.groupBy({ by: ['tunica'], _count: { _all: true }, where: { activo: true } }),
+      db.hermano.groupBy({ by: ['numeroTunica'], _count: { _all: true }, where: { activo: true, numeroTunica: { not: null } } }),
       db.hermano.groupBy({ by: ['alturaHombro'], _count: { _all: true }, where: { activo: true, alturaHombro: { not: null } } }),
       db.evento.findMany({
         where: { startDate: { gte: hoy } },
@@ -413,7 +414,7 @@ export class PanelService {
           .sort((a, b) => a.anio - b.anio)
           .slice(-5),
         porPuesto: agruparPorTextoLibre(expandir(puestos, (p) => p.puesto)),
-        porTalla: agruparPorTextoLibre(expandir(tallas, (t) => t.tunica)),
+        porTalla: agruparPorTextoLibre(expandir(tallas, (t) => (t.numeroTunica ? tallaDeTunica(t.numeroTunica) : null))),
         porAlturaHombro,
       },
       actividad: {

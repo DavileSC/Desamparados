@@ -6,12 +6,10 @@ import type { Prenda } from '../../../lib/api/inventario'
 import { ETIQUETA_ESTADO } from '../ropero'
 import { ESTADO_PRENDA } from './colores'
 
-/** Lo que se hace con una prenda desde la lista: prestar, devolver o darla por lavada. */
+/** Lo que se hace con una prenda desde la lista: prestar, devolver o borrar. */
 export interface AccionesPrenda {
   onPrestar: (prenda: Prenda) => void
   onDevolver: (prenda: Prenda) => void
-  /** Ya está limpia: del lavado, disponible. */
-  onLavada: (prenda: Prenda) => void
   onBorrar: (prenda: Prenda) => void
 }
 
@@ -24,7 +22,6 @@ export function PildoraEstado({ estado }: { estado: Prenda['estado'] }) {
       sx={{
         display: 'inline-flex', alignItems: 'center', gap: 0.75, height: 24, px: 1.25, borderRadius: 12,
         fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', backgroundColor: fondo, color: 'text.primary',
-        ...(estado === 'BAJA' && { border: 1, borderColor: 'divider' }),
       }}
     >
       <Box component="span" aria-hidden="true" sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: punto }} />
@@ -36,13 +33,12 @@ export function PildoraEstado({ estado }: { estado: Prenda['estado'] }) {
 /**
  * El paso siguiente de la prenda, con su palabra: es la razón de estar en
  * esta pantalla. Sin relleno ni mayúsculas: hay uno por fila y, en granate,
- * la lista entera parecía un aviso. En el taller o de baja no hay paso.
+ * la lista entera parecía un aviso. Arreglando no tiene paso: se edita la prenda.
  */
 export function BotonPaso({ prenda: p, acciones, ancho = false }: { prenda: Prenda; acciones: AccionesPrenda; ancho?: boolean }) {
   const paso = p.estado === 'DISPONIBLE' ? { texto: 'Prestar', etiqueta: `Prestar ${p.numero}`, hacer: acciones.onPrestar }
     : p.estado === 'PRESTADA' ? { texto: 'Devolver', etiqueta: `Devolver ${p.numero}`, hacer: acciones.onDevolver }
-      : p.estado === 'LAVADO' ? { texto: 'Ya lavada', etiqueta: `${p.numero} ya lavada`, hacer: acciones.onLavada }
-        : null
+      : null
   if (!paso) return null
   return (
     <Button
@@ -76,7 +72,7 @@ export function MenuPrenda({ prenda: p, volver, onBorrar }: { prenda: Prenda; vo
         // lo rechaza, y aquí se dice antes el camino. El span deja ver el
         // aviso sobre un botón deshabilitado.
         ? (
-          <Tooltip title="Está prestada: regístrala con «Devolver» y, si no va a volver, pásala a «Baja», que conserva su historia.">
+          <Tooltip title="Está prestada: regístrala antes con «Devolver».">
             <span><IconButton size="small" disabled aria-label={`Eliminar ${p.numero} (está prestada)`}><DeleteOutlineIcon fontSize="small" /></IconButton></span>
           </Tooltip>
         )

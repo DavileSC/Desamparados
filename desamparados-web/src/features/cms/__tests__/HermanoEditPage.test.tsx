@@ -14,7 +14,7 @@ const ficha = {
   fechaNacimiento: '1985-04-12T00:00:00.000Z', email: 'demo.1@ejemplo.invalido', telefono: '600111222',
   direccion: 'Calle Victoria, 14', poblacion: 'Málaga', codigoPostal: '29012',
   activo: true, numeroHermano: 118, fechaAlta: '2019-02-10T00:00:00.000Z', fechaBaja: null,
-  esTitular: true, tieneTunicaPropia: false, tunica: 'M', alturaHombro: 168, puesto: 'Nazareno de cirio',
+  esTitular: true, tieneTunicaPropia: false, alturaHombro: 168, puesto: 'Nazareno de cirio',
 }
 
 const dependiente = { ...ficha, id: 43, nombre: 'Pablo', apellidos: 'Ruiz Serrano', esTitular: false, fechaNacimiento: '2006-05-15T00:00:00.000Z', user: { email: 'padre@ejemplo.invalido', telefono: '600999888' } }
@@ -98,7 +98,7 @@ describe('HermanoEditPage', () => {
     montar(42, [])
     await screen.findByDisplayValue('Rocío')
     expect(screen.queryByRole('heading', { name: 'Procesión' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Talla de túnica')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('N.º de túnica')).not.toBeInTheDocument()
   })
 
   it('con todos los módulos, la sección de Procesión está', async () => {
@@ -106,34 +106,28 @@ describe('HermanoEditPage', () => {
     montar()
     await screen.findByDisplayValue('Rocío')
     expect(screen.getByRole('heading', { name: 'Procesión' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Talla de túnica')).toBeInTheDocument()
+    expect(screen.getByLabelText('N.º de túnica')).toBeInTheDocument()
   })
 
-  it('enseña la ropa del año pasado y manda la nueva (vacía = null)', async () => {
+  it('enseña su n.º de túnica y de capirote o faraona, y los manda (vacío = null)', async () => {
     const user = userEvent.setup()
-    responder({ ...ficha, tallaAntigua: '1,45', tunicaAntigua: '145-31', tocadoAntiguo: '135', tunicaNueva: '150-12' })
+    responder({ ...ficha, numeroTunica: 'M-23' })
     montar()
     await screen.findByDisplayValue('Rocío')
-    expect(screen.getByText('Del año pasado: talla 1,45 · túnica 145-31 · capirote o faraona 135')).toBeInTheDocument()
-    expect(screen.getByLabelText('Nº de túnica nueva')).toHaveValue('150-12')
+    expect(screen.getByLabelText('N.º de túnica')).toHaveValue('M-23')
+    expect(screen.getByLabelText('N.º de túnica')).toHaveAttribute('placeholder', 'M-23')
 
-    await user.type(screen.getByLabelText('Talla nueva'), '1,50')
-    await user.clear(screen.getByLabelText('Nº de túnica nueva'))
+    await user.type(screen.getByLabelText('N.º de capirote o faraona'), 'L-7')
+    await user.clear(screen.getByLabelText('N.º de túnica'))
     const enviar = vi.fn().mockResolvedValue(new Response(JSON.stringify(ficha), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     vi.stubGlobal('fetch', enviar)
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     const [, opciones] = await vi.waitFor(() => { expect(enviar).toHaveBeenCalled(); return enviar.mock.calls[0] })
     const cuerpo = JSON.parse(opciones.body as string)
-    expect(cuerpo).toMatchObject({ tallaNueva: '1,50', tunicaNueva: null, tocadoNuevo: null })
-    expect(cuerpo).not.toHaveProperty('tunicaAntigua')
-  })
-
-  it('sin ropa del año pasado no hay esa línea', async () => {
-    responder(ficha)
-    montar()
-    await screen.findByDisplayValue('Rocío')
-    expect(screen.queryByText(/Del año pasado/)).not.toBeInTheDocument()
+    expect(cuerpo).toMatchObject({ numeroTunica: null, numeroTocado: 'L-7' })
+    expect(cuerpo).not.toHaveProperty('tunica')
+    expect(cuerpo).not.toHaveProperty('tallaNueva')
   })
 
   it('no enseña el listado del censo mientras se edita', async () => {

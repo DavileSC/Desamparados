@@ -17,6 +17,7 @@
     "gen:secret": "node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
     "gen:clave-totp": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
     "seed": "prisma db seed",
+    "ropero:alta": "node --import tsx scripts/alta-ropero.ts",
     "auditoria:purgar": "node --import tsx scripts/purgar-auditoria.ts",
     "cuenta:crear-cargo": "node --import tsx scripts/crear-cuenta-de-cargo.ts",
     "admin:nueva-contrasena": "node --import tsx scripts/reset-admin-password.ts",

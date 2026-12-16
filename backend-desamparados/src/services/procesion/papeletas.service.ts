@@ -73,7 +73,7 @@ export class PapeletasService {
       include: {
         hermano: {
           // Traemos datos clave para identificarlo rápido
-          select: { id: true, nombre: true, apellidos: true, dni: true, tieneTunicaPropia: true, tunica: true }
+          select: { id: true, nombre: true, apellidos: true, dni: true, tieneTunicaPropia: true }
         }
       }
     });

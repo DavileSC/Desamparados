@@ -14,7 +14,7 @@ interface Props {
   /** Darla de alta en el ropero al apuntar, si no está. */
   crear: boolean
   onCrear: (crear: boolean) => void
-  /** Si la prenda no se puede prestar (la tiene otro, está en el taller…). */
+  /** Si la prenda no se puede prestar (la tiene otro, está arreglando…). */
   onBloqueo?: (bloqueada: boolean) => void
   autoFocus?: boolean
   /**
@@ -72,10 +72,8 @@ export default function CampoPrenda({ tipo, etiqueta, valor, onCambiar, hermanoI
             setEstado({ tipo: 'suya', prenda: exacta })
           } else if (exacta.estado === 'PRESTADA') {
             setEstado({ tipo: 'ocupada', texto: `La tiene ${exacta.hermano ? `${exacta.hermano.nombre} ${exacta.hermano.apellidos}` : 'otra persona'}` })
-          } else if (exacta.estado === 'TALLER') {
-            setEstado({ tipo: 'ocupada', texto: 'Está en el taller, para arreglar' })
-          } else if (exacta.estado === 'BAJA') {
-            setEstado({ tipo: 'ocupada', texto: 'Está dada de baja en el ropero' })
+          } else if (exacta.estado === 'ARREGLANDO') {
+            setEstado({ tipo: 'ocupada', texto: 'Está arreglando' })
           } else {
             setEstado({ tipo: 'libre', prenda: exacta })
           }
@@ -94,7 +92,7 @@ export default function CampoPrenda({ tipo, etiqueta, valor, onCambiar, hermanoI
     switch (estado.tipo) {
       case 'asignada': return 'Asignada en esta papeleta'
       case 'buscando': return 'Mirando en el ropero…'
-      case 'libre': return `${estado.prenda.estado === 'LAVADO' ? 'Libre (constaba en el lavado)' : 'Libre en el ropero'}${talla(estado.prenda)}`
+      case 'libre': return `Libre en el ropero${talla(estado.prenda)}`
       case 'suya': return `Ya la tiene esta persona${talla(estado.prenda)}`
       case 'ocupada': return estado.texto
       case 'falta': return estado.libres.length ? `No está en el ropero. Libres: ${estado.libres.join(', ')}` : 'No está en el ropero'

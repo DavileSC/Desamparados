@@ -25,7 +25,7 @@ const ficha = {
   direccion: 'Calle Mayor 1', poblacion: 'Málaga', codigoPostal: '29001', provincia: 'Málaga', pais: 'España',
   fechaAlta: '2020-03-01T00:00:00.000Z', fechaNacimiento: '1980-05-10T00:00:00.000Z', numeroHermano: 42, activo: true,
   sexo: 'MUJER', estadoCivil: null, profesion: null, lugarNacimiento: null, fechaBautismo: null, parroquiaBautismo: null,
-  fechaJura: null, presentadoPor: null, presentadoPor2: null, tieneTunicaPropia: false, tunica: null, alturaHombro: null,
+  fechaJura: null, presentadoPor: null, presentadoPor2: null, tieneTunicaPropia: false, alturaHombro: null,
   puesto: null, formaPagoPref: 'EFECTIVO', ibanEnmascarado: null, titularCuenta: null,
 }
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })

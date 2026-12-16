@@ -27,7 +27,7 @@ const ficha = {
   fechaNacimiento: '1985-04-12T00:00:00.000Z', email: 'demo.1@ejemplo.invalido', telefono: '600111222',
   direccion: 'Calle Victoria, 14', poblacion: 'Málaga', codigoPostal: '29012',
   activo: true, numeroHermano: 118, fechaAlta: '2019-02-10T00:00:00.000Z', fechaBaja: null,
-  esTitular: true, tieneTunicaPropia: false, tunica: 'M', alturaHombro: 168, puesto: 'Nazareno de cirio',
+  esTitular: true, tieneTunicaPropia: false, alturaHombro: 168, puesto: 'Nazareno de cirio',
 }
 
 const CONSULTA = '?pagina=5&porPagina=50'

@@ -52,7 +52,6 @@ export class CensoService {
       ? { OR: [busqueda, { numeroHermano: numero }] }
       : { ...busqueda };
 
-    if (query.tunica) where.tunica = { contains: query.tunica };
     if (query.puesto) where.puesto = { contains: query.puesto };
     if (query.activo) where.activo = query.activo === 'true';
     if (query.tieneTunicaPropia) where.tieneTunicaPropia = query.tieneTunicaPropia === 'true';

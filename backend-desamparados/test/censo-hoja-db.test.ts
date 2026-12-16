@@ -278,7 +278,7 @@ test('importar: puesto igualado con el catálogo de la salida principal, ropa an
 
     await CensoHojaService.importar(fichero, e.meta);
     const ana = await db.hermano.findFirstOrThrow({ where: { nombre: 'Ana', apellidos: { contains: e.marca } } });
-    assert.deepEqual([ana.puesto, ana.tallaAntigua, ana.tunicaAntigua, ana.tocadoAntiguo, ana.numeroHermano], ['Nazareno de cirio', 'L', '15', '7', null]);
+    assert.deepEqual([ana.puesto, ana.numeroTunica, ana.numeroTocado, ana.numeroHermano], ['Nazareno de cirio', '15', '7', null]);
     const eva = await db.hermano.findFirstOrThrow({ where: { nombre: 'Eva', apellidos: { contains: e.marca } } });
     assert.deepEqual([eva.puesto, eva.dni, eva.numeroHermano], ['Costalero de lujo', null, conNumero]);
   } finally {

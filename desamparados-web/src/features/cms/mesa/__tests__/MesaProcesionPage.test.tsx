@@ -644,25 +644,23 @@ describe('MesaProcesionPage · Túnicas', () => {
     expect(llamadas.some((l) => l.metodo === 'GET' && l.url.endsWith('/procesion/admin/papeletas/99/pdf'))).toBe(true)
   })
 
-  it('enseña la ropa del año pasado y manda solo la ropa nueva que cambia', async () => {
+  it('enseña los números de su ficha y manda solo el que cambia', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({
-      ficha: { ...apuntado, tallaAntigua: '1,45', tunicaAntigua: '145-31', tocadoAntiguo: '135', tunicaNueva: '150-12' },
+      ficha: { ...apuntado, numeroTunica: 'M-23' },
       respuestas: { '/mesa/entregar': { papeletaId: 99, puesto: 'Nazareno', numTunicaAsignada: '140-107', repetida: false } },
     })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
 
-    expect(await screen.findByText('Del año pasado: talla 1,45 · túnica 145-31 · capirote o faraona 135')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Túnica nueva' })).toHaveValue('150-12')
-    await user.type(screen.getByRole('textbox', { name: 'Talla nueva' }), '1,50')
+    expect(await screen.findByRole('textbox', { name: 'Túnica de la ficha' })).toHaveValue('M-23')
+    await user.type(screen.getByRole('textbox', { name: 'Capirote o faraona de la ficha' }), 'L-7')
     await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
 
     await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
     const cuerpo = post(llamadas, '/mesa/entregar')[0].cuerpo as Record<string, unknown>
-    expect(cuerpo).toMatchObject({ tallaNueva: '1,50' })
-    expect(cuerpo).not.toHaveProperty('tunicaNueva')
-    expect(cuerpo).not.toHaveProperty('tocadoNuevo')
+    expect(cuerpo).toMatchObject({ numeroTocado: 'L-7' })
+    expect(cuerpo).not.toHaveProperty('numeroTunica')
   })
 
   it('quien ya ocupa el puesto con cupo no cuenta dos veces: lo ve en su cupo, sin aviso', async () => {
@@ -691,22 +689,6 @@ describe('MesaProcesionPage · Túnicas', () => {
     expect(screen.getByRole('textbox', { name: 'Talla (hombro)' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Capirote o faraona' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'N.º de capirote' })).not.toBeInTheDocument()
-  })
-
-  it('sin túnica en casa ni la de antes libre, propone la de su talla y lo dice', async () => {
-    const user = userEvent.setup()
-    const porTalla = { ...apuntado, alturaHombro: 145, propuesta: { ...apuntado.propuesta, tunica: { origen: 'ROPERO' as const, numero: '146-03', porTalla: true } } }
-    servidor({ ficha: porTalla })
-    renderWithProviders(<MesaProcesionPage />)
-
-    await buscarAbel(user)
-    expect(await screen.findByRole('textbox', { name: 'N.º de túnica' })).toHaveValue('146-03')
-    expect(screen.getByText(/Propuesta por su talla \(1,45 m al hombro\)/)).toBeInTheDocument()
-
-    // Si la mesa escribe otra, el aviso ya no es de esa.
-    await user.clear(screen.getByRole('textbox', { name: 'N.º de túnica' }))
-    await user.type(screen.getByRole('textbox', { name: 'N.º de túnica' }), '150-01')
-    expect(screen.queryByText(/Propuesta por su talla/)).not.toBeInTheDocument()
   })
 
   it('sin cíngulos en el ropero se le debe; con túnica propia lleva el suyo', async () => {
@@ -1239,7 +1221,7 @@ describe('MesaProcesionPage · Devolución', () => {
     cingulos: [{ id: 77, year: 2027 }],
   }]
 
-  it('la lista dice quién no ha devuelto y qué; lo devuelve todo, lo roto al taller', async () => {
+  it('la lista dice quién no ha devuelto y qué; lo devuelve todo, lo roto a arreglando', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({ ficha: conRopa, sinDevolver: lista, respuestas: { '/mesa/devolver': { prendas: [], cingulos: 1, repetida: false } } })
     renderWithProviders(<MesaProcesionPage />)
@@ -1248,8 +1230,7 @@ describe('MesaProcesionPage · Devolución', () => {
     expect(await within(pendientes).findByText(/túnica 140-107, capirote 150 y cíngulo/)).toBeInTheDocument()
     await user.click(within(pendientes).getByRole('button', { name: /Abel Reyes Díaz/ }))
 
-    expect(await screen.findByText(/al lavado/)).toBeInTheDocument()
-    await user.click(screen.getAllByLabelText('Rota: al taller')[1])
+    await user.click(screen.getAllByLabelText('Rota: arreglando')[1])
     await user.click(screen.getByRole('button', { name: 'Lo devuelve todo' }))
 
     await waitFor(() => expect(post(llamadas, '/mesa/devolver')).toHaveLength(1))

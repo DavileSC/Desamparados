@@ -390,20 +390,11 @@ model Hermano {
 
   tieneTunicaPropia Boolean @default(false)
 
-  // TALLAJE DE ROPA (Nazarenos/Acólitos)
-  // Talla genérica para previsión (Ej: "L", "42", "Niño 10")
-  tunica String?
-
-  // Ropa de nazareno, antigua y nueva. Los «antiguos» vienen de la importación
-  // del censo (la numeración del año pasado, tal como venga en el fichero) y no
-  // se editan; los «nuevos» los rellena Secretaría o la mesa de procesión.
-  // «Tocado» es el nº de capirote o de faraona.
-  tallaAntigua  String? @db.VarChar(40)
-  tunicaAntigua String? @db.VarChar(40)
-  tocadoAntiguo String? @db.VarChar(40)
-  tallaNueva    String? @db.VarChar(40)
-  tunicaNueva   String? @db.VarChar(40)
-  tocadoNuevo   String? @db.VarChar(40)
+  // Ropa de nazareno: una sola numeración, «talla-número» como en el ropero
+  // («M-23»). «Tocado» es el nº de capirote o de faraona. Los rellena
+  // Secretaría, la mesa de procesión o el importador del censo.
+  numeroTunica String? @db.VarChar(40)
+  numeroTocado String? @db.VarChar(40)
 
   // TALLAJE FÍSICO (Hombres de Trono)
   // Medida en cm desde suelo a hombro para cuadrar el varal (Ej: 165)
@@ -925,10 +916,10 @@ model Prenda {
   id            Int          @id @default(autoincrement())
   /// Único dentro de su tipo: capirotes y faraonas se numeran cada uno desde
   /// el 1, y el capirote 18 y la faraona 18 son prendas distintas.
-  numero        String // Ej: "145-31" (túnica), "150" (capirote), "21M" (faraona)
+  numero        String // «talla-número», cada talla desde el 1. Ej: "M-23"
   tipo          TipoPrenda // Enum a crear: TUNICA, CAPIROTE, FARAONA, CAPA
-  talla         String? // Ej: "1.75m", "XL"
-  estado        EstadoPrenda @default(DISPONIBLE) // DISPONIBLE, PRESTADA, LAVADO, TALLER (rota, para arreglar), BAJA
+  talla         String? // La de antes del guion del número. Ej: "M", "XL"
+  estado        EstadoPrenda @default(DISPONIBLE) // DISPONIBLE, PRESTADA, ARREGLANDO
   observaciones String?
 
   // Relación: ¿Quién se la ha llevado a casa?
@@ -950,11 +941,9 @@ enum TipoPrenda {
 enum EstadoPrenda {
   DISPONIBLE
   PRESTADA
-  /// Devuelta y en el lavado: todas las túnicas se lavan al volver.
-  LAVADO
-  /// Rota: para arreglar.
-  TALLER
-  BAJA
+  /// Rota o en el arreglo. El lavado no se sigue (se hace a montones) y una
+  /// prenda retirada se borra a mano.
+  ARREGLANDO
 }
 
 // ---------------------------------------------------------

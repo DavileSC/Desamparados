@@ -226,7 +226,7 @@ describe('inventario: datos que llegaban a Prisma y daban 500 (D15)', () => {
 
   test('una prenda no se da de alta como prestada: eso lo hace «Asignar»', () => {
     assert.ok(esError(createPrendaSchema({ body: { numero: 'TUN-1', tipo: 'TUNICA', estado: 'PRESTADA' } })));
-    assert.ok(!esError(createPrendaSchema({ body: { numero: 'TUN-1', tipo: 'TUNICA', estado: 'TALLER' } })));
+    assert.ok(!esError(createPrendaSchema({ body: { numero: 'TUN-1', tipo: 'TUNICA', estado: 'ARREGLANDO' } })));
   });
 });
 

@@ -168,20 +168,16 @@ describe('la ficha no da altas ni bajas (D1)', () => {
   test('la ficha guarda la ropa nueva y no deja escribir la antigua', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const { ficha: activa } = await hermanoActivo();
-    await db.hermano.update({ where: { id: activa.id }, data: { tunicaAntigua: '145-31' } });
+    await db.hermano.update({ where: { id: activa.id }, data: { numeroTunica: 'M-23' } });
 
     const res = await como(secretaria, Role.SECRETARIA, `/api/hermanos/admin/${activa.id}`, {
-      method: 'PUT', json: { tallaNueva: '1,50', tunicaNueva: '150-12', tocadoNuevo: '', tunicaAntigua: 'X', tallaAntigua: 'Y', tocadoAntiguo: 'Z' },
+      method: 'PUT', json: { numeroTunica: 'L-12', numeroTocado: '', tunica: 'X', tallaAntigua: 'Y' },
     });
     assert.equal(res.status, 200);
 
     const despues = await db.hermano.findUniqueOrThrow({ where: { id: activa.id } });
-    assert.equal(despues.tallaNueva, '1,50');
-    assert.equal(despues.tunicaNueva, '150-12');
-    assert.equal(despues.tocadoNuevo, null, 'vacío queda sin dato');
-    assert.equal(despues.tunicaAntigua, '145-31', 'la antigua solo la carga la importación');
-    assert.equal(despues.tallaAntigua, null);
-    assert.equal(despues.tocadoAntiguo, null);
+    assert.equal(despues.numeroTunica, 'L-12');
+    assert.equal(despues.numeroTocado, null, 'vacío queda sin dato');
   });
 
   test('quitar la baja por la ficha (null) ya no se acepta', async (t) => {

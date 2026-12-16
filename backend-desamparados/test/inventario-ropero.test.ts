@@ -144,17 +144,15 @@ describe('préstamos del ropero (D15)', () => {
     assert.equal(ficha.estado, 'PRESTADA');
     assert.ok(ficha.hermano, 'sigue anotado quién la tiene');
 
-    // Una túnica devuelta va siempre al lavado: se lavan todas.
+    // Devuelta, queda disponible: el lavado no se sigue.
     const devolver = await como(Role.ALBACERIA, `/prendas/${prendaId}/devolver`, 'POST', {});
     assert.equal(devolver.status, 200);
     const devuelta = ((await devolver.json()) as { data: { estado: string; hermano: unknown } }).data;
-    assert.equal(devuelta.estado, 'LAVADO');
+    assert.equal(devuelta.estado, 'DISPONIBLE');
     assert.equal(devuelta.hermano, null);
 
     // Lo que no está prestado no se devuelve.
     assert.equal((await como(Role.ALBACERIA, `/prendas/${prendaId}/devolver`, 'POST', { rota: true })).status, 400);
-    // Del lavado vuelve a disponible editando, que no toca el préstamo.
-    assert.equal((await como(Role.ALBACERIA, `/prendas/${prendaId}`, 'PUT', { estado: 'DISPONIBLE' })).status, 200);
   });
 
   // La mesa la presta mientras Albacería tiene abierta la ficha: el formulario
@@ -266,13 +264,13 @@ describe('recuento del ropero', () => {
   test('cuenta las prendas de cada tipo por estado, y suman el total del tipo', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     const numero = `REC-${Date.now()}`;
-    const p = await db.prenda.create({ data: { numero, tipo: 'FARAONA', estado: 'TALLER' } });
+    const p = await db.prenda.create({ data: { numero, tipo: 'FARAONA', estado: 'ARREGLANDO' } });
     try {
       const res = await como(Role.ALBACERIA, '/recuento');
       assert.equal(res.status, 200);
       const grupos = await res.json() as { tipo: string; total: number; estados: Record<string, number> }[];
       const faraonas = grupos.find((g) => g.tipo === 'FARAONA');
-      assert.ok(faraonas && (faraonas.estados.TALLER ?? 0) >= 1);
+      assert.ok(faraonas && (faraonas.estados.ARREGLANDO ?? 0) >= 1);
       for (const g of grupos) assert.equal(Object.values(g.estados).reduce((a, b) => a + b, 0), g.total, g.tipo);
     } finally {
       await db.prenda.delete({ where: { id: p.id } });
@@ -281,37 +279,16 @@ describe('recuento del ropero', () => {
 });
 
 // SA5: las dos acciones del ropero que no tenían prueba HTTP.
-describe('lavado y cíngulos (SA5)', () => {
+describe('cíngulos (SA5)', () => {
   test('sin sesión y sin cargo de patrimonio no se tocan', async (t) => {
-    assert.equal((await fetch(`${baseUrl}/api/ropero/prendas/lavadas`, { method: 'POST' })).status, 401);
     assert.equal((await fetch(`${baseUrl}/api/ropero/cingulos`, { method: 'PUT' })).status, 401);
     if (!dbDisponible) return t.skip(SIN_DB);
-    assert.equal((await como(Role.USER, '/prendas/lavadas', 'POST', { ids: [1] })).status, 403);
     assert.equal((await como(Role.USER, '/cingulos', 'PUT', { total: 10 })).status, 403);
   });
 
-  test('marcar lavadas devuelve a disponible solo las del lavado que se nombran', async (t) => {
+  test('ya no hay ruta para marcar lavadas', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    // Siempre con ids: sin ellos se marcan TODAS las del lavado, también las
-    // de la base de desarrollo.
-    const [lavada, otraLavada, enTaller] = await Promise.all([
-      db.prenda.create({ data: { numero: `${numeroPrenda}-L1`, tipo: 'TUNICA', estado: 'LAVADO' } }),
-      db.prenda.create({ data: { numero: `${numeroPrenda}-L2`, tipo: 'TUNICA', estado: 'LAVADO' } }),
-      db.prenda.create({ data: { numero: `${numeroPrenda}-T1`, tipo: 'TUNICA', estado: 'TALLER' } }),
-    ]);
-    try {
-      const res = await como(Role.ALBACERIA, '/prendas/lavadas', 'POST', { ids: [lavada.id, enTaller.id] });
-      assert.equal(res.status, 200, await res.clone().text());
-      assert.deepEqual(await res.json(), { ids: [lavada.id], lavadas: 1 }, 'la del taller no estaba en el lavado');
-      const estados = Object.fromEntries((await db.prenda.findMany({ where: { id: { in: [lavada.id, otraLavada.id, enTaller.id] } } })).map((p) => [p.id, p.estado]));
-      assert.equal(estados[lavada.id], 'DISPONIBLE');
-      assert.equal(estados[otraLavada.id], 'LAVADO', 'la que no se nombra sigue en el lavado');
-      assert.equal(estados[enTaller.id], 'TALLER');
-
-      assert.equal((await como(Role.ALBACERIA, '/prendas/lavadas', 'POST', { ids: [0] })).status, 400);
-    } finally {
-      await db.prenda.deleteMany({ where: { id: { in: [lavada.id, otraLavada.id, enTaller.id] } } });
-    }
+    assert.equal((await como(Role.ALBACERIA, '/prendas/lavadas', 'POST', { ids: [1] })).status, 404);
   });
 
   test('el total de cíngulos se cambia, se valida y no baja de los prestados', async (t) => {

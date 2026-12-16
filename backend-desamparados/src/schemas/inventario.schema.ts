@@ -9,10 +9,10 @@ import { imagenOpcional } from './noticia.schema';
 
 // Enums para el Ropero
 const tipoPrendaSchema = type("'TUNICA' | 'CAPIROTE' | 'FARAONA' | 'CAPA' | 'OTRO'");
-const estadoPrendaSchema = type("'DISPONIBLE' | 'PRESTADA' | 'LAVADO' | 'TALLER' | 'BAJA'");
+const estadoPrendaSchema = type("'DISPONIBLE' | 'PRESTADA' | 'ARREGLANDO'");
 // PRESTADA no se elige: la pone «Asignar», que es lo que guarda también quién
 // la tiene. Dada de alta como prestada, la prenda quedaba prestada a nadie.
-const estadoAltaPrendaSchema = type("'DISPONIBLE' | 'LAVADO' | 'TALLER' | 'BAJA'");
+const estadoAltaPrendaSchema = type("'DISPONIBLE' | 'ARREGLANDO'");
 
 // Unidades de un lote: enteras. Un 2.5 llegaba hasta Prisma (columna Int) y
 // salía como un 500. El tope solo evita desbordar la columna.
@@ -153,10 +153,8 @@ export const queryPrendaSchema = type({
 // Por número de hermano no: la albacería no se lo sabe y un dígito de más se
 // la prestaba a otro sin que nada lo avisara.
 export const asignarPrendaSchema = type({ body: { hermanoId: type("number.integer > 0") } });
-// Vuelve rota (al taller) o no: la túnica va siempre al lavado.
+// Vuelve rota (queda «arreglando») o no (queda disponible).
 export const devolverPrendaSchema = type({ body: { "rota?": "boolean" } });
-// Las prendas del lavado que ya están limpias; sin ids, todas.
-export const prendasLavadasSchema = type({ body: { "ids?": type("number.integer > 0").array().atMostLength(500) } });
 export const totalCingulosSchema = type({ body: { total: type("number.integer >= 0").narrow((n) => n <= 5000).describe("un número de cíngulos entre 0 y 5000") } });
 // Buscar hermanos para prestarles: por nombre y apellidos.
 export const buscarHermanosRoperoSchema = type({ query: { q: type("string <= 100") } });

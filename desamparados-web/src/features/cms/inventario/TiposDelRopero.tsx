@@ -5,17 +5,15 @@ import { tiposConPrendas } from './ordenDeTipos'
 
 const NOMBRE_TIPO: Record<Prenda['tipo'], string> = { TUNICA: 'Túnicas', CAPIROTE: 'Capirotes', FARAONA: 'Faraonas', CAPA: 'Capas', OTRO: 'Otras prendas' }
 const MASCULINO: Record<Prenda['tipo'], boolean> = { TUNICA: false, CAPIROTE: true, FARAONA: false, CAPA: false, OTRO: false }
-const ORDEN_ESTADOS: Prenda['estado'][] = ['DISPONIBLE', 'PRESTADA', 'LAVADO', 'TALLER', 'BAJA']
+const ORDEN_ESTADOS: Prenda['estado'][] = ['DISPONIBLE', 'PRESTADA', 'ARREGLANDO']
 
-/** «71 disponibles», «14 prestados», «1 en el lavado»: con el género del tipo. */
+/** «71 disponibles», «14 prestados», «2 arreglando»: con el género del tipo. */
 function cuentaDeEstado(n: number, estado: Prenda['estado'], tipo: Prenda['tipo']) {
   const plural = n !== 1
   const o = MASCULINO[tipo] ? 'o' : 'a'
   const texto = estado === 'DISPONIBLE' ? (plural ? 'disponibles' : 'disponible')
     : estado === 'PRESTADA' ? `prestad${o}${plural ? 's' : ''}`
-      : estado === 'LAVADO' ? 'en el lavado'
-        : estado === 'TALLER' ? 'para arreglar'
-          : 'de baja'
+      : 'arreglando'
   return `${n} ${texto}`
 }
 
@@ -76,7 +74,6 @@ export default function TiposDelRopero({ recuento, tipo, estado, onTipo, onEstad
                   display: 'inline-flex', alignItems: 'center', gap: 0.75, height: 28, px: 1.25, borderRadius: 14,
                   fontSize: 13, fontWeight: 600, fontFamily: 'inherit', whiteSpace: 'nowrap', color: 'text.primary',
                   backgroundColor: ESTADO_PRENDA[e].fondo,
-                  ...(e === 'BAJA' && { border: 1, borderColor: 'divider' }),
                   // Puesto, con un filo del color del texto: se ve en los dos modos y sin depender del tono.
                   ...(puesto && { outline: 2, outlineStyle: 'solid', outlineColor: 'text.primary', outlineOffset: 1 }),
                   '&.Mui-focusVisible': { outline: 2, outlineStyle: 'solid', outlineColor: 'primary.main', outlineOffset: 2 },

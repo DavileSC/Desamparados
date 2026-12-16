@@ -20,7 +20,7 @@ function ficha(id: number, nombre: string, extra: Record<string, unknown> = {}) 
     sexo: 'MUJER', estadoCivil: null, profesion: null, lugarNacimiento: null,
     fechaBautismo: null, parroquiaBautismo: null, fechaJura: '2001-03-19T00:00:00.000Z',
     presentadoPor: 'José Luis Carmona', presentadoPor2: null,
-    tieneTunicaPropia: false, tunica: 'L', alturaHombro: null, puesto: 'Vara', foto: null, certificadoBautismo: null,
+    tieneTunicaPropia: false, alturaHombro: null, puesto: 'Vara', foto: null, certificadoBautismo: null,
     formaPagoPref: 'DOMICILIACION', ibanEnmascarado: 'ES•• •••• •••• •••• •••• 1332', titularCuenta: null,
     ...extra,
   }

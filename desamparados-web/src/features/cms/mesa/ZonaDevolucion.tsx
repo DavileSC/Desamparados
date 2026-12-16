@@ -15,8 +15,8 @@ interface Props {
  * Zona de Devolución, después de la salida (o cuando alguien lo lleva a la
  * parroquia más tarde): todo lo prestado vuelve al ropero. Sale marcado todo
  * lo que tiene: si lo trae todo, se pulsa y listo; si falta algo, se desmarca
- * y sigue a su nombre. Las túnicas van al lavado, sin excepción; lo roto se
- * marca y va al taller para arreglarlo.
+ * y sigue a su nombre. Lo roto se
+ * marca y pasa a arreglando; lo demás queda disponible.
  */
 export default function ZonaDevolucion({ ficha, onHecho }: Props) {
   const [trae, setTrae] = useState<Record<number, boolean>>(() => Object.fromEntries(ficha.prendas.map((p) => [p.id, true])))
@@ -67,13 +67,13 @@ export default function ZonaDevolucion({ ficha, onHecho }: Props) {
           <Box key={p.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
             <FormControlLabel
               control={<Checkbox checked={Boolean(trae[p.id])} onChange={(e) => setTrae({ ...trae, [p.id]: e.target.checked })} />}
-              label={<><Box component="span" sx={{ textTransform: 'capitalize' }}>{nombrePrenda(p)}</Box>{p.tipo === 'TUNICA' && trae[p.id] && !rotas[p.id] ? <Typography component="span" variant="body2" color="text.secondary"> · al lavado</Typography> : null}</>}
+              label={<><Box component="span" sx={{ textTransform: 'capitalize' }}>{nombrePrenda(p)}</Box></>}
             />
             {trae[p.id] && (
               <FormControlLabel
                 sx={{ mr: 0, '& .MuiFormControlLabel-label': { fontSize: 13.5 } }}
                 control={<Switch size="small" color="warning" checked={Boolean(rotas[p.id])} onChange={(e) => setRotas({ ...rotas, [p.id]: e.target.checked })} />}
-                label="Rota: al taller"
+                label="Rota: arreglando"
               />
             )}
           </Box>

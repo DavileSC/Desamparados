@@ -9,9 +9,8 @@ import CampoPrenda from './CampoPrenda'
 import CancelarInscripcion from './CancelarInscripcion'
 import { ropaSinDevolver } from './formato'
 import { AvisoSituacion, CampoPuesto, type Aviso } from './piezas'
-import { alturaEnMetros, nombreEnAviso, puestoDelCatalogo } from './formato'
+import { nombreEnAviso, puestoDelCatalogo } from './formato'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
-import { lineaDelAnioPasado } from '../../../lib/ropaAntigua'
 import { borradorInicial, mismoBorrador, type BorradorTunicas, type Tocado } from './borradorTunicas'
 import type { Repetido } from './useProbador'
 
@@ -48,7 +47,7 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
   const propuesto = useMemo(() => borradorInicial(ficha, salida), [ficha, salida])
   const [escrito, setEscrito] = useState<BorradorTunicas>(() => borrador ?? propuesto)
   const cambiar = (parcial: Partial<BorradorTunicas>) => setEscrito((actual) => ({ ...actual, ...parcial }))
-  const { puesto, origen, tunica, tocado, capirote, faraona, cingulo, altura, tallaNueva, tunicaNueva, tocadoNuevo, observaciones, crear } = escrito
+  const { puesto, origen, tunica, tocado, capirote, faraona, cingulo, altura, numeroTunica, numeroTocado, observaciones, crear } = escrito
   const setPuesto = (v: string) => cambiar({ puesto: v })
   const setTunica = (v: string) => cambiar({ tunica: v })
   const setTocado = (v: Tocado) => cambiar({ tocado: v })
@@ -56,9 +55,8 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
   const setFaraona = (v: string) => cambiar({ faraona: v })
   const setCingulo = (v: CinguloEnMesa) => cambiar({ cingulo: v })
   const setAltura = (v: string) => cambiar({ altura: v })
-  const setTallaNueva = (v: string) => cambiar({ tallaNueva: v })
-  const setTunicaNueva = (v: string) => cambiar({ tunicaNueva: v })
-  const setTocadoNuevo = (v: string) => cambiar({ tocadoNuevo: v })
+  const setNumeroTunica = (v: string) => cambiar({ numeroTunica: v })
+  const setNumeroTocado = (v: string) => cambiar({ numeroTocado: v })
   const setObservaciones = (v: string) => cambiar({ observaciones: v })
   const setCrear = (v: Record<TipoRopa, boolean>) => cambiar({ crear: v })
   // Si trae un cíngulo sin devolver, se le cambia por este: no gasta uno del ropero.
@@ -125,9 +123,8 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
         observaciones: observaciones.trim(),
         ...(altura.trim() && { alturaHombro: altura.trim() }),
         ...(!sinRopa && {
-          ...(tallaNueva.trim() !== (ficha.tallaNueva ?? '') && { tallaNueva: tallaNueva.trim() }),
-          ...(tunicaNueva.trim() !== (ficha.tunicaNueva ?? '') && { tunicaNueva: tunicaNueva.trim() }),
-          ...(tocadoNuevo.trim() !== (ficha.tocadoNuevo ?? '') && { tocadoNuevo: tocadoNuevo.trim() }),
+          ...(numeroTunica.trim() !== (ficha.numeroTunica ?? '') && { numeroTunica: numeroTunica.trim() }),
+          ...(numeroTocado.trim() !== (ficha.numeroTocado ?? '') && { numeroTocado: numeroTocado.trim() }),
           origenTunica: origen,
           ...(origen === 'ROPERO' && tunica.trim() && { numTunicaAsignada: tunica.trim() }),
           ...(tocado === 'CAPIROTE' && capirote.trim() && { numCapiroteAsignado: capirote.trim() }),
@@ -183,11 +180,6 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
         tipo="TUNICA" etiqueta="N.º de túnica" valor={tunica} onCambiar={setTunica} hermanoId={ficha.id} salida={ficha.salida}
         crear={crear.TUNICA} onCrear={(c) => setCrear({ ...crear, TUNICA: c })} onBloqueo={bloqueoTunica} autoFocus
       />
-      {ficha.propuesta.tunica.porTalla && tunica === ficha.propuesta.tunica.numero && (
-        <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
-          Propuesta por su talla{ficha.alturaHombro ? ` (${alturaEnMetros(ficha.alturaHombro)} m al hombro)` : ''}: no tenía túnica en casa ni estaba libre la de antes. Que se la pruebe.
-        </Typography>
-      )}
     </>
   ) : null
   const tocadoElegido = (
@@ -217,12 +209,11 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
       : null
   const campoCingulo = <CampoCingulo valor={cingulo} onCambiar={setCingulo} quedan={quedanCingulos} sinGastar={traeCingulo} />
 
-  // Discreto, en la última fila: tres campos pequeños que en el móvil caben en una fila.
+  // Discreto, en la última fila: los números de su ficha («M-23»), que la mesa puede corregir.
   const ropaNueva = (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
-      <TextField size="small" label="Talla nueva" value={tallaNueva} onChange={(e) => setTallaNueva(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
-      <TextField size="small" label="Túnica nueva" value={tunicaNueva} onChange={(e) => setTunicaNueva(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
-      <TextField size="small" label="Capirote o faraona nuevo" value={tocadoNuevo} onChange={(e) => setTocadoNuevo(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
+      <TextField size="small" label="Túnica de la ficha" placeholder="M-23" value={numeroTunica} onChange={(e) => setNumeroTunica(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
+      <TextField size="small" label="Capirote o faraona de la ficha" value={numeroTocado} onChange={(e) => setNumeroTocado(e.target.value)} slotProps={{ htmlInput: { maxLength: 40 } }} />
     </Box>
   )
 
@@ -275,7 +266,6 @@ export default function ZonaTunicas({ ficha, salida, role, onHecho, onRecargar, 
           ))}
         </Alert>
       )}
-      {!sinRopa && lineaDelAnioPasado(ficha) && <Typography variant="body2" color="text.secondary">{lineaDelAnioPasado(ficha)}</Typography>}
       {((solicitud.puesto && puesto.trim() !== solicitud.puesto) || (!sinRopa && ficha.anterior)) && (
         <Typography variant="body2" color="text.secondary">
           {solicitud.puesto && puesto.trim() !== solicitud.puesto && `Pidió: ${solicitud.puesto}. `}

@@ -19,9 +19,8 @@ export interface BorradorTunicas {
   faraona: string
   cingulo: CinguloEnMesa
   altura: string
-  tallaNueva: string
-  tunicaNueva: string
-  tocadoNuevo: string
+  numeroTunica: string
+  numeroTocado: string
   observaciones: string
   crear: Record<TipoRopa, boolean>
 }
@@ -38,7 +37,7 @@ function tocadoInicial(ficha: FichaDeMesa, puesto: string, salida: Salida): Toca
   return catalogo?.tocado ?? 'NINGUNO'
 }
 
-/** Lo que llega propuesto: la túnica del año pasado (o la que trae sin devolver), su tocado, el cíngulo, su talla. */
+/** Lo que llega propuesto: la túnica de su ficha (o la que trae sin devolver), su tocado, el cíngulo, su talla. */
 export function borradorInicial(ficha: FichaDeMesa, salida: Salida): BorradorTunicas {
   const puesto = ficha.solicitud?.puesto ?? ficha.propuesta.puesto
   return {
@@ -50,9 +49,8 @@ export function borradorInicial(ficha: FichaDeMesa, salida: Salida): BorradorTun
     faraona: ficha.propuesta.faraona ?? '',
     cingulo: cinguloInicial(ficha.propuesta.cingulo, ficha.cingulos.enElRopero, ficha.cingulosSinDevolver.length > 0),
     altura: alturaEnMetros(ficha.alturaHombro),
-    tallaNueva: ficha.tallaNueva ?? '',
-    tunicaNueva: ficha.tunicaNueva ?? '',
-    tocadoNuevo: ficha.tocadoNuevo ?? '',
+    numeroTunica: ficha.numeroTunica ?? '',
+    numeroTocado: ficha.numeroTocado ?? '',
     observaciones: ficha.solicitud?.observaciones ?? '',
     crear: { TUNICA: false, CAPIROTE: false, FARAONA: false },
   }

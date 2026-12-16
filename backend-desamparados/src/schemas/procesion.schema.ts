@@ -1,7 +1,7 @@
 import { type } from 'arktype';
 import { idParam, textoRequerido, paginacionQuery, textoOpcional, email, telefono, tipoDocumento, numeroDocumento, comprobarDocumento } from '../config/common.js';
 import { esFechaValida, instanteLimiteAusencias } from '../domain/datos-procesion.js';
-import { ropaNuevaSchema } from './hermano.schema.js';
+import { ropaDeLaFichaSchema } from './hermano.schema.js';
 
 const metodoPagoSchema = type("'EFECTIVO' | 'BIZUM' | 'TRANSFERENCIA' | 'TARJETA'");
 
@@ -271,7 +271,7 @@ export const mesaEntregarSchema = type({
         "cingulo?": cingulo,
         "alturaHombro?": alturaHombro,
         // La ropa nueva de la ficha, como en el CMS (vacía = sin dato).
-        ...ropaNuevaSchema,
+        ...ropaDeLaFichaSchema,
         "observaciones?": observacionesMesa,
         "clave?": claveOperacion,
     }

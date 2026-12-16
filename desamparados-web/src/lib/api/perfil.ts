@@ -58,7 +58,6 @@ export interface ApiProfile {
   presentadoPor: string | null
   presentadoPor2: string | null
   tieneTunicaPropia: boolean
-  tunica: string | null
   alturaHombro: number | null
   puesto: string | null
   formaPagoPref: FormaDePago

@@ -99,7 +99,7 @@ describe('hermanos de demostración', () => {
 
   test('el tallaje sirve para la previsión de túnicas y varales', () => {
     const hermanos = generarHermanos(300, ANIO);
-    const conTalla = hermanos.filter((h) => h.tunica !== null);
+    const conTalla = hermanos.filter((h) => h.numeroTunica !== null);
     const conAltura = hermanos.filter((h) => h.alturaHombro !== null);
     assert.ok(conTalla.length > 0);
     assert.ok(conAltura.length > 0);
@@ -330,13 +330,14 @@ describe('reparto y albacería de demostración', () => {
   });
 
   test('la ropa de cada papeleta existe en el ropero, y un número no va en dos papeletas del mismo año', () => {
-    const delRopero = new Set(prendas.map((p) => p.numero));
+    // «M-14» es a la vez una túnica y un capirote: el número es único por tipo.
+    const delRopero = new Set(prendas.map((p) => `${p.tipo}|${p.numero}`));
     const vistas = new Set<string>();
     for (const p of papeletas) {
-      for (const numero of [p.numTunicaAsignada, p.numCapiroteAsignado]) {
+      for (const [tipo, numero] of [['TUNICA', p.numTunicaAsignada], ['CAPIROTE', p.numCapiroteAsignado]] as const) {
         if (!numero) continue;
-        assert.ok(delRopero.has(numero), `${numero} no está en el ropero`);
-        const clave = `${p.year}|${numero}`;
+        assert.ok(delRopero.has(`${tipo}|${numero}`), `${numero} no está en el ropero`);
+        const clave = `${p.year}|${tipo}|${numero}`;
         assert.ok(!vistas.has(clave), `${numero} va en dos papeletas de ${p.year}`);
         vistas.add(clave);
       }
@@ -349,7 +350,7 @@ describe('reparto y albacería de demostración', () => {
     assert.ok(prestadas.length > 0, 'la lista «Sin devolver» saldría vacía');
     assert.ok(prestadas.length < prendas.length / 5, `${prestadas.length} sin devolver: casi todo tiene que haber vuelto`);
     for (const prenda of prestadas) {
-      const suyas = papeletas.filter((p) => p.dniHermano === prenda.dniHermano && (p.numTunicaAsignada === prenda.numero || p.numCapiroteAsignado === prenda.numero));
+      const suyas = papeletas.filter((p) => p.dniHermano === prenda.dniHermano && (prenda.tipo === 'TUNICA' ? p.numTunicaAsignada : p.numCapiroteAsignado) === prenda.numero);
       assert.ok(suyas.length > 0, `${prenda.numero} está prestada a quien nunca la llevó`);
     }
     const cingulos = papeletas.filter((p) => p.cingulo === 'PRESTADO');
@@ -388,13 +389,13 @@ describe('reparto y albacería de demostración', () => {
   });
 
   test('las prendas no chocan con las que ya siembra el contenido de ejemplo', () => {
-    // `numero` es único en el esquema, y el seed de contenido ya usa TUN-001,
-    // CAP-001 y FAR-001.
-    const yaSembradas = new Set(PRENDAS.map((p) => p.numero));
+    // `numero` es único en el esquema, y el seed de contenido ya usa XXL-1,
+    // XS-1 y XS-3.
+    const yaSembradas = new Set(PRENDAS.map((p) => `${p.tipo}|${p.numero}`));
     for (const prenda of prendas) {
-      assert.ok(!yaSembradas.has(prenda.numero), `${prenda.numero} ya existe en el seed de contenido`);
+      assert.ok(!yaSembradas.has(`${prenda.tipo}|${prenda.numero}`), `${prenda.numero} ya existe en el seed de contenido`);
     }
-    assert.equal(new Set(prendas.map((p) => p.numero)).size, prendas.length);
+    assert.equal(new Set(prendas.map((p) => `${p.tipo}|${p.numero}`)).size, prendas.length);
   });
 
   test('solo las prendas prestadas tienen dueño y fecha de entrega', () => {

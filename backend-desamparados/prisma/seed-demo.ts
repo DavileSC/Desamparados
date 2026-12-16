@@ -122,7 +122,7 @@ export async function sembrarDemostracion(): Promise<void> {
       numeroHermano: h.numeroHermano,
       esTitular: true,
       tieneTunicaPropia: h.tieneTunicaPropia,
-      tunica: h.tunica,
+      numeroTunica: h.numeroTunica,
       alturaHombro: h.alturaHombro,
       puesto: h.puesto,
       formaPagoPref: h.formaPagoPref as MetodoPago,

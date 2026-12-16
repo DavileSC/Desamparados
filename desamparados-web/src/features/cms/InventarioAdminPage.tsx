@@ -6,7 +6,7 @@ import AddIcon from '@mui/icons-material/Add'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import DialogoConfirmacion from '../../components/DialogoConfirmacion'
 import {
-  cambiarTotalDeCingulos, crearEnser, crearPrenda, devolverPrenda, eliminarEnser, eliminarPrenda, listarEnseres, listarPrendas, marcarLavadas,
+  cambiarTotalDeCingulos, crearEnser, crearPrenda, devolverPrenda, eliminarEnser, eliminarPrenda, listarEnseres, listarPrendas,
   opcionesDeEnseres, recuentoDeCingulos, recuentoDelRopero, type Enser, type FiltrosPrendas, type Prenda, type RecuentoDeCingulos, type RecuentoDeTipo,
 } from '../../lib/api/inventario'
 import { usePaginacion } from '../../hooks/usePaginacion'
@@ -99,10 +99,9 @@ export default function InventarioAdminPage() {
   // La prenda que se está prestando o devolviendo: cada una con su diálogo.
   const [prestando, setPrestando] = useState<Prenda | null>(null)
   const [devolviendo, setDevolviendo] = useState<Prenda | null>(null)
-  const [lavandoTodo, setLavandoTodo] = useState(false)
   const [cingulos, setCingulos] = useState<RecuentoDeCingulos | null>(null)
   // Cuántas hay de cada tipo en cada estado: los tipos del PC con sus
-  // recuentos, el número de la pestaña y si hay algo en el lavado.
+  // recuentos y el número de la pestaña.
   const [recuento, setRecuento] = useState<RecuentoDeTipo[] | null>(null)
   // En el PC, un tipo cada vez y en tabla; en el móvil, todo en fichas. Los dos, paginados.
   const enFichas = useEnFichas()
@@ -230,16 +229,8 @@ export default function InventarioAdminPage() {
     try {
       const { data } = await devolverPrenda(prenda.id, rota)
       await recargar()
-      setNotice(`Prenda ${prenda.numero} devuelta: ${data.estado === 'TALLER' ? 'al taller, para arreglarla' : data.estado === 'LAVADO' ? 'al lavado' : 'queda disponible'}.`)
+      setNotice(`Prenda ${prenda.numero} devuelta: ${data.estado === 'ARREGLANDO' ? 'pasa a arreglando' : 'queda disponible'}.`)
     } catch (e: unknown) { setError(mensaje(e, 'No se ha podido registrar la devolución.')) }
-  }
-  const lavadas = async (prenda?: Prenda) => {
-    setLavandoTodo(false)
-    try {
-      const r = await marcarLavadas(prenda && [prenda.id])
-      await recargar()
-      setNotice(prenda ? `Prenda ${prenda.numero} lavada: queda disponible.` : r.lavadas === 0 ? 'No había nada en el lavado.' : `${r.lavadas} ${r.lavadas === 1 ? 'prenda lavada queda disponible' : 'prendas lavadas quedan disponibles'}.`)
-    } catch (e: unknown) { setError(mensaje(e, 'No se han podido marcar como lavadas.')) }
   }
   const guardarCingulos = async (total: number) => {
     setCingulos(await cambiarTotalDeCingulos(total))
@@ -247,8 +238,7 @@ export default function InventarioAdminPage() {
   }
 
   const totalRopero = recuento ? recuento.reduce((suma, r) => suma + r.total, 0) : null
-  const enLavado = recuento ? recuento.reduce((suma, r) => suma + (r.estados.LAVADO ?? 0), 0) : 0
-  const accionesPrenda = { onPrestar: setPrestando, onDevolver: setDevolviendo, onLavada: (p: Prenda) => void lavadas(p), onBorrar: setPorBorrar }
+  const accionesPrenda = { onPrestar: setPrestando, onDevolver: setDevolviendo, onBorrar: setPorBorrar }
 
   return <>
     <Helmet><title>{`${titulo} | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
@@ -277,9 +267,6 @@ export default function InventarioAdminPage() {
       )}
       <Box sx={{ flex: 1 }} />
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', width: { xs: '100%', sm: 'auto' }, '& > *': { flex: { xs: '1 1 auto', sm: 'none' } }, '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
-        {tab === 1 && enLavado > 0 && (
-          <Button variant="outlined" color="inherit" onClick={() => setLavandoTodo(true)} sx={{ textTransform: 'none', borderColor: 'divider' }}>Todo el lavado, limpio</Button>
-        )}
         <Button variant="contained" startIcon={<AddIcon />} onClick={abrirAlta}>{tab === 0 ? 'Nuevo enser' : 'Nueva prenda'}</Button>
       </Box>
     </Box>
@@ -287,7 +274,6 @@ export default function InventarioAdminPage() {
     {notice && <Alert severity="success" sx={{ mb: 2 }}>{notice}</Alert>}
     <DialogoPrestamo key={prestando?.id ?? 'cerrado'} prenda={prestando} onCerrar={() => setPrestando(null)} onPrestada={(aviso) => void prestada(aviso)} />
     <DialogoDevolucion prenda={devolviendo} onElegir={(rota) => void devolver(rota)} onCancelar={() => setDevolviendo(null)} />
-    <DialogoConfirmacion abierto={lavandoTodo} titulo="¿Todo el lavado, limpio?" mensaje="Todas las prendas que constan en el lavado pasan a estar disponibles para prestarlas." textoConfirmar="Sí, todo limpio" onConfirmar={() => void lavadas()} onCancelar={() => setLavandoTodo(false)} />
     <DialogoConfirmacion abierto={porBorrar !== null} titulo={tab === 0 ? '¿Eliminar el enser?' : '¿Eliminar la prenda?'} mensaje={porBorrar ? nombreDe(porBorrar) : ''} textoConfirmar="Eliminar" peligro onConfirmar={() => void borrar()} onCancelar={() => setPorBorrar(null)} />
 
     <VentanaFormulario

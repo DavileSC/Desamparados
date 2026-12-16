@@ -155,13 +155,9 @@ export interface FichaDeMesa {
   /** En centímetros. */
   alturaHombro: number | null
   puesto: string | null
-  /** La ropa del año pasado (de la importación) y la numeración nueva de la ficha. */
-  tallaAntigua?: string | null
-  tunicaAntigua?: string | null
-  tocadoAntiguo?: string | null
-  tallaNueva?: string | null
-  tunicaNueva?: string | null
-  tocadoNuevo?: string | null
+  /** Su ropa, talla-número («M-23»). */
+  numeroTunica?: string | null
+  numeroTocado?: string | null
   /** El slug de la salida. */
   salida: string
   year: number
@@ -186,8 +182,7 @@ export interface FichaDeMesa {
   } | null
   propuesta: {
     puesto: string
-    /** `porTalla`: no tenía una en casa ni estaba libre la de antes; esta la elige su altura al hombro. */
-    tunica: { origen: OrigenTunica; numero: string | null; porTalla?: boolean }
+    tunica: { origen: OrigenTunica; numero: string | null }
     capirote: string | null
     faraona: string | null
     /** El que va con la túnica: la mesa lo cambia a «se le debe» si no quedan. */
@@ -222,7 +217,7 @@ export interface PrendaDelRopero {
   id: number
   numero: string
   talla: string | null
-  estado: 'DISPONIBLE' | 'PRESTADA' | 'LAVADO' | 'TALLER' | 'BAJA'
+  estado: 'DISPONIBLE' | 'PRESTADA' | 'ARREGLANDO'
   hermano: { id: number; nombre: string; apellidos: string } | null
   /** Quién la lleva en su papeleta de este año, si alguien: no se repite en la misma procesión. */
   enPapeleta?: { id: number; nombre: string; apellidos: string } | null
@@ -470,9 +465,8 @@ interface Entrega {
   cingulo?: CinguloEnMesa
   alturaHombro?: string
   /** Solo los que cambian respecto a la ficha; vacío la deja sin dato. */
-  tallaNueva?: string
-  tunicaNueva?: string
-  tocadoNuevo?: string
+  numeroTunica?: string
+  numeroTocado?: string
   observaciones?: string
   clave: string
 }

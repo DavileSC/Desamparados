@@ -101,7 +101,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
       <Typography variant="body2" color="text.secondary">
         Un Excel (.xlsx) o un CSV con una fila de títulos: Nombre, Apellidos (o Primer y Segundo apellido), DNI, Fecha de
         nacimiento, Correo, Teléfono, Dirección, Población, Código postal, Fecha de alta, Fecha de baja, Número, IBAN, Puesto,
-        Talla, Túnica, Capirote o faraona, Titular… Sirve el que sale al exportar. Quien ya está en la web no se vuelve a crear.
+        Túnica, Capirote o faraona, Titular… Sirve el que sale al exportar. Quien ya está en la web no se vuelve a crear.
       </Typography>
       <Box>
         <Button component="label" variant="outlined" startIcon={<UploadFileIcon />}>

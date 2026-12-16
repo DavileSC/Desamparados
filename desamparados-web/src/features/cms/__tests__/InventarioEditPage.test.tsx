@@ -49,7 +49,7 @@ describe('InventarioEditPage', () => {
 
     await user.click(await screen.findByLabelText('Estado'))
     const opciones = (await screen.findAllByRole('option')).map((o) => o.textContent)
-    expect(opciones).toEqual(['Disponible', 'En lavado', 'Para arreglar', 'De baja'])
+    expect(opciones).toEqual(['Disponible', 'Arreglando'])
   })
 
   it('la ficha de patrimonio se carga, se corrige y se manda: lo vacío, a null', async () => {

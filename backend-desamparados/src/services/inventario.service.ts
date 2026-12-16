@@ -325,8 +325,7 @@ export class InventarioService {
   }
 
   /**
-   * Registrar que vuelve una prenda: la túnica, siempre al lavado; lo demás,
-   * disponible; lo roto, al taller para arreglarlo.
+   * Registrar que vuelve una prenda: disponible; lo roto, arreglándose.
    */
   static async devolverPrenda(prendaId: number, rota: boolean = false) {
     const prenda = await db.prenda.findUnique({ where: { id: prendaId } });
@@ -334,26 +333,13 @@ export class InventarioService {
     const { count } = await db.prenda.updateMany({
       where: { id: prendaId, estado: EstadoPrenda.PRESTADA },
       data: {
-        estado: estadoAlDevolver(prenda.tipo, rota),
+        estado: estadoAlDevolver(rota),
         hermanoId: null, // Desvinculamos al hermano
         fechaAsignacion: null
       }
     });
     if (count === 0) throw new HttpError('La prenda no está prestada.');
     return InventarioService.getPrendaById(prendaId);
-  }
-
-  /** Las prendas del lavado que ya están limpias (sin `ids`, todas), de vuelta al ropero. */
-  static async marcarLavadas(ids?: number[]) {
-    return db.$transaction(async (tx) => {
-      const lavando = await tx.prenda.findMany({
-        where: { estado: EstadoPrenda.LAVADO, ...(ids && { id: { in: ids } }) },
-        select: { id: true },
-      });
-      const idsLavadas = lavando.map((p) => p.id);
-      await tx.prenda.updateMany({ where: { id: { in: idsLavadas }, estado: EstadoPrenda.LAVADO }, data: { estado: EstadoPrenda.DISPONIBLE } });
-      return { ids: idsLavadas, lavadas: idsLavadas.length };
-    });
   }
 
   // =================================================================

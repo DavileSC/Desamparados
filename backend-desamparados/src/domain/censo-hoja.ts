@@ -35,13 +35,11 @@ const COLUMNAS = [
   { clave: 'fechaBaja', titulo: 'Fecha de baja', otros: ['baja', 'f baja', 'fecha baja'] },
   { clave: 'iban', titulo: 'IBAN', otros: ['cuenta', 'cuenta bancaria', 'ccc', 'numero de cuenta'] },
   { clave: 'estado', titulo: 'Estado', otros: ['situacion'] },
-  // Solo se leen al importar (el censo exportado no las trae). Ojo con «tunica»:
-  // la talla genérica de la ficha (`Hermano.tunica`) no se exporta con ese
-  // título, así que reimportar una exportación no la confunde con la antigua.
+  // Solo se leen al importar (el censo exportado no las trae). Una talla suelta
+  // en la hoja se ignora: la talla ya va dentro del número («M-23»).
   { clave: 'puesto', titulo: 'Puesto', otros: ['puesto procesion', 'puesto en el cortejo', 'sitio'] },
-  { clave: 'tallaAntigua', titulo: 'Talla antigua', otros: ['talla', 'talla tunica'] },
-  { clave: 'tunicaAntigua', titulo: 'Túnica antigua', otros: ['tunica', 'n tunica', 'numero tunica', 'num tunica'] },
-  { clave: 'tocadoAntiguo', titulo: 'Capirote o faraona', otros: ['capirote', 'faraona', 'tocado', 'n capirote', 'n faraona'] },
+  { clave: 'numeroTunica', titulo: 'Túnica', otros: ['tunica', 'n tunica', 'numero tunica', 'num tunica', 'tunica antigua'] },
+  { clave: 'numeroTocado', titulo: 'Capirote o faraona', otros: ['capirote', 'faraona', 'tocado', 'n capirote', 'n faraona'] },
   { clave: 'titular', titulo: 'Titular', otros: ['principal'] },
 ] as const;
 
@@ -140,9 +138,8 @@ export interface FichaImportada {
   numeroHermano: number | null;
   /** Tal como viene en la hoja: el servicio lo iguala con el catálogo de la salida principal. */
   puesto: string | null;
-  tallaAntigua: string | null;
-  tunicaAntigua: string | null;
-  tocadoAntiguo: string | null;
+  numeroTunica: string | null;
+  numeroTocado: string | null;
   /** Marcada «titular» en la hoja: lleva la cuenta de su correo si lo comparte. */
   titular: boolean;
   /** Lo que se ha corregido o dejado fuera de la fila sin rechazarla (la previa lo enseña). */
@@ -244,9 +241,8 @@ export function leerFila(valores: unknown[], columnas: (ClaveColumna | null)[], 
       codigoPostal: opcional('codigoPostal', 10), provincia: opcional('provincia', 100),
       fechaAlta: fechaAlta!, fechaBaja, iban, numeroHermano,
       puesto: corto('puesto', 100, 'El puesto'),
-      tallaAntigua: corto('tallaAntigua', 40, 'La talla'),
-      tunicaAntigua: corto('tunicaAntigua', 40, 'La túnica'),
-      tocadoAntiguo: corto('tocadoAntiguo', 40, 'El capirote o la faraona'),
+      numeroTunica: corto('numeroTunica', 40, 'La túnica'),
+      numeroTocado: corto('numeroTocado', 40, 'El capirote o la faraona'),
       titular, avisos,
     },
   };

@@ -303,9 +303,8 @@ export class CensoHojaService {
       iban: () => null,
       // Solo se leen al importar: el censo exportado no lleva la ropa ni el puesto.
       puesto: () => null,
-      tallaAntigua: () => null,
-      tunicaAntigua: () => null,
-      tocadoAntiguo: () => null,
+      numeroTunica: () => null,
+      numeroTocado: () => null,
       titular: () => null,
       estado: (h) => (h.activo ? 'Activo' : 'De baja'),
     };
@@ -415,9 +414,8 @@ export class CensoHojaService {
               activo: !f.fechaBaja,
               numeroHermano: f.fechaBaja ? null : f.numeroHermano ?? numeroDe.get(f.fila) ?? null,
               puesto: f.puesto,
-              tallaAntigua: f.tallaAntigua,
-              tunicaAntigua: f.tunicaAntigua,
-              tocadoAntiguo: f.tocadoAntiguo,
+              numeroTunica: f.numeroTunica,
+              numeroTocado: f.numeroTocado,
               ...(f.iban ? {
                 formaPagoPref: MetodoPago.DOMICILIACION,
                 iban: f.iban,

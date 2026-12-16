@@ -174,33 +174,33 @@ test('inscribir crea la solicitud, sin papeleta ni recibo; sin nada que pagar va
   }
 });
 
-test('la entrega guarda la ropa nueva en la ficha y la audita; sin cambios, no', async (t) => {
+test('la entrega guarda la ropa en la ficha y la audita; sin cambios, no', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
     const h = await e.hermano();
     const r = await e.inscribir(h.id, { puesto: 'Trono' });
-    const hecha = await e.entregar(r.solicitudId, { tunicaNueva: '150-12', tocadoNuevo: ' ' });
+    const hecha = await e.entregar(r.solicitudId, { numeroTunica: 'L-12', numeroTocado: ' ' });
     const ficha = await db.hermano.findUniqueOrThrow({ where: { id: h.id } });
-    assert.equal(ficha.tunicaNueva, '150-12');
-    assert.equal(ficha.tocadoNuevo, null, 'en blanco queda sin dato');
+    assert.equal(ficha.numeroTunica, 'L-12');
+    assert.equal(ficha.numeroTocado, null, 'en blanco queda sin dato');
     assert.equal('cambiosRopa' in hecha, false);
     const apuntes = await db.auditLog.findMany({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
     assert.equal(apuntes.length, 1);
-    assert.deepEqual((apuntes[0].detalles as { despues: unknown }).despues, { tunicaNueva: '150-12' });
+    assert.deepEqual((apuntes[0].detalles as { despues: unknown }).despues, { numeroTunica: 'L-12' });
   } finally {
     await e.recoger();
   }
 });
 
-test('la entrega con la misma ropa nueva que ya tiene no deja auditoría', async (t) => {
+test('la entrega con la misma ropa que ya tiene no deja auditoría', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
     const h = await e.hermano();
-    await db.hermano.update({ where: { id: h.id }, data: { tunicaNueva: '150-12' } });
+    await db.hermano.update({ where: { id: h.id }, data: { numeroTunica: 'L-12' } });
     const r = await e.inscribir(h.id, { puesto: 'Trono' });
-    await e.entregar(r.solicitudId, { tunicaNueva: '150-12' });
+    await e.entregar(r.solicitudId, { numeroTunica: 'L-12' });
     const apuntes = await db.auditLog.count({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
     assert.equal(apuntes, 0);
   } finally {
@@ -560,13 +560,13 @@ test('una túnica que no está en el ropero se niega, salvo que se pida darla de
   const e = await escenario();
   try {
     const h = await e.hermano();
-    const numero = `145-${numeroDePrueba()}`;
+    const numero = `L-${numeroDePrueba()}`;
     const { solicitudId } = await e.inscribir(h.id);
     await assert.rejects(e.entregar(solicitudId, { origenTunica: 'ROPERO', numTunicaAsignada: numero }), esHttp(404, /no está en el ropero/));
     await e.entregar(solicitudId, { origenTunica: 'ROPERO', numTunicaAsignada: numero, crearPrendas: ['TUNICA'] });
     const creada = await db.prenda.findUniqueOrThrow({ where: { tipo_numero: { tipo: TipoPrenda.TUNICA, numero: numero.toUpperCase() } } });
     e.prendas.push(creada.id);
-    assert.equal(creada.talla, '145');
+    assert.equal(creada.talla, 'L');
     assert.equal(creada.hermanoId, h.id);
   } finally {
     await e.recoger();
@@ -761,20 +761,15 @@ test('después de la salida se devuelve todo: la túnica al lavado, lo roto al t
     const devolucion = { hermanoId: h.id, prendas: [{ id: tunica.id }, { id: capirote.id, rota: true }], cingulos: [papeletaId] };
     const r = await ZonasService.devolver(devolucion, clave, e.meta);
     assert.equal(r.repetida, false);
-    assert.equal((await db.prenda.findUniqueOrThrow({ where: { id: tunica.id } })).estado, EstadoPrenda.LAVADO, 'las túnicas se lavan todas');
+    assert.equal((await db.prenda.findUniqueOrThrow({ where: { id: tunica.id } })).estado, EstadoPrenda.DISPONIBLE, 'vuelve disponible, sin lavado');
     const rota = await db.prenda.findUniqueOrThrow({ where: { id: capirote.id } });
-    assert.equal(rota.estado, EstadoPrenda.TALLER);
+    assert.equal(rota.estado, EstadoPrenda.ARREGLANDO);
     assert.equal(rota.hermanoId, null);
     assert.equal((await db.papeletaSitio.findUniqueOrThrow({ where: { id: papeletaId } })).cingulo, 'DEVUELTO');
     assert.equal((await ZonasService.devolver(devolucion, clave, e.meta)).repetida, true, 'reintentar no falla');
     await assert.rejects(ZonasService.devolver(devolucion, e.clave(), e.meta), esHttp(409, /ya no consta prestada/));
     assert.equal((await ZonasService.sinDevolver()).some((f) => f.hermano.id === h.id), false);
     assert.equal((await MesaService.buscarPersonas(h.apellidos, await salida(PASION), { zona: 'devolucion' })).length, 0);
-
-    // Del lavado sale lista para prestar.
-    const lavadas = await InventarioService.marcarLavadas([tunica.id]);
-    assert.deepEqual(lavadas.ids, [tunica.id]);
-    assert.equal((await db.prenda.findUniqueOrThrow({ where: { id: tunica.id } })).estado, EstadoPrenda.DISPONIBLE);
   } finally {
     await e.recoger();
   }
@@ -826,7 +821,7 @@ test('Tesorería devuelve el recibo de una papeleta: la solicitud queda cancelad
   }
 });
 
-test('en el Inventario la túnica devuelta va al lavado; lo demás, disponible; lo roto, al taller; y la del lavado se puede prestar', async (t) => {
+test('en el Inventario lo devuelto queda disponible; lo roto, arreglándose; y lo devuelto se puede prestar', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
@@ -834,11 +829,11 @@ test('en el Inventario la túnica devuelta va al lavado; lo demás, disponible; 
     const tunica = await e.prenda(TipoPrenda.TUNICA, numeroDePrueba(), { estado: EstadoPrenda.PRESTADA, hermanoId: h.id });
     const capirote = await e.prenda(TipoPrenda.CAPIROTE, numeroDePrueba(), { estado: EstadoPrenda.PRESTADA, hermanoId: h.id });
     const faraona = await e.prenda(TipoPrenda.FARAONA, numeroDePrueba(), { estado: EstadoPrenda.PRESTADA, hermanoId: h.id });
-    assert.equal((await InventarioService.devolverPrenda(tunica.id)).estado, EstadoPrenda.LAVADO);
+    assert.equal((await InventarioService.devolverPrenda(tunica.id)).estado, EstadoPrenda.DISPONIBLE);
     assert.equal((await InventarioService.devolverPrenda(capirote.id)).estado, EstadoPrenda.DISPONIBLE);
-    assert.equal((await InventarioService.devolverPrenda(faraona.id, true)).estado, EstadoPrenda.TALLER);
+    assert.equal((await InventarioService.devolverPrenda(faraona.id, true)).estado, EstadoPrenda.ARREGLANDO);
 
-    // En el reparto, meses después, la del lavado ya está limpia aunque nadie lo marcara.
+    // En el reparto, la túnica devuelta se puede volver a prestar.
     const otro = await e.hermano({ nombre: 'Otro' });
     await e.entregar((await e.inscribir(otro.id)).solicitudId, { origenTunica: 'ROPERO', numTunicaAsignada: tunica.numero, cingulo: 'DEBIDO' });
     assert.equal((await db.prenda.findUniqueOrThrow({ where: { id: tunica.id } })).hermanoId, otro.id);
@@ -1191,32 +1186,6 @@ test('lo que se pide desde el área sale en la mesa: en el listado, en Túnicas 
     assert.deepEqual(enTunicas.map((p) => p.id), [h.id]);
     const ficha = await MesaService.ficha(h.id, await salida(PASION));
     assert.ok(ficha.solicitud, 'la ficha de la mesa ve la solicitud');
-  } finally {
-    await e.recoger();
-  }
-});
-
-// Octubre de 2026: a quien no tiene túnica en casa ni está libre la de antes
-// se le propone la de su talla, sin dar la misma a dos en la hoja del ropero.
-// La altura es rara a propósito (2,15 m), para que las túnicas reales de la
-// base de desarrollo no entren en juego.
-test('la túnica de su talla: en su ficha y, sin repetir, una vez dada la de Ana', async (t) => {
-  if (!dbDisponible) return t.skip(SIN_DB);
-  const e = await escenario();
-  try {
-    const cerca = await e.prenda(TipoPrenda.TUNICA, `216-${numeroDePrueba()}`);
-    const lejos = await e.prenda(TipoPrenda.TUNICA, `219-${numeroDePrueba()}`);
-    const ana = await e.hermano({ nombre: 'Ana' });
-    const bea = await e.hermano({ nombre: 'Bea' });
-    await e.inscribir(ana.id, { alturaHombro: '2,15' });
-    await e.inscribir(bea.id, { alturaHombro: '2,15' });
-
-    const ficha = await MesaService.ficha(ana.id, await salida(PASION));
-    assert.deepEqual(ficha.propuesta.tunica, { origen: 'ROPERO', numero: cerca.numero, porTalla: true }, 'la más cercana a su altura');
-
-    // Dada a Ana, ya no es libre: a Bea se le propone la otra.
-    await e.entregar((await db.solicitud.findFirstOrThrow({ where: { hermanoId: ana.id, estado: 'PENDIENTE' } })).id, { origenTunica: 'ROPERO', numTunicaAsignada: cerca.numero, cingulo: 'NINGUNO' });
-    assert.equal((await MesaService.ficha(bea.id, await salida(PASION))).propuesta.tunica.numero, lejos.numero);
   } finally {
     await e.recoger();
   }

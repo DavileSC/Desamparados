@@ -65,12 +65,10 @@ export interface UpdateHermanoDto {
 // reactivar, dar de baja), que asignan número, tocan la cuenta y dejan rastro.
 export interface UpdateAdminHermanoDto extends UpdateHermanoDto {
   tieneTunicaPropia?: boolean;
-  tunica?: string;
   alturaHombro?: number;
   puesto?: string;
-  tallaNueva?: string | null;
-  tunicaNueva?: string | null;
-  tocadoNuevo?: string | null;
+  numeroTunica?: string | null;
+  numeroTocado?: string | null;
   esTitular?: boolean;
   numeroHermano?: number;
   fechaAlta?: string;

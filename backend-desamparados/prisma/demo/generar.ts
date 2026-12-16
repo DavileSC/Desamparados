@@ -73,7 +73,6 @@ const PUESTOS: [string, number][] = [
   ['Músico', 0.02],
 ];
 
-const TALLAS_TUNICA = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const METODOS_PAGO = ['DOMICILIACION', 'DOMICILIACION', 'DOMICILIACION', 'TRANSFERENCIA', 'EFECTIVO', 'BIZUM'] as const;
 
 /** Los cinco tramos de edad del panel, con el reparto que se busca. */
@@ -102,7 +101,8 @@ export interface HermanoDemo {
   fechaBaja: Date | null;
   activo: boolean;
   numeroHermano: number | null;
-  tunica: string | null;
+  /** «talla-número» como en el ropero; solo da cifras al panel de tallas. */
+  numeroTunica: string | null;
   alturaHombro: number | null;
   puesto: string;
   tieneTunicaPropia: boolean;
@@ -228,7 +228,7 @@ export function generarHermanos(cantidad: number, anio: number, momento: Date = 
       fechaBaja,
       activo,
       numeroHermano,
-      tunica: TALLAS_TUNICA[entero(azar(), 0, TALLAS_TUNICA.length - 1)],
+      numeroTunica: `${TALLAS_DE_TUNICA[entero(azar(), 0, TALLAS_DE_TUNICA.length - 1)]}-${entero(azar(), 1, 20)}`,
       // La altura de hombro solo se toma a quien lleva varal.
       alturaHombro: puesto === 'Hombre de trono' ? entero(azar(), 155, 190) : edadHoy >= 16 ? entero(azar(), 158, 192) : null,
       puesto,
@@ -538,9 +538,15 @@ export interface PapeletaDemo {
   cingulo: 'PRESTADO' | 'DEVUELTO' | 'PROPIO' | 'NINGUNO';
 }
 
-/** El ropero de la demostración: TUN-101…TUN-180 y CAP-181…CAP-220 (ver generarPrendas). */
-const TUNICAS_DEL_ROPERO = Array.from({ length: 80 }, (_, i) => `TUN-${101 + i}`);
-const CAPIROTES_DEL_ROPERO = Array.from({ length: 40 }, (_, i) => `CAP-${181 + i}`);
+/**
+ * El ropero de la demostración, numerado «talla-número» como el real: túnicas
+ * S, M, L y XL del 1 al 20, y capirotes M y L del 1 al 20 (ver generarPrendas).
+ */
+const TALLAS_DE_TUNICA = ['S', 'M', 'L', 'XL'];
+const TALLAS_DE_CAPIROTE = ['M', 'L'];
+const numerosDe = (tallas: string[], cuantas: number) => tallas.flatMap((t) => Array.from({ length: cuantas }, (_, i) => `${t}-${i + 1}`));
+const TUNICAS_DEL_ROPERO = numerosDe(TALLAS_DE_TUNICA, 20);
+const CAPIROTES_DEL_ROPERO = numerosDe(TALLAS_DE_CAPIROTE, 20);
 
 const TRAMOS = ['Tramo 1 · Cruz de guía', 'Tramo 2 · Cristo', 'Tramo 3 · Palio', 'Tramo 4 · Presidencia'];
 
@@ -694,21 +700,18 @@ export interface PrendaDemo {
   numero: string;
   tipo: 'TUNICA' | 'CAPIROTE';
   talla: string;
-  estado: 'DISPONIBLE' | 'PRESTADA' | 'LAVADO' | 'TALLER' | 'BAJA';
+  estado: 'DISPONIBLE' | 'PRESTADA' | 'ARREGLANDO';
   dniHermano: string | null;
   fechaAsignacion: Date | null;
   observaciones: string | null;
 }
 
-const TALLAS_ROPERO = { tunica: ['1.55m', '1.62m', '1.70m', '1.78m', '1.85m'], capirote: ['S', 'M', 'L', 'XL'] };
-
 /**
- * El ropero: 80 túnicas y 40 capirotes. La numeración arranca en 101 para no
- * chocar con las prendas del contenido de ejemplo, donde `numero` es único.
+ * El ropero: 80 túnicas y 40 capirotes. Las tallas no chocan con las prendas
+ * del contenido de ejemplo (XS y XXL), donde `numero` es único por tipo.
  *
- * Todo lo prestado se devuelve después de la salida, y las túnicas ya están
- * lavadas: casi todo está en el ropero, algo roto en el taller y alguna de
- * baja. Unas pocas siguen sin devolver, en manos de quien las llevó en su
+ * Todo lo prestado se devuelve después de la salida: casi todo está en el
+ * ropero y algo roto, arreglándose. Unas pocas siguen sin devolver, en manos de quien las llevó en su
  * última papeleta: son las que salen en la lista «Sin devolver» de la mesa.
  */
 export function generarPrendas(papeletas: PapeletaDemo[] = []): PrendaDemo[] {
@@ -716,30 +719,32 @@ export function generarPrendas(papeletas: PapeletaDemo[] = []): PrendaDemo[] {
   // Quién llevó cada prenda la última vez, y qué año.
   const ultimoQueLaLlevo = new Map<string, { dni: string; year: number }>();
   for (const p of [...papeletas].sort((a, b) => a.year - b.year)) {
-    for (const numero of [p.numTunicaAsignada, p.numCapiroteAsignado]) {
-      if (numero) ultimoQueLaLlevo.set(numero, { dni: p.dniHermano, year: p.year });
+    // El número es único por tipo: «M-14» existe como túnica y como capirote.
+    for (const [tipo, numero] of [['TUNICA', p.numTunicaAsignada], ['CAPIROTE', p.numCapiroteAsignado]] as const) {
+      if (numero) ultimoQueLaLlevo.set(`${tipo}|${numero}`, { dni: p.dniHermano, year: p.year });
     }
   }
   const prendas: PrendaDemo[] = [];
 
-  for (let i = 0; i < 120; i++) {
-    const esTunica = i < 80;
-    const numero = `${esTunica ? 'TUN' : 'CAP'}-${101 + i}`;
+  const lote = [
+    ...TUNICAS_DEL_ROPERO.map((numero) => ({ numero, esTunica: true })),
+    ...CAPIROTES_DEL_ROPERO.map((numero) => ({ numero, esTunica: false })),
+  ];
+  for (const { numero, esTunica } of lote) {
     const suerte = azar();
-    const quien = ultimoQueLaLlevo.get(numero);
+    const quien = ultimoQueLaLlevo.get(`${esTunica ? 'TUNICA' : 'CAPIROTE'}|${numero}`);
     const sinDevolver = suerte < 0.06 ? quien ?? null : null;
-    const estado = sinDevolver ? 'PRESTADA' : suerte < 0.13 ? 'TALLER' : suerte < 0.16 ? 'BAJA' : 'DISPONIBLE';
-    const tallas = esTunica ? TALLAS_ROPERO.tunica : TALLAS_ROPERO.capirote;
+    const estado = sinDevolver ? 'PRESTADA' : suerte < 0.13 ? 'ARREGLANDO' : 'DISPONIBLE';
 
     prendas.push({
       numero,
       tipo: esTunica ? 'TUNICA' : 'CAPIROTE',
-      talla: tallas[entero(azar(), 0, tallas.length - 1)],
+      talla: numero.split('-')[0],
       estado,
       dniHermano: sinDevolver?.dni ?? null,
       // Se la llevó el último día de reparto de ese año, y no la ha traído.
       fechaAsignacion: sinDevolver ? new Date(Date.UTC(sinDevolver.year, 1, 24, 19)) : null,
-      observaciones: estado === 'TALLER' ? 'Rota: pendiente de arreglo en el taller de costura.' : null,
+      observaciones: estado === 'ARREGLANDO' ? 'Rota: pendiente de arreglo.' : null,
     });
   }
 

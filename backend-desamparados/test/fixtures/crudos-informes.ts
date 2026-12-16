@@ -50,7 +50,7 @@ export function crudos(parcial: {
     },
     inventario: {
       enseres: [{ nombre: 'Candelería del paso', optimo: 24, bueno: 6, reparar: 4, total: 34 }],
-      prendas: [{ tipo: 'TUNICA', estado: 'DISPONIBLE', total: 72 }, { tipo: 'TUNICA', estado: 'TALLER', total: 3 }],
+      prendas: [{ tipo: 'TUNICA', estado: 'DISPONIBLE', total: 72 }, { tipo: 'TUNICA', estado: 'ARREGLANDO', total: 3 }],
     },
     web: {
       noticias: 8, publicaciones: 3, cambios: 97, paginasTocadas: 7, anterior: { noticias: 0, publicaciones: 3 },

@@ -10,7 +10,6 @@ import { PARENTESCOS } from '../../lib/api/auth'
 import { ESTADO_CIVIL, SEXO } from '../areaHermano/perfil/etiquetas'
 import { ESPERADO_DOCUMENTO, NOMBRE_DOCUMENTO, TIPOS_DOCUMENTO, documentoValido, type TipoDocumento } from '../../lib/validacion/identidad'
 import { site } from '../../config/site'
-import { lineaDelAnioPasado } from '../../lib/ropaAntigua'
 
 const PARENTESCO = Object.fromEntries(PARENTESCOS.map((p) => [p.value, p.label]))
 
@@ -73,8 +72,8 @@ type Formulario = {
   autorizaImagen: boolean
   numeroHermano: string; fechaAlta: string; fechaBaja: string
   fechaBautismo: string; lugarBautismo: string; parroquiaBautismo: string
-  tieneTunicaPropia: boolean; tunica: string; alturaHombro: string; puesto: string
-  tallaNueva: string; tunicaNueva: string; tocadoNuevo: string
+  tieneTunicaPropia: boolean; alturaHombro: string; puesto: string
+  numeroTunica: string; numeroTocado: string
 }
 
 /** Lo opcional vacío viaja como `null`: así se borra en el servidor. */
@@ -95,9 +94,9 @@ const desdeFicha = (f: AdminBrother & { parentesco?: string | null }): Formulari
   provincia: f.provincia ?? '', comunidadAutonoma: f.comunidadAutonoma ?? '', pais: f.pais ?? '', boletin: f.boletin, autorizaImagen: f.autorizaImagen,
   fechaBautismo: aDia(f.fechaBautismo), lugarBautismo: f.lugarBautismo ?? '', parroquiaBautismo: f.parroquiaBautismo ?? '',
   ...camposDeEstado(f),
-  tieneTunicaPropia: f.tieneTunicaPropia, tunica: f.tunica ?? '',
+  tieneTunicaPropia: f.tieneTunicaPropia,
   alturaHombro: f.alturaHombro?.toString() ?? '', puesto: f.puesto ?? '',
-  tallaNueva: f.tallaNueva ?? '', tunicaNueva: f.tunicaNueva ?? '', tocadoNuevo: f.tocadoNuevo ?? '',
+  numeroTunica: f.numeroTunica ?? '', numeroTocado: f.numeroTocado ?? '',
 })
 
 export default function HermanoEditPage() {
@@ -201,12 +200,10 @@ export default function HermanoEditPage() {
         // Y la fecha de baja solo se corrige donde ya hay una baja.
         ...(estado === 'baja' && tocada('fechaBaja') ? { fechaBaja: form.fechaBaja } : {}),
         tieneTunicaPropia: form.tieneTunicaPropia,
-        tunica: form.tunica,
         ...(form.alturaHombro ? { alturaHombro: Number(form.alturaHombro) } : {}),
         puesto: form.puesto,
-        tallaNueva: opcional(form.tallaNueva),
-        tunicaNueva: opcional(form.tunicaNueva),
-        tocadoNuevo: opcional(form.tocadoNuevo),
+        numeroTunica: opcional(form.numeroTunica),
+        numeroTocado: opcional(form.numeroTocado),
       })
       navegar(volverAlListado)
     } catch (e: unknown) {
@@ -250,7 +247,6 @@ export default function HermanoEditPage() {
 
   const estado = estadoDe(ficha)
   const nombreCompleto = `${ficha.nombre} ${ficha.apellidos}`
-  const anioPasado = lineaDelAnioPasado(ficha)
   const cuentaSuprimida = esCuentaSuprimida(ficha)
   const mayorDeEdad = aniosCumplidos(ficha.fechaNacimiento) >= MAYORIA_DE_EDAD
   const hoy = hoyDia()
@@ -371,12 +367,9 @@ export default function HermanoEditPage() {
                 <Typography variant="h6" sx={{ mb: 2 }}>Procesión</Typography>
                 <Stack spacing={2}>
                   {texto('puesto', 'Puesto en el cortejo')}
-                  {texto('tunica', 'Talla de túnica')}
                   {texto('alturaHombro', 'Altura de hombro (cm)', 'number')}
-                  {anioPasado && <Typography variant="body2" color="text.secondary">{anioPasado}</Typography>}
-                  {texto('tallaNueva', 'Talla nueva')}
-                  {texto('tunicaNueva', 'Nº de túnica nueva')}
-                  {texto('tocadoNuevo', 'Nº de capirote o faraona nueva')}
+                  {texto('numeroTunica', 'N.º de túnica', 'text', { placeholder: 'M-23' })}
+                  {texto('numeroTocado', 'N.º de capirote o faraona')}
                   <FormControlLabel
                     control={<Switch checked={form.tieneTunicaPropia} onChange={(e) => campo('tieneTunicaPropia', e.target.checked)} />}
                     label="Tiene túnica propia"

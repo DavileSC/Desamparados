@@ -4,9 +4,7 @@ import type { Prenda } from '../../lib/api/inventario'
 export const ETIQUETA_ESTADO: Record<Prenda['estado'], string> = {
   DISPONIBLE: 'Disponible',
   PRESTADA: 'Prestada',
-  LAVADO: 'En lavado',
-  TALLER: 'Para arreglar',
-  BAJA: 'De baja',
+  ARREGLANDO: 'Arreglando',
 }
 
 /** Cómo se lee cada tipo de prenda. */
@@ -23,7 +21,7 @@ export const ETIQUETA_TIPO: Record<Prenda['tipo'], string> = {
  * la ponen «Prestar» y «Devolver», que guardan también quién tiene la prenda.
  * Elegida a mano quedaba prestada a nadie, o disponible con un hermano apuntado.
  */
-export const ESTADOS_ELEGIBLES: Prenda['estado'][] = ['DISPONIBLE', 'LAVADO', 'TALLER', 'BAJA']
+export const ESTADOS_ELEGIBLES: Prenda['estado'][] = ['DISPONIBLE', 'ARREGLANDO']
 
 /** Las unidades de un lote son enteras: con decimales el servidor las rechaza. Vacío cuenta como 0. */
 export const esCantidadValida = (valor: string) => /^\d*$/.test(valor.trim())

@@ -109,12 +109,6 @@ export class InventarioController {
     res.status(200).json({ message: 'Prenda devuelta con éxito', data: result });
   });
 
-  static prendasLavadas = manejar('Error marcando las prendas como lavadas', async (req, res) => {
-    const resultado = await InventarioService.marcarLavadas(req.body.ids as number[] | undefined);
-    AuditoriaService.log(ACCIONES_AUDITORIA.PRENDAS_LAVADAS, AuditoriaService.metaFromReq(req), 'prenda', resultado.ids.join(','), { despues: resultado });
-    res.json(resultado);
-  });
-
   static cingulos = manejar('Error contando los cíngulos', async (_req, res) => {
     res.json(await recuentoDeCingulos());
   });

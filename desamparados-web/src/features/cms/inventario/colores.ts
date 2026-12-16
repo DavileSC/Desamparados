@@ -21,7 +21,5 @@ export const CONSERVACION = {
 export const ESTADO_PRENDA: Record<Prenda['estado'], { punto: string; fondo: string }> = {
   DISPONIBLE: { punto: segunModo('#3c7a57', '#8fcaa5'), fondo: segunModo('rgba(60,122,87,0.12)', 'rgba(143,202,165,0.14)') },
   PRESTADA: { punto: segunModo('#3a64a3', '#93b5ea'), fondo: segunModo('rgba(58,100,163,0.11)', 'rgba(147,181,234,0.15)') },
-  LAVADO: { punto: segunModo('#67616b', '#c9c3bd'), fondo: segunModo('rgba(103,97,107,0.12)', 'rgba(201,195,189,0.12)') },
-  TALLER: { punto: segunModo('#9a6410', '#e6b866'), fondo: segunModo('rgba(154,100,16,0.12)', 'rgba(230,184,102,0.15)') },
-  BAJA: { punto: segunModo('#8a848e', '#7b757f'), fondo: 'transparent' },
+  ARREGLANDO: { punto: segunModo('#9a6410', '#e6b866'), fondo: segunModo('rgba(154,100,16,0.12)', 'rgba(230,184,102,0.15)') },
 }

@@ -23,7 +23,7 @@ let dbDisponible = false;
  * debe exponer ninguno: si alguno aparece en el JSON de la respuesta, se ha
  * colado un dato personal, se llame como se llame la clave que lo trajo.
  *
- * `tunica` usa una talla normal ('L'), no un valor "ZZTest...": porTalla la
+ * `numeroTunica` usa una talla normal ('L-1'), no un valor "ZZTest...": porTalla la
  * agrega de verdad a partir de hermanos activos, así que una etiqueta
  * reconocible saldría en el panel de forma legítima (es un recuento
  * agregado, no un dato de esta persona) y rompería la comprobación de fugas
@@ -38,7 +38,7 @@ const HERMANO_PRUEBA = {
   email: 'zztest@ejemplo.invalido',
   direccion: 'Calle ZZTest 1',
   fechaNacimiento: new Date(Date.UTC(1990, 5, 15)),
-  tunica: 'L',
+  numeroTunica: 'L-1',
   alturaHombro: 170,
 };
 
@@ -88,7 +88,7 @@ before(async () => {
       email: HERMANO_PRUEBA.email,
       direccion: HERMANO_PRUEBA.direccion,
       fechaNacimiento: HERMANO_PRUEBA.fechaNacimiento,
-      tunica: HERMANO_PRUEBA.tunica,
+      numeroTunica: HERMANO_PRUEBA.numeroTunica,
       alturaHombro: HERMANO_PRUEBA.alturaHombro,
       activo: true,
       userId: usuario.id,

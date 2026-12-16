@@ -407,12 +407,12 @@ export const ENSERES = [
 ];
 
 export const PRENDAS = [
-  { numero: 'TUN-001', tipo: TipoPrenda.TUNICA, talla: '1.70m', estado: EstadoPrenda.DISPONIBLE },
-  { numero: 'TUN-002', tipo: TipoPrenda.TUNICA, talla: '1.80m', estado: EstadoPrenda.DISPONIBLE },
-  { numero: 'TUN-003', tipo: TipoPrenda.TUNICA, talla: '1.60m', estado: EstadoPrenda.TALLER, observaciones: 'Descosido en el bajo, pendiente de arreglo.' },
-  { numero: 'CAP-001', tipo: TipoPrenda.CAPIROTE, talla: 'M', estado: EstadoPrenda.DISPONIBLE },
-  { numero: 'CAP-002', tipo: TipoPrenda.CAPIROTE, talla: 'L', estado: EstadoPrenda.DISPONIBLE },
-  { numero: 'FAR-001', tipo: TipoPrenda.FARAONA, talla: 'única', estado: EstadoPrenda.BAJA, observaciones: 'Retirada del uso por deterioro del tejido.' },
+  { numero: 'XXL-1', tipo: TipoPrenda.TUNICA, talla: 'XXL', estado: EstadoPrenda.DISPONIBLE },
+  { numero: 'XXL-2', tipo: TipoPrenda.TUNICA, talla: 'XXL', estado: EstadoPrenda.DISPONIBLE },
+  { numero: 'XXL-3', tipo: TipoPrenda.TUNICA, talla: 'XXL', estado: EstadoPrenda.ARREGLANDO, observaciones: 'Descosido en el bajo, pendiente de arreglo.' },
+  { numero: 'XS-1', tipo: TipoPrenda.CAPIROTE, talla: 'XS', estado: EstadoPrenda.DISPONIBLE },
+  { numero: 'XS-2', tipo: TipoPrenda.CAPIROTE, talla: 'XS', estado: EstadoPrenda.DISPONIBLE },
+  { numero: 'XS-3', tipo: TipoPrenda.FARAONA, talla: 'XS', estado: EstadoPrenda.DISPONIBLE },
 ];
 
 async function sembrarAlbaceria() {

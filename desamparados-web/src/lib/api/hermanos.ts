@@ -38,17 +38,11 @@ export interface AdminBrother {
   /** Qué es para el titular de la cuenta, si va a su cargo. */
   parentesco?: Parentesco | null
   tieneTunicaPropia: boolean
-  tunica: string | null
   alturaHombro: number | null
   puesto: string | null
-  /** La ropa del año pasado, de la importación: solo se lee. */
-  tallaAntigua?: string | null
-  tunicaAntigua?: string | null
-  tocadoAntiguo?: string | null
-  /** La numeración nueva: la rellena Secretaría o la mesa. */
-  tallaNueva?: string | null
-  tunicaNueva?: string | null
-  tocadoNuevo?: string | null
+  /** Su ropa, talla-número («M-23»): la rellena Secretaría o la mesa. */
+  numeroTunica?: string | null
+  numeroTocado?: string | null
   // El resto de la ficha, sin datos bancarios (el censo no los ve).
   primerApellido: string | null
   segundoApellido: string | null
@@ -283,12 +277,10 @@ export interface DatosDeFichaDeHermano {
   numeroHermano?: number
   esTitular?: boolean
   tieneTunicaPropia?: boolean
-  tunica?: string
   alturaHombro?: number
   puesto?: string
-  tallaNueva?: string | null
-  tunicaNueva?: string | null
-  tocadoNuevo?: string | null
+  numeroTunica?: string | null
+  numeroTocado?: string | null
   fechaAlta?: string
   /**
    * Solo para CORREGIR la fecha de una ficha que ya está de baja. La ficha no

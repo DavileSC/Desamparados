@@ -10,7 +10,7 @@
  */
 import { EstadoPrenda, Prisma, TipoPrenda } from '@prisma/client';
 import { HttpError, NotFoundError } from '../../utils/error.handle.js';
-import { normalizarNumeroPrenda, tallaDeTunica, type TunicaLibre } from '../../domain/mesa-procesion.js';
+import { normalizarNumeroPrenda, tallaDeTunica } from '../../domain/mesa-procesion.js';
 import db from '../../config/db.js';
 
 type Tx = Prisma.TransactionClient;
@@ -35,11 +35,9 @@ interface RopaPedida {
  * prendas a nombre de la misma persona, y una túnica del año pasado sin
  * devolver no debe parar el reparto.
  *
- * Una prenda que consta en el lavado se puede prestar: el reparto es meses
- * después de la devolución y ya estará lavada aunque nadie lo marcara. Se
- * niega, con un mensaje para la mesa, si la prenda no está en el ropero
- * (salvo que se pida darla de alta), si la tiene otra persona, o si está en
- * el taller (rota) o de baja.
+ * Se niega, con un mensaje para la mesa, si la prenda no está en el ropero
+ * (salvo que se pida darla de alta), si la tiene otra persona o si se está
+ * arreglando.
  */
 export async function prestarRopaEnTransaccion(tx: Tx, hermanoId: number, pedidas: RopaPedida[]) {
   for (const pedida of pedidas) {
@@ -59,8 +57,7 @@ export async function prestarRopaEnTransaccion(tx: Tx, hermanoId: number, pedida
       });
     }
 
-    if (prenda.estado === EstadoPrenda.BAJA) throw new HttpError(`${nombre} está dada de baja en el ropero.`, 409);
-    if (prenda.estado === EstadoPrenda.TALLER) throw new HttpError(`${nombre} está en el taller, para arreglar.`, 409);
+    if (prenda.estado === EstadoPrenda.ARREGLANDO) throw new HttpError(`${nombre} está arreglándose.`, 409);
     if (prenda.estado === EstadoPrenda.PRESTADA && prenda.hermanoId !== hermanoId) {
       const quien = prenda.hermano ? `${prenda.hermano.nombre} ${prenda.hermano.apellidos}` : 'otra persona';
       throw new HttpError(`${nombre} la tiene ${quien}.`, 409);
@@ -70,7 +67,7 @@ export async function prestarRopaEnTransaccion(tx: Tx, hermanoId: number, pedida
     const { count } = await tx.prenda.updateMany({
       where: {
         id: prenda.id,
-        OR: [{ estado: { in: [EstadoPrenda.DISPONIBLE, EstadoPrenda.LAVADO] } }, { estado: EstadoPrenda.PRESTADA, hermanoId }],
+        OR: [{ estado: EstadoPrenda.DISPONIBLE }, { estado: EstadoPrenda.PRESTADA, hermanoId }],
       },
       data: { estado: EstadoPrenda.PRESTADA, hermanoId, fechaAsignacion: new Date() },
     });
@@ -108,7 +105,7 @@ export async function comprobarQueNoVaEnOtraPapeleta(
 /**
  * Deshace el préstamo de las prendas de una papeleta que se corrige en la mesa
  * (un número mal tecleado, o la túnica que no le valía y deja allí mismo): la
- * prenda no llegó a salir, así que vuelve disponible sin pasar por el lavado.
+ * prenda no llegó a salir, así que vuelve disponible.
  * No sirve para anular una papeleta ya recogida: esa ropa está en casa del
  * hermano y vuelve con «Devolver».
  */
@@ -148,26 +145,9 @@ export function ropaPedida(data: {
 }
 
 /**
- * Dónde va una prenda que se devuelve: la túnica, siempre al lavado (se
- * lavan todas, sin excepción); lo demás, al ropero. Lo que vuelve roto, al
- * taller, para arreglarlo.
+ * Dónde va una prenda que se devuelve: al ropero, disponible (el lavado se
+ * hace a montones y no se sigue). Lo que vuelve roto queda arreglándose.
  */
-export function estadoAlDevolver(tipo: TipoPrenda, rota: boolean): EstadoPrenda {
-  if (rota) return EstadoPrenda.TALLER;
-  return tipo === TipoPrenda.TUNICA ? EstadoPrenda.LAVADO : EstadoPrenda.DISPONIBLE;
-}
-
-/**
- * Las túnicas que se pueden proponer ahora: disponibles en el ropero y que no
- * van ya en la papeleta de otro de esta salida (la regla con que la mesa las
- * da). Para proponer la de su talla a quien no tiene ninguna. El ropero va por
- * salida y año: dos salidas con ropa llevan cada una su reparto de túnicas.
- */
-export async function tunicasLibres(cliente: Tx | typeof db, year: number, salidaId: number): Promise<TunicaLibre[]> {
-  const [libres, enPapeletas] = await Promise.all([
-    cliente.prenda.findMany({ where: { tipo: 'TUNICA', estado: 'DISPONIBLE' }, select: { numero: true, talla: true }, orderBy: { numero: 'asc' } }),
-    cliente.papeletaSitio.findMany({ where: { year, salidaId, numTunicaAsignada: { not: null } }, select: { numTunicaAsignada: true } }),
-  ]);
-  const ocupadas = new Set(enPapeletas.map((p) => p.numTunicaAsignada));
-  return libres.filter((t) => !ocupadas.has(t.numero));
+export function estadoAlDevolver(rota: boolean): EstadoPrenda {
+  return rota ? EstadoPrenda.ARREGLANDO : EstadoPrenda.DISPONIBLE;
 }

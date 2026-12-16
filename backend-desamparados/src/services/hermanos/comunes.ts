@@ -45,7 +45,6 @@ export const HERMANO_ERRORS = {
 // 2. INTERFAZ PARA EL BUSCADOR
 export interface SearchHermanoQuery {
   q?: string;
-  tunica?: string;
   puesto?: string;
   activo?: string;
   tieneTunicaPropia?: string;
@@ -112,8 +111,8 @@ const sinBancarios = USER_EDITABLE_FIELDS.filter(
 
 export const ADMIN_EDITABLE_FIELDS = [
   ...sinBancarios,
-  'tieneTunicaPropia', 'tunica', 'alturaHombro', 'puesto',
-  'tallaNueva', 'tunicaNueva', 'tocadoNuevo',
+  'tieneTunicaPropia', 'alturaHombro', 'puesto',
+  'numeroTunica', 'numeroTocado',
   'esTitular', 'numeroHermano',
   'fechaAlta', 'fechaBaja',
   // La jura y quién lo presentó los lleva Secretaría: el hermano los ve y no los toca.
@@ -132,9 +131,8 @@ export const HERMANO_SAFE_SELECT = {
   // Quién es para el titular: «Mi familia» lo enseña, porque una ficha a cargo
   // de alguien que no es su padre se gestiona distinto (autorización aparte).
   parentesco: true,
-  tieneTunicaPropia: true, tunica: true, alturaHombro: true, puesto: true,
-  tallaAntigua: true, tunicaAntigua: true, tocadoAntiguo: true,
-  tallaNueva: true, tunicaNueva: true, tocadoNuevo: true,
+  tieneTunicaPropia: true, alturaHombro: true, puesto: true,
+  numeroTunica: true, numeroTocado: true,
   // El resto de la ficha, sin los datos bancarios.
   primerApellido: true, segundoApellido: true, sexo: true, estadoCivil: true,
   profesion: true, lugarNacimiento: true, telefonoFijo: true, email2: true,
@@ -249,9 +247,9 @@ export function prepareUpdateData(
     cleanedData[field] = value;
   }
 
-  // La ropa nueva vaciada se guarda como null, no como texto en blanco: así
+  // La ropa vaciada se guarda como null, no como texto en blanco: así
   // «sin número» es una sola cosa para la mesa y para la auditoría.
-  for (const campo of ['tallaNueva', 'tunicaNueva', 'tocadoNuevo']) {
+  for (const campo of ['numeroTunica', 'numeroTocado']) {
     const valor = cleanedData[campo];
     if (typeof valor === 'string') cleanedData[campo] = valor.trim() === '' ? null : valor.trim();
   }

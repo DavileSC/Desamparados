@@ -12,8 +12,8 @@
  *   (túnica, capirote o faraona y cíngulo), se le confirma el puesto y
  *   entonces nace su papeleta. En las salidas sin ropa (de traje), solo el
  *   puesto.
- * - Devolución: después de la salida, todo lo prestado vuelve al ropero. Las
- *   túnicas, al lavado; lo roto, al taller.
+ * - Devolución: después de la salida, todo lo prestado vuelve al ropero. Lo
+ *   roto queda arreglándose.
  *
  * Quien pidió salir desde su área y lo tiene todo pagado va directo a
  * Túnicas. Cada zona se entera al momento de lo que hacen las otras (ver
@@ -91,7 +91,7 @@ export interface CobroEnMesa {
   metodoPago: Exclude<MetodoPago, 'DOMICILIACION'>;
 }
 
-const CAMPOS_ROPA_NUEVA = ['tallaNueva', 'tunicaNueva', 'tocadoNuevo'] as const;
+const CAMPOS_ROPA_DE_LA_FICHA = ['numeroTunica', 'numeroTocado'] as const;
 
 export interface EntregaEnMesa {
   solicitudId: number;
@@ -104,9 +104,8 @@ export interface EntregaEnMesa {
   /** Sin decir nada, el que va con la túnica (ver CINGULO_SEGUN_TUNICA). */
   cingulo?: CinguloEnMesa;
   alturaHombro?: string;
-  tallaNueva?: string | null;
-  tunicaNueva?: string | null;
-  tocadoNuevo?: string | null;
+  numeroTunica?: string | null;
+  numeroTocado?: string | null;
   observaciones?: string;
 }
 
@@ -450,15 +449,15 @@ export class ZonasService {
       if (alturaHombro !== undefined) ficha.alturaHombro = alturaHombro;
       if (origen === 'PROPIA') ficha.tieneTunicaPropia = true;
       if (origen === 'ROPERO') ficha.tieneTunicaPropia = false;
-      // La ropa nueva solo se escribe si viene y cambia; lo que cambia se audita
+      // La ropa de la ficha solo se escribe si viene y cambia; lo que cambia se audita
       // al terminar, como `corregirFicha`.
       let cambiosRopa: ReturnType<typeof diferenciasFicha> = null;
-      const pedidosNuevos = Object.fromEntries(CAMPOS_ROPA_NUEVA.flatMap((campo) => {
+      const pedidosNuevos = Object.fromEntries(CAMPOS_ROPA_DE_LA_FICHA.flatMap((campo) => {
         const valor = dto[campo];
         return valor === undefined ? [] : [[campo, valor?.trim() || null]];
       }));
       if (Object.keys(pedidosNuevos).length > 0) {
-        const fichaAntes = await tx.hermano.findUniqueOrThrow({ where: { id: s.hermanoId }, select: { tallaNueva: true, tunicaNueva: true, tocadoNuevo: true } });
+        const fichaAntes = await tx.hermano.findUniqueOrThrow({ where: { id: s.hermanoId }, select: { numeroTunica: true, numeroTocado: true } });
         cambiosRopa = diferenciasFicha(fichaAntes, pedidosNuevos);
         if (cambiosRopa) Object.assign(ficha, Object.fromEntries(Object.keys(cambiosRopa.despues).map((c) => [c, pedidosNuevos[c]])));
       }
@@ -502,8 +501,8 @@ export class ZonasService {
 
   /**
    * Recibir lo que la persona devuelve después de la salida (el mismo día o
-   * cuando lo lleve a la parroquia). Las túnicas van al lavado, todas; lo
-   * demás, al ropero; lo roto, al taller. El cíngulo vuelve a contar como
+   * cuando lo lleve a la parroquia). Todo vuelve al ropero, disponible; lo
+   * roto queda arreglándose. El cíngulo vuelve a contar como
    * del ropero. Lo que no trae sigue a su nombre, sin devolver.
    */
   static async devolver(dto: DevolucionEnMesa, clave: string | undefined, meta?: MetaDeAuditoria) {
@@ -514,7 +513,7 @@ export class ZonasService {
       for (const pedida of dto.prendas) {
         const prenda = prendas.find((p) => p.id === pedida.id);
         if (!prenda) throw new NotFoundError('Alguna prenda ya no está en el ropero. Recarga la ficha.');
-        const estado = estadoAlDevolver(prenda.tipo, pedida.rota === true);
+        const estado = estadoAlDevolver(pedida.rota === true);
         const { count } = await tx.prenda.updateMany({
           where: { id: prenda.id, hermanoId: dto.hermanoId, estado: EstadoPrenda.PRESTADA },
           data: { estado, hermanoId: null, fechaAsignacion: null },

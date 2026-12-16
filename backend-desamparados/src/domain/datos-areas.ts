@@ -446,26 +446,24 @@ const ESTADOS_PRENDA: { estado: EstadoPrenda; texto: string; color: Color }[] = 
   { estado: 'DISPONIBLE', texto: 'Disponibles', color: 'verde' },
   // «Prestadas» o «Prestados»: el único estado que concuerda con la prenda.
   { estado: 'PRESTADA', texto: 'Prestad', color: 'oro' },
-  { estado: 'LAVADO', texto: 'En el lavado', color: 'azul' },
-  { estado: 'TALLER', texto: 'En el taller', color: 'rojo' },
-  { estado: 'BAJA', texto: 'De baja', color: 'gris' },
+  { estado: 'ARREGLANDO', texto: 'Arreglando', color: 'rojo' },
 ];
 
 function prendas(d: DatosCrudos['inventario'], tipo: TipoPrenda, nombre: string, plural: string, femenino: boolean): Cifra {
   const de = (estado: EstadoPrenda) => d.prendas.find((x) => x.tipo === tipo && x.estado === estado)?.total ?? 0;
-  const utiles = ESTADOS_PRENDA.filter((e) => e.estado !== 'BAJA').reduce((s, e) => s + de(e.estado), 0);
+  const total = ESTADOS_PRENDA.reduce((s, e) => s + de(e.estado), 0);
   const texto = (e: (typeof ESTADOS_PRENDA)[number]) => (e.estado === 'PRESTADA' ? `${e.texto}${femenino ? 'as' : 'os'}` : e.texto);
   const filas = ESTADOS_PRENDA.map((e, i) => ({ etiqueta: texto(e), valores: ESTADOS_PRENDA.map((_, j) => (i === j ? de(e.estado) : 0)), nota: numero(de(e.estado)) }));
   return {
     etiqueta: nombre,
     valor: de('DISPONIBLE'),
     formato: 'numero',
-    sufijo: `de ${numero(utiles)}`,
-    nota: `disponibles; ${numero(de('TALLER'))} en el taller`,
+    sufijo: `de ${numero(total)}`,
+    nota: `disponibles; ${numero(de('ARREGLANDO'))} arreglando`,
     grafica: {
       titulo: `${femenino ? 'Las' : 'Los'} ${plural}, por estado`,
-      resumen: `${numero(utiles)} útiles${de('BAJA') ? ` y ${numero(de('BAJA'))} de baja` : ''}`,
-      vacio: utiles + de('BAJA') === 0 ? `No hay ${plural} en el ropero.` : undefined,
+      resumen: `${numero(total)} en el ropero`,
+      vacio: total === 0 ? `No hay ${plural} en el ropero.` : undefined,
       cuerpo: { tipo: 'barras', colores: ESTADOS_PRENDA.map((e) => e.color), filas },
     },
   };
