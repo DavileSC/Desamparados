@@ -21,6 +21,41 @@ const TIPOS: Record<string, TipoPrenda> = { tunica: 'TUNICA', capirote: 'CAPIROT
 /** Tope por talla: un cero de más no llena el ropero de miles de prendas. */
 const MAXIMO_POR_TALLA = 5000;
 
+/** Lo mismo para el alta desde la web: una ventana pide menos que una orden en la consola. */
+export const MAXIMO_POR_TALLA_WEB = 500;
+export const MAXIMO_TALLAS_WEB = 20;
+
+/** Una talla como la valida la orden: mayúsculas, letras y cifras, hasta 10. */
+export const TALLA_VALIDA = /^[A-Z0-9]{1,10}$/;
+
+/**
+ * Parte «M-40» en talla y número: el número es lo que va tras el último guion.
+ * Un número sin ese formato (prendas de antes de la numeración única) no tiene
+ * talla ni número que seguir y devuelve null.
+ */
+export function partirNumeroDePrenda(numero: string): { talla: string; n: number } | null {
+  const m = /^(.+)-(\d+)$/.exec(numero);
+  return m ? { talla: m[1], n: Number(m[2]) } : null;
+}
+
+/**
+ * Para cada talla, el número más alto que existe y cuántas prendas hay. El
+ * siguiente se numera desde el más alto, no desde el recuento: si se borró la
+ * M-12 quedan 39 pero la más alta sigue siendo la M-40.
+ */
+export function ultimasPorTalla(numeros: string[]): { talla: string; ultimo: number; total: number }[] {
+  const porTalla = new Map<string, { ultimo: number; total: number }>();
+  for (const numero of numeros) {
+    const partido = partirNumeroDePrenda(numero);
+    if (!partido) continue;
+    const actual = porTalla.get(partido.talla) ?? { ultimo: 0, total: 0 };
+    actual.ultimo = Math.max(actual.ultimo, partido.n);
+    actual.total += 1;
+    porTalla.set(partido.talla, actual);
+  }
+  return [...porTalla].map(([talla, v]) => ({ talla, ...v }));
+}
+
 export interface LoteDeRopero {
   tipo: TipoPrenda;
   /** En el orden en que se pidieron. */
@@ -55,7 +90,7 @@ export function leerLotesDeRopero(argumentos: string[]): { lotes: LoteDeRopero[]
 
     if (!actual) return { error: `«${argumento}» va antes de decir de qué tipo de prenda es: empieza con tunica, capirote o faraona.` };
     const talla = par[1].toUpperCase();
-    if (!/^[A-Z0-9]{1,10}$/.test(talla)) return { error: `«${par[1]}» no vale como talla: letras y números, sin guiones ni espacios.` };
+    if (!TALLA_VALIDA.test(talla)) return { error: `«${par[1]}» no vale como talla: letras y números, sin guiones ni espacios.` };
     if (!/^\d+$/.test(par[2])) return { error: `«${argumento}»: la cantidad tiene que ser un número entero.` };
     const cantidad = Number(par[2]);
     if (cantidad < 1) return { error: `«${argumento}»: la cantidad tiene que ser 1 o más.` };

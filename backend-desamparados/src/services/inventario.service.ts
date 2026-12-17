@@ -7,6 +7,7 @@ import { condicionBusqueda, palabrasDeBusqueda } from '../domain/busqueda-texto.
 import { ORDENES_ENSERES, ORDENES_PRENDAS, ordenDe } from '../domain/ordenacion.js';
 import { borrarSubidasHuerfanas, subidasEnTexto } from '../utils/ficheros-publicos.js';
 import { estadoAlDevolver } from './procesion/ropa.js';
+import { partirNumeroDePrenda, ultimasPorTalla } from '../domain/ropero-alta.js';
 
 /** Los valores crudos de la consulta: quien decide qué es válido es sanearPaginacion. */
 interface ConsultaPaginada {
@@ -242,6 +243,50 @@ export class InventarioService {
         observaciones: data.observaciones
       }
     });
+  }
+
+  /** Por talla de un tipo: el número más alto y cuántas hay. Lo que enseña la ventana «Añadir varias». */
+  static async ultimasPrendas(tipo: TipoPrenda) {
+    const prendas = await db.prenda.findMany({ where: { tipo }, select: { numero: true } });
+    return ultimasPorTalla(prendas.map((p) => p.numero));
+  }
+
+  /**
+   * Crea las siguientes de cada talla a partir del número más alto. Todo o nada:
+   * si otro puesto añade a la vez, la restricción única [tipo, numero] salta y
+   * no queda ninguna a medias.
+   */
+  static async crearLoteDePrendas(tipo: TipoPrenda, tallas: { talla: string; cantidad: number }[]) {
+    const repetida = tallas.find((t, i) => tallas.findIndex((o) => o.talla === t.talla) !== i);
+    if (repetida) throw new HttpError(`La talla ${repetida.talla} está repetida.`);
+
+    try {
+      return await db.$transaction(async (tx) => {
+        const creadas: { talla: string; desde: number; hasta: number }[] = [];
+        for (const { talla, cantidad } of tallas) {
+          const existentes = await tx.prenda.findMany({
+            where: { tipo, numero: { startsWith: `${talla}-` } },
+            select: { numero: true },
+          });
+          const ultimo = Math.max(0, ...existentes.map((p) => {
+            const partido = partirNumeroDePrenda(p.numero);
+            return partido?.talla === talla ? partido.n : 0;
+          }));
+          await tx.prenda.createMany({
+            data: Array.from({ length: cantidad }, (_, i) => ({
+              tipo, talla, numero: `${talla}-${ultimo + 1 + i}`, estado: EstadoPrenda.DISPONIBLE,
+            })),
+          });
+          creadas.push({ talla, desde: ultimo + 1, hasta: ultimo + cantidad });
+        }
+        return creadas;
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new HttpError('Alguien ha añadido prendas a la vez: vuelve a abrir la ventana.', 409);
+      }
+      throw e;
+    }
   }
 
   static async updatePrenda(id: number, data: UpdatePrendaDto) {

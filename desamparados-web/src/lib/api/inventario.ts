@@ -27,6 +27,12 @@ export const crearEnser = (json: object) => llamarApi<Enser>('/inventario/ensere
 export const actualizarEnser = (id: number, json: object) => llamarApi<Enser>(`/inventario/enseres/${id}`, { method: 'PUT', json })
 export const eliminarEnser = (id: number) => llamarApi<{ message: string }>(`/inventario/enseres/${id}`, { method: 'DELETE' })
 export const crearPrenda = (json: object) => llamarApi<Prenda>('/ropero/prendas', { method: 'POST', json })
+/** Alta por tallas: por talla de un tipo, el número más alto que hay y cuántas prendas son. */
+export interface UltimaPorTalla { talla: string; ultimo: number; total: number }
+export interface LoteCreado { talla: string; desde: number; hasta: number }
+export const ultimasPrendasPorTalla = (tipo: Prenda['tipo']) => llamarApi<UltimaPorTalla[]>(`/ropero/prendas/ultimas?tipo=${tipo}`)
+export const crearLoteDePrendas = (tipo: Prenda['tipo'], tallas: { talla: string; cantidad: number }[]) =>
+  llamarApi<LoteCreado[]>('/ropero/prendas/lote', { method: 'POST', json: { tipo, tallas } })
 export const actualizarPrenda = (id: number, json: object) => llamarApi<Prenda>(`/ropero/prendas/${id}`, { method: 'PUT', json })
 export const eliminarPrenda = (id: number) => llamarApi<{ message: string }>(`/ropero/prendas/${id}`, { method: 'DELETE' })
 /** Se presta a la ficha que se eligió buscando por nombre y apellidos (ver `buscarHermanosDelRopero`). */

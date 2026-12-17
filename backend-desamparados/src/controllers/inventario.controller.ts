@@ -1,3 +1,4 @@
+import type { TipoPrenda } from '@prisma/client';
 import { InventarioService } from '../services/inventario.service.js';
 import { fichaDePatrimonioEnPdf } from '../services/ficha-patrimonio-pdf.js';
 
@@ -75,6 +76,17 @@ export class InventarioController {
     const newItem = await InventarioService.createPrenda(req.body);
     AuditoriaService.log(ACCIONES_AUDITORIA.PRENDA_CREAR, AuditoriaService.metaFromReq(req), 'prenda', newItem.id);
     res.status(201).json(newItem);
+  });
+
+  static ultimasPrendas = manejar('Error leyendo las últimas prendas por talla', async (req, res) => {
+    res.status(200).json(await InventarioService.ultimasPrendas(req.query.tipo as TipoPrenda));
+  });
+
+  static crearLoteDePrendas = manejar('Error añadiendo prendas por tallas', async (req, res) => {
+    const creadas = await InventarioService.crearLoteDePrendas(req.body.tipo, req.body.tallas);
+    const total = creadas.reduce((suma, c) => suma + (c.hasta - c.desde + 1), 0);
+    AuditoriaService.log(ACCIONES_AUDITORIA.PRENDA_CREAR, AuditoriaService.metaFromReq(req), 'prenda', undefined, { tipo: req.body.tipo, total, creadas });
+    res.status(201).json(creadas);
   });
 
   static updatePrenda = manejar('Error actualizando datos de la prenda', async (req, res) => {

@@ -11,6 +11,7 @@ import { idParam } from '../config/common.js';
 import {
   createPrendaSchema, updatePrendaSchema, queryPrendaSchema,
   asignarPrendaSchema, devolverPrendaSchema, totalCingulosSchema, buscarHermanosRoperoSchema,
+  ultimasPrendasSchema, loteDePrendasSchema,
 } from '../schemas/inventario.schema.js';
 
 /**
@@ -34,6 +35,9 @@ roperoRoutes.get('/recuento', checkRole(ROLES_PATRIMONIO), RoperoController.recu
 // raso con sesión veía quién tiene cada túnica.
 roperoRoutes.get('/prendas', checkRole(ROLES_PATRIMONIO), validate(queryPrendaSchema), InventarioController.listPrendas);
 // ':id' se traga cualquier segmento suelto: un GET literal nuevo ('/prendas/disponibles'…) va por encima de esta línea.
+// Alta por tallas. '/ultimas' va antes de '/:id', que se lo tragaría.
+roperoRoutes.get('/prendas/ultimas', checkRole(ROLES_PATRIMONIO), validate(ultimasPrendasSchema), InventarioController.ultimasPrendas);
+roperoRoutes.post('/prendas/lote', checkRole(ROLES_PATRIMONIO), validate(loteDePrendasSchema), InventarioController.crearLoteDePrendas);
 roperoRoutes.get('/prendas/:id', checkRole(ROLES_PATRIMONIO), validateId, InventarioController.getOnePrenda);
 roperoRoutes.post('/prendas', checkRole(ROLES_PATRIMONIO), validate(createPrendaSchema), InventarioController.createPrenda);
 roperoRoutes.put('/prendas/:id', checkRole(ROLES_PATRIMONIO), validateId, validate(updatePrendaSchema), InventarioController.updatePrenda);

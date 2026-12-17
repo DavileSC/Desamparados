@@ -13,6 +13,7 @@ import { usePaginacion } from '../../hooks/usePaginacion'
 import Paginador from '../../components/Paginador'
 import type { MetaPaginacion } from '../../lib/api/tipos'
 import VentanaFormulario from './VentanaFormulario'
+import VentanaAltaPorTallas from './inventario/VentanaAltaPorTallas'
 import { DialogoDevolucion, DialogoPrestamo } from './DialogosRopero'
 import { AVISO_CANTIDADES, ESTADOS_ELEGIBLES, ETIQUETA_ESTADO, ETIQUETA_TIPO, esCantidadValida } from './ropero'
 import BarraListado, { type Opcion } from './listados/BarraListado'
@@ -94,6 +95,9 @@ export default function InventarioAdminPage() {
   const [prendaForm, setPrendaForm] = useState(emptyPrenda)
   // La ventana de alta abierta: la del enser o la de la prenda, según la pestaña desde la que se pidió.
   const [creando, setCreando] = useState<'enser' | 'prenda' | null>(null)
+  // El `key` cambia en cada apertura: la ventana de alta por tallas empieza en blanco.
+  const [aperturasPorTallas, setAperturasPorTallas] = useState(0)
+  const [porTallas, setPorTallas] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [errorAlta, setErrorAlta] = useState<string | null>(null)
   // La prenda que se está prestando o devolviendo: cada una con su diálogo.
@@ -267,6 +271,7 @@ export default function InventarioAdminPage() {
       )}
       <Box sx={{ flex: 1 }} />
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', width: { xs: '100%', sm: 'auto' }, '& > *': { flex: { xs: '1 1 auto', sm: 'none' } }, '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
+        {tab === 1 && <Button variant="outlined" onClick={() => { setAperturasPorTallas((n) => n + 1); setPorTallas(true) }}>Añadir varias</Button>}
         <Button variant="contained" startIcon={<AddIcon />} onClick={abrirAlta}>{tab === 0 ? 'Nuevo enser' : 'Nueva prenda'}</Button>
       </Box>
     </Box>
@@ -275,6 +280,18 @@ export default function InventarioAdminPage() {
     <DialogoPrestamo key={prestando?.id ?? 'cerrado'} prenda={prestando} onCerrar={() => setPrestando(null)} onPrestada={(aviso) => void prestada(aviso)} />
     <DialogoDevolucion prenda={devolviendo} onElegir={(rota) => void devolver(rota)} onCancelar={() => setDevolviendo(null)} />
     <DialogoConfirmacion abierto={porBorrar !== null} titulo={tab === 0 ? '¿Eliminar el enser?' : '¿Eliminar la prenda?'} mensaje={porBorrar ? nombreDe(porBorrar) : ''} textoConfirmar="Eliminar" peligro onConfirmar={() => void borrar()} onCancelar={() => setPorBorrar(null)} />
+
+    <VentanaAltaPorTallas
+      key={aperturasPorTallas}
+      abierto={porTallas}
+      onCerrar={() => setPorTallas(false)}
+      onCreado={(aviso) => {
+        setPorTallas(false)
+        setError(null)
+        setNotice(aviso)
+        void recargar().catch((e: unknown) => setError(mensaje(e, 'No se ha podido cargar el inventario.')))
+      }}
+    />
 
     <VentanaFormulario
       abierto={creando === 'enser'}

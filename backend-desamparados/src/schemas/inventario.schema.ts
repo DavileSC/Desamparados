@@ -2,6 +2,7 @@ import { type } from 'arktype';
 import { ordenQuery, paginacionQuery, textoRequerido } from '../config/common';
 import { ORDENES_ENSERES, ORDENES_PRENDAS } from '../domain/ordenacion.js';
 import { imagenOpcional } from './noticia.schema';
+import { MAXIMO_POR_TALLA_WEB, MAXIMO_TALLAS_WEB, TALLA_VALIDA } from '../domain/ropero-alta.js';
 
 // =================================================================
 //  ENUMS COMUNES
@@ -116,6 +117,22 @@ export const createPrendaSchema = type({
         "talla?": "string",
         "estado?": estadoAltaPrendaSchema,
         "observaciones?": "string"
+    }
+});
+
+// Alta por tallas (docs/ropero-alta-por-tallas.md). Las tallas repetidas las
+// rechaza el servicio con un mensaje; aquí solo la forma.
+export const ultimasPrendasSchema = type({
+    query: { tipo: tipoPrendaSchema }
+});
+
+export const loteDePrendasSchema = type({
+    body: {
+        tipo: tipoPrendaSchema,
+        tallas: type({
+            talla: type("string").matching(TALLA_VALIDA).describe("una talla en mayúsculas: letras y cifras, hasta 10"),
+            cantidad: type(`1 <= number.integer <= ${MAXIMO_POR_TALLA_WEB}`)
+        }).array().atLeastLength(1).atMostLength(MAXIMO_TALLAS_WEB)
     }
 });
 
