@@ -34,6 +34,8 @@ import ContactMailOutlinedIcon from '@mui/icons-material/ContactMailOutlined'
 import PostAddOutlinedIcon from '@mui/icons-material/PostAddOutlined'
 import CATALOGO from '../../../shared/paginas-publicas.json'
 import type { PanelResponse } from '../lib/api/panel'
+import { puedeEntrar, type SujetoCms } from './permisos'
+import type { rolesPorRutaCms } from './rolesCms'
 import { cumple, type ClaveModulo, type Modulo, type Requisito } from '../domain/modulos'
 
 /**
@@ -87,6 +89,8 @@ export interface ItemMenu {
   label: string
   href: string
   roles: string[]
+  /** Su guarda en `rolesPorRutaCms`: un rol creado entra por ella (Inicio es `panel`). */
+  ruta: keyof typeof rolesPorRutaCms
   grupo: Lugar
   icono: ComponentType<{ fontSize?: 'small' | 'inherit' | 'medium' | 'large' }>
   /** El número dice cuántos hay; el tono, cuánta prisa corre. */
@@ -100,62 +104,64 @@ export interface ItemMenu {
 const TODOS = ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA', 'TESORERIA', 'REDES', 'ALBACERIA']
 
 export const itemsMenu: ItemMenu[] = [
-  { label: 'Inicio', href: '/cms', roles: TODOS, grupo: 'suelta', icono: HomeOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Páginas', href: '/cms/paginas', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: WebOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Portada', href: '/cms/portada', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: ImageOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Noticias', href: '/cms/noticias', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: ArticleOutlinedIcon, contador: { de: 'noticiasBorradores', tono: 'aviso' }, modulo: 'noticias' },
+  { label: 'Inicio', href: '/cms', ruta: 'panel', roles: TODOS, grupo: 'suelta', icono: HomeOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Páginas', href: '/cms/paginas', ruta: 'paginas', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: WebOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Portada', href: '/cms/portada', ruta: 'portada', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: ImageOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Noticias', href: '/cms/noticias', ruta: 'noticias', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: ArticleOutlinedIcon, contador: { de: 'noticiasBorradores', tono: 'aviso' }, modulo: 'noticias' },
   // Lo que trae cada plantilla en la ficha de la noticia: los mismos que escriben noticias.
-  { label: 'Plantillas de noticias', href: '/cms/plantillas-noticia', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: PostAddOutlinedIcon, modulo: 'noticias' },
-  { label: 'Publicaciones', href: '/cms/publicaciones', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: MenuBookOutlinedIcon, modulo: 'publicaciones' },
-  { label: 'Boletín y avisos', href: '/cms/comunicados', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR', 'REDES'], grupo: 'Web', icono: EmailOutlinedIcon, modulo: 'comunicados' },
+  { label: 'Plantillas de noticias', href: '/cms/plantillas-noticia', ruta: 'plantillas-noticia', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: PostAddOutlinedIcon, modulo: 'noticias' },
+  { label: 'Publicaciones', href: '/cms/publicaciones', ruta: 'publicaciones', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], grupo: 'Web', icono: MenuBookOutlinedIcon, modulo: 'publicaciones' },
+  { label: 'Boletín y avisos', href: '/cms/comunicados', ruta: 'comunicados', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR', 'REDES'], grupo: 'Web', icono: EmailOutlinedIcon, modulo: 'comunicados' },
   // Las plantillas de los correos que manda la web: Secretaría, el Hermano Mayor y Administración.
-  { label: 'Emails', href: '/cms/emails', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Web', icono: DraftsOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Emails', href: '/cms/emails', ruta: 'emails', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Web', icono: DraftsOutlinedIcon, modulo: 'nucleo' },
   // Las visitas de la web pública (GoAccess): la guarda de /api/estadisticas-de-visitas.
-  { label: 'Estadísticas de visitas', href: '/cms/estadisticas', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Web', icono: QueryStatsOutlinedIcon, modulo: 'estadisticas-de-visitas' },
-  { label: 'Agenda', href: '/cms/agenda', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Web', icono: CalendarMonthOutlinedIcon, modulo: 'agenda' },
-  { label: 'Hermanos', href: '/cms/hermanos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: GroupsOutlinedIcon, contador: { de: 'hermanosPendientes', tono: 'aviso' }, modulo: 'nucleo' },
+  { label: 'Estadísticas de visitas', href: '/cms/estadisticas', ruta: 'estadisticas', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Web', icono: QueryStatsOutlinedIcon, modulo: 'estadisticas-de-visitas' },
+  { label: 'Agenda', href: '/cms/agenda', ruta: 'agenda', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Web', icono: CalendarMonthOutlinedIcon, modulo: 'agenda' },
+  { label: 'Hermanos', href: '/cms/hermanos', ruta: 'hermanos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: GroupsOutlinedIcon, contador: { de: 'hermanosPendientes', tono: 'aviso' }, modulo: 'nucleo' },
   // Los días de reparto y el plazo de la papeleta: los ve la Junta del censo, los cambia Secretaría.
-  { label: 'Cartas', href: '/cms/cartas', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: MailOutlinedIcon, modulo: 'cartas' },
-  { label: 'Procesión', href: '/cms/procesion', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: DirectionsWalkOutlinedIcon, modulo: 'procesion' },
-  { label: 'Salidas', href: '/cms/procesion/salidas', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: EventRepeatOutlinedIcon, modulo: 'procesion' },
+  { label: 'Cartas', href: '/cms/cartas', ruta: 'cartas', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: MailOutlinedIcon, modulo: 'cartas' },
+  { label: 'Procesión', href: '/cms/procesion', ruta: 'procesion', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: DirectionsWalkOutlinedIcon, modulo: 'procesion' },
+  { label: 'Salidas', href: '/cms/procesion/salidas', ruta: 'procesion/salidas', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: EventRepeatOutlinedIcon, modulo: 'procesion' },
   // Apuntar a quien sale, con su ropa y cobrando: la Junta que está en la mesa.
-  { label: 'Mesa de reparto', href: '/cms/procesion/mesa', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'], grupo: 'Censo y procesión', icono: HowToRegOutlinedIcon, modulo: 'procesion' },
+  { label: 'Mesa de reparto', href: '/cms/procesion/mesa', ruta: 'procesion/mesa', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'], grupo: 'Censo y procesión', icono: HowToRegOutlinedIcon, modulo: 'procesion' },
   // Leer el QR de las papeletas al entrar: la Junta que está en la puerta.
-  { label: 'Puerta del templo', href: '/cms/procesion/puerta', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: QrCodeScannerOutlinedIcon, modulo: 'puerta' },
-  { label: 'Cortejo en directo', href: '/cms/procesion/directo', roles: ['ADMIN', 'SECRETARIA', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: SensorsOutlinedIcon, modulo: 'cortejo-directo' },
-  { label: 'Inventario', href: '/cms/inventario', roles: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: Inventory2OutlinedIcon, modulo: 'inventario' },
+  { label: 'Puerta del templo', href: '/cms/procesion/puerta', ruta: 'procesion/puerta', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: QrCodeScannerOutlinedIcon, modulo: 'puerta' },
+  { label: 'Cortejo en directo', href: '/cms/procesion/directo', ruta: 'procesion/directo', roles: ['ADMIN', 'SECRETARIA', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: SensorsOutlinedIcon, modulo: 'cortejo-directo' },
+  { label: 'Inventario', href: '/cms/inventario', ruta: 'inventario', roles: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: Inventory2OutlinedIcon, modulo: 'inventario' },
   // Sin Inventario (los enseres) pero con Procesión, el ropero sigue existiendo: la
   // misma pantalla, con el nombre de lo único que enseña. Con Inventario encendido
   // no sale, porque Inventario ya lleva el ropero en su segunda pestaña.
-  { label: 'Ropero', href: '/cms/inventario', roles: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: Inventory2OutlinedIcon, modulo: 'procesion', ocultoSiActivo: 'inventario' },
-  { label: 'Apadrinamientos', href: '/cms/apadrinamientos', roles: ['ADMIN', 'ALBACERIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: VolunteerActivismOutlinedIcon, modulo: 'apadrinamientos' },
-  { label: 'Tesorería', href: '/cms/tesoreria', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: AccountBalanceWalletOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Tienda', href: '/cms/tienda', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: StorefrontOutlinedIcon, modulo: 'tienda' },
+  { label: 'Ropero', href: '/cms/inventario', ruta: 'inventario', roles: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: Inventory2OutlinedIcon, modulo: 'procesion', ocultoSiActivo: 'inventario' },
+  { label: 'Apadrinamientos', href: '/cms/apadrinamientos', ruta: 'apadrinamientos', roles: ['ADMIN', 'ALBACERIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: VolunteerActivismOutlinedIcon, modulo: 'apadrinamientos' },
+  { label: 'Tesorería', href: '/cms/tesoreria', ruta: 'tesoreria', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: AccountBalanceWalletOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Tienda', href: '/cms/tienda', ruta: 'tienda', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: StorefrontOutlinedIcon, modulo: 'tienda' },
   // Los talonarios se reparten y se devuelven en Secretaría; el dinero lo lleva Tesorería.
-  { label: 'Lotería', href: '/cms/loteria', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: ConfirmationNumberOutlinedIcon, modulo: 'loteria' },
-  { label: 'Contabilidad', href: '/cms/contabilidad', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: BarChartOutlinedIcon, modulo: 'contabilidad' },
-  { label: 'Datos e informes', href: '/cms/datos', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Junta', icono: InsightsOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Informe anual', href: '/cms/informe-anual', roles: ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA'], grupo: 'Junta', icono: HistoryEduOutlinedIcon, modulo: 'informe-anual' },
-  { label: 'Cabildos', href: '/cms/cabildos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Junta', icono: HowToVoteOutlinedIcon, modulo: 'cabildos' },
+  { label: 'Lotería', href: '/cms/loteria', ruta: 'loteria', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: ConfirmationNumberOutlinedIcon, modulo: 'loteria' },
+  { label: 'Contabilidad', href: '/cms/contabilidad', ruta: 'contabilidad', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: BarChartOutlinedIcon, modulo: 'contabilidad' },
+  { label: 'Datos e informes', href: '/cms/datos', ruta: 'datos', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Junta', icono: InsightsOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Informe anual', href: '/cms/informe-anual', ruta: 'informe-anual', roles: ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA'], grupo: 'Junta', icono: HistoryEduOutlinedIcon, modulo: 'informe-anual' },
+  { label: 'Cabildos', href: '/cms/cabildos', ruta: 'cabildos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Junta', icono: HowToVoteOutlinedIcon, modulo: 'cabildos' },
   // Abrir la web al público el día de la presentación: el Hermano Mayor (y Administración).
-  { label: 'Abrir la web', href: '/cms/web', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Sistema', icono: PublicOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Accesos', href: '/cms/accesos', roles: ['ADMIN'], grupo: 'Sistema', icono: ManageAccountsOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Abrir la web', href: '/cms/web', ruta: 'web', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Sistema', icono: PublicOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Accesos', href: '/cms/accesos', ruta: 'accesos', roles: ['ADMIN'], grupo: 'Sistema', icono: ManageAccountsOutlinedIcon, modulo: 'nucleo' },
   // Encender y apagar módulos abre pantallas a toda la junta: solo Administración.
-  { label: 'Módulos', href: '/cms/modulos', roles: ['ADMIN'], grupo: 'Sistema', icono: ExtensionOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Módulos', href: '/cms/modulos', ruta: 'modulos', roles: ['ADMIN'], grupo: 'Sistema', icono: ExtensionOutlinedIcon, modulo: 'nucleo' },
   // Secretaría lleva el contacto del Grupo (horario, teléfono, sede, redes): lo cambia sin pedírselo a Administración.
-  { label: 'Datos de la corporación', href: '/cms/corporacion', roles: ['ADMIN', 'SECRETARIA'], grupo: 'Sistema', icono: ContactMailOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Auditoría', href: '/cms/auditoria', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Sistema', icono: FactCheckOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Ajustes del Inicio', href: '/cms/ajustes-inicio', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'cuenta', icono: TuneOutlinedIcon, modulo: 'nucleo' },
-  { label: 'Mi seguridad', href: '/cms/mi-seguridad', roles: TODOS, grupo: 'cuenta', icono: ShieldOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Datos de la corporación', href: '/cms/corporacion', ruta: 'corporacion', roles: ['ADMIN', 'SECRETARIA'], grupo: 'Sistema', icono: ContactMailOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Auditoría', href: '/cms/auditoria', ruta: 'auditoria', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Sistema', icono: FactCheckOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Ajustes del Inicio', href: '/cms/ajustes-inicio', ruta: 'ajustes-inicio', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'cuenta', icono: TuneOutlinedIcon, modulo: 'nucleo' },
+  { label: 'Mi seguridad', href: '/cms/mi-seguridad', ruta: 'mi-seguridad', roles: TODOS, grupo: 'cuenta', icono: ShieldOutlinedIcon, modulo: 'nucleo' },
 ]
 
 /**
  * Lo que ve un cargo con estos módulos: su rol, el módulo de la entrada y la
  * regla de «Ropero». Fuera de los componentes para probarla sola.
  */
-export function menuCmsVisible(items: ItemMenu[], role: string | undefined, activos: ReadonlySet<string>): ItemMenu[] {
+export function menuCmsVisible(items: ItemMenu[], sujeto: SujetoCms | null | undefined, activos: ReadonlySet<string>): ItemMenu[] {
   return items.filter((item) =>
-    role !== undefined && item.roles.includes(role)
+    sujeto != null
+    // Un rol creado no está en ninguna lista de roles: entra por la ruta de la entrada.
+    && (sujeto.role === 'PERSONALIZADO' ? puedeEntrar(sujeto, item.ruta) : item.roles.includes(sujeto.role))
     && cumple(item.modulo, activos)
     && !(item.ocultoSiActivo && activos.has(item.ocultoSiActivo)))
 }
@@ -177,15 +183,8 @@ export function contadoresDelPanel(panel?: PanelResponse): Record<ClaveContador,
   }
 }
 
-/** Nombre del cargo tal y como se enseña. */
-export const NOMBRE_CARGO: Record<string, string> = {
-  ADMIN: 'Administración',
-  HERMANO_MAYOR: 'Hermano Mayor',
-  SECRETARIA: 'Secretaría',
-  TESORERIA: 'Tesorería',
-  REDES: 'Redes',
-  ALBACERIA: 'Albacería',
-}
+// Vive en `permisos.ts` (sin iconos); se reexporta para no romper imports.
+export { NOMBRE_CARGO } from './permisos'
 
 /**
  * Las páginas de la web pública que se editan por bloques, tal y como las

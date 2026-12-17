@@ -5,7 +5,7 @@ import { registrosDeAuditoria, type AuditEntry } from '../../lib/api/auditoria'
 import { usePaginacion } from '../../hooks/usePaginacion'
 import Paginador from '../../components/Paginador'
 import type { MetaPaginacion } from '../../lib/api/tipos'
-import { NOMBRE_CARGO } from '../../app/cmsNavegacion'
+import { nombreDelCargo } from '../../app/permisos'
 import CabeceraSeccion from './CabeceraSeccion'
 import { site } from '../../config/site'
 import CORREOS from '../../../../shared/usos-de-correo.json'
@@ -342,7 +342,7 @@ function FilaAuditoria({ entry }: { entry: AuditEntry }) {
           {entry.user ? (
             <>
               <Typography variant="body2">{entry.user.nombre} {entry.user.apellidos}</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{NOMBRE_CARGO[entry.user.role] ?? entry.user.role}</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{nombreDelCargo(entry.user.role, entry.user.rolPersonalizado)}</Typography>
             </>
           ) : <Typography variant="body2" color="text.secondary">Sin usuario</Typography>}
         </TableCell>

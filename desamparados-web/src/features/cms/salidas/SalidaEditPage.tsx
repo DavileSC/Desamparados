@@ -22,6 +22,7 @@ import { site } from '../../../config/site'
 import { ARTICULOS, aArticulo, deArticulo, type Articulo } from '../../../domain/articulos'
 import { aCampoFechaMadrid, instanteEnMadrid } from '../../../lib/horaDeMadrid'
 import { useSeguirAlMover } from '../useSeguirAlMover'
+import { puede } from '../../../app/permisos'
 
 const mensaje = (e: unknown, porDefecto: string) => (e instanceof Error ? e.message : porDefecto)
 
@@ -538,8 +539,8 @@ function SeccionIndicaciones({ salida, puedeGuardar, onGuardado, onSucio }: Secc
 export default function SalidaEditPage() {
   const { id } = useParams()
   const cliente = useQueryClient()
-  const role = useAuthStore((state) => state.cms?.role ?? 'USER')
-  const puedeGuardar = role === 'ADMIN' || role === 'SECRETARIA'
+  const sesion = useAuthStore((state) => state.cms)
+  const puedeGuardar = puede(sesion, ['ADMIN', 'SECRETARIA'], 'salidas')
   const { data: salidas, isLoading, error } = useSalidas({ delCms: true })
   const salida = salidas?.find((s) => s.id === Number(id)) ?? null
 

@@ -2,7 +2,7 @@ import { Box, Button, Link, Paper, Stack, Table, TableBody, TableCell, TableCont
 import { PARENTESCOS, PARENTESCOS_ADULTO } from '../../../lib/api/auth'
 import { urlDocumentoPrivado } from '../../../lib/api/cliente'
 import type { AdminBrother, EstadoDelInvitado, FamiliarInvitado, PendingRequest } from '../../../lib/api/hermanos'
-import { NOMBRE_CARGO } from '../../../app/cmsNavegacion'
+import { nombreDelCargo } from '../../../app/permisos'
 import { NOMBRE_DOCUMENTO } from '../../../lib/validacion/identidad'
 import MarcaDiceQueYaEsHermano from './MarcaDiceQueYaEsHermano'
 
@@ -80,7 +80,7 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
   const personas = personasDe(solicitud)
   const faltan = personas.filter((p) => p.invitado && p.invitado.estado !== 'lista')
   const listos = personas.length - faltan.length
-  const cargo = solicitud.role && solicitud.role !== 'USER' ? NOMBRE_CARGO[solicitud.role] ?? solicitud.role : null
+  const cargo = solicitud.role && solicitud.role !== 'USER' ? nombreDelCargo(solicitud.role) : null
   // Con la cuenta ya activa (o con cargo) solo hay personas nuevas; si no, es una cuenta que nace con la solicitud.
   // No dice «desde su cuenta»: una familia que llegó por la web y de la que ya
   // se aprobó al titular también tiene la cuenta activa, y no se sabe por dónde vino.

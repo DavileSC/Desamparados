@@ -20,7 +20,7 @@ import { useSalidas } from '../procesion/useSalidas'
 import { aArticulo, deArticulo } from '../../domain/articulos'
 import { useModulos } from '../../hooks/useModulos'
 import { useAuthStore } from '../altas/auth/store'
-import { rolesPorRutaCms } from '../../app/rolesCms'
+import { puedeEntrar } from '../../app/permisos'
 
 const LISTADO = '/cms/comunicados'
 const mensaje = (err: unknown, porDefecto: string) => (err instanceof Error ? err.message : porDefecto)
@@ -53,8 +53,8 @@ export default function ComunicadoEditPage() {
   const [ventana, setVentana] = useState<'enviar' | 'cambiar' | null>(null)
   const [progreso, setProgreso] = useState<ComunicadoEnLista['envios'] | null>(null)
   // «Ver quiénes» lleva al censo: solo a quien puede abrirlo (Redes escribe comunicados, pero no ve fichas).
-  const role = useAuthStore((state) => state.cms?.role ?? 'USER')
-  const veElCenso = rolesPorRutaCms.hermanos.includes(role)
+  const sesion = useAuthStore((state) => state.cms)
+  const veElCenso = puedeEntrar(sesion, 'hermanos')
   // A quién va, plegado salvo que el comunicado ya traiga algún filtro: null es «sin tocar», y entonces manda lo guardado.
   const [filtrosAbiertos, setFiltrosAbiertos] = useState<boolean | null>(null)
   // La prueba va por defecto a la cuenta de quien está conectado; null es «sin tocar».

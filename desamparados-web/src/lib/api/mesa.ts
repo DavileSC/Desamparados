@@ -1,3 +1,4 @@
+import { puede, type SujetoCms } from '../../app/permisos'
 import { llamarApi, traerArchivo } from './cliente'
 import { guardarEnDisco } from './datos'
 import type { ReceiptStatus } from './procesion'
@@ -284,7 +285,9 @@ export interface SinDevolver {
  * pestaña Inscripción. Activar o aprobar sigue siendo solo de Administración y
  * Secretaría (`piezas.tsx`).
  */
-export const llevaElCensoEnMesa = (rol: string) => ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'].includes(rol)
+// Replica `esDelCensoEnMesa` del servidor.
+export const llevaElCensoEnMesa = (sujeto: SujetoCms | null | undefined) =>
+  puede(sujeto, ['ADMIN', 'SECRETARIA', 'TESORERIA', 'ALBACERIA'], 'mesa')
 
 /** Las listas compartidas de la mesa: quién está en Inscripción y quién en el probador de Túnicas. */
 export type ZonaDeLista = 'INSCRIPCION' | 'TUNICAS'

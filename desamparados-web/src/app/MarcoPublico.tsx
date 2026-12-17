@@ -12,7 +12,7 @@ import { useContarVisitas } from '../hooks/useContarVisitas'
 import { useEstadoDeLaWeb } from '../hooks/useEstadoDeLaWeb'
 import { useAuthStore } from '../features/altas/auth/store'
 import ProximamentePage from '../features/proximamente/ProximamentePage'
-import { rolesPorRutaCms } from './rolesCms'
+import { puedeEntrar } from './permisos'
 import { siempreAbierta } from './siempreAbierta'
 
 /**
@@ -34,7 +34,7 @@ export default function MarcoPublico() {
     return <Box sx={{ minHeight: '100vh' }} />
   }
   if (cerrada && !junta) return <ProximamentePage estado={estado} />
-  return <MarcoAbierto avisoDeCerrada={cerrada} puedeAbrirla={Boolean(junta && rolesPorRutaCms.web.includes(junta.role))} />
+  return <MarcoAbierto avisoDeCerrada={cerrada} puedeAbrirla={Boolean(junta && puedeEntrar(junta, 'web'))} />
 }
 
 function MarcoAbierto({ avisoDeCerrada, puedeAbrirla }: { avisoDeCerrada: boolean; puedeAbrirla: boolean }) {

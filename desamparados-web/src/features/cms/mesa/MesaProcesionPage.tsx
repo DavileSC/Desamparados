@@ -70,7 +70,7 @@ function recordar(clave: string, valor: string) {
  * lo dice, y lo que se estaba apuntando no se pierde.
  */
 export default function MesaProcesionPage() {
-  const role = useAuthStore((s) => s.cms?.role ?? 'USER')
+  const sesion = useAuthStore((s) => s.cms)
   const queryClient = useQueryClient()
   const { conectado } = useMesaEnVivo()
   const { salidas, salida, elegir, cargando, error: errorSalidas } = useSalidaElegida('mesa.salida')
@@ -88,7 +88,7 @@ export default function MesaProcesionPage() {
 
   // Cada cargo ve sus pestañas; en una salida de traje no hay devolución. La recordada que ya no
   // se ve (otro cargo en el mismo ordenador) deja paso a la primera.
-  const visibles = zonasVisibles(role, conRopa)
+  const visibles = zonasVisibles(sesion, conRopa)
   const zonaVisible: Zona = visibles.some((z) => z.valor === zona) ? zona : (visibles[0]?.valor ?? 'listado')
   const colorDeZona = ZONAS.find((z) => z.valor === zonaVisible)?.color ?? 'divider'
   const operativa = zonaVisible !== 'listado'
@@ -257,7 +257,7 @@ export default function MesaProcesionPage() {
             onElegir={(p) => abrir(p.id)}
           />
           {/* Dar de alta es de quien lleva el censo: al resto, el servidor se lo rechaza. */}
-          {zonaVisible === 'inscripcion' && llevaElCensoEnMesa(role) && (
+          {zonaVisible === 'inscripcion' && llevaElCensoEnMesa(sesion) && (
             <Button variant="text" startIcon={<PersonAddAltOutlinedIcon />} onClick={() => { setAviso(null); setModo({ tipo: 'alta' }) }} sx={{ alignSelf: 'start', color: colorDeZona }}>
               No es hermano: dar de alta
             </Button>
@@ -286,7 +286,7 @@ export default function MesaProcesionPage() {
         </Stack>
       )}
 
-      {modo.tipo === 'alta' && llevaElCensoEnMesa(role) && (
+      {modo.tipo === 'alta' && llevaElCensoEnMesa(sesion) && (
         <AltaEnMesa
           salida={salida}
           onCancelar={buscar}
@@ -302,7 +302,7 @@ export default function MesaProcesionPage() {
             : (() => {
                 const f = ficha.data
                 const clave = `${zonaVisible}-${f.id}-${f.salida}-${f.solicitud?.id ?? 'sin'}-${f.papeleta?.id ?? 'sin'}-${f.papeleta?.cingulo ?? 'sin'}-${f.situacion}-${f.prendas.map((p) => p.id).join('.')}-${f.cingulosSinDevolver.length}-${f.cuotaDelAnio.emitida}-${f.requisitos.cuotasPendientes.map((c) => c.id).join('.')}-${f.solicitud?.cobrada ?? 'sin'}`
-                const comun = { ficha: f, salida, role, onHecho: hecho, onRecargar: () => void ficha.refetch() }
+                const comun = { ficha: f, salida, sesion, onHecho: hecho, onRecargar: () => void ficha.refetch() }
                 // La zona dice si ha terminado con la persona: solo entonces sale de la lista; con algo pendiente, se queda.
                 if (zonaVisible === 'inscripcion') return <ZonaInscripcion key={clave} {...comun} onHecho={(a, { terminado }) => { if (terminado) enInscripcion.salir(f.id); hecho(a) }} onAviso={setAviso} onAvanzar={aTunicas} />
                 if (zonaVisible === 'devolucion') return <ZonaDevolucion key={clave} ficha={f} onHecho={hecho} />

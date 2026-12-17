@@ -2,16 +2,19 @@ import { lazy, Suspense } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../features/altas/auth/store'
 import CargandoPagina from '../components/CargandoPagina'
+import { puedeEntrar } from '../app/permisos'
+import type { rolesPorRutaCms } from '../app/rolesCms'
 
 // Diferida: este guarda va en el bundle de entrada y la pantalla trae el tema del CMS.
 const ActivarDobleFactor = lazy(() => import('../features/altas/auth/ActivarDobleFactor'))
 
 interface ExigeRolProps {
-  roles: string[]
+  /** Clave de `rolesPorRutaCms`: qué guarda se aplica. */
+  ruta: keyof typeof rolesPorRutaCms
   children: React.ReactNode
 }
 
-export default function ExigeRol({ roles, children }: ExigeRolProps) {
+export default function ExigeRol({ ruta, children }: ExigeRolProps) {
   const estado = useAuthStore((state) => state.status)
   const cms = useAuthStore((state) => state.cms)
   const location = useLocation()
@@ -34,7 +37,7 @@ export default function ExigeRol({ roles, children }: ExigeRolProps) {
     return <Suspense fallback={<CargandoPagina />}><ActivarDobleFactor /></Suspense>
   }
 
-  if (!roles.includes(cms.role)) return <Navigate to="/cms" replace />
+  if (!puedeEntrar(cms, ruta)) return <Navigate to="/cms" replace />
 
   return <>{children}</>
 }

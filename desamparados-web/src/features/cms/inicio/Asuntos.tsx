@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { darAvisoPorHecho } from '../../../lib/api/panel'
 import { CLAVE_PANEL_HOY } from '../../../app/usePanelDeHoy'
-import { rolesPorRutaCms } from '../../../app/rolesCms'
+import { puedeEntrar, type SujetoCms } from '../../../app/permisos'
 import { repartirTareas, type Prioridad, type Tarea } from './tareas'
 import { contar } from './plural'
 import { latido } from './animaciones'
@@ -131,20 +131,20 @@ function Fila({ tarea, conBoton, userId, verFichas }: { tarea: Tarea; conBoton: 
  * «Ver los N» los abre todos: entonces la lista se queda con todo el hueco
  * (lo decide quien la pone, con `todos`) y se desplaza dentro.
  */
-export default function Asuntos({ tareas, role, userId, todos, onTodos, filas = 4, onNuevoAviso }: {
-  tareas: Tarea[]; role?: string; userId?: number; todos: boolean; onTodos: (todos: boolean) => void
+export default function Asuntos({ tareas, sesion, userId, todos, onTodos, filas = 4, onNuevoAviso }: {
+  tareas: Tarea[]; sesion?: SujetoCms | null; userId?: number; todos: boolean; onTodos: (todos: boolean) => void
   /** Cuántas filas caben antes de pasar a «Ver los N». */
   filas?: number
   /** Abre la ventana del aviso nuevo; sin ella no se ofrece. */
   onNuevoAviso?: () => void
 }) {
-  const { tuyas, deLaJunta } = repartirTareas(tareas, role)
+  const { tuyas, deLaJunta } = repartirTareas(tareas, sesion)
   const ordenadas = [...tuyas.map((t) => ({ t, conBoton: true })), ...deLaJunta.map((t) => ({ t, conBoton: false }))]
   const vista = aLaVista(ordenadas.length, filas)
   const visibles = todos ? ordenadas : ordenadas.slice(0, vista)
   // La ficha del censo, solo a quien su guarda deja entrar: a los demás les
   // rebotaría. Un aviso para toda la junta lo ve también Tesorería, por ejemplo.
-  const verFichas = role !== undefined && (rolesPorRutaCms.hermanos as readonly string[]).includes(role)
+  const verFichas = puedeEntrar(sesion, 'hermanos')
 
   return (
     <Box

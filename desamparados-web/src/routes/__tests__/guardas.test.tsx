@@ -41,7 +41,7 @@ describe('los guardas de ruta', () => {
   it('el CMS se abre con la sesión del CMS aunque no haya la de hermanos', () => {
     useAuthStore.setState({ status: 'listo', cms: TESORERO, hermano: null })
     montarRuta(
-      <ExigeRol roles={['TESORERIA']}><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
+      <ExigeRol ruta="tesoreria"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
     )
     expect(screen.getByText('dentro')).toBeInTheDocument()
   })
@@ -50,7 +50,7 @@ describe('los guardas de ruta', () => {
     // El segundo factor solo se pide en /cms/acceso.
     useAuthStore.setState({ status: 'listo', cms: null, hermano: HERMANO })
     montarRuta(
-      <ExigeRol roles={['TESORERIA']}><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
+      <ExigeRol ruta="tesoreria"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
     )
     expect(screen.queryByText('dentro')).not.toBeInTheDocument()
     expect(screen.getByText('acceso del cms')).toBeInTheDocument()
@@ -67,7 +67,7 @@ describe('los guardas de ruta', () => {
     // Es el hallazgo: el Tesorero quiere administrar y ver su perfil de hermano.
     useAuthStore.setState({ status: 'listo', cms: TESORERO, hermano: HERMANO })
     const { unmount } = montarRuta(
-      <ExigeRol roles={['TESORERIA']}><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
+      <ExigeRol ruta="tesoreria"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
     )
     expect(screen.getByText('dentro')).toBeInTheDocument()
     unmount()
@@ -82,8 +82,19 @@ describe('los guardas de ruta', () => {
   it('con sesión del CMS pero sin el rol pedido, el guarda manda al Inicio del CMS', () => {
     useAuthStore.setState({ status: 'listo', cms: { ...TESORERO, role: 'SECRETARIA' }, hermano: null })
     montarRuta(
-      <ExigeRol roles={['TESORERIA']}><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
+      <ExigeRol ruta="tesoreria"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
     )
+    expect(screen.getByText('inicio del cms')).toBeInTheDocument()
+  })
+
+  it('un rol creado entra donde lo llevan sus secciones y en el resto vuelve al Inicio', () => {
+    const conTesoreria = { ...TESORERO, role: 'PERSONALIZADO', rolPersonalizado: { id: 1, nombre: 'Cuentas', secciones: ['tesoreria'] } }
+    useAuthStore.setState({ status: 'listo', cms: conTesoreria, hermano: null })
+    const { unmount } = montarRuta(<ExigeRol ruta="tesoreria"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' })
+    expect(screen.getByText('dentro')).toBeInTheDocument()
+    unmount()
+    montarRuta(<ExigeRol ruta="hermanos"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' })
+    expect(screen.queryByText('dentro')).not.toBeInTheDocument()
     expect(screen.getByText('inicio del cms')).toBeInTheDocument()
   })
 
@@ -92,7 +103,7 @@ describe('los guardas de ruta', () => {
   it('con sesión del CMS pero sin doble factor, se pide activarlo antes de nada', async () => {
     useAuthStore.setState({ status: 'listo', cms: { ...TESORERO, twoFactorEnabled: false }, hermano: null })
     montarRuta(
-      <ExigeRol roles={['TESORERIA']}><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
+      <ExigeRol ruta="tesoreria"><Dentro /></ExigeRol>, { ruta: '/cms/tesoreria' },
     )
     expect(await screen.findByRole('heading', { name: /activa el doble factor/i })).toBeInTheDocument()
     expect(screen.queryByText('dentro')).not.toBeInTheDocument()

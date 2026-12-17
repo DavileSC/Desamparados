@@ -1,6 +1,6 @@
 import { Alert, Box } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { rolesPorRutaCms } from '../../app/cmsNavegacion'
+import { puedeEntrar } from '../../app/permisos'
 import { useAuthStore } from '../altas/auth/store'
 
 /**
@@ -10,12 +10,12 @@ import { useAuthStore } from '../altas/auth/store'
  * llevaría a una pantalla sin permiso.
  */
 export default function AvisoSinSalidas({ error }: { error: boolean }) {
-  const role = useAuthStore((s) => s.cms?.role ?? 'USER')
+  const sesion = useAuthStore((s) => s.cms)
   if (error) return <Alert severity="error">No se han podido cargar las salidas.</Alert>
   return (
     <Alert severity="info">
       No hay salidas activas.{' '}
-      {rolesPorRutaCms['procesion/salidas'].includes(role)
+      {puedeEntrar(sesion, 'procesion/salidas')
         ? <>Créalas en <Box component={Link} to="/cms/procesion/salidas" sx={{ color: 'inherit', fontWeight: 600 }}>Procesión → Salidas</Box>.</>
         : 'Pídelas a Secretaría.'}
     </Alert>

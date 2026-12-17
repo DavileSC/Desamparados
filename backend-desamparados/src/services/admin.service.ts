@@ -176,7 +176,7 @@ export class AdminService {
         skip: paginacion.skip,
         take: paginacion.take,
         include: {
-          user: { select: { id: true, email: true, nombre: true, apellidos: true, role: true } }
+          user: { select: { id: true, email: true, nombre: true, apellidos: true, role: true, rolPersonalizado: { select: { nombre: true } } } }
         }
       }),
       db.auditLog.count({ where })

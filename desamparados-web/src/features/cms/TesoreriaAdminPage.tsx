@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Alert, Autocomplete, Box, Button, CircularProgress, Menu, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../altas/auth/store'
+import { puede } from '../../app/permisos'
 import { useModulos } from '../../hooks/useModulos'
 import { useAhora } from '../../hooks/useAhora'
 import ListaImpagos from './impagos/ListaImpagos'
@@ -113,8 +114,9 @@ export default function TesoreriaAdminPage() {
     }
   }, [vista, vistaPedida, setParams])
   // La baja es de Secretaría: aquí solo la dan quienes también gestionan el censo.
-  const role = useAuthStore((state) => state.cms?.role ?? 'USER')
-  const puedeDarDeBaja = role === 'ADMIN' || role === 'HERMANO_MAYOR'
+  const sesion = useAuthStore((state) => state.cms)
+  // La ruta que da la baja es la del censo (ROLES_CENSO, sección «hermanos»).
+  const puedeDarDeBaja = puede(sesion, ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], 'hermanos')
   const [receipts, setReceipts] = useState<AdminReceipt[]>([])
   // El año que se está viendo: filtra el listado y es el que proponen las ventanas de alta.
   // Vacío, se ven todos los años. Va aparte de los filtros de la URL porque se
@@ -343,7 +345,7 @@ export default function TesoreriaAdminPage() {
         {Array.from({ length: 7 }, (_, i) => String(anioActual + 1 - i)).map((anio) => <MenuItem key={anio} value={anio}>{anio}</MenuItem>)}
       </TextField>
       <PanelResumen key={notice ?? ''} year={anioDelResumen} conRemesas={conRemesas} conModelo182={conModelo182} onIr={ir} />
-    </> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeDarDeBaja} /> : vista === 'remesas' ? <Remesas /> : vista === 'modelo182' ? <Modelo182 puedeCambiar={role === 'ADMIN' || role === 'TESORERIA'} /> : <>
+    </> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeDarDeBaja} /> : vista === 'remesas' ? <Remesas /> : vista === 'modelo182' ? <Modelo182 puedeCambiar={puede(sesion, ['ADMIN', 'TESORERIA'], 'tesoreria')} /> : <>
     {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}{notice && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setNotice(null)}>{notice}</Alert>}
     <VentanaFormulario
       abierto={generando}

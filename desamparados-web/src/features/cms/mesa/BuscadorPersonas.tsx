@@ -40,8 +40,8 @@ export default function BuscadorPersonas({
   // Quien no lleva el censo solo encuentra por DNI, teléfono o correo con el
   // dato entero (un trozo servía para sacar los de cualquiera): se le avisa,
   // o creería que no está.
-  const role = useAuthStore((s) => s.cms?.role ?? 'USER')
-  const datoEntero = !llevaElCensoEnMesa(role)
+  const sesion = useAuthStore((s) => s.cms)
+  const datoEntero = !llevaElCensoEnMesa(sesion)
   const [texto, setTexto] = useState('')
   const [resultados, setResultados] = useState<PersonaEncontrada[] | null>(null)
   const [esperados, setEsperados] = useState<Esperado[]>([])

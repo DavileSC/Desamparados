@@ -13,7 +13,7 @@ import { useAltoDisponible } from '../inicio/useAltoDisponible'
 import { site } from '../../../config/site'
 import { useModulos } from '../../../hooks/useModulos'
 import { cumple, type Modulo } from '../../../domain/modulos'
-import { anioPorDefecto, puedeEscribir } from './informeAnual'
+import { anioPorDefecto, puedeEscribir, soloEscribeElEpilogo } from './informeAnual'
 import { useAhora } from '../../../hooks/useAhora'
 
 type ClaveCapitulo = 'portada' | 'presentacion' | 'patrimonio' | 'epilogo' | 'datos'
@@ -89,7 +89,7 @@ const palabras = (t: string | null) => (t?.trim() ? t.trim().split(/\s+/).length
 export default function InformeAnualPage() {
   const { anio: anioRuta } = useParams()
   const navigate = useNavigate()
-  const role = useAuthStore((s) => s.cms?.role)
+  const sesion = useAuthStore((s) => s.cms)
   const actual = useAhora().getFullYear()
   const anio = anioRuta && /^\d{4}$/.test(anioRuta) ? Number(anioRuta) : anioPorDefecto()
   const cliente = useQueryClient()
@@ -106,7 +106,7 @@ export default function InformeAnualPage() {
   // se pinta con esto, y un ref leído al pintar no avisa a React de que cambia.
   const [hayPendientes, setHayPendientes] = useState(false)
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [elegido, setElegido] = useState<Exclude<ClaveCapitulo, 'datos'>>(role === 'SECRETARIA' ? 'epilogo' : 'presentacion')
+  const [elegido, setElegido] = useState<Exclude<ClaveCapitulo, 'datos'>>(soloEscribeElEpilogo(sesion) ? 'epilogo' : 'presentacion')
 
   // Lo escrito en pantalla se carga una vez por año: después manda lo que se
   // teclea. Si se recargara con cada guardado, borraría lo que llega mientras.
@@ -190,7 +190,7 @@ export default function InformeAnualPage() {
       label={c.etiqueta}
       value={textos[c.campo] ?? ''}
       onChange={(e) => escribir(c.campo, e.target.value)}
-      disabled={!puedeEscribir(role, c.campo)}
+      disabled={!puedeEscribir(sesion, c.campo)}
       multiline={c.largo}
       minRows={c.largo ? filasDelTexto : undefined}
       maxRows={c.largo ? filasDelTexto : undefined}
@@ -210,7 +210,7 @@ export default function InformeAnualPage() {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2, flexWrap: 'wrap' }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
           <Box component="span" sx={{ ...VERSALITAS, fontSize: 10.5 }}>
-            {role === 'SECRETARIA' ? 'Junta' : <Box component={Link} to={`/cms/datos?anio=${anio}`} sx={{ color: ORO, textDecoration: 'none' }}>Datos e informes</Box>} › Informe anual
+            {soloEscribeElEpilogo(sesion) ? 'Junta' : <Box component={Link} to={`/cms/datos?anio=${anio}`} sx={{ color: ORO, textDecoration: 'none' }}>Datos e informes</Box>} › Informe anual
           </Box>
           <Typography component="h1" sx={{ ...SERIF, fontSize: 'clamp(26px, 4.4vh, 32px)', lineHeight: 1.05 }}>{`Informe anual ${anio}`}</Typography>
         </Box>
@@ -275,7 +275,7 @@ export default function InformeAnualPage() {
               {[campos[0].largo ? `${palabras(textos[campos[0].campo])} palabras` : '', estadoGuardado].filter(Boolean).join(' · ')}
             </Typography>
           </Box>
-          {!campos.some((c) => puedeEscribir(role, c.campo)) && (
+          {!campos.some((c) => puedeEscribir(sesion, c.campo)) && (
             <Alert severity="info">{elegidoEfectivo === 'epilogo' ? 'El epílogo lo escribe Secretaría, o el Hermano Mayor.' : 'Esta parte la escriben el Hermano Mayor o Administración.'}</Alert>
           )}
           {campos.filter((c) => c.largo).map(campo)}

@@ -15,7 +15,7 @@ import { nombreConTalla } from '../tienda/cesta'
 import { euros, fechaCorta } from './contabilidad/formato'
 import { site } from '../../config/site'
 import { useAuthStore } from '../altas/auth/store'
-import { rolesPorRutaCms } from '../../app/rolesCms'
+import { puede } from '../../app/permisos'
 
 const mensaje = (err: unknown, porDefecto: string) => (err instanceof Error ? err.message : porDefecto)
 
@@ -52,8 +52,9 @@ function explicarAnulacion(p: PedidoDeLista): string {
  */
 export default function TiendaAdminPage() {
   const cliente = useQueryClient()
-  const role = useAuthStore((state) => state.cms?.role)
-  const esTesoreria = !!role && rolesPorRutaCms.tesoreria.includes(role)
+  const sesion = useAuthStore((state) => state.cms)
+  // Como `TiendaController.anular`: ROLES_TESORERIA en la sección «tienda».
+  const esTesoreria = puede(sesion, ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], 'tienda')
   const [params, setParams] = useSearchParams()
   const vistaPedida = params.get('vista')
   // «caja» era el nombre de antes de la venta en mano: los enlaces viejos siguen valiendo.

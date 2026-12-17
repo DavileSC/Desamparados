@@ -100,20 +100,20 @@ describe('tareasDelDia', () => {
 describe('repartirTareas', () => {
   it('el Hermano Mayor y el Administrador lo llevan todo', () => {
     for (const role of ['ADMIN', 'HERMANO_MAYOR']) {
-      const { tuyas, deLaJunta } = repartirTareas(tareasDelDia(PANEL), role)
+      const { tuyas, deLaJunta } = repartirTareas(tareasDelDia(PANEL), { role })
       expect(tuyas).toHaveLength(4)
       expect(deLaJunta).toHaveLength(0)
     }
   })
 
   it('un cargo acotado ve lo suyo con botón y el resto sin él', () => {
-    const { tuyas, deLaJunta } = repartirTareas(tareasDelDia(PANEL), 'REDES')
+    const { tuyas, deLaJunta } = repartirTareas(tareasDelDia(PANEL), { role: 'REDES' })
     expect(tuyas.map((t) => t.clave)).toEqual(['noticias-borrador'])
     expect(deLaJunta.map((t) => t.cargo)).toEqual(['Tesorería', 'Secretaría', 'Secretaría'])
   })
 
   it('Secretaría lleva dos asuntos, uno de ellos sin botón', () => {
-    const { tuyas } = repartirTareas(tareasDelDia(PANEL), 'SECRETARIA')
+    const { tuyas } = repartirTareas(tareasDelDia(PANEL), { role: 'SECRETARIA' })
     expect(tuyas.map((t) => t.clave)).toEqual(['hermanos-sin-numero', 'citas-reparto'])
     expect(tuyas[1].accion).toBeNull()
   })

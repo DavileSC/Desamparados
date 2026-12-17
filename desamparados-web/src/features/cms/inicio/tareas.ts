@@ -1,5 +1,5 @@
 import type { AvisoJunta, PanelResponse } from '../../../lib/api/panel'
-import { NOMBRE_CARGO } from '../../../app/cmsNavegacion'
+import { NOMBRE_CARGO, nombreDelCargo, puede, type SujetoCms } from '../../../app/permisos'
 import { CLAVES_MODULO, cumple, type Modulo } from '../../../domain/modulos'
 import { contar } from './plural'
 
@@ -28,6 +28,12 @@ export interface Tarea {
   cargo: string
   /** Roles que pueden actuar sobre él (los mismos que la guarda de su pantalla). */
   roles: string[]
+  /**
+   * La sección del CMS a la que pertenece: un rol creado la lleva con esta
+   * clave y uno de los titulares en `roles`. `null` es de todo el equipo (los
+   * avisos de la junta).
+   */
+  seccion: string | null
   /** `null` cuando todavía no hay pantalla a la que ir. */
   accion: { texto: string; href: string } | null
   /** Solo en los avisos de la junta: se dan por hecho desde el propio Inicio. */
@@ -76,9 +82,11 @@ export function tareaDeAviso(aviso: AvisoJunta, hoy: Date = new Date()): Tarea {
     prioridad,
     etiqueta: ETIQUETA[prioridad],
     titulo: aviso.texto,
-    detalle: `${para} · de ${aviso.creadorRol === 'USER' ? 'un hermano' : NOMBRE_CARGO[aviso.creadorRol]}${cuando}`,
+    detalle: `${para} · de ${aviso.creadorRol === 'USER' ? 'un hermano' : nombreDelCargo(aviso.creadorRol)}${cuando}`,
     cargo: aviso.para ? NOMBRE_CARGO[aviso.para] : 'Toda la junta',
-    roles: aviso.para ? [aviso.para, 'ADMIN', 'HERMANO_MAYOR'] : JUNTA,
+    // Un aviso para toda la junta lo ve también un rol creado; los dirigidos a un cargo, no.
+    roles: aviso.para ? [aviso.para, 'ADMIN', 'HERMANO_MAYOR'] : [...JUNTA, 'PERSONALIZADO'],
+    seccion: null,
     accion: null,
     aviso: { id: aviso.id, creadoPorId: aviso.creadoPorId },
     ...(aviso.hermanoId !== null && { hermanoId: aviso.hermanoId }),
@@ -106,6 +114,7 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
       detalle: 'Se cobran en la mesa cuando vuelva el hermano; si no va a volver, el Hermano Mayor puede darla por perdida',
       cargo: NOMBRE_CARGO.TESORERIA,
       roles: TESORERIA,
+      seccion: 'tesoreria',
       accion: { texto: 'Ver', href: '/cms/tesoreria?vista=recibos&estado=DEVUELTO&tipo=PAPELETA_SITIO' },
       modulo: 'nucleo',
     })
@@ -119,6 +128,7 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
       detalle: `Tesorería · ejercicio ${panel.ejercicio.anio}`,
       cargo: NOMBRE_CARGO.TESORERIA,
       roles: TESORERIA,
+      seccion: 'tesoreria',
       // Directo a los devueltos: la entrada de Tesorería es el resumen.
       accion: { texto: 'Revisar', href: '/cms/tesoreria?vista=recibos&estado=DEVUELTO' },
       modulo: 'nucleo',
@@ -135,6 +145,7 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
       detalle: 'Noticias · sin publicar',
       cargo: NOMBRE_CARGO.REDES,
       roles: CONTENIDO,
+      seccion: 'noticias',
       accion: { texto: 'Publicar', href: '/cms/noticias' },
       modulo: 'noticias',
     })
@@ -150,6 +161,7 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
       detalle: 'Hermanos · altas recientes',
       cargo: NOMBRE_CARGO.SECRETARIA,
       roles: SECRETARIA,
+      seccion: 'hermanos',
       accion: { texto: 'Asignar', href: '/cms/hermanos' },
       modulo: 'nucleo',
     })
@@ -165,6 +177,7 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
       detalle: `Reparto · ${contar(turnosProximos, 'turno próximo', 'turnos próximos')}${capacidadEstimada === null ? '' : `, capacidad para ${capacidadEstimada}`}`,
       cargo: NOMBRE_CARGO.SECRETARIA,
       roles: SECRETARIA,
+      seccion: 'procesion',
       // El CMS todavía no tiene pantalla de turnos de reparto: sin sitio al que
       // ir, el asunto informa y no ofrece botón a nadie.
       accion: null,
@@ -182,8 +195,9 @@ export function tareasDelDia(panel: PanelResponse, hoy: Date = new Date(), activ
  * Lo tuyo, con botón; lo del resto de la junta, con «Lo lleva X». ADMIN y
  * HERMANO_MAYOR están en las tres listas de roles, así que lo llevan todo.
  */
-export function repartirTareas(tareas: Tarea[], role?: string) {
-  const tuyas = tareas.filter((t) => role !== undefined && t.roles.includes(role))
+export function repartirTareas(tareas: Tarea[], sujeto?: SujetoCms | null) {
+  // Las de todo el equipo (`seccion` nula) se deciden por la lista de roles; el resto, por la regla común.
+  const tuyas = tareas.filter((t) => sujeto != null && (t.seccion === null ? t.roles.includes(sujeto.role) : puede(sujeto, t.roles, t.seccion)))
   const deLaJunta = tareas.filter((t) => !tuyas.includes(t))
   return { tuyas, deLaJunta }
 }

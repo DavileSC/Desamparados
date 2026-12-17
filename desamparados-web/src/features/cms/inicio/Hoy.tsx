@@ -7,6 +7,7 @@ import ProximoActo from './ProximoActo'
 import ElAnio from './ElAnio'
 import { actosDelAnio } from './tandas'
 import type { Tarea } from './tareas'
+import type { SujetoCms } from '../../../app/permisos'
 import { useAhora } from '../../../hooks/useAhora'
 
 /**
@@ -19,8 +20,8 @@ import { useAhora } from '../../../hooks/useAhora'
  * En pantallas bajas (un portátil con el escalado de Windows) caben tres filas
  * de asuntos y no cuatro: con cuatro, el año se quedaba sin sitio.
  */
-export default function Hoy({ tareas, role, userId, eventos, hoy: hoyDado }: {
-  tareas: Tarea[]; role?: string; userId?: number; eventos: PanelResponse['anio']['eventos']; hoy?: Date
+export default function Hoy({ tareas, sesion, userId, eventos, hoy: hoyDado }: {
+  tareas: Tarea[]; sesion?: SujetoCms | null; userId?: number; eventos: PanelResponse['anio']['eventos']; hoy?: Date
 }) {
   const hoy = useAhora(hoyDado)
   const [todos, setTodos] = useState(false)
@@ -38,7 +39,7 @@ export default function Hoy({ tareas, role, userId, eventos, hoy: hoyDado }: {
         '@container columna (max-width: 559px)': { flex: '1 0 auto' },
       }}
     >
-      <Asuntos tareas={tareas} role={role} userId={userId} todos={todos} onTodos={setTodos} filas={alta ? 4 : 3} onNuevoAviso={() => setAvisoNuevo(true)} />
+      <Asuntos tareas={tareas} sesion={sesion} userId={userId} todos={todos} onTodos={setTodos} filas={alta ? 4 : 3} onNuevoAviso={() => setAvisoNuevo(true)} />
       <NuevoAviso abierto={avisoNuevo} onCerrar={() => setAvisoNuevo(false)} />
       {!todos && (
         <>

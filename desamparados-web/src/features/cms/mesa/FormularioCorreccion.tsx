@@ -13,6 +13,7 @@ import { leyenda, useDatosPersona } from './datosDeLaFicha'
 import { AvisoSituacion, CampoPuesto, type Aviso } from './piezas'
 import { NOMBRE_METODO, alturaEnMetros, euros, puestoDelCatalogo } from './formato'
 import { mensajeDeFallo } from './enVivo'
+import type { SujetoCms } from '../../../app/permisos'
 
 type Tocado = 'CAPIROTE' | 'FARAONA' | 'NINGUNO'
 
@@ -22,7 +23,7 @@ const dosColumnas = { display: 'grid', gap: 1.5, gridTemplateColumns: 'minmax(0,
 interface Props {
   ficha: FichaDeMesa
   salida: Salida
-  role: string
+  sesion: SujetoCms | null
   onHecho: (aviso: Aviso) => void
   onRecargar: () => void
 }
@@ -40,7 +41,7 @@ export default function FormularioCorreccion(props: Props) {
  * observaciones y, en las salidas de donativo, la voluntad si aún no la ha pagado. O
  * cancelarla: se echa atrás, o se apuntó por error (si pagó, se le devuelve).
  */
-function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props) {
+function CorreccionSolicitud({ ficha, salida, sesion, onHecho, onRecargar }: Props) {
   const solicitud = ficha.solicitud!
   const { datos, setDatos, correccion, contactoCompleto } = useDatosPersona(ficha)
   const [puesto, setPuesto] = useState(solicitud.puesto ?? '')
@@ -88,7 +89,7 @@ function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props
 
   return (
     <Stack spacing={1.5} component="form" onSubmit={(e) => { e.preventDefault(); void guardar() }}>
-      <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
+      <AvisoSituacion ficha={ficha} sesion={sesion} onRecargar={onRecargar} />
       <Alert severity="info" icon={false} sx={{ py: 0 }}>
         Apuntado{solicitud.origen === 'WEB' ? ' desde su área' : ' en la mesa'}, sin recoger
         {ficha.requisitos.totalPendiente > 0 ? ` · debe ${euros(ficha.requisitos.totalPendiente)}` : ' · al día'}
@@ -133,7 +134,7 @@ function CorreccionSolicitud({ ficha, salida, role, onHecho, onRecargar }: Props
  * vuelve al ropero), con el cíngulo: si se le debía, se le da aquí cuando lo
  * haya. También anularla: si se cobró, el recibo queda devuelto con su apunte.
  */
-function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props) {
+function CorreccionPapeleta({ ficha, salida, sesion, onHecho, onRecargar }: Props) {
   const papeleta = ficha.papeleta!
   const { datos, setDatos, correccion, contactoCompleto } = useDatosPersona(ficha)
   const conRopa = salida.conRopa
@@ -233,7 +234,7 @@ function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props)
 
   return (
     <Stack spacing={1.5} component="form" onSubmit={(e) => { e.preventDefault(); void guardar() }}>
-      <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
+      <AvisoSituacion ficha={ficha} sesion={sesion} onRecargar={onRecargar} />
       <Alert severity="success" icon={false} sx={{ py: 0 }}>
         Recogida · {recibo.importe === 0 ? 'sin cobro' : `${euros(recibo.importe)} ${recibo.estado === 'PAGADO' ? `pagado${recibo.metodoPago ? ` en ${NOMBRE_METODO[recibo.metodoPago].toLowerCase()}` : ''}` : recibo.estado.toLowerCase()}`}
         {papeleta.puestoPedido && papeleta.puestoPedido !== papeleta.puesto ? ` · pidió ${papeleta.puestoPedido}` : ''}

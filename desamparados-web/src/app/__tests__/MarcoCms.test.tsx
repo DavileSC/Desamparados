@@ -105,11 +105,11 @@ describe('MarcoCms', () => {
   })
 
   it('sin Inventario pero con Procesión, la entrada se llama «Ropero» y lleva a la misma pantalla', () => {
-    const conTodo = menuCmsVisible(itemsMenu, 'ADMIN', new Set(['inventario', 'procesion', 'agenda']))
+    const conTodo = menuCmsVisible(itemsMenu, { role: 'ADMIN' }, new Set(['inventario', 'procesion', 'agenda']))
     expect(conTodo.filter((i) => i.href === '/cms/inventario').map((i) => i.label)).toEqual(['Inventario'])
-    const soloRopero = menuCmsVisible(itemsMenu, 'ADMIN', new Set(['procesion', 'agenda']))
+    const soloRopero = menuCmsVisible(itemsMenu, { role: 'ADMIN' }, new Set(['procesion', 'agenda']))
     expect(soloRopero.filter((i) => i.href === '/cms/inventario').map((i) => i.label)).toEqual(['Ropero'])
-    const nada = menuCmsVisible(itemsMenu, 'ADMIN', new Set())
+    const nada = menuCmsVisible(itemsMenu, { role: 'ADMIN' }, new Set())
     expect(nada.filter((i) => i.href === '/cms/inventario')).toEqual([])
   })
 
@@ -330,6 +330,8 @@ describe('el menú del CMS y las guardas de ruta no divergen', () => {
       const clave = (item.href === '/cms' ? 'panel' : item.href.slice('/cms/'.length)) as keyof typeof rolesPorRutaCms
       const rolesGuarda = rolesPorRutaCms[clave]
       expect(rolesGuarda, `${item.href} no tiene guarda declarada en rolesPorRutaCms`).toBeDefined()
+      // La `ruta` con la que entra un rol creado es la de su guarda.
+      expect(item.ruta).toBe(clave)
       expect([...item.roles].sort()).toEqual([...rolesGuarda].sort())
     }
   })

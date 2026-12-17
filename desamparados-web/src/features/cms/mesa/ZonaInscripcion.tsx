@@ -17,11 +17,12 @@ import { leyenda, useDatosPersona } from './datosDeLaFicha'
 import { mensajeDeFallo, useClaveDeOperacion } from './enVivo'
 import { METODOS, NOMBRE_METODO, euros } from './formato'
 import { AvisoSituacion, type Aviso } from './piezas'
+import { puede, type SujetoCms } from '../../../app/permisos'
 
 interface Props {
   ficha: FichaDeMesa
   salida: Salida
-  role: string
+  sesion: SujetoCms | null
   /** `terminado`: se ha acabado con la persona y sale de la lista; si algo queda por cobrar o hacer, sigue en ella. */
   onHecho: (aviso: Aviso, opciones: { terminado: boolean }) => void
   /** Solo muestra el aviso y se queda en la ficha (tras perdonar con algo pendiente, que se recarga). */
@@ -41,7 +42,7 @@ const NOMBRE_SITUACION = { activo: 'En activo', baja: 'De baja', pendiente: 'Alt
  * terminar. Las líneas son la cuota de hermano del año, lo ya emitido, la de
  * la salida y, sin marcar, lo de su familia (lo paga quien está delante o no).
  */
-export default function ZonaInscripcion({ ficha, salida, role, onHecho, onAviso, onRecargar, onAvanzar }: Props) {
+export default function ZonaInscripcion({ ficha, salida, sesion, onHecho, onAviso, onRecargar, onAvanzar }: Props) {
   const solicitud = ficha.solicitud
   // La maqueta era de una mujer: el texto concuerda con quien está delante (sin sexo en la ficha, en masculino).
   const mujer = ficha.sexo === 'MUJER'
@@ -119,7 +120,8 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onAviso,
   const cuotasSueltas = elegidas.filter((l) => l.tipo !== 'salida')
   const cuotasValidas = cuotasSueltas.every(lineaValida)
   const totalCuotas = cuotasValidas ? cuotasSueltas.reduce((s, l) => s + Math.round(importeDe(l) * 100), 0) / 100 : NaN
-  const puedePerdonar = ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'].includes(role)
+  // Como /mesa/perdonar: lo decide el Hermano Mayor y lo marca Tesorería.
+  const puedePerdonar = puede(sesion, ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], 'mesa')
   // Lo suyo que se deja sin marcar se queda debiendo: lo dice al terminar.
   const sinMarcar = lineas.filter((l) => !l.deOtro && !marcadas.includes(l.clave))
   const quien = `${ficha.nombre} ${ficha.primerApellido ?? ficha.apellidos}`.trim()
@@ -278,7 +280,7 @@ export default function ZonaInscripcion({ ficha, salida, role, onHecho, onAviso,
       if (pasaSinCobrar) onAvanzar(ficha.id, { tono: 'success', texto: `${quien}. ${sinMarcar.length > 0 ? `Sin cobrar hoy: ${sinMarcar.map((l) => l.titulo).join(', ')}.` : 'Nada que cobrar.'} Pasa a Túnicas.` })
       else void (yaApuntada ? soloCobrar() : apuntarYCobrar())
     }}>
-      <AvisoSituacion ficha={ficha} role={role} onRecargar={onRecargar} />
+      <AvisoSituacion ficha={ficha} sesion={sesion} onRecargar={onRecargar} />
 
       <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
         {yaApuntada && <Chip size="small" color="success" label={mujer ? 'Ya apuntada' : 'Ya apuntado'} />}

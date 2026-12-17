@@ -14,7 +14,7 @@ export interface AuditEntry {
    * Los apuntes anteriores a septiembre de 2026 no lo traen.
    */
   detalles?: unknown
-  user: { id: number; email: string; nombre: string; apellidos: string; role: string } | null
+  user: { id: number; email: string; nombre: string; apellidos: string; role: string; rolPersonalizado?: { nombre: string } | null } | null
 }
 
 export const registrosDeAuditoria = (pagina: { pagina: number; porPagina: number }) =>

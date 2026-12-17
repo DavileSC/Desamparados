@@ -14,6 +14,8 @@ export interface AuthUser {
   email: string
   role: string
   perfiles: AuthPerfil[]
+  /** Solo con `role = 'PERSONALIZADO'`: el rol creado desde Accesos y las secciones que da. */
+  rolPersonalizado?: { id: number; nombre: string; secciones: string[] } | null
   /** Lo trae GET /api/auth/me: la pantalla "Mi seguridad" lo necesita. */
   twoFactorEnabled?: boolean
   /** De qué login nació la sesión: el CMS solo acepta tokens creados allí. */

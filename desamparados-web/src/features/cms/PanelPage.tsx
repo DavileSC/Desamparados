@@ -56,7 +56,8 @@ function pestanaGuardada(): Pestana {
  * aquí: está en «Datos e informes», de la junta.
  */
 export default function PanelPage() {
-  const role = useAuthStore((state) => state.cms?.role)
+  const sesion = useAuthStore((state) => state.cms)
+  const role = sesion?.role
   const userId = useAuthStore((state) => state.cms?.id)
   const { data, isPending, isError } = usePanelDeHoy()
   const { activos } = useModulos()
@@ -125,7 +126,7 @@ export default function PanelPage() {
           }}
         >
           {asistenteAMedias && <FranjaDelAsistente estado={asistenteAMedias} />}
-          <Cabecera role={role} actividad={data.actividad} />
+          <Cabecera sesion={sesion} actividad={data.actividad} />
           <Box role="tablist" aria-label="Inicio" sx={{ display: 'flex', gap: 3.5, borderBottom: `1px solid ${FILETE}` }}>
             {PESTANAS.map((p, i) => {
               const activa = p.clave === pestana
@@ -170,7 +171,7 @@ export default function PanelPage() {
             }}
           >
             {pestana === 'hoy'
-              ? <Hoy tareas={tareas} role={role} userId={userId} eventos={data.anio.eventos} />
+              ? <Hoy tareas={tareas} sesion={sesion} userId={userId} eventos={data.anio.eventos} />
               : <Cifras panel={data} />}
           </Box>
         </Box>

@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react'
 import { Alert, Box, Button, LinearProgress, MenuItem, TextField, Typography } from '@mui/material'
+import { puede, type SujetoCms } from '../../../app/permisos'
 import { activarPersona, type FichaDeMesa } from '../../../lib/api/mesa'
 import type { PuestoDelCatalogo } from '../../../lib/api/salidas'
 import { estadoDelCupo, mensajeDe } from './formato'
@@ -24,11 +25,12 @@ const ETIQUETA_SITUACION = { baja: 'está de baja', pendiente: 'tiene el alta pe
  * Quien no está en activo no sale: si está de baja se reactiva, y si su alta
  * por la web esperaba, la aprueba Secretaría (la mesa no lo hace por su cuenta).
  */
-export function AvisoSituacion({ ficha, role, onRecargar }: { ficha: FichaDeMesa; role: string; onRecargar: () => void }) {
+export function AvisoSituacion({ ficha, sesion, onRecargar }: { ficha: FichaDeMesa; sesion: SujetoCms | null; onRecargar: () => void }) {
   const [activando, setActivando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (ficha.situacion === 'activo') return null
-  const puede = role === 'ADMIN' || role === 'SECRETARIA'
+  // Como /activar: Administración y Secretaría, con la sección «hermanos».
+  const puedeActivar = puede(sesion, ['ADMIN', 'SECRETARIA'], 'hermanos')
   const activar = async () => {
     setActivando(true); setError(null)
     try { await activarPersona(ficha.id); onRecargar() } catch (e) { setError(mensajeDe(e, 'No se ha podido poner en activo.')) } finally { setActivando(false) }
@@ -36,10 +38,10 @@ export function AvisoSituacion({ ficha, role, onRecargar }: { ficha: FichaDeMesa
   return (
     <Alert
       severity="warning"
-      action={puede && <Button color="inherit" size="small" onClick={() => void activar()} disabled={activando}>{ficha.situacion === 'baja' ? 'Reactivar' : 'Aprobar alta'}</Button>}
+      action={puedeActivar && <Button color="inherit" size="small" onClick={() => void activar()} disabled={activando}>{ficha.situacion === 'baja' ? 'Reactivar' : 'Aprobar alta'}</Button>}
     >
       {ficha.nombre} {ETIQUETA_SITUACION[ficha.situacion as 'baja' | 'pendiente']}.
-      {puede ? ' Ponla en activo para seguir.' : ' Para seguir, Secretaría tiene que ponerla en activo.'}
+      {puedeActivar ? ' Ponla en activo para seguir.' : ' Para seguir, Secretaría tiene que ponerla en activo.'}
       {error && <><br />{error}</>}
     </Alert>
   )

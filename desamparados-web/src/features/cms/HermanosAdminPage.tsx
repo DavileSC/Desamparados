@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet-async'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../altas/auth/store'
+import { puede } from '../../app/permisos'
 import { useModulos } from '../../hooks/useModulos'
 import { CLAVE_PANEL_HOY } from '../../app/usePanelDeHoy'
 import { aprobarSolicitud, cerrarHuecosDeNumero, descartarPeticionVuelta, descartarRetenida, solicitudesPendientes, reactivarHermano, rechazarPersona, reenviarInvitacion, buscarHermanos, tramitarRetenida, type AdminBrother, type AltaRetenida, type FiltrosCenso, type PendingRequest, type PeticionVuelta } from '../../lib/api/hermanos'
@@ -75,11 +76,12 @@ function consultaDe(filtros: Record<ClaveFiltroCenso, string>): string {
 
 export default function HermanosAdminPage() {
   const queryClient = useQueryClient()
-  const role = useAuthStore((state) => state.cms?.role ?? 'USER')
+  const sesion = useAuthStore((state) => state.cms)
   // El Hermano Mayor gestiona el censo como secretaría: edita fichas y admite
   // altas. Quien llega aquí sin ser ninguno de los tres es porque la guarda de
   // ruta le deja mirar, no tocar.
-  const puedeGestionar = role === 'ADMIN' || role === 'SECRETARIA' || role === 'HERMANO_MAYOR'
+  // Los cargos y la sección de /api/hermanos/admin (ROLES_CENSO).
+  const puedeGestionar = puede(sesion, ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], 'hermanos')
   const { activo } = useModulos()
   const conDifuntos = activo('difuntos')
   const [params, setParams] = useSearchParams()

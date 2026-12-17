@@ -66,9 +66,9 @@ describe('el Informe anual', () => {
   })
 
   it('cada cargo escribe lo suyo, y hasta marzo se abre el año anterior', () => {
-    expect(puedeEscribir('SECRETARIA', 'epilogo')).toBe(true)
-    expect(puedeEscribir('SECRETARIA', 'presentacion')).toBe(false)
-    expect(puedeEscribir('HERMANO_MAYOR', 'fechaCabildo')).toBe(true)
+    expect(puedeEscribir({ role: 'SECRETARIA' }, 'epilogo')).toBe(true)
+    expect(puedeEscribir({ role: 'SECRETARIA' }, 'presentacion')).toBe(false)
+    expect(puedeEscribir({ role: 'HERMANO_MAYOR' }, 'fechaCabildo')).toBe(true)
     expect(anioPorDefecto(new Date(2026, 2, 31, 20))).toBe(2025)
     expect(anioPorDefecto(new Date(2026, 3, 1, 9))).toBe(2026)
   })

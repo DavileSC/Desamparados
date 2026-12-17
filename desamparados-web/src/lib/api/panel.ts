@@ -35,7 +35,7 @@ export interface AvisoJunta {
   urgente: boolean
   creadoPorId: number | null
   /** USER: lo puso un hermano («no es de mi familia»). */
-  creadorRol: CargoJunta | 'USER'
+  creadorRol: CargoJunta | 'USER' | 'PERSONALIZADO'
   /** La ficha de la que trata (el «no es de mi familia»), para ir a ella desde el Inicio; null si no es de ninguna. */
   hermanoId: number | null
   createdAt: string

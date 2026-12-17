@@ -10,7 +10,7 @@ import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../altas/auth/store'
-import { rolesPorRutaCms } from '../../app/cmsNavegacion'
+import { puede, puedeEntrar } from '../../app/permisos'
 import DialogoConfirmacion from '../../components/DialogoConfirmacion'
 import {
   avisoPrevisto, cambiarPlazo, crearTurno, eliminarTurno, plazoDePapeletas, turnosDeReparto, type PlazoDePapeletas, type TurnoDeReparto,
@@ -55,9 +55,9 @@ const enlace = { color: 'inherit', fontWeight: 600 } as const
  * noticia con los días, para revisarlo, publicarlo y moverlo por redes.
  */
 export default function ProcesionAdminPage() {
-  const role = useAuthStore((state) => state.cms?.role ?? 'USER')
+  const sesion = useAuthStore((state) => state.cms)
   // El Hermano Mayor lo ve; abrir, cerrar y crear días es cosa de Secretaría.
-  const puedeCambiar = role === 'ADMIN' || role === 'SECRETARIA'
+  const puedeCambiar = puede(sesion, ['ADMIN', 'SECRETARIA'], 'procesion')
   const { fondoCabecera } = useColoresContabilidad()
 
   // Recordada por slug, como en la mesa y la puerta: al volver, sigue en la misma salida.
@@ -196,7 +196,7 @@ export default function ProcesionAdminPage() {
     <>
       <Helmet><title>{`Procesión | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
       <CabeceraSeccion titulo="Procesión" subtitulo={plazo ? `${vista.nombre} ${plazo.year}: días de reparto y solicitud de papeletas.` : undefined}>
-        {rolesPorRutaCms['procesion/mesa'].includes(role) && <Button variant="outlined" component={Link} to="/cms/procesion/mesa">Abrir la mesa</Button>}
+        {puedeEntrar(sesion, 'procesion/mesa') && <Button variant="outlined" component={Link} to="/cms/procesion/mesa">Abrir la mesa</Button>}
         {puedeCambiar && <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setDia(DIA_VACIO); setErrorDia(null); setCreando(true) }}>Nuevo día de reparto</Button>}
       </CabeceraSeccion>
 

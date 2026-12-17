@@ -11,13 +11,13 @@ const TAREAS: Tarea[] = [
   {
     clave: 'recibos-devueltos', prioridad: 'urgente', etiqueta: 'Urgente',
     titulo: '14 recibos devueltos', detalle: 'Tesorería · ejercicio 2026',
-    cargo: 'Tesorería', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'],
+    cargo: 'Tesorería', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], seccion: 'tesoreria',
     accion: { texto: 'Revisar', href: '/cms/tesoreria' }, modulo: 'nucleo',
   },
   {
     clave: 'noticias-borrador', prioridad: 'pendiente', etiqueta: 'Pendiente',
     titulo: '2 noticias en borrador', detalle: 'Noticias · sin publicar',
-    cargo: 'Redes', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'],
+    cargo: 'Redes', roles: ['ADMIN', 'REDES', 'HERMANO_MAYOR'], seccion: 'noticias',
     accion: { texto: 'Publicar', href: '/cms/noticias' }, modulo: 'noticias',
   },
 ]
@@ -25,7 +25,7 @@ const TAREAS: Tarea[] = [
 // Quien la pone decide si está abierta: aquí, un estado de prueba.
 function ConEstado({ tareas, role }: { tareas: Tarea[]; role?: string }) {
   const [todos, setTodos] = useState(false)
-  return <Asuntos tareas={tareas} role={role} todos={todos} onTodos={setTodos} />
+  return <Asuntos tareas={tareas} sesion={role ? { role } : null} todos={todos} onTodos={setTodos} />
 }
 const montar = (tareas: Tarea[], role?: string) =>
   renderWithProviders(<TemaCmsProvider><ConEstado tareas={tareas} role={role} /></TemaCmsProvider>)

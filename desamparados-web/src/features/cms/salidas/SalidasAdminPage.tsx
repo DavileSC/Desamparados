@@ -10,6 +10,7 @@ import { CLAVE_SALIDAS, type Salida } from '../../../lib/api/salidas'
 import CabeceraSeccion from '../CabeceraSeccion'
 import VentanaNuevaSalida from './VentanaNuevaSalida'
 import { resumenCobro, resumenFecha } from './formato'
+import { puede } from '../../../app/permisos'
 import { site } from '../../../config/site'
 import { deLaCorporacion } from '../../../domain/articulos'
 
@@ -22,8 +23,8 @@ const mensaje = (e: unknown, porDefecto: string) => (e instanceof Error ? e.mess
  * `/api/cms/salidas` solo guarda para ADMIN y SECRETARIA.
  */
 export default function SalidasAdminPage() {
-  const role = useAuthStore((state) => state.cms?.role ?? 'USER')
-  const puedeGuardar = role === 'ADMIN' || role === 'SECRETARIA'
+  const sesion = useAuthStore((state) => state.cms)
+  const puedeGuardar = puede(sesion, ['ADMIN', 'SECRETARIA'], 'salidas')
   const navegar = useNavigate()
   const cliente = useQueryClient()
   const { data: salidas = [], isLoading, error } = useSalidas({ delCms: true })

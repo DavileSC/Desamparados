@@ -13,13 +13,14 @@ import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined'
 import EscudoDelGrupo from '../components/EscudoDelGrupo'
 import SaltarAlContenido from '../components/SaltarAlContenido'
 import { useFocoAlCambiarDePagina } from '../hooks/useFocoAlCambiarDePagina'
-import { useAuthStore } from '../features/altas/auth/store'
+import { useAuthStore, type AuthUser } from '../features/altas/auth/store'
+import { nombreDelCargo } from './permisos'
 import { cerrarSesion } from '../features/altas/auth/session'
 import { TemaCmsProvider } from './temaCms'
 import VentanaSesionCaducada from './VentanaSesionCaducada'
 import { useModoCms, useTemaCms } from './useTemaCms'
 import { superficiesCms } from '../theme/cms'
-import { GRUPOS, NOMBRE_CARGO, contadoresDelPanel, itemsMenu, menuCmsVisible, type Grupo, type ItemMenu } from './cmsNavegacion'
+import { GRUPOS, contadoresDelPanel, itemsMenu, menuCmsVisible, type Grupo, type ItemMenu } from './cmsNavegacion'
 import { usePanelDeHoy } from './usePanelDeHoy'
 import { CanalCmsProvider } from './canalCms'
 import { useModulos } from '../hooks/useModulos'
@@ -207,13 +208,13 @@ function Seccion({ item, activo, valor, onNavegar }: { item: ItemMenu; activo: b
   )
 }
 
-function Navegacion({ role, onNavegar }: { role?: string; onNavegar?: () => void }) {
+function Navegacion({ sujeto, onNavegar }: { sujeto?: AuthUser | null; onNavegar?: () => void }) {
   const location = useLocation()
   const { data } = usePanelDeHoy()
   const contadores = contadoresDelPanel(data)
   const { activos } = useModulos()
   // Sin la lista de módulos no se pinta ningún menú: aparecería y cambiaría.
-  const visibles = activos ? menuCmsVisible(itemsMenu, role, activos).filter((item) => item.grupo !== 'cuenta') : []
+  const visibles = activos ? menuCmsVisible(itemsMenu, sujeto, activos).filter((item) => item.grupo !== 'cuenta') : []
   const hrefActivo = entradaActiva(location.pathname, visibles)
   const grupoActivo = visibles.find((item) => item.href === hrefActivo)?.grupo
   // Al entrar en una página, su grupo se abre (y se cierra el que estuviera
@@ -344,13 +345,13 @@ function OpcionModoOscuro() {
  * El usuario, abajo: su cargo y, al pulsarlo, lo que es suyo y no del Grupo
  * (su seguridad y el modo oscuro) y la salida.
  */
-function BloqueUsuario({ role, onNavegar }: { role?: string; onNavegar?: () => void }) {
+function BloqueUsuario({ sujeto, onNavegar }: { sujeto?: AuthUser | null; onNavegar?: () => void }) {
   const [ancla, setAncla] = useState<HTMLElement | null>(null)
   const location = useLocation()
   const { activos } = useModulos()
-  const cargo = role ? NOMBRE_CARGO[role] ?? role : ''
+  const cargo = nombreDelCargo(sujeto?.role, sujeto?.rolPersonalizado)
   const iniciales = cargo.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
-  const deLaCuenta = activos ? menuCmsVisible(itemsMenu, role, activos).filter((item) => item.grupo === 'cuenta') : []
+  const deLaCuenta = activos ? menuCmsVisible(itemsMenu, sujeto, activos).filter((item) => item.grupo === 'cuenta') : []
   const cerrar = () => setAncla(null)
   return (
     <Box sx={{ borderTop: '1px solid rgba(255,255,255,0.08)', pt: 'var(--cms-pie-pt)' }}>
@@ -412,7 +413,7 @@ function BloqueUsuario({ role, onNavegar }: { role?: string; onNavegar?: () => v
 }
 
 function Contenido() {
-  const role = useAuthStore((state) => state.cms?.role)
+  const sujeto = useAuthStore((state) => state.cms)
   const [menuAbierto, setMenuAbierto] = useState(false)
   // Como en la web pública: salto al contenido y, al navegar, el foco al título nuevo.
   const principal = useRef<HTMLDivElement>(null)
@@ -451,9 +452,9 @@ function Contenido() {
           </Typography>
         </Box>
       </Box>
-      <Navegacion role={role} onNavegar={() => setMenuAbierto(false)} />
+      <Navegacion sujeto={sujeto} onNavegar={() => setMenuAbierto(false)} />
       <Box sx={{ mt: 'auto', pt: 1.5 }} />
-      <BloqueUsuario role={role} onNavegar={() => setMenuAbierto(false)} />
+      <BloqueUsuario sujeto={sujeto} onNavegar={() => setMenuAbierto(false)} />
     </Box>
   )
 

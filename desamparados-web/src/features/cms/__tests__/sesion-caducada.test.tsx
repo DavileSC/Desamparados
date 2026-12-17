@@ -46,7 +46,7 @@ function montar({ caducada = false } = {}) {
     [
       { path: '/cms/acceso', element: <p>pantalla de acceso</p> },
       { path: '/cms/noticias', element: <h1>Archivo editorial</h1> },
-      { path: '/cms/noticias/:id/editar', element: <ExigeRol roles={['ADMIN']}><NoticiaEditPage /><VentanaSesionCaducada /></ExigeRol> },
+      { path: '/cms/noticias/:id/editar', element: <ExigeRol ruta="noticias"><NoticiaEditPage /><VentanaSesionCaducada /></ExigeRol> },
     ],
     { initialEntries: ['/cms/noticias/7/editar'] },
   )

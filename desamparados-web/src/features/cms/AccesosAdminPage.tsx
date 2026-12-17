@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, TextField, Typography,
+  Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Tab, Tabs, TextField, Typography,
 } from '@mui/material'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
 import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import CabeceraSeccion from './CabeceraSeccion'
@@ -11,11 +12,20 @@ import { NOMBRE_CARGO } from '../../app/cmsNavegacion'
 import { useAuthStore } from '../altas/auth/store'
 import { site } from '../../config/site'
 import {
-  buscarCandidatos, CARGOS_CMS, darAcceso, cuentasDeStaff, quitarAcceso,
-  type CandidatoACargo, type CargoCms, type MiembroDelStaff,
+  buscarCandidatos, darAcceso, cuentasDeStaff, listarRoles, quitarAcceso,
+  type CandidatoACargo, type CargoAAsignar, type MiembroDelStaff,
 } from '../../lib/api/accesos'
+import PestanaRoles, { CLAVE_ROLES } from './accesos/PestanaRoles'
+import SelectorDeCargo, { valorDeCargo } from './accesos/SelectorDeCargo'
 
-const CARGO_POR_DEFECTO: CargoCms = 'REDES'
+const CARGO_POR_DEFECTO: CargoAAsignar = { role: 'REDES' }
+
+/** El cargo que se enseña: el del rol creado si lo lleva, el fijo si no. */
+const cargoDe = (m: MiembroDelStaff) =>
+  m.rolPersonalizado?.nombre ?? NOMBRE_CARGO[m.role] ?? m.role
+
+const valorActual = (m: MiembroDelStaff) =>
+  m.rolPersonalizado ? valorDeCargo({ rolPersonalizadoId: m.rolPersonalizado.id }) : m.role
 
 /**
  * Quién puede entrar al CMS.
@@ -30,6 +40,9 @@ const CARGO_POR_DEFECTO: CargoCms = 'REDES'
  * enseñan tal cual: explican el porqué mejor que cualquier texto de aquí.
  */
 export default function AccesosAdminPage() {
+  const cliente = useQueryClient()
+  const [pestana, setPestana] = useState<'personas' | 'roles'>('personas')
+  const roles = useQuery({ queryKey: CLAVE_ROLES, queryFn: listarRoles }).data ?? []
   const miId = useAuthStore((state) => state.cms?.id)
   const [staff, setStaff] = useState<MiembroDelStaff[]>([])
   const [cargando, setCargando] = useState(true)
@@ -41,7 +54,7 @@ export default function AccesosAdminPage() {
   const [busqueda, setBusqueda] = useState('')
   const [candidatos, setCandidatos] = useState<CandidatoACargo[]>([])
   const [elegido, setElegido] = useState<CandidatoACargo | null>(null)
-  const [cargoNuevo, setCargoNuevo] = useState<CargoCms>(CARGO_POR_DEFECTO)
+  const [cargoNuevo, setCargoNuevo] = useState<CargoAAsignar>(CARGO_POR_DEFECTO)
   const [guardando, setGuardando] = useState(false)
   const [errorVentana, setErrorVentana] = useState<string | null>(null)
 
@@ -105,8 +118,8 @@ export default function AccesosAdminPage() {
     }
   }
 
-  const cambiarCargo = async (miembro: MiembroDelStaff, cargo: CargoCms) => {
-    if (enMarcha.current || cargo === miembro.role) return
+  const cambiarCargo = async (miembro: MiembroDelStaff, cargo: CargoAAsignar) => {
+    if (enMarcha.current || valorDeCargo(cargo) === valorActual(miembro)) return
     enMarcha.current = true
     setError(null); setAviso(null)
     try {
@@ -131,30 +144,48 @@ export default function AccesosAdminPage() {
     } finally { enMarcha.current = false }
   }
 
+  // Crear, editar o borrar un rol cambia las personas que lo llevan y el
+  // selector de cargo: se refrescan las dos listas.
+  const alCambiarRoles = (mensaje: string) => {
+    setAviso(mensaje); setError(null)
+    void cliente.invalidateQueries({ queryKey: CLAVE_ROLES })
+    void cargar().catch(() => {})
+  }
+
   const nombreDe = (m: MiembroDelStaff) => `${m.nombre} ${m.apellidos}`.trim()
 
   return <>
     <Helmet><title>{`Accesos | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
 
     <CabeceraSeccion titulo="Accesos">
-      <Button variant="contained" startIcon={<PersonAddAltOutlinedIcon />} onClick={() => setAbierta(true)}>
-        Dar acceso
-      </Button>
+      {pestana === 'personas' && (
+        <Button variant="contained" startIcon={<PersonAddAltOutlinedIcon />} onClick={() => setAbierta(true)}>
+          Dar acceso
+        </Button>
+      )}
     </CabeceraSeccion>
 
+    <Tabs value={pestana} onChange={(_, v: 'personas' | 'roles') => setPestana(v)} variant="scrollable" scrollButtons={false} sx={{ mb: 2.5 }}>
+      <Tab value="personas" label="Personas" />
+      <Tab value="roles" label="Roles" />
+    </Tabs>
+
+    {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>{error}</Alert>}
+    {aviso && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setAviso(null)}>{aviso}</Alert>}
+
+    {pestana === 'roles' && <PestanaRoles onCambio={alCambiarRoles} />}
+
+    {pestana === 'personas' && <>
     <Typography color="text.secondary" sx={{ mb: 3, maxWidth: '60ch' }}>
       Quien aparezca aquí puede entrar al CMS con el cargo que tenga asignado. Al quitar un
       acceso o cambiar un cargo, esa persona sale de sus sesiones abiertas al momento.
     </Typography>
 
-    {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>{error}</Alert>}
-    {aviso && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setAviso(null)}>{aviso}</Alert>}
-
     <DialogoConfirmacion
       abierto={porQuitar !== null}
       titulo="¿Quitar el acceso al CMS?"
       mensaje={porQuitar
-        ? `${nombreDe(porQuitar)} dejará de ser ${NOMBRE_CARGO[porQuitar.role] ?? porQuitar.role} y saldrá del CMS al momento. Su cuenta y su ficha de hermano no se tocan.`
+        ? `${nombreDe(porQuitar)} dejará de ser ${cargoDe(porQuitar)} y saldrá del CMS al momento. Su cuenta y su ficha de hermano no se tocan.`
         : ''}
       textoConfirmar="Quitar acceso"
       peligro
@@ -213,17 +244,13 @@ export default function AccesosAdminPage() {
         </Stack>
       )}
 
-      <TextField
-        select
+      <SelectorDeCargo
         label="Cargo"
-        value={cargoNuevo}
-        onChange={(e) => setCargoNuevo(e.target.value as CargoCms)}
+        value={valorDeCargo(cargoNuevo)}
+        roles={roles}
+        onElegir={setCargoNuevo}
         fullWidth
-      >
-        {CARGOS_CMS.map((cargo) => (
-          <MenuItem key={cargo} value={cargo}>{NOMBRE_CARGO[cargo] ?? cargo}</MenuItem>
-        ))}
-      </TextField>
+      />
     </VentanaFormulario>
 
     {cargando ? <CircularProgress aria-label="Cargando los accesos" /> : <Stack spacing={2}>
@@ -240,7 +267,7 @@ export default function AccesosAdminPage() {
                 {soyYo && <Chip label="Tú" size="small" sx={{ ml: 1 }} />}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {NOMBRE_CARGO[miembro.role] ?? miembro.role} · {miembro.email}
+                {cargoDe(miembro)} · {miembro.email}
               </Typography>
             </Box>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
@@ -248,20 +275,17 @@ export default function AccesosAdminPage() {
                   administrador se cambie el rol o se degrade, y enseñar aquí
                   unos controles que siempre van a dar error es peor que no
                   ponerlos. */}
-              <TextField
-                select
+              <SelectorDeCargo
                 size="small"
                 label="Cargo"
-                value={miembro.role}
+                value={valorActual(miembro)}
+                roles={roles}
+                rolActual={miembro.rolPersonalizado}
                 disabled={soyYo}
-                onChange={(e) => void cambiarCargo(miembro, e.target.value as CargoCms)}
+                onElegir={(cargo) => void cambiarCargo(miembro, cargo)}
                 sx={{ minWidth: 180 }}
                 slotProps={{ htmlInput: { 'aria-label': `Cargo de ${nombreDe(miembro)}` } }}
-              >
-                {CARGOS_CMS.map((cargo) => (
-                  <MenuItem key={cargo} value={cargo}>{NOMBRE_CARGO[cargo] ?? cargo}</MenuItem>
-                ))}
-              </TextField>
+              />
               <Button
                 color="error"
                 disabled={soyYo}
@@ -276,5 +300,6 @@ export default function AccesosAdminPage() {
       })}
       {staff.length === 0 && <Alert severity="info">Nadie tiene acceso al CMS todavía.</Alert>}
     </Stack>}
+    </>}
   </>
 }

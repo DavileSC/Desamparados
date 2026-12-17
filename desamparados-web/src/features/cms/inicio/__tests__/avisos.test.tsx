@@ -17,7 +17,7 @@ const HOY = new Date('2026-09-29T10:00:00.000Z')
 
 function ConEstado({ tareas, role, userId, filas }: { tareas: Tarea[]; role?: string; userId?: number; filas?: number }) {
   const [todos, setTodos] = useState(false)
-  return <Asuntos tareas={tareas} role={role} userId={userId} todos={todos} onTodos={setTodos} filas={filas} onNuevoAviso={() => {}} />
+  return <Asuntos tareas={tareas} sesion={role ? { role } : null} userId={userId} todos={todos} onTodos={setTodos} filas={filas} onNuevoAviso={() => {}} />
 }
 const montar = (tareas: Tarea[], role?: string, userId?: number, filas?: number) =>
   renderWithProviders(<TemaCmsProvider><ConEstado tareas={tareas} role={role} userId={userId} filas={filas} /></TemaCmsProvider>)
