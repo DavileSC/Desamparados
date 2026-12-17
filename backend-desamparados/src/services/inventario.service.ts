@@ -5,6 +5,7 @@ import { HttpError, NotFoundError } from '../utils/error.handle';
 import { sanearPaginacion, respuestaPaginada } from '../domain/paginacion.js';
 import { condicionBusqueda, palabrasDeBusqueda } from '../domain/busqueda-texto.js';
 import { ORDENES_ENSERES, ORDENES_PRENDAS, ordenDe } from '../domain/ordenacion.js';
+import { compararNumerosDePrenda, compararTallas } from '../domain/prendas.js';
 import { borrarSubidasHuerfanas, subidasEnTexto } from '../utils/ficheros-publicos.js';
 import { estadoAlDevolver } from './procesion/ropa.js';
 import { partirNumeroDePrenda, ultimasPorTalla } from '../domain/ropero-alta.js';
@@ -14,6 +15,9 @@ interface ConsultaPaginada {
   page?: unknown;
   limit?: unknown;
 }
+
+const TIPOS_EN_ORDEN = Object.values(TipoPrenda);
+const ESTADOS_EN_ORDEN = Object.values(EstadoPrenda);
 
 /** «Ya hay una túnica con el número…»: el tipo, con su artículo. */
 const NOMBRE_TIPO: Record<TipoPrenda, string> = {
@@ -201,18 +205,35 @@ export class InventarioService {
     if (filters.estado) where.estado = filters.estado;
     if (filters.talla) where.talla = { contains: filters.talla };
 
-    const [prendas, total] = await db.$transaction([
-      db.prenda.findMany({
-        where,
-        orderBy: ordenDe(ORDENES_PRENDAS, filters.orden),
-        skip: paginacion.skip,
-        take: paginacion.take,
-        include: InventarioService.hermanoDeLaPrenda
-      }),
-      db.prenda.count({ where })
-    ]);
+    // En SQL el número y la talla son texto: «M-10» saldría antes que «M-2» y
+    // «3XL» antes que «L». El ropero ronda las 500 prendas, así que se traen
+    // de las que cumplen el filtro solo las columnas del orden, se ordenan
+    // aquí, se corta la página y solo esa se trae completa.
+    const candidatas = await db.prenda.findMany({
+      where,
+      select: { id: true, numero: true, tipo: true, estado: true, talla: true }
+    });
+    const orden = typeof filters.orden === 'string' && filters.orden in ORDENES_PRENDAS ? filters.orden : 'numero';
+    const porClave = (a: (typeof candidatas)[number], b: (typeof candidatas)[number]) => {
+      // Tipo y estado son enums: MariaDB los ordenaba por su posición declarada, no por el texto.
+      if (orden === 'tipo') return TIPOS_EN_ORDEN.indexOf(a.tipo) - TIPOS_EN_ORDEN.indexOf(b.tipo);
+      if (orden === 'estado') return ESTADOS_EN_ORDEN.indexOf(a.estado) - ESTADOS_EN_ORDEN.indexOf(b.estado);
+      // Sin talla, al final (al revés que en un número suelto).
+      if (orden === 'talla') return (a.talla ? 0 : 1) - (b.talla ? 0 : 1) || compararTallas(a.talla ?? '', b.talla ?? '');
+      return 0;
+    };
+    // El id cierra el orden: con empates, páginas distintas no repiten ni pierden filas.
+    candidatas.sort((a, b) => porClave(a, b) || compararNumerosDePrenda(a.numero, b.numero) || a.id - b.id);
 
-    return respuestaPaginada(prendas, total, paginacion);
+    const idsDePagina = candidatas.slice(paginacion.skip, paginacion.skip + paginacion.take).map((p) => p.id);
+    const completas = await db.prenda.findMany({
+      where: { id: { in: idsDePagina } },
+      include: InventarioService.hermanoDeLaPrenda
+    });
+    const porId = new Map(completas.map((p) => [p.id, p]));
+    const prendas = idsDePagina.flatMap((id) => porId.get(id) ?? []);
+
+    return respuestaPaginada(prendas, candidatas.length, paginacion);
   }
 
   /**

@@ -34,7 +34,7 @@ describe('ordenDe', () => {
   });
 
   test('todos los órdenes acaban en el id: sin eso, skip/take repite o pierde filas', () => {
-    for (const tabla of [ORDENES_CENSO, ORDENES_ENSERES, ORDENES_PRENDAS, ORDENES_RECIBOS, ORDENES_LIBRO]) {
+    for (const tabla of [ORDENES_CENSO, ORDENES_ENSERES, ORDENES_RECIBOS, ORDENES_LIBRO]) {
       for (const [nombre, orden] of Object.entries(tabla)) {
         assert.ok('id' in (orden.at(-1) as object), `${nombre} no acaba en el id`);
       }

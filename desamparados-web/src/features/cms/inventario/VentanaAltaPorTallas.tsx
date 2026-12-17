@@ -63,7 +63,8 @@ export default function VentanaAltaPorTallas({ abierto, onCerrar, onCreado }: Pr
     setTipo(nuevo)
   }
 
-  const conocidas = [...TALLAS_DE_SIEMPRE, ...(ultimas ?? []).map((u) => u.talla).filter((t) => !TALLAS_DE_SIEMPRE.includes(t))]
+  // Las de siempre, de XS a 4XL, y las raras del ropero detrás por orden alfabético.
+  const conocidas = [...TALLAS_DE_SIEMPRE, ...(ultimas ?? []).map((u) => u.talla).filter((t) => !TALLAS_DE_SIEMPRE.includes(t)).sort((x, y) => x.localeCompare(y))]
   const ultimoDe = (talla: string) => ultimas?.find((u) => u.talla === talla)?.ultimo ?? 0
   const cambiar = (id: number, cambios: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...cambios } : l)))
   // Una talla ya elegida en otra línea no se ofrece: saldría repetida.

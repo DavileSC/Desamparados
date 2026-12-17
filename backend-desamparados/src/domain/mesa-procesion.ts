@@ -57,25 +57,6 @@ export function criteriosDeBusquedaDePrenda(texto: string): { empiezaPor: string
   return { empiezaPor: [...new Set([completo, limpio])], contiene: [] };
 }
 
-const ORDEN_DE_TALLAS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL'];
-
-/** Orden natural de los números de prenda: talla (de menor a mayor) y luego el número como número: «M-2» antes que «M-10». */
-export function compararNumerosDePrenda(a: string, b: string): number {
-  const trocear = (numero: string) => {
-    const partes = /^(?:([A-Z0-9]*?)-)?(\d+)(.*)$/.exec(numero);
-    if (!partes) return { talla: numero, cifras: Number.MAX_SAFE_INTEGER, resto: '' };
-    return { talla: partes[1] ?? '', cifras: Number(partes[2]), resto: partes[3] };
-  };
-  const [x, y] = [trocear(a), trocear(b)];
-  const [ix, iy] = [ORDEN_DE_TALLAS.indexOf(x.talla), ORDEN_DE_TALLAS.indexOf(y.talla)];
-  // Sin talla, primero; una talla que no está en la lista, después de las conocidas y por orden alfabético.
-  const rango = (talla: string, i: number) => (talla === '' ? -1 : i === -1 ? ORDEN_DE_TALLAS.length : i);
-  return rango(x.talla, ix) - rango(y.talla, iy)
-    || x.talla.localeCompare(y.talla)
-    || x.cifras - y.cifras
-    || x.resto.localeCompare(y.resto);
-}
-
 interface PapeletaAnterior {
   puesto: string;
   numTunicaAsignada: string | null;

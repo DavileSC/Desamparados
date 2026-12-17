@@ -4,6 +4,7 @@
  * base de datos, para poder probarlo; el script solo lee y escribe.
  */
 import type { TipoPrenda } from '@prisma/client';
+import { compararTallas } from './prendas.js';
 
 export const USO_ALTA_ROPERO = `Uso: npm run ropero:alta -- [--confirmar] tipo TALLA=n [TALLA=n ...] [tipo TALLA=n ...]
 
@@ -53,7 +54,8 @@ export function ultimasPorTalla(numeros: string[]): { talla: string; ultimo: num
     actual.total += 1;
     porTalla.set(partido.talla, actual);
   }
-  return [...porTalla].map(([talla, v]) => ({ talla, ...v }));
+  // De XS a 4XL: el desplegable de la web las enseña en este orden.
+  return [...porTalla].map(([talla, v]) => ({ talla, ...v })).sort((a, b) => compararTallas(a.talla, b.talla));
 }
 
 export interface LoteDeRopero {

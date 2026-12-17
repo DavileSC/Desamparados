@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   alturaHombroEnCm,
-  compararNumerosDePrenda,
   criteriosDeBusquedaDePrenda,
   normalizarNumeroPrenda,
   propuestaDeRopa,
@@ -156,10 +155,5 @@ describe('buscar una prenda por lo que se teclea', () => {
 
   test('vacío no busca nada', () => {
     assert.deepEqual(criteriosDeBusquedaDePrenda('  '), { empiezaPor: [], contiene: [] });
-  });
-
-  test('orden natural: talla y número', () => {
-    const ordenadas = ['XL-1', 'M-10', 'M-2', 'L-3', '150', 'S-9', '3XL-1', 'XXL-1'].sort(compararNumerosDePrenda);
-    assert.deepEqual(ordenadas, ['150', 'S-9', 'M-2', 'M-10', 'L-3', 'XL-1', 'XXL-1', '3XL-1']);
   });
 });

@@ -31,12 +31,13 @@ export const ORDENES_ENSERES = {
   reparar: [{ cantidadReparar: 'desc' }, { nombre: 'asc' }, { id: 'asc' }],
 } satisfies Record<string, Prisma.EnserOrderByWithRelationInput[]>;
 
-export const ORDENES_PRENDAS = {
-  numero: [{ numero: 'asc' }, { id: 'asc' }],
-  tipo: [{ tipo: 'asc' }, { numero: 'asc' }, { id: 'asc' }],
-  estado: [{ estado: 'asc' }, { numero: 'asc' }, { id: 'asc' }],
-  talla: [{ talla: alFinal('asc') }, { numero: 'asc' }, { id: 'asc' }],
-} satisfies Record<string, Prisma.PrendaOrderByWithRelationInput[]>;
+/**
+ * Los órdenes del ropero: solo los nombres que acepta el esquema. No son un
+ * `orderBy` porque en SQL el número y la talla son texto («M-10» antes que
+ * «M-2», «3XL» antes que «L»): el listado ordena en memoria, en
+ * `InventarioService.getAllPrendas`, con el orden natural de `domain/prendas.ts`.
+ */
+export const ORDENES_PRENDAS = { numero: true, tipo: true, estado: true, talla: true } as const;
 
 export const ORDENES_RECIBOS = {
   recientes: [{ year: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
