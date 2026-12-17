@@ -9,6 +9,10 @@ import { nombreEnAviso } from './formato'
 interface Props {
   ficha: FichaDeMesa
   onHecho: (aviso: Aviso) => void
+  /** En la ficha de Túnicas: un botón con borde que llena su columna, a la altura de «Dar la ropa». */
+  enRejilla?: boolean
+  /** Alto mínimo del botón en la rejilla. */
+  altoMinimo?: string | number
 }
 
 /**
@@ -16,7 +20,7 @@ interface Props {
  * cualquier zona: si se apuntó a quien no era, se ve en el puesto donde se
  * nota y se arregla ahí, sin ir al listado. Si pagó algo, se le devuelve.
  */
-export default function CancelarInscripcion({ ficha, onHecho }: Props) {
+export default function CancelarInscripcion({ ficha, onHecho, enRejilla = false, altoMinimo }: Props) {
   const [preguntando, setPreguntando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const solicitud = ficha.solicitud
@@ -37,7 +41,10 @@ export default function CancelarInscripcion({ ficha, onHecho }: Props) {
 
   return (
     <>
-      <Button size="small" color="error" onClick={() => setPreguntando(true)} disabled={enviando} sx={{ alignSelf: 'start' }}>
+      <Button
+        size={enRejilla ? 'large' : 'small'} color="error" variant={enRejilla ? 'outlined' : 'text'} fullWidth={enRejilla}
+        onClick={() => setPreguntando(true)} disabled={enviando} sx={enRejilla ? { minHeight: altoMinimo } : { alignSelf: 'start' }}
+      >
         Cancelar la inscripción
       </Button>
       <DialogoConfirmacion

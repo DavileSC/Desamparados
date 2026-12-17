@@ -381,7 +381,7 @@ export default function MesaProcesionPage() {
               gridTemplateColumns: 'minmax(0, 1fr)',
               // La cola al lado desde un portátil pequeño: debajo, obligaba a bajar para verla.
               '@container (min-width: 760px)': {
-                gridTemplateColumns: conLateral ? 'minmax(0, 1fr) 300px' : 'minmax(0, 1fr)',
+                gridTemplateColumns: conLateral ? 'minmax(0, 1fr) 380px' : 'minmax(0, 1fr)',
               },
             }}
           >

@@ -461,12 +461,8 @@ interface Entrega {
   numTunicaAsignada?: string
   numCapiroteAsignado?: string
   numFaraonaAsignada?: string
-  crearPrendas?: TipoRopa[]
   cingulo?: CinguloEnMesa
   alturaHombro?: string
-  /** Solo los que cambian respecto a la ficha; vacío la deja sin dato. */
-  numeroTunica?: string
-  numeroTocado?: string
   observaciones?: string
   clave: string
 }
@@ -499,7 +495,6 @@ interface CambiosDePapeleta {
   numTunicaAsignada?: string | null
   numCapiroteAsignado?: string | null
   numFaraonaAsignada?: string | null
-  crearPrendas?: TipoRopa[]
   cingulo?: CinguloEnMesa
 }
 

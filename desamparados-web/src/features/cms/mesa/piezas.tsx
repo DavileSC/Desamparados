@@ -55,8 +55,10 @@ export function AvisoSituacion({ ficha, role, onRecargar }: { ficha: FichaDeMesa
  * tiene, que no cuenta dos veces. Con `ayuda`, el cupo lo enseña otra pieza
  * (`CupoDelPuesto`) y debajo va ese texto.
  */
-export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = null, ayuda }: {
+export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = null, ayuda, enRejilla = false }: {
   valor: string; onCambiar: (v: string) => void; puestos: PuestoDelCatalogo[]; autoFocus?: boolean; actual?: string | null; ayuda?: string
+  /** En la ficha de Túnicas: sin etiqueta propia (la pone la fila) y con el hueco del mensaje reservado. */
+  enRejilla?: boolean
 }) {
   const ocupacion = useContext(OcupacionDePuestos)
   const nombres = puestos.map((p) => p.nombre)
@@ -65,14 +67,16 @@ export function CampoPuesto({ valor, onCambiar, puestos, autoFocus, actual = nul
   const elegido = valor ? cupoDe(valor) : null
   return (
     <TextField
-      select fullWidth size="small" label="Puesto" required autoFocus={autoFocus} value={valor} onChange={(e) => onCambiar(e.target.value)}
+      select fullWidth size="small" label={enRejilla ? undefined : 'Puesto'} required autoFocus={autoFocus} value={valor} onChange={(e) => onCambiar(e.target.value)}
       helperText={ayuda ?? (elegido && (elegido.lleno
         ? `Cupo lleno: ${elegido.ocupados} de ${elegido.cupo}. Se puede apuntar si lo autoriza el Hermano Mayor.`
-        : `Cupo: ${elegido.ocupados} de ${elegido.cupo}`))}
+        : `Cupo: ${elegido.ocupados} de ${elegido.cupo}`))
+        ?? (enRejilla ? ' ' : undefined)}
       slotProps={{
         formHelperText: { sx: !ayuda && elegido?.lleno ? { color: 'warning.dark', fontWeight: 600 } : undefined },
         // Cerrado, solo el nombre: el cupo ya lo dice el texto de debajo.
-        select: { renderValue: (v) => (v === fuera ? `${fuera} (no está en la lista)` : String(v)) },
+        select: { displayEmpty: enRejilla, renderValue: (v) => (v === fuera ? `${fuera} (no está en la lista)` : v ? String(v) : <Box component="span" sx={{ color: 'text.disabled' }}>Elige el puesto</Box>) },
+        ...(enRejilla && { htmlInput: { 'aria-label': 'Puesto' } }),
       }}
     >
       {fuera && <MenuItem value={fuera} disabled>{fuera} (no está en la lista)</MenuItem>}

@@ -16,7 +16,7 @@ import { condicionBusqueda } from '../../domain/busqueda-texto.js';
 import { apellidosTrasCambio, componerApellidos } from '../../domain/apellidos.js';
 import { comprobarEsAdulto, comprobarEsMenor } from '../../domain/fechas-hermano.js';
 import { diaMadridComoIntervalo } from '../../domain/contabilidad.js';
-import { alturaHombroEnCm, normalizarNumeroPrenda, propuestaDeRopa, type Origen } from '../../domain/mesa-procesion.js';
+import { alturaHombroEnCm, compararNumerosDePrenda, criteriosDeBusquedaDePrenda, normalizarNumeroPrenda, propuestaDeRopa, type Origen } from '../../domain/mesa-procesion.js';
 import { transaccionReintentable } from '../hermanos/comunes.js';
 import { comprobarCuentaLibre, comprobarDniSinFicha, contactoDelTutor, contrasenaQueNadieSabe, tipoDeDocumento, tutorDelCenso } from '../hermanos/alta-directa.js';
 import { CensoService } from '../censo.service.js';
@@ -404,24 +404,26 @@ export class MesaService {
    * salida todo vuelve, y la que ya va en la papeleta de otro no se repite.
    */
   static async prendas(tipo: TipoRopa, q: string, salida: SalidaConActo) {
-    const numero = normalizarNumeroPrenda(q);
-    if (!numero) return [];
-    const prendas = await db.prenda.findMany({
-      where: { tipo: tipo as TipoPrenda, numero: { startsWith: numero } },
-      orderBy: { numero: 'asc' },
-      take: 15,
+    const { empiezaPor, contiene } = criteriosDeBusquedaDePrenda(q);
+    if (empiezaPor.length + contiene.length === 0) return [];
+    // El ropero ronda el medio millar: se traen las que casan, se ordenan de forma
+    // natural en memoria (en SQL «M-10» iría antes que «M-2») y se corta a 40.
+    const encontradas = await db.prenda.findMany({
+      where: {
+        tipo: tipo as TipoPrenda,
+        OR: [...empiezaPor.map((numero) => ({ numero: { startsWith: numero } })), ...contiene.map((numero) => ({ numero: { contains: numero } }))],
+      },
+      take: 500,
       select: { id: true, numero: true, talla: true, estado: true, hermano: { select: { id: true, nombre: true, apellidos: true } } },
     });
+    const prendas = encontradas.sort((a, b) => compararNumerosDePrenda(a.numero, b.numero)).slice(0, 40);
     const campo = CAMPO_DE_ROPA[tipo];
     const papeletas = await db.papeletaSitio.findMany({
       where: { year: anioDeLaMesa(salida), salidaId: salida.id, [campo]: { in: prendas.map((p) => p.numero) } },
       select: { [campo]: true, hermano: { select: { id: true, nombre: true, apellidos: true } } },
     }) as unknown as ({ hermano: { id: number; nombre: string; apellidos: string } } & Record<string, string>)[];
     const enPapeleta = new Map(papeletas.map((p) => [p[campo], p.hermano]));
-    // La exacta primero: «150» antes que «1500».
-    return prendas
-      .map((p) => ({ ...p, enPapeleta: enPapeleta.get(p.numero) ?? null }))
-      .sort((a, b) => Number(b.numero === numero) - Number(a.numero === numero));
+    return prendas.map((p) => ({ ...p, enPapeleta: enPapeleta.get(p.numero) ?? null }));
   }
 
   /**

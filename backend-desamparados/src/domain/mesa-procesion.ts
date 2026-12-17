@@ -37,6 +37,45 @@ export function normalizarNumeroPrenda(numero: string): string {
   return numero.trim().replace(/\s+/g, '').toUpperCase();
 }
 
+/**
+ * Lo que la mesa teclea para buscar una prenda, convertido en criterios sobre
+ * el número guardado («M-23»): «M2» busca lo que empieza por «M-2»; «M» solo
+ * las M (y «X», las XS, XL, XXL…); solo cifras («23»), el 23 de todas las
+ * tallas, es decir, lo que va tras el guion empieza por esas cifras (o el
+ * número sin talla de los capirotes). Distinto de `normalizarNumeroPrenda`,
+ * que deja el número tal cual para guardarlo: aquí se adivina.
+ */
+export function criteriosDeBusquedaDePrenda(texto: string): { empiezaPor: string[]; contiene: string[] } {
+  const limpio = normalizarNumeroPrenda(texto);
+  if (!limpio) return { empiezaPor: [], contiene: [] };
+  if (/^\d+$/.test(limpio)) return { empiezaPor: [limpio], contiene: [`-${limpio}`] };
+  const partes = /^(\d?[A-Z]+)(-?)(\d*)$/.exec(limpio);
+  if (!partes) return { empiezaPor: [limpio], contiene: [] };
+  const [, talla, guion, cifras] = partes;
+  // Sin guion ni cifras todavía se está escribiendo la talla («X» → XS, XL…).
+  const completo = guion || cifras ? `${talla}-${cifras}` : talla;
+  return { empiezaPor: [...new Set([completo, limpio])], contiene: [] };
+}
+
+const ORDEN_DE_TALLAS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL'];
+
+/** Orden natural de los números de prenda: talla (de menor a mayor) y luego el número como número: «M-2» antes que «M-10». */
+export function compararNumerosDePrenda(a: string, b: string): number {
+  const trocear = (numero: string) => {
+    const partes = /^(?:([A-Z0-9]*?)-)?(\d+)(.*)$/.exec(numero);
+    if (!partes) return { talla: numero, cifras: Number.MAX_SAFE_INTEGER, resto: '' };
+    return { talla: partes[1] ?? '', cifras: Number(partes[2]), resto: partes[3] };
+  };
+  const [x, y] = [trocear(a), trocear(b)];
+  const [ix, iy] = [ORDEN_DE_TALLAS.indexOf(x.talla), ORDEN_DE_TALLAS.indexOf(y.talla)];
+  // Sin talla, primero; una talla que no está en la lista, después de las conocidas y por orden alfabético.
+  const rango = (talla: string, i: number) => (talla === '' ? -1 : i === -1 ? ORDEN_DE_TALLAS.length : i);
+  return rango(x.talla, ix) - rango(y.talla, iy)
+    || x.talla.localeCompare(y.talla)
+    || x.cifras - y.cifras
+    || x.resto.localeCompare(y.resto);
+}
+
 interface PapeletaAnterior {
   puesto: string;
   numTunicaAsignada: string | null;

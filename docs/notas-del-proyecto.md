@@ -369,6 +369,16 @@ salida de la base: `conceptoDe`, `deLaSalida`, `aLaSalida` y `literal` de
 base nueva: `DATABASE_URL` y `DATABASE_NAME` a una base vacía, `npx prisma
 migrate deploy`, `npx prisma db seed` y `npm test`.
 
+**`CampoPrenda` es un `Autocomplete`, y en las pruebas es un `combobox`, no un
+`textbox`.** El texto que se escribe se guarda tal cual en el borrador (`valor`)
+aunque no sea una opción: lo que impide darlo es el bloqueo del botón («Elige
+una de la lista»), no el propio campo. Por eso `asignada` (la corrección de una
+papeleta antigua) sigue valiendo. Desde el 17-12-2026 ni Túnicas ni la
+corrección dan de alta prendas: el número tiene que estar ya en el ropero. La búsqueda de prendas del
+servidor no filtra por `startsWith` a secas: «M2» y las cifras solas pasan por
+`criteriosDeBusquedaDePrenda`, y `normalizarNumeroPrenda` (la de guardar) no se
+toca.
+
 ## 6 bis. MariaDB 11.8 y los choques de transacciones
 
 La base de desarrollo trae `innodb_snapshot_isolation=ON`: si dos transacciones

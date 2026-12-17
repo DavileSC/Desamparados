@@ -91,8 +91,6 @@ export interface CobroEnMesa {
   metodoPago: Exclude<MetodoPago, 'DOMICILIACION'>;
 }
 
-const CAMPOS_ROPA_DE_LA_FICHA = ['numeroTunica', 'numeroTocado'] as const;
-
 export interface EntregaEnMesa {
   solicitudId: number;
   puesto?: string;
@@ -104,8 +102,6 @@ export interface EntregaEnMesa {
   /** Sin decir nada, el que va con la túnica (ver CINGULO_SEGUN_TUNICA). */
   cingulo?: CinguloEnMesa;
   alturaHombro?: string;
-  numeroTunica?: string | null;
-  numeroTocado?: string | null;
   observaciones?: string;
 }
 
@@ -449,13 +445,17 @@ export class ZonasService {
       if (alturaHombro !== undefined) ficha.alturaHombro = alturaHombro;
       if (origen === 'PROPIA') ficha.tieneTunicaPropia = true;
       if (origen === 'ROPERO') ficha.tieneTunicaPropia = false;
-      // La ropa de la ficha solo se escribe si viene y cambia; lo que cambia se audita
-      // al terminar, como `corregirFicha`.
+      // La ficha apunta sola lo que se le da: la túnica del ropero y el capirote
+      // o la faraona. Propia, «no lleva» o sin tocado no la tocan (la ficha se
+      // corrige a mano desde el censo). Lo que cambia se audita al terminar,
+      // como `corregirFicha`.
       let cambiosRopa: ReturnType<typeof diferenciasFicha> = null;
-      const pedidosNuevos = Object.fromEntries(CAMPOS_ROPA_DE_LA_FICHA.flatMap((campo) => {
-        const valor = dto[campo];
-        return valor === undefined ? [] : [[campo, valor?.trim() || null]];
-      }));
+      const pedidosNuevos: Record<string, string> = {};
+      if (conRopa) {
+        if (origen === 'ROPERO' && ropa.numTunicaAsignada) pedidosNuevos.numeroTunica = ropa.numTunicaAsignada;
+        const tocado = ropa.numCapiroteAsignado ?? ropa.numFaraonaAsignada;
+        if (tocado) pedidosNuevos.numeroTocado = tocado;
+      }
       if (Object.keys(pedidosNuevos).length > 0) {
         const fichaAntes = await tx.hermano.findUniqueOrThrow({ where: { id: s.hermanoId }, select: { numeroTunica: true, numeroTocado: true } });
         cambiosRopa = diferenciasFicha(fichaAntes, pedidosNuevos);

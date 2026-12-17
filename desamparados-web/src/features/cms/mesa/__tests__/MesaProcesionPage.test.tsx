@@ -624,11 +624,12 @@ describe('MesaProcesionPage · Túnicas', () => {
 
     expect(await screen.findByRole('combobox', { name: 'Puesto' })).toHaveTextContent('Nazareno')
     expect(screen.getByText(/En 2026: Nazareno · túnica 140-107 · capirote 150/)).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'N.º de túnica' })).toHaveValue('140-107')
+    expect(screen.getByRole('combobox', { name: 'N.º de túnica' })).toHaveValue('140-107')
     expect(await screen.findByText('Libre en el ropero · talla 140')).toBeInTheDocument()
     // El cíngulo va con la túnica del ropero, y se ve cuántos quedan.
-    expect(screen.getByRole('button', { name: 'Se lo lleva' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('combobox', { name: 'Cíngulo' })).toHaveTextContent('Se lo lleva')
     expect(screen.getByText('Quedan 7 en el ropero')).toBeInTheDocument()
+    expect(screen.getByText('Al dar la ropa, su ficha queda con túnica 140-107 y capirote 150.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
 
     await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
@@ -644,7 +645,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     expect(llamadas.some((l) => l.metodo === 'GET' && l.url.endsWith('/procesion/admin/papeletas/99/pdf'))).toBe(true)
   })
 
-  it('enseña los números de su ficha y manda solo el que cambia', async () => {
+  it('la ficha apunta sola lo que se da: no hay campos de la ficha ni se mandan sus números', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({
       ficha: { ...apuntado, numeroTunica: 'M-23' },
@@ -653,14 +654,32 @@ describe('MesaProcesionPage · Túnicas', () => {
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
 
-    expect(await screen.findByRole('textbox', { name: 'Túnica de la ficha' })).toHaveValue('M-23')
-    await user.type(screen.getByRole('textbox', { name: 'Capirote o faraona de la ficha' }), 'L-7')
+    expect(await screen.findByText(/Al dar la ropa, su ficha queda con túnica 140-107 y capirote 150\./)).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Túnica de la ficha' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
 
     await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
     const cuerpo = post(llamadas, '/mesa/entregar')[0].cuerpo as Record<string, unknown>
-    expect(cuerpo).toMatchObject({ numeroTocado: 'L-7' })
     expect(cuerpo).not.toHaveProperty('numeroTunica')
+    expect(cuerpo).not.toHaveProperty('numeroTocado')
+  })
+
+  it('una túnica propia no apunta nada en la ficha, y la fila del tocado de un puesto sin él se abre a mano', async () => {
+    const user = userEvent.setup()
+    servidor({ ficha: apuntado })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    await user.click(await screen.findByRole('combobox', { name: 'Túnica' }))
+    await user.click(await screen.findByRole('option', { name: 'Propia' }))
+    expect(screen.queryByRole('combobox', { name: 'N.º de túnica' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Al dar la ropa, su ficha queda con capirote 150\./)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('combobox', { name: 'Puesto' }))
+    await user.click(await screen.findByRole('option', { name: 'Trono' }))
+    expect(screen.queryByRole('combobox', { name: 'Capirote o faraona' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Capirote o faraona' }))
+    expect(screen.getByRole('combobox', { name: 'Capirote o faraona' })).toBeInTheDocument()
   })
 
   it('quien ya ocupa el puesto con cupo no cuenta dos veces: lo ve en su cupo, sin aviso', async () => {
@@ -681,14 +700,15 @@ describe('MesaProcesionPage · Túnicas', () => {
 
     // Nazareno: capirote sí, hombro no.
     const puesto = await screen.findByRole('combobox', { name: 'Puesto' })
-    expect(screen.getByRole('group', { name: 'Capirote o faraona' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Capirote o faraona' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Talla (hombro)' })).not.toBeInTheDocument()
 
     await user.click(puesto)
     await user.click(await screen.findByRole('option', { name: 'Trono' }))
     expect(screen.getByRole('textbox', { name: 'Talla (hombro)' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Capirote o faraona' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: 'N.º de capirote' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Capirote o faraona' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'N.º de capirote' })).not.toBeInTheDocument()
+    // Y sin túnica ni cíngulo marcados aparte: el puesto manda al elegirlo.
   })
 
   it('sin cíngulos en el ropero se le debe; con túnica propia lleva el suyo', async () => {
@@ -698,14 +718,19 @@ describe('MesaProcesionPage · Túnicas', () => {
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
 
-    expect(await screen.findByRole('button', { name: 'Se le debe' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Se lo lleva' })).toBeDisabled()
+    const cingulo = await screen.findByRole('combobox', { name: 'Cíngulo' })
+    expect(cingulo).toHaveTextContent('Se le debe')
     expect(screen.getByText(/No quedan cíngulos en el ropero/)).toBeInTheDocument()
+    await user.click(cingulo)
+    expect(await screen.findByRole('option', { name: 'Se lo lleva' })).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Escape}')
 
-    await user.click(screen.getByRole('button', { name: 'Propia' }))
-    expect(screen.getByRole('button', { name: 'Propio' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Del ropero' }))
-    expect(screen.getByRole('button', { name: 'Se le debe' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('combobox', { name: 'Túnica' }))
+    await user.click(await screen.findByRole('option', { name: 'Propia' }))
+    expect(screen.getByRole('combobox', { name: 'Cíngulo' })).toHaveTextContent('Propio')
+    await user.click(screen.getByRole('combobox', { name: 'Túnica' }))
+    await user.click(await screen.findByRole('option', { name: 'Del ropero' }))
+    expect(screen.getByRole('combobox', { name: 'Cíngulo' })).toHaveTextContent('Se le debe')
 
     await user.click(screen.getByRole('button', { name: 'Dar la ropa' }))
     await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
@@ -789,7 +814,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     await buscarAbel(user)
 
     expect(await screen.findByRole('button', { name: 'Confirmar el puesto' })).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: 'N.º de túnica' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'N.º de túnica' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirmar el puesto' }))
     await waitFor(() => expect(post(llamadas, '/mesa/entregar')).toHaveLength(1))
     expect(post(llamadas, '/mesa/entregar')[0].cuerpo).not.toHaveProperty('origenTunica')
@@ -803,7 +828,7 @@ describe('MesaProcesionPage · En el probador', () => {
   // Con la misma túnica propuesta que Abel: dos que se prueban la misma.
   const maria: FichaDeMesa = { ...abel, id: 21, nombre: 'María', primerApellido: 'Luna', segundoApellido: 'Gil', apellidos: 'Luna Gil', numeroHermano: 58, solicitud: { ...SOLICITUD, id: 100 } }
   const probador = () => screen.findByRole('region', { name: 'En el probador' })
-  const tunica = () => screen.findByRole('textbox', { name: 'N.º de túnica' })
+  const tunica = () => screen.findByRole('combobox', { name: 'N.º de túnica' })
 
   it('quien se abre entra; al añadir a otro, el primero sigue con lo escrito y con el punto de sin guardar', async () => {
     const user = userEvent.setup()
@@ -912,7 +937,7 @@ describe('MesaProcesionPage · listas compartidas', () => {
       const llamadas = servidor({ ficha: abel })
       renderWithProviders(<MesaProcesionPage />)
       await buscarAbel(user)
-      await screen.findByRole('textbox', { name: 'N.º de túnica' })
+      await screen.findByRole('combobox', { name: 'N.º de túnica' })
       await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['TUNICAS/anadir/20']))
       expect(llamadas.find((l) => l.metodo === 'POST' && l.url.endsWith('/mesa/lista'))?.cuerpo).toEqual({ salidaId: 1, zona: 'TUNICAS', hermanoId: 20 })
       expect(await within(await screen.findByRole('region', { name: 'En el probador' })).findByRole('button', { name: /^Abel Reyes Díaz/ })).toBeInTheDocument()
@@ -926,7 +951,7 @@ describe('MesaProcesionPage · listas compartidas', () => {
       expect(await within(lista).findByText('Atiende: Lola')).toBeInTheDocument()
 
       await user.click(within(lista).getByRole('button', { name: /^Abel Reyes Díaz/ }))
-      await screen.findByRole('textbox', { name: 'N.º de túnica' })
+      await screen.findByRole('combobox', { name: 'N.º de túnica' })
       await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['TUNICAS/atender/20']))
       await waitFor(() => expect(within(lista).queryByText(/Atiende:/)).not.toBeInTheDocument())
     })
@@ -949,7 +974,7 @@ describe('MesaProcesionPage · listas compartidas', () => {
       })
       renderWithProviders(<MesaProcesionPage />)
       await buscarAbel(user)
-      await screen.findByRole('textbox', { name: 'N.º de túnica' })
+      await screen.findByRole('combobox', { name: 'N.º de túnica' })
 
       await user.click(await screen.findByRole('button', { name: 'Quitar a María Luna Gil del probador' }))
       await waitFor(() => expect(ordenesDeLista(llamadas)).toContain('TUNICAS/quitar/21'))
@@ -964,8 +989,8 @@ describe('MesaProcesionPage · listas compartidas', () => {
       const llamadas = servidor({ ficha: abel })
       renderWithProviders(<MesaProcesionPage />)
       await buscarAbel(user)
-      await user.clear(await screen.findByRole('textbox', { name: 'N.º de túnica' }))
-      await user.type(screen.getByRole('textbox', { name: 'N.º de túnica' }), '150-01')
+      await user.clear(await screen.findByRole('combobox', { name: 'N.º de túnica' }))
+      await user.type(screen.getByRole('combobox', { name: 'N.º de túnica' }), '150-01')
 
       await waitFor(() => expect(JSON.parse(localStorage.getItem('mesa.borradores.sabado-de-pasion') ?? '{}')['20']?.datos.tunica).toBe('150-01'))
       expect(JSON.parse(localStorage.getItem('mesa.borradores.sabado-de-pasion')!)['20'].sucio).toBe(true)
@@ -1187,7 +1212,7 @@ describe('MesaProcesionPage · Listado y teclado', () => {
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
     expect(llamadas.some((l) => l.url.includes('/mesa/prendas'))).toBe(false)
 
-    const tunica = screen.getByRole('textbox', { name: 'N.º de túnica' })
+    const tunica = screen.getByRole('combobox', { name: 'N.º de túnica' })
     await user.clear(tunica)
     await user.type(tunica, '140-200')
     expect(await screen.findByText('La tiene Lucía Rosillo Mansidao')).toBeInTheDocument()

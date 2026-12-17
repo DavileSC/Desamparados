@@ -19,10 +19,7 @@ export interface BorradorTunicas {
   faraona: string
   cingulo: CinguloEnMesa
   altura: string
-  numeroTunica: string
-  numeroTocado: string
   observaciones: string
-  crear: Record<TipoRopa, boolean>
 }
 
 /**
@@ -37,22 +34,29 @@ function tocadoInicial(ficha: FichaDeMesa, puesto: string, salida: Salida): Toca
   return catalogo?.tocado ?? 'NINGUNO'
 }
 
-/** Lo que llega propuesto: la túnica de su ficha (o la que trae sin devolver), su tocado, el cíngulo, su talla. */
+/**
+ * Lo que llega propuesto: la túnica del año pasado (o la que trae sin
+ * devolver), su tocado, el cíngulo, su talla. El puesto manda también al
+ * abrir: uno sin túnica llega con túnica y cíngulo «No lleva» aunque el año
+ * pasado llevara, y uno sin tocado, sin capirote ni faraona.
+ */
 export function borradorInicial(ficha: FichaDeMesa, salida: Salida): BorradorTunicas {
   const puesto = ficha.solicitud?.puesto ?? ficha.propuesta.puesto
+  const catalogo = puestoDelCatalogo(puesto, salida.puestos)
+  const sinTunica = catalogo ? !catalogo.tunica : false
+  const origen: OrigenTunica = sinTunica ? 'NINGUNA' : ficha.propuesta.tunica.origen
   return {
     puesto,
-    origen: ficha.propuesta.tunica.origen,
-    tunica: ficha.propuesta.tunica.numero ?? '',
+    origen,
+    tunica: sinTunica ? '' : ficha.propuesta.tunica.numero ?? '',
     tocado: tocadoInicial(ficha, puesto, salida),
     capirote: ficha.propuesta.capirote ?? '',
     faraona: ficha.propuesta.faraona ?? '',
-    cingulo: cinguloInicial(ficha.propuesta.cingulo, ficha.cingulos.enElRopero, ficha.cingulosSinDevolver.length > 0),
+    cingulo: sinTunica
+      ? 'NINGUNO'
+      : cinguloInicial(ficha.propuesta.cingulo, ficha.cingulos.enElRopero, ficha.cingulosSinDevolver.length > 0),
     altura: alturaEnMetros(ficha.alturaHombro),
-    numeroTunica: ficha.numeroTunica ?? '',
-    numeroTocado: ficha.numeroTocado ?? '',
     observaciones: ficha.solicitud?.observaciones ?? '',
-    crear: { TUNICA: false, CAPIROTE: false, FARAONA: false },
   }
 }
 

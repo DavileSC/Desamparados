@@ -13,6 +13,11 @@ interface Props {
   sinGastar?: boolean
   /** Un desplegable en una sola fila, para el panel del listado (que no tenga que bajar). */
   compacto?: boolean
+  /**
+   * El desplegable de la ficha de Túnicas: sin etiqueta propia (la pone la fila)
+   * y con el mensaje siempre debajo, con su hueco reservado.
+   */
+  enRejilla?: boolean
 }
 
 /**
@@ -20,11 +25,25 @@ interface Props {
  * resto), no quedan y se le debe, lleva el suyo o no lleva. Sin cíngulos en
  * el ropero no se puede prestar: se le debe y se le da cuando los haya.
  */
-export default function CampoCingulo({ valor, onCambiar, quedan, sinGastar = false, compacto = false }: Props) {
+export default function CampoCingulo({ valor, onCambiar, quedan, sinGastar = false, compacto = false, enRejilla = false }: Props) {
   const puedePrestar = sinGastar || quedan > 0
   const ayuda = sinGastar ? 'Ya tiene uno prestado: se queda con ese'
     : quedan <= 0 ? 'No quedan cíngulos en el ropero'
       : `${quedan === 1 ? 'Queda 1' : `Quedan ${quedan}`} en el ropero`
+  if (enRejilla) {
+    return (
+      <TextField
+        select size="small" fullWidth value={valor} onChange={(e) => onCambiar(e.target.value as CinguloEnMesa)}
+        slotProps={{ htmlInput: { 'aria-label': 'Cíngulo' }, formHelperText: { sx: { color: !puedePrestar ? 'warning.main' : undefined } } }}
+        helperText={valor === 'DEBIDO' ? `${ayuda}: se le dará cuando haya` : valor === 'PRESTADO' || !puedePrestar ? ayuda : ' '}
+      >
+        <MenuItem value="PRESTADO" disabled={!puedePrestar}>Se lo lleva</MenuItem>
+        <MenuItem value="DEBIDO">Se le debe</MenuItem>
+        <MenuItem value="PROPIO">Propio</MenuItem>
+        <MenuItem value="NINGUNO">No lleva</MenuItem>
+      </TextField>
+    )
+  }
   if (compacto) {
     return (
       <TextField

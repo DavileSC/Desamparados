@@ -153,7 +153,6 @@ function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props)
   const cinguloSinGastar = papeleta.cingulo === 'PRESTADO' || ficha.cingulosSinDevolver.some((c) => c.papeletaId !== papeleta.id)
   const [altura, setAltura] = useState(alturaEnMetros(ficha.alturaHombro))
   const [observaciones, setObservaciones] = useState(papeleta.observaciones ?? '')
-  const [crear, setCrear] = useState<Record<TipoRopa, boolean>>({ TUNICA: false, CAPIROTE: false, FARAONA: false })
   const [bloqueos, setBloqueos] = useState<Record<TipoRopa, boolean>>({ TUNICA: false, CAPIROTE: false, FARAONA: false })
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -194,7 +193,6 @@ function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props)
           ...(origen === 'ROPERO' && { numTunicaAsignada: tunica.trim() || null }),
           numCapiroteAsignado: tocado === 'CAPIROTE' ? capirote.trim() || null : null,
           numFaraonaAsignada: tocado === 'FARAONA' ? faraona.trim() || null : null,
-          crearPrendas: (Object.keys(crear) as TipoRopa[]).filter((t) => crear[t]),
           // Solo si se ha tocado: en las papeletas de antes (sin dato) no se inventa nada.
           ...(cinguloEditable && cingulo !== cinguloInicial && { cingulo }),
         }),
@@ -269,7 +267,7 @@ function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props)
                 <MenuItem value="NINGUNA">No lleva</MenuItem>
               </TextField>
               {origen === 'ROPERO' && (
-                <CampoPrenda tipo="TUNICA" etiqueta="N.º de túnica" asignada={papeleta.numTunicaAsignada} valor={tunica} onCambiar={setTunica} hermanoId={ficha.id} salida={ficha.salida} crear={crear.TUNICA} onCrear={(c) => setCrear({ ...crear, TUNICA: c })} onBloqueo={bloqueoTunica} />
+                <CampoPrenda tipo="TUNICA" etiqueta="N.º de túnica" asignada={papeleta.numTunicaAsignada} valor={tunica} onCambiar={setTunica} hermanoId={ficha.id} salida={ficha.salida} onBloqueo={bloqueoTunica} />
               )}
             </Box>
             {conTocado && <Box sx={dosColumnas}>
@@ -279,10 +277,10 @@ function CorreccionPapeleta({ ficha, salida, role, onHecho, onRecargar }: Props)
                 <MenuItem value="NINGUNO">Ninguno</MenuItem>
               </TextField>
               {tocado === 'CAPIROTE' && (
-                <CampoPrenda tipo="CAPIROTE" etiqueta="N.º de capirote" asignada={papeleta.numCapiroteAsignado} valor={capirote} onCambiar={setCapirote} hermanoId={ficha.id} salida={ficha.salida} crear={crear.CAPIROTE} onCrear={(c) => setCrear({ ...crear, CAPIROTE: c })} onBloqueo={bloqueoCapirote} />
+                <CampoPrenda tipo="CAPIROTE" etiqueta="N.º de capirote" asignada={papeleta.numCapiroteAsignado} valor={capirote} onCambiar={setCapirote} hermanoId={ficha.id} salida={ficha.salida} onBloqueo={bloqueoCapirote} />
               )}
               {tocado === 'FARAONA' && (
-                <CampoPrenda tipo="FARAONA" etiqueta="N.º de faraona" asignada={papeleta.numFaraonaAsignada} valor={faraona} onCambiar={setFaraona} hermanoId={ficha.id} salida={ficha.salida} crear={crear.FARAONA} onCrear={(c) => setCrear({ ...crear, FARAONA: c })} onBloqueo={bloqueoFaraona} />
+                <CampoPrenda tipo="FARAONA" etiqueta="N.º de faraona" asignada={papeleta.numFaraonaAsignada} valor={faraona} onCambiar={setFaraona} hermanoId={ficha.id} salida={ficha.salida} onBloqueo={bloqueoFaraona} />
               )}
             </Box>}
           </>

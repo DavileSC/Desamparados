@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   alturaHombroEnCm,
+  compararNumerosDePrenda,
+  criteriosDeBusquedaDePrenda,
   normalizarNumeroPrenda,
   propuestaDeRopa,
   tallaDeTunica,
@@ -129,5 +131,35 @@ describe('la ropa de la ficha', () => {
     });
     assert.deepEqual(p.tunica, { origen: 'ROPERO', numero: 'M-31' });
     assert.equal(p.capirote, '12');
+  });
+});
+
+describe('buscar una prenda por lo que se teclea', () => {
+  test('un número completo se guarda igual: «M-23» no cambia', () => {
+    assert.equal(normalizarNumeroPrenda('M-23'), 'M-23');
+  });
+
+  test('«M2» y «M-2» buscan lo que empieza por «M-2»', () => {
+    assert.deepEqual(criteriosDeBusquedaDePrenda('m2').empiezaPor, ['M-2', 'M2']);
+    assert.deepEqual(criteriosDeBusquedaDePrenda('M-2').empiezaPor, ['M-2']);
+    assert.deepEqual(criteriosDeBusquedaDePrenda('3xl 4').empiezaPor, ['3XL-4', '3XL4']);
+  });
+
+  test('solo la talla busca las de esa talla', () => {
+    assert.deepEqual(criteriosDeBusquedaDePrenda('M').empiezaPor, ['M']);
+    assert.deepEqual(criteriosDeBusquedaDePrenda('M-').empiezaPor, ['M-']);
+  });
+
+  test('solo cifras: ese número en todas las tallas', () => {
+    assert.deepEqual(criteriosDeBusquedaDePrenda('23'), { empiezaPor: ['23'], contiene: ['-23'] });
+  });
+
+  test('vacío no busca nada', () => {
+    assert.deepEqual(criteriosDeBusquedaDePrenda('  '), { empiezaPor: [], contiene: [] });
+  });
+
+  test('orden natural: talla y número', () => {
+    const ordenadas = ['XL-1', 'M-10', 'M-2', 'L-3', '150', 'S-9', '3XL-1', 'XXL-1'].sort(compararNumerosDePrenda);
+    assert.deepEqual(ordenadas, ['150', 'S-9', 'M-2', 'M-10', 'L-3', 'XL-1', 'XXL-1', '3XL-1']);
   });
 });

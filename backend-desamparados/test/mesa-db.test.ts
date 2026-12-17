@@ -174,35 +174,73 @@ test('inscribir crea la solicitud, sin papeleta ni recibo; sin nada que pagar va
   }
 });
 
-test('la entrega guarda la ropa en la ficha y la audita; sin cambios, no', async (t) => {
+test('la entrega apunta sola en la ficha lo que se da y lo audita', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
     const h = await e.hermano();
     const r = await e.inscribir(h.id, { puesto: 'Trono' });
-    const hecha = await e.entregar(r.solicitudId, { numeroTunica: 'L-12', numeroTocado: ' ' });
+    const tunica = await e.prenda(TipoPrenda.TUNICA);
+    const capirote = await e.prenda(TipoPrenda.CAPIROTE);
+    const hecha = await e.entregar(r.solicitudId, { origenTunica: 'ROPERO', numTunicaAsignada: tunica.numero, numCapiroteAsignado: capirote.numero, cingulo: 'DEBIDO' });
     const ficha = await db.hermano.findUniqueOrThrow({ where: { id: h.id } });
-    assert.equal(ficha.numeroTunica, 'L-12');
-    assert.equal(ficha.numeroTocado, null, 'en blanco queda sin dato');
+    assert.equal(ficha.numeroTunica, tunica.numero);
+    assert.equal(ficha.numeroTocado, capirote.numero);
     assert.equal('cambiosRopa' in hecha, false);
     const apuntes = await db.auditLog.findMany({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
     assert.equal(apuntes.length, 1);
-    assert.deepEqual((apuntes[0].detalles as { despues: unknown }).despues, { numeroTunica: 'L-12' });
+    assert.deepEqual(Object.keys((apuntes[0].detalles as { despues: object }).despues).sort(), ['numeroTocado', 'numeroTunica']);
   } finally {
     await e.recoger();
   }
 });
 
-test('la entrega con la misma ropa que ya tiene no deja auditoría', async (t) => {
+test('la entrega con túnica propia o sin tocado no toca los números de la ficha', async (t) => {
   if (!dbDisponible) return t.skip(SIN_DB);
   const e = await escenario();
   try {
     const h = await e.hermano();
-    await db.hermano.update({ where: { id: h.id }, data: { numeroTunica: 'L-12' } });
+    await db.hermano.update({ where: { id: h.id }, data: { numeroTunica: 'L-12', numeroTocado: 'L-41' } });
     const r = await e.inscribir(h.id, { puesto: 'Trono' });
-    await e.entregar(r.solicitudId, { numeroTunica: 'L-12' });
+    await e.entregar(r.solicitudId, { origenTunica: 'PROPIA' });
+    const ficha = await db.hermano.findUniqueOrThrow({ where: { id: h.id } });
+    assert.equal(ficha.numeroTunica, 'L-12');
+    assert.equal(ficha.numeroTocado, 'L-41');
     const apuntes = await db.auditLog.count({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
     assert.equal(apuntes, 0);
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('la entrega con la misma ropa que ya tiene la ficha no deja auditoría', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    const h = await e.hermano();
+    const tunica = await e.prenda(TipoPrenda.TUNICA);
+    await db.hermano.update({ where: { id: h.id }, data: { numeroTunica: tunica.numero } });
+    const r = await e.inscribir(h.id, { puesto: 'Trono' });
+    await e.entregar(r.solicitudId, { origenTunica: 'ROPERO', numTunicaAsignada: tunica.numero, cingulo: 'DEBIDO' });
+    const apuntes = await db.auditLog.count({ where: { entityType: 'hermano', entityId: String(h.id), action: 'HERMANO_ACTUALIZAR' } });
+    assert.equal(apuntes, 0);
+  } finally {
+    await e.recoger();
+  }
+});
+
+test('la búsqueda de prendas entiende «M2», cifras solas y ordena de forma natural', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  try {
+    // Un número alto y raro para no chocar con el ropero real de la base de pruebas.
+    const base = 880000 + (Date.now() % 9000) * 10;
+    const [a, b, c] = [`M-${base}`, `M-${base}0`, `XL-${base}`];
+    for (const n of [b, c, a]) await e.prenda(TipoPrenda.TUNICA, n);
+    const s = await salida(PASION);
+    assert.deepEqual((await MesaService.prendas('TUNICA', `m${base}`, s)).map((p) => p.numero), [a, b]);
+    assert.deepEqual((await MesaService.prendas('TUNICA', `${base}`, s)).map((p) => p.numero), [a, b, c]);
+    assert.deepEqual((await MesaService.prendas('TUNICA', `xl-${base}`, s)).map((p) => p.numero), [c]);
   } finally {
     await e.recoger();
   }
