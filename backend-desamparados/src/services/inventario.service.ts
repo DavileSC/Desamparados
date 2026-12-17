@@ -203,7 +203,10 @@ export class InventarioService {
     if (filters.numero) where.numero = { contains: filters.numero };
     if (filters.tipo) where.tipo = filters.tipo; // Filtra para ver solo Capirotes, o solo Túnicas
     if (filters.estado) where.estado = filters.estado;
-    if (filters.talla) where.talla = { contains: filters.talla };
+    // Igualdad exacta y varias a la vez («L,XL»): con `contains`, «L» traía XL,
+    // XXL, 3XL y 4XL, y «S» traía XS.
+    const tallas = (filters.talla ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+    if (tallas.length > 0) where.talla = { in: tallas };
 
     // En SQL el número y la talla son texto: «M-10» saldría antes que «M-2» y
     // «3XL» antes que «L». El ropero ronda las 500 prendas, así que se traen

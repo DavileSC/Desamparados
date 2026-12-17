@@ -28,6 +28,10 @@ interface Props<C extends string> {
   children?: ReactNode
   /** Lo que ocupan esos controles propios (la suma de sus `anchoControl`), para repartir la barra. */
   anchoHijos?: number
+  /** Un buscador más estrecho que el de siempre (280); en el móvil sigue ocupando la fila. Si no se da, no cambia. */
+  anchoBusqueda?: number
+  /** Filtros que la pantalla pinta por su cuenta (las tallas del ropero): «Quitar todos» también los borra. */
+  otrasClaves?: C[]
 }
 
 const HUECO = 12 // gap: 1.5
@@ -70,7 +74,7 @@ function rejillaDelBloque(anchos: number[], anchoBloque: number) {
  * una fila, y debajo los filtros activos como pastillas que se quitan. Es la
  * misma forma que la de Contabilidad, para que todos los listados se usen igual.
  */
-export default function BarraListado<C extends string>({ valores, onCambiar, busqueda, filtros = [], orden, children, anchoHijos = 0 }: Props<C>) {
+export default function BarraListado<C extends string>({ valores, onCambiar, busqueda, filtros = [], orden, children, anchoHijos = 0, anchoBusqueda, otrasClaves = [] }: Props<C>) {
   const pastillas: Pastilla[] = [
     ...filtros.filter((f) => valores[f.clave]).map((f) => ({
       nombre: (f.nombre ?? f.etiqueta).toLowerCase(),
@@ -82,7 +86,7 @@ export default function BarraListado<C extends string>({ valores, onCambiar, bus
       : []),
   ]
   const quitarTodas = () => onCambiar(Object.fromEntries(
-    [...filtros.map((f) => f.clave), ...(busqueda ? [busqueda.clave] : [])].map((clave) => [clave, '']),
+    [...filtros.map((f) => f.clave), ...(busqueda ? [busqueda.clave] : []), ...otrasClaves].map((clave) => [clave, '']),
   ) as Partial<Record<C, string>>)
 
   // Los desplegables van juntos en un bloque que se mueve entero: o caben al
@@ -101,7 +105,10 @@ export default function BarraListado<C extends string>({ valores, onCambiar, bus
             placeholder={busqueda.placeholder}
             valor={valores[busqueda.clave]}
             onCambiar={(texto) => onCambiar({ [busqueda.clave]: texto } as Partial<Record<C, string>>)}
-            sx={anchoControl(ANCHO_BUSQUEDA, 2)}
+            sx={anchoBusqueda
+              // Tope en pantallas anchas: sin él, crecería hasta llenar la fila y no sería más estrecho.
+              ? { ...anchoControl(anchoBusqueda), maxWidth: { xs: 'none', sm: anchoBusqueda } }
+              : anchoControl(ANCHO_BUSQUEDA, 2)}
           />
         )}
         <Box sx={{ ...anchoControl(anchoBloque, 3), containerType: 'inline-size' }}>

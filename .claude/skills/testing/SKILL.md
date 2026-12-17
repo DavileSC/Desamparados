@@ -5,6 +5,18 @@ description: "Cómo se prueba el proyecto: node:test en el backend, Vitest + Tes
 
 # Pruebas
 
+## Qué suite pasar
+
+En local, **solo las pruebas de lo tocado**: la verificación de GitHub pasa
+las dos suites enteras en cada subida, así que no se queda nada sin cubrir.
+- Web: `npx vitest related <ficheros cambiados> --run --reporter=dot` (las
+  pruebas que importan esos ficheros), o el `*.test.tsx` directamente.
+- Backend: `npx tsx --test --test-concurrency=1 test/<tema>.test.ts`.
+- Tipos, siempre enteros (`npx tsc -b`, `npm run comprobar-tipos`): son
+  incrementales y cazan lo que se rompe lejos.
+- Suite entera en local solo si el cambio toca algo de lo que cuelga todo:
+  `shared/`, `schema.prisma`, `checkRole` o la sesión, `test-utils` o el tema.
+
 ## Backend (`backend-desamparados/test/`)
 
 - Runner de Node con `tsx`: `npm test` (≈3,5 min). Ficheros **en serie**

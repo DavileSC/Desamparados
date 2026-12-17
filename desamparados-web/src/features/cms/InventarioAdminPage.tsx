@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRecargaSilenciosa } from '../../app/canalCms'
 import { Alert, Box, Button, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
@@ -22,6 +22,8 @@ import TablaEnseres from './inventario/TablaEnseres'
 import PrendasEnFichas from './inventario/PrendasEnFichas'
 import TablaPrendas from './inventario/TablaPrendas'
 import TiposDelRopero from './inventario/TiposDelRopero'
+import PastillasDeTalla from './inventario/PastillasDeTalla'
+import { tallasDeLaUrl, tallasDelTipo } from './inventario/tallasDelRopero'
 import { tiposConPrendas } from './inventario/ordenDeTipos'
 import { useEnFichas } from './listados/useEnFichas'
 import TarjetaCingulos from './inventario/TarjetaCingulos'
@@ -70,6 +72,8 @@ const FILTROS_PRENDAS = {
   q: {},
   tipo: { validos: valoresDe(TIPOS_PRENDA) },
   estado: { validos: valoresDe(ESTADOS_PRENDA) },
+  // Una o varias tallas separadas por comas; las que valen salen del recuento, no de una lista fija.
+  talla: {},
   orden: { porDefecto: 'numero', validos: valoresDe(ORDENES_PRENDAS) },
 }
 
@@ -127,6 +131,16 @@ export default function InventarioAdminPage() {
   const [filtrosPrendas, cambiarPrendas] = useFiltrosUrl(FILTROS_PRENDAS, 'Prendas')
   const [opciones, setOpciones] = useState<{ categorias: string[]; ubicaciones: string[] }>({ categorias: [], ubicaciones: [] })
 
+  // Las tallas del tipo que se ve (en el móvil con «Todos», las de todos). Las
+  // marcadas que no existen en él se IGNORAN al pedir el listado, pero se
+  // dejan en la URL: así, al volver a la pestaña donde sí existen, siguen
+  // puestas, y un tipo sin «XXL» no se queda vacío por una talla que no tiene.
+  const tallasVisibles = useMemo(() => tallasDelTipo(recuento, filtrosPrendas.tipo as Prenda['tipo'] | ''), [recuento, filtrosPrendas.tipo])
+  const tallasMarcadas = tallasDeLaUrl(filtrosPrendas.talla).filter((t) => !recuento || tallasVisibles.some((v) => v.talla === t))
+  // Una cadena y no la lista: `cargar` depende de ella y una lista nueva en cada
+  // pintado lo recargaría todo en bucle.
+  const tallaPedida = tallasMarcadas.join(',')
+
   // `vigente` es la guarda de cancelación de useListadoPaginado traída aquí: dos
   // clics rápidos en cualquiera de los dos paginadores lanzan dos cargas que
   // pueden resolverse en orden inverso y dejar en pantalla los datos de una
@@ -145,7 +159,7 @@ export default function InventarioAdminPage() {
     }) : null,
     // En el PC siempre hay un tipo elegido: sin él (recién llegados) se espera
     // a saber cuál es el primero, en vez de traer el ropero entero para nada.
-    conRopero && (enFichas || filtrosPrendas.tipo) ? listarPrendas({ pagina: prendas.pagina, porPagina: prendas.porPagina }, filtrosPrendas as FiltrosPrendas) : null,
+    conRopero && (enFichas || filtrosPrendas.tipo) ? listarPrendas({ pagina: prendas.pagina, porPagina: prendas.porPagina }, { ...filtrosPrendas, talla: tallaPedida } as FiltrosPrendas) : null,
     // Sin el recuento de cíngulos o el del ropero, las prendas se siguen viendo.
     conRopero ? recuentoDeCingulos().catch(() => null) : null,
     conRopero ? recuentoDelRopero().catch(() => null) : null,
@@ -154,7 +168,7 @@ export default function InventarioAdminPage() {
     if (a) { setListaEnseres(a.data); setMetaEnseres(a.meta) }
     if (b) { setListaPrendas(b.data); setMetaPrendas(b.meta) }
     if (conRopero) { setCingulos(c); setRecuento(Array.isArray(d) ? d : []) }
-  }), [conEnseres, conRopero, enFichas, enseres.pagina, enseres.porPagina, prendas.pagina, prendas.porPagina, filtrosEnseres, filtrosPrendas])
+  }), [conEnseres, conRopero, enFichas, enseres.pagina, enseres.porPagina, prendas.pagina, prendas.porPagina, filtrosEnseres, filtrosPrendas, tallaPedida])
 
   // Otro puesto tocó enseres o ropero: se vuelve a leer en silencio, sin perder pestaña, filtros ni diálogos.
   useRecargaSilenciosa('inventario', cargar)
@@ -355,6 +369,8 @@ export default function InventarioAdminPage() {
           { clave: 'estado', etiqueta: 'Estado', todos: 'Todos', opciones: ESTADOS_PRENDA },
         ]}
         orden={{ clave: 'orden', opciones: enFichas ? ORDENES_PRENDAS : ORDENES_PRENDAS.filter((o) => o.valor !== 'tipo') }}
+        anchoBusqueda={200}
+        otrasClaves={['talla']}
       />
       {/* Sin ninguna prenda no hay tipo que elegir, y por tanto ninguna lista que lo diga. */}
       {!enFichas && recuento && tiposDelPc.length === 0 && (
@@ -369,6 +385,7 @@ export default function InventarioAdminPage() {
           onEstado={(estado) => cambiarPrendas({ estado })}
         />
       )}
+      <PastillasDeTalla tallas={tallasVisibles} marcadas={tallasMarcadas} onCambiar={(tallas) => cambiarPrendas({ talla: tallas.join(',') })} />
     </>)}
     {/* Hasta que llega la primera página no se pinta la tabla: vacía, diría «No hay enseres» mientras carga. */}
     {tab === 0

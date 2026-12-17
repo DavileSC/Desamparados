@@ -36,6 +36,12 @@ escribir código: primero el contrato (esquema arktype y tipo de `lib/api/`).
 | Frontend | `npx tsc -b` (no `tsc --noEmit`) | `npx vitest run` (el tope de 30 s ya está en `vitest.config.ts`) |
 | Punta a punta | (en el `tsc -b` de la web) | `npm run e2e` en la web, con backend y Vite levantados (skill `testing`) |
 
+**Solo lo tocado:** en local se pasan las pruebas de los ficheros cambiados
+(`npx vitest related … --run`, `npx tsx --test test/<tema>.test.ts`); las
+suites enteras las pasa GitHub en cada subida. Enteras en local solo si se
+toca `shared/`, el esquema, `checkRole` o la sesión (detalle en la skill
+`testing`).
+
 **Salidas cortas:** cada línea que devuelve un comando se relee en todos los
 pasos siguientes de la sesión. Las suites, con salida corta y solo los fallos
 (`npx vitest run --reporter=dot`, `npm test 2>&1 | tail -40`); `git diff

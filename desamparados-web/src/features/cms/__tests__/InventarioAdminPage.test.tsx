@@ -274,6 +274,45 @@ describe('InventarioAdminPage', () => {
     await waitFor(() => expect(ultima()).not.toContain('estado='))
   })
 
+  it('las pastillas de talla se marcan de varias en varias y «Todas» las quita', async () => {
+    const user = userEvent.setup()
+    const fetchSimulado = vi.fn().mockImplementation((url: string) => Promise.resolve(respuestaJson(String(url).includes('/recuento')
+      ? [{ ...recuento({ DISPONIBLE: 5 })[0], tallas: [{ talla: 'S', total: 1 }, { talla: 'M', total: 3 }, { talla: 'L', total: 1 }] }]
+      : { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } })))
+    vi.stubGlobal('fetch', fetchSimulado)
+    renderWithProviders(<InventarioAdminPage />, { ruta: '/cms/inventario?vista=ropero' })
+    const ultima = () => fetchSimulado.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/prendas')).at(-1) ?? ''
+
+    const grupo = await screen.findByRole('group', { name: 'Talla' })
+    // En orden natural, con «Todas» delante.
+    expect(within(grupo).getAllByRole('button').map((b) => b.textContent)).toEqual(['Todas', 'S1', 'M3', 'L1'])
+    await user.click(within(grupo).getByRole('button', { name: 'M' }))
+    await user.click(within(grupo).getByRole('button', { name: 'L' }))
+    await waitFor(() => expect(ultima()).toContain(`talla=${encodeURIComponent('M,L')}`))
+    expect(within(grupo).getByRole('button', { name: 'M' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(grupo).getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'false')
+
+    // Volver a pulsar una la quita; «Todas» quita el resto.
+    await user.click(within(grupo).getByRole('button', { name: 'M' }))
+    await waitFor(() => expect(ultima()).toContain('talla=L'))
+    expect(ultima()).not.toContain('M')
+    await user.click(within(grupo).getByRole('button', { name: 'Todas' }))
+    await waitFor(() => expect(ultima()).not.toContain('talla='))
+  })
+
+  it('una talla de la URL que no existe en el tipo que se ve no vacía el listado', async () => {
+    const fetchSimulado = vi.fn().mockImplementation((url: string) => Promise.resolve(respuestaJson(String(url).includes('/recuento')
+      ? [{ ...recuento()[0], tallas: [{ talla: 'M', total: 1 }] }]
+      : { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } })))
+    vi.stubGlobal('fetch', fetchSimulado)
+    renderWithProviders(<InventarioAdminPage />, { ruta: '/cms/inventario?vista=ropero&tallaPrendas=XXL' })
+    const ultima = () => fetchSimulado.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/prendas')).at(-1) ?? ''
+
+    await screen.findByRole('group', { name: 'Talla' })
+    await waitFor(() => expect(ultima()).toContain('tipo=TUNICA'))
+    expect(ultima()).not.toContain('talla=')
+  })
+
   it('busca en el ropero por el hermano que tiene la prenda', async () => {
     const user = userEvent.setup()
     const fetchSimulado = vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(

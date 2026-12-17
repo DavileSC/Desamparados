@@ -78,7 +78,10 @@ describe('listado del ropero en orden natural', () => {
 
   test('los filtros siguen funcionando', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
-    assert.deepEqual(await numeros({ talla: 'XL', limit: '100' }), ['XL-5', '3XL-1']);
+    // Talla exacta: «L» no trae XL ni 3XL, y varias a la vez van separadas por comas.
+    assert.deepEqual(await numeros({ talla: 'XL', limit: '100' }), ['XL-5']);
+    assert.deepEqual(await numeros({ talla: 'L', limit: '100' }), ['L-1']);
+    assert.deepEqual(await numeros({ talla: 'S, XL,3XL', limit: '100' }), ['S-1', 'S-2', 'S-10', 'XL-5', '3XL-1']);
     assert.deepEqual(await numeros({ numero: 'M-1', limit: '100' }), ['M-1', 'M-10', 'M-11', 'M-100']);
     assert.deepEqual(await numeros({ tipo: 'CAPIROTE', limit: '100' }), []);
     assert.equal((await numeros({ estado: 'DISPONIBLE', limit: '100' })).length, esperadoPorNumero.length + 1);

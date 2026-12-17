@@ -15,7 +15,8 @@ export interface Prenda { id: number; numero: string; tipo: 'TUNICA' | 'CAPIROTE
 // uno pide su propia página, y por eso reciben la suya en vez de compartirla.
 // Cada uno con sus filtros y su orden; vacío = sin filtrar.
 type FiltrosEnseres = { search?: string; categoria?: string; ubicacion?: string; necesitaReparacion?: 'true' | ''; orden?: string }
-export type FiltrosPrendas = { q?: string; tipo?: Prenda['tipo'] | ''; estado?: Prenda['estado'] | ''; orden?: string }
+/** `talla`: una o varias separadas por comas («L,XL»), cada una exacta. */
+export type FiltrosPrendas = { q?: string; tipo?: Prenda['tipo'] | ''; estado?: Prenda['estado'] | ''; talla?: string; orden?: string }
 export const listarEnseres = (pagina: { pagina: number; porPagina: number }, filtros: FiltrosEnseres = {}) =>
   llamarApi<RespuestaPaginada<Enser>>(`/inventario/enseres?${paramsPagina(pagina, filtros)}`)
 // El ropero es de Procesión y vive en /api/ropero (ver backend ropero.routes.ts).
@@ -76,5 +77,9 @@ export const buscarHermanosDelRopero = (q: string) =>
   llamarApi<HermanoDelRopero[]>(`/ropero/hermanos?q=${encodeURIComponent(q)}`)
 
 /** Cuántas prendas hay de cada tipo en cada estado: las cabeceras de los grupos del ropero. */
-export interface RecuentoDeTipo { tipo: Prenda['tipo']; total: number; estados: Partial<Record<Prenda['estado'], number>> }
+export interface RecuentoDeTipo {
+  tipo: Prenda['tipo']; total: number; estados: Partial<Record<Prenda['estado'], number>>
+  /** Las tallas que existen en el tipo, de menor a mayor, con cuántas prendas tiene cada una. */
+  tallas?: { talla: string; total: number }[]
+}
 export const recuentoDelRopero = () => llamarApi<RecuentoDeTipo[]>('/ropero/recuento')

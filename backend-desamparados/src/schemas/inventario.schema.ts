@@ -157,7 +157,8 @@ export const queryPrendaSchema = type({
         "numero?": "string",
         "tipo?": tipoPrendaSchema,
         "estado?": estadoPrendaSchema,
-        "talla?": "string",
+        // Una o varias tallas separadas por comas («L,XL»), cada una exacta.
+        "talla?": "string <= 200",
         "orden?": ordenQuery(ORDENES_PRENDAS)
     }
 });

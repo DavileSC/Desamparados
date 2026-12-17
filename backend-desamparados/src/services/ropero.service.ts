@@ -1,5 +1,6 @@
 import db from '../config/db.js';
 import { EstadoPrenda, type TipoPrenda } from '@prisma/client';
+import { compararTallas } from '../domain/prendas.js';
 import { palabrasDeBusqueda } from '../domain/busqueda-texto.js';
 import { esCuentaDeCustodia } from '../domain/cuenta-de-custodia.js';
 
@@ -11,13 +12,19 @@ export class RoperoService {
    */
   static async recuento() {
     const filas = await db.prenda.groupBy({ by: ['tipo', 'estado'], _count: { _all: true } });
-    const porTipo = new Map<TipoPrenda, { tipo: TipoPrenda; total: number; estados: Partial<Record<EstadoPrenda, number>> }>();
+    const porTipo = new Map<TipoPrenda, { tipo: TipoPrenda; total: number; estados: Partial<Record<EstadoPrenda, number>>; tallas: { talla: string; total: number }[] }>();
     for (const f of filas) {
-      const grupo = porTipo.get(f.tipo) ?? { tipo: f.tipo, total: 0, estados: {} };
+      const grupo = porTipo.get(f.tipo) ?? { tipo: f.tipo, total: 0, estados: {}, tallas: [] };
       grupo.total += f._count._all;
       grupo.estados[f.estado] = f._count._all;
       porTipo.set(f.tipo, grupo);
     }
+    // Las pastillas de talla del CMS: las que existen en cada tipo, en orden natural.
+    const porTalla = await db.prenda.groupBy({ by: ['tipo', 'talla'], _count: { _all: true } });
+    for (const f of porTalla) {
+      if (f.talla) porTipo.get(f.tipo)?.tallas.push({ talla: f.talla, total: f._count._all });
+    }
+    for (const grupo of porTipo.values()) grupo.tallas.sort((a, b) => compararTallas(a.talla, b.talla));
     return [...porTipo.values()];
   }
 
