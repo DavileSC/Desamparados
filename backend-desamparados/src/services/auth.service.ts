@@ -29,6 +29,7 @@ import {
   type DatosDelTestigo,
 } from './auth/sesion-2fa.js';
 import { fechaYHoraParaCorreo } from '../domain/fecha-y-hora.js';
+import { rolDeSesion } from '../domain/permisos.js';
 import { perfilesDeSesionSegunInterruptor } from './numero-visible.service.js';
 // -------------------------------
 
@@ -168,6 +169,7 @@ export class AuthService {
       where: { email: emailNorm },
       omit: { password: false }, // Necesario para comparar el hash (el cliente lo oculta por defecto)
       include: {
+        rolPersonalizado: { select: { id: true, nombre: true, secciones: true } },
         hermanos: {
           // Solo perfiles activos: los dados de baja no deben salir en el selector
           where: { activo: true },
@@ -225,6 +227,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         role: user.role,
+        rolPersonalizado: rolDeSesion(user.rolPersonalizado),
         perfiles: await perfilesDeSesionSegunInterruptor(user.hermanos),
         twoFactorEnabled: user.twoFactorEnabled,
         origen
@@ -240,6 +243,7 @@ export class AuthService {
     const user = await db.user.findUnique({
       where: { id: userId },
       include: {
+        rolPersonalizado: { select: { id: true, nombre: true, secciones: true } },
         hermanos: {
           where: { activo: true },
           select: { id: true, nombre: true, esTitular: true, puesto: true }
@@ -250,7 +254,7 @@ export class AuthService {
     if (!user) throw new NotFoundError('Usuario no encontrado');
 
     return {
-      id: user.id, email: user.email, role: user.role, perfiles: await perfilesDeSesionSegunInterruptor(user.hermanos), twoFactorEnabled: user.twoFactorEnabled,
+      id: user.id, email: user.email, role: user.role, rolPersonalizado: rolDeSesion(user.rolPersonalizado), perfiles: await perfilesDeSesionSegunInterruptor(user.hermanos), twoFactorEnabled: user.twoFactorEnabled,
     };
   }
 
@@ -274,7 +278,7 @@ export class AuthService {
       where: { id: userId },
       omit: { twoFactorSecret: false }, // Necesario para validar el TOTP
       // Mismo formato que el login normal para que el selector de perfiles funcione igual
-      include: { hermanos: PERFILES_DE_LA_SESION }
+      include: { hermanos: PERFILES_DE_LA_SESION, rolPersonalizado: { select: { id: true, nombre: true, secciones: true } } }
     });
     if (!user || !user.twoFactorEnabled || !user.twoFactorSecret) throw new HttpError('2FA no configurado.', 401);
 

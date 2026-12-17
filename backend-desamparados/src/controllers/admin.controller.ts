@@ -1,4 +1,5 @@
 import { AdminService } from '../services/admin.service.js';
+import { RolesPersonalizadosService } from '../services/roles-personalizados.service.js';
 import { manejar } from '../utils/manejar.js';
 import { AuditoriaService } from '../services/auditoria.service.js';
 
@@ -18,9 +19,10 @@ export class AdminController {
   });
 
   static promote = manejar('Error asignando rol', async (req, res) => {
-    const { userId, role } = req.body; // Validados por ArkType
+    const { userId, role, rolPersonalizadoId } = req.body; // Validados por ArkType: uno de los dos
     const currentAdminId = req.user!.id;
-    const promoted = await AdminService.promoteToStaff(userId, role, currentAdminId, AuditoriaService.metaFromReq(req));
+    const cargo = rolPersonalizadoId !== undefined ? { rolPersonalizadoId } : { role };
+    const promoted = await AdminService.promoteToStaff(userId, cargo, currentAdminId, AuditoriaService.metaFromReq(req));
     res.status(200).json({ message: 'Usuario ascendido correctamente', data: promoted });
   });
 
@@ -29,6 +31,25 @@ export class AdminController {
     const currentAdminId = req.user!.id;
     const demoted = await AdminService.demoteToUser(userId, currentAdminId, AuditoriaService.metaFromReq(req));
     res.status(200).json({ message: 'Cargo revocado. El usuario vuelve a ser base.', data: demoted });
+  });
+
+  // --- ROLES CREADOS DESDE ACCESOS ---
+
+  static listarRoles = manejar('Error listando los roles', async (_req, res) => {
+    res.status(200).json(await RolesPersonalizadosService.listar());
+  });
+
+  static crearRol = manejar('Error creando el rol', async (req, res) => {
+    res.status(201).json(await RolesPersonalizadosService.crear(req.body, AuditoriaService.metaFromReq(req)));
+  });
+
+  static editarRol = manejar('Error guardando el rol', async (req, res) => {
+    res.status(200).json(await RolesPersonalizadosService.editar(Number(req.params.id), req.body, AuditoriaService.metaFromReq(req)));
+  });
+
+  static borrarRol = manejar('Error borrando el rol', async (req, res) => {
+    await RolesPersonalizadosService.borrar(Number(req.params.id), AuditoriaService.metaFromReq(req));
+    res.status(204).end();
   });
 
   // --- CONFIGURACIÓN ---

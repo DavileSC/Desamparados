@@ -16,7 +16,7 @@ numeroVisibleRouter.get('/', NumeroVisibleController.leer);
 /** Lo cambia quien gestiona el censo (los mismos que asignan números). */
 const numeroVisibleCmsRouter = Router();
 numeroVisibleCmsRouter.use(authenticateToken);
-numeroVisibleCmsRouter.use(checkRole(ROLES_CENSO));
+numeroVisibleCmsRouter.use(checkRole(ROLES_CENSO, { secciones: ['hermanos'] }));
 numeroVisibleCmsRouter.put('/', validate(numeroVisibleSchema), NumeroVisibleController.guardar);
 
 export { numeroVisibleRouter as numeroVisibleRoutes, numeroVisibleCmsRouter as numeroVisibleCmsRoutes };

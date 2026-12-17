@@ -64,70 +64,70 @@ const validateId = validate(type({ params: { id: idParam } }));
 // ==========================================
 
 // 1. Buscador Total 
-hermanoRouter.get('/admin/search', checkRole(rolesGestionCenso), validate(searchHermanoSchema), HermanoController.search);
+hermanoRouter.get('/admin/search', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(searchHermanoSchema), HermanoController.search);
 
 // 2. Leer todo el censo (Paginado) y reordenar Censo (Debe ir antes de cualquier /admin/:id)
-hermanoRouter.get('/admin/all', checkRole(rolesGestionCenso), HermanoController.getAll);
-hermanoRouter.post('/admin/reordenar-censo', checkRole(rolesGestionCenso), HermanoController.reordenarCenso);
-hermanoRouter.post('/admin/cerrar-huecos-numero', checkRole(rolesGestionCenso), HermanoController.cerrarHuecosNumero);
+hermanoRouter.get('/admin/all', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), HermanoController.getAll);
+hermanoRouter.post('/admin/reordenar-censo', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), HermanoController.reordenarCenso);
+hermanoRouter.post('/admin/cerrar-huecos-numero', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), HermanoController.cerrarHuecosNumero);
 
 // El censo en Excel o CSV: sacarlo y traer el de otra parte. Antes de /admin/:id.
-hermanoRouter.get('/admin/censo/exportar', checkRole(rolesGestionCenso), validate(exportarCensoSchema), CensoHojaController.exportar);
-hermanoRouter.post('/admin/censo/importar/previa', checkRole(rolesGestionCenso), ficheroDeDatosMiddleware.single('fichero'), CensoHojaController.previa);
-hermanoRouter.post('/admin/censo/importar', checkRole(rolesGestionCenso), ficheroDeDatosMiddleware.single('fichero'), CensoHojaController.importar);
+hermanoRouter.get('/admin/censo/exportar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(exportarCensoSchema), CensoHojaController.exportar);
+hermanoRouter.post('/admin/censo/importar/previa', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), ficheroDeDatosMiddleware.single('fichero'), CensoHojaController.previa);
+hermanoRouter.post('/admin/censo/importar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), ficheroDeDatosMiddleware.single('fichero'), CensoHojaController.importar);
 
 // 3. Gestión de Solicitudes
-hermanoRouter.get('/admin/solicitudes', checkRole(rolesGestionCenso), HermanoController.getSolicitudes);
+hermanoRouter.get('/admin/solicitudes', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), HermanoController.getSolicitudes);
 // Aprobar es por familia: lo pendiente de la cuenta y sus adultos invitados
 // (`soloListas` para no esperar a quien aún no ha completado lo suyo).
-hermanoRouter.post('/admin/solicitudes/:id/aprobar', checkRole(rolesGestionCenso), validate(aprobarFamiliaSchema), AltaFamiliarController.aprobarFamilia);
-hermanoRouter.post('/admin/solicitudes/:id/reenviar', checkRole(rolesGestionCenso), validateId, AltaFamiliarController.reenviar);
-hermanoRouter.delete('/admin/solicitudes/fichas/:id', checkRole(rolesGestionCenso), validateId, AltaFamiliarController.rechazarPersona);
-hermanoRouter.delete('/admin/solicitudes/:id/rechazar', checkRole(rolesGestionCenso), validateId, HermanoController.rechazarSolicitud);
+hermanoRouter.post('/admin/solicitudes/:id/aprobar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(aprobarFamiliaSchema), AltaFamiliarController.aprobarFamilia);
+hermanoRouter.post('/admin/solicitudes/:id/reenviar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.reenviar);
+hermanoRouter.delete('/admin/solicitudes/fichas/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.rechazarPersona);
+hermanoRouter.delete('/admin/solicitudes/:id/rechazar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.rechazarSolicitud);
 // Las peticiones de volver salen en la misma pantalla que las solicitudes, pero
 // se atienden con «reactivar» (más abajo) o descartándolas: nunca con aprobar,
 // que es para quien nunca estuvo en el censo.
-hermanoRouter.delete('/admin/reactivaciones/:id', checkRole(rolesGestionCenso), validateId, HermanoController.descartarReactivacion);
+hermanoRouter.delete('/admin/reactivaciones/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.descartarReactivacion);
 // Las altas con un DNI ya registrado esperan en la misma pantalla: se tramitan
 // con el DNI corregido (pasan a ser una solicitud normal) o se descartan.
-hermanoRouter.post('/admin/solicitudes/retenidas/:id/tramitar', checkRole(rolesGestionCenso), validate(tramitarRetenidaSchema), HermanoController.tramitarRetenida);
-hermanoRouter.delete('/admin/solicitudes/retenidas/:id', checkRole(rolesGestionCenso), validateId, HermanoController.descartarRetenida);
+hermanoRouter.post('/admin/solicitudes/retenidas/:id/tramitar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(tramitarRetenidaSchema), HermanoController.tramitarRetenida);
+hermanoRouter.delete('/admin/solicitudes/retenidas/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.descartarRetenida);
 
 // 4. Operaciones sobre un Hermano Específico
 // Las búsquedas guardadas del censo. Antes de `/admin/:id`: si no, «listas» se
 // leería como un id y validateId respondería 400.
-hermanoRouter.get('/admin/listas', checkRole(rolesGestionCenso), HermanoController.listas);
-hermanoRouter.post('/admin/listas', checkRole(rolesGestionCenso), validate(guardarListaSchema), HermanoController.guardarLista);
-hermanoRouter.delete('/admin/listas/:id', checkRole(rolesGestionCenso), validateId, HermanoController.borrarLista);
+hermanoRouter.get('/admin/listas', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), HermanoController.listas);
+hermanoRouter.post('/admin/listas', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(guardarListaSchema), HermanoController.guardarLista);
+hermanoRouter.delete('/admin/listas/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.borrarLista);
 
 // Los difuntos y sus sufragios son un módulo: todo lo que cuelga de /admin/difuntos, y el borrado de un sufragio.
 hermanoRouter.use('/admin/difuntos', conModulo('difuntos'));
 
 // Los difuntos y sus sufragios. También antes de `/admin/:id`.
-hermanoRouter.get('/admin/difuntos', checkRole(rolesGestionCenso), validate(difuntosQuerySchema), HermanoController.difuntos);
-hermanoRouter.get('/admin/difuntos/aniversarios', checkRole(rolesGestionCenso), HermanoController.aniversarios);
-hermanoRouter.get('/admin/difuntos/:id', checkRole(rolesGestionCenso), validateId, HermanoController.difunto);
-hermanoRouter.put('/admin/difuntos/:id/defuncion', checkRole(rolesGestionCenso), validateId, validate(fijarDefuncionSchema), HermanoController.fijarDefuncion);
-hermanoRouter.post('/admin/difuntos/:id/sufragios', checkRole(rolesGestionCenso), validateId, validate(nuevoSufragioSchema), HermanoController.crearSufragio);
-hermanoRouter.post('/admin/difuntos/:id/pesame', checkRole(rolesGestionCenso), validateId, validate(pesameSchema), HermanoController.enviarPesame);
-hermanoRouter.delete('/admin/sufragios/:id', checkRole(rolesGestionCenso), conModulo('difuntos'), validateId, HermanoController.borrarSufragio);
+hermanoRouter.get('/admin/difuntos', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(difuntosQuerySchema), HermanoController.difuntos);
+hermanoRouter.get('/admin/difuntos/aniversarios', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), HermanoController.aniversarios);
+hermanoRouter.get('/admin/difuntos/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.difunto);
+hermanoRouter.put('/admin/difuntos/:id/defuncion', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(fijarDefuncionSchema), HermanoController.fijarDefuncion);
+hermanoRouter.post('/admin/difuntos/:id/sufragios', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(nuevoSufragioSchema), HermanoController.crearSufragio);
+hermanoRouter.post('/admin/difuntos/:id/pesame', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(pesameSchema), HermanoController.enviarPesame);
+hermanoRouter.delete('/admin/sufragios/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), conModulo('difuntos'), validateId, HermanoController.borrarSufragio);
 
 // El alta en persona de Secretaría: un adulto, o menores con su tutor. Antes de /admin/:id.
-hermanoRouter.post('/admin/alta', checkRole(rolesGestionCenso), validate(altaEnSecretariaSchema), AltaEnSecretariaController.alta);
+hermanoRouter.post('/admin/alta', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(altaEnSecretariaSchema), AltaEnSecretariaController.alta);
 
 // Las altas hechas en la mesa de reparto, para que Secretaría les ponga el número
 // y las dé por revisadas. Antes de /admin/:id, que se tragaría «altas-en-mesa».
-hermanoRouter.get('/admin/altas-en-mesa', checkRole(rolesGestionCenso), MesaController.altasEnMesa);
-hermanoRouter.post('/admin/altas-en-mesa/:id/revisada', checkRole(rolesGestionCenso), validateId, MesaController.altaRevisada);
+hermanoRouter.get('/admin/altas-en-mesa', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), MesaController.altasEnMesa);
+hermanoRouter.post('/admin/altas-en-mesa/:id/revisada', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, MesaController.altaRevisada);
 
-hermanoRouter.get('/admin/:id', checkRole(rolesGestionCenso), validateId, HermanoController.getById);
-hermanoRouter.put('/admin/:id', checkRole(rolesGestionCenso), validateId, validate(updateAdminHermanoSchema), HermanoController.updateAdmin);
+hermanoRouter.get('/admin/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.getById);
+hermanoRouter.put('/admin/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(updateAdminHermanoSchema), HermanoController.updateAdmin);
 // La baja admite un cuerpo opcional con la fecha ({ fechaBaja: 'AAAA-MM-DD' }).
-hermanoRouter.delete('/admin/:id/baja', checkRole(rolesGestionCenso), validateId, validate(bajaHermanoSchema), HermanoController.darDeBajaHermano);
-hermanoRouter.post('/admin/:id/reactivar', checkRole(rolesGestionCenso), validateId, HermanoController.reactivarHermano);
+hermanoRouter.delete('/admin/:id/baja', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(bajaHermanoSchema), HermanoController.darDeBajaHermano);
+hermanoRouter.post('/admin/:id/reactivar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.reactivarHermano);
 // El correo de la ficha rebotaba y ya no (ver correos/rebotes.service).
-hermanoRouter.delete('/admin/:id/correo-rebota', checkRole(rolesGestionCenso), validateId, HermanoController.quitarRebote);
-hermanoRouter.post('/admin/:id/emancipar', checkRole(rolesGestionCenso), validateId, validate(emancipateByStaffSchema), HermanoController.emancipateByStaff);
+hermanoRouter.delete('/admin/:id/correo-rebota', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.quitarRebote);
+hermanoRouter.post('/admin/:id/emancipar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(emancipateByStaffSchema), HermanoController.emancipateByStaff);
 
 // ==========================================
 // --- RUTAS FAMILIARES (Usuario normal) ---

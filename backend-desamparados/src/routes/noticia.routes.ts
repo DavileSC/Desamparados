@@ -33,7 +33,7 @@ noticiaRoutes.get('/archive', cachePublica, NoticiaController.getArchive);
 noticiaRoutes.get(
   '/admin/archive',
   authenticateToken,
-  checkRole(rolesCMS),
+  checkRole(rolesCMS, { secciones: ['noticias'] }),
   validate(archivoCmsQuerySchema),
   NoticiaController.getAdminArchive
 );
@@ -44,7 +44,7 @@ noticiaRoutes.get(
 noticiaRoutes.get(
   '/admin/:id',
   authenticateToken,
-  checkRole(rolesCMS),
+  checkRole(rolesCMS, { secciones: ['noticias'] }),
   validateId,
   NoticiaController.getAdminOne
 );
@@ -55,7 +55,7 @@ noticiaRoutes.get('/:slug', cachePublica, validate(slugParamSchema), NoticiaCont
 // --- RUTAS PRIVADAS (Gestión CMS) ---
 // Aplicamos seguridad en bloque para no repetir
 noticiaRoutes.use(authenticateToken);
-noticiaRoutes.use(checkRole(rolesCMS));
+noticiaRoutes.use(checkRole(rolesCMS, { secciones: ['noticias'] }));
 
 noticiaRoutes.post('/', validate(crearNoticiaSchema), NoticiaController.create);
 noticiaRoutes.put('/:id', validateId, validate(actualizarNoticiaSchema), NoticiaController.update); // Faltaba!

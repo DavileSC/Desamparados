@@ -19,7 +19,7 @@ apadrinamientosRoutes.get('/gracias/:token', validate(tokenApadrinamientoSchema)
 // La gestión: campañas y piezas, desde el CMS.
 const admin = Router();
 admin.use(authenticateToken);
-admin.use(checkRole([Role.ADMIN, Role.ALBACERIA, Role.TESORERIA, Role.HERMANO_MAYOR]));
+admin.use(checkRole([Role.ADMIN, Role.ALBACERIA, Role.TESORERIA, Role.HERMANO_MAYOR], { secciones: ['apadrinamientos'] }));
 admin.get('/campanas', C.campanas);
 admin.post('/campanas', validate(campanaSchema), C.crearCampana);
 admin.get('/campanas/:id', validate(campanaIdSchema), C.campana);

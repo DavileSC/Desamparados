@@ -13,7 +13,7 @@ const loteriaRoutes = Router();
 
 // La lotería mueve dinero y lo apunta: Tesorería, y Secretaría, que es donde
 // se reparten y se devuelven los talonarios.
-loteriaRoutes.use(authenticateToken, checkRole([Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.HERMANO_MAYOR]));
+loteriaRoutes.use(authenticateToken, checkRole([Role.ADMIN, Role.TESORERIA, Role.SECRETARIA, Role.HERMANO_MAYOR], { secciones: ['loteria'] }));
 
 const conId = validate(sorteoIdSchema);
 

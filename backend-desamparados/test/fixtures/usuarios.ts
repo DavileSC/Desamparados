@@ -71,3 +71,26 @@ export async function crearMenorPendiente(userId: number, datos: { nombre: strin
     },
   });
 }
+
+let contadorDeRoles = 0;
+
+/**
+ * Un rol creado desde Accesos (con las secciones dadas) y una cuenta que lo
+ * lleva, con el 2FA activado como los cargos. `borrarUsuarioConRol` recoge las
+ * dos cosas: el usuario primero, o la clave foránea (Restrict) no dejaría
+ * borrar el rol.
+ */
+export async function crearUsuarioConRol(secciones: string[], { dobleFactor = true } = {}) {
+  contadorDeRoles += 1;
+  const rol = await db.rolPersonalizado.create({
+    data: { nombre: `Prueba ${Date.now()}${process.pid}${contadorDeRoles}`, secciones },
+  });
+  const usuario = await crearUsuarioPrueba(Role.PERSONALIZADO, { dobleFactor });
+  const actualizado = await db.user.update({ where: { id: usuario.id }, data: { rolPersonalizadoId: rol.id } });
+  return { usuario: actualizado, rol };
+}
+
+export async function borrarUsuarioConRol(usuarioId: number, rolId: number) {
+  await db.user.deleteMany({ where: { id: usuarioId } });
+  await db.rolPersonalizado.deleteMany({ where: { id: rolId } });
+}

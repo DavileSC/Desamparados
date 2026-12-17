@@ -20,7 +20,7 @@ portadaRoutes.get('/', cachePublica, PortadaController.listar);
 portadaRoutes.put(
   '/imagenes',
   authenticateToken,
-  checkRole(rolesCMS),
+  checkRole(rolesCMS, { secciones: ['portada'] }),
   validate(guardarImagenesPortadaSchema),
   PortadaController.guardar,
 );

@@ -15,7 +15,7 @@ const xRoutes = Router();
 const rolesRedes = [Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR];
 
 xRoutes.use(authenticateToken);
-xRoutes.use(checkRole(rolesRedes));
+xRoutes.use(checkRole(rolesRedes, { secciones: ['noticias'] }));
 
 xRoutes.get('/', XController.estado);
 xRoutes.put('/', validate(conectarXSchema), XController.conectar);

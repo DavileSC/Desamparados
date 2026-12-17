@@ -14,7 +14,7 @@ const publicacionRoutes = Router();
 const roles = [Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR];
 
 publicacionRoutes.get('/latest', cachePublica, PublicacionController.latest);
-publicacionRoutes.get('/admin', authenticateToken, checkRole(roles), validate(publicacionesCmsQuerySchema), PublicacionController.adminList);
+publicacionRoutes.get('/admin', authenticateToken, checkRole(roles, { secciones: ['publicaciones'] }), validate(publicacionesCmsQuerySchema), PublicacionController.adminList);
 publicacionRoutes.get('/category/:category', cachePublica, validate(categoryParamSchema), PublicacionController.list);
 publicacionRoutes.get('/', cachePublica, validate(publicacionesQuerySchema), PublicacionController.list);
 
@@ -22,9 +22,9 @@ publicacionRoutes.get('/', cachePublica, validate(publicacionesQuerySchema), Pub
 // suelto, así que va DESPUÉS de '/latest' y '/admin' o esas dos dejarían de
 // funcionar ("latest" se leería como un id). Y como muestra los borradores,
 // lleva su propia sesión y rol en línea: queda por encima del use() de abajo.
-publicacionRoutes.get('/:id', authenticateToken, checkRole(roles), validate(publicacionIdParamSchema), PublicacionController.getOne);
+publicacionRoutes.get('/:id', authenticateToken, checkRole(roles, { secciones: ['publicaciones'] }), validate(publicacionIdParamSchema), PublicacionController.getOne);
 
-publicacionRoutes.use(authenticateToken, checkRole(roles));
+publicacionRoutes.use(authenticateToken, checkRole(roles, { secciones: ['publicaciones'] }));
 publicacionRoutes.post('/', validate(crearPublicacionSchema), PublicacionController.create);
 publicacionRoutes.put('/:id', validate(publicacionIdParamSchema), validate(actualizarPublicacionSchema), PublicacionController.update);
 publicacionRoutes.delete('/:id', validate(publicacionIdParamSchema), PublicacionController.delete);

@@ -6,14 +6,19 @@ import type { AuthTokenPayload } from '../utils/jwt.handle.js';
 /** Cada cuánto se manda un latido por el canal: los proxies cortan las conexiones calladas. */
 const LATIDO_MS = 25_000;
 
+const clave = (s: AuthTokenPayload) => `${s.rolPersonalizado?.id ?? ''}:${[...(s.secciones ?? [])].sort().join(',')}`;
+
 /**
  * Si la sesión con que se abrió el canal sigue valiendo: sin caducar, sin
- * revocar (`validateSessionAgainstDb`) y con el mismo cargo.
+ * revocar (`validateSessionAgainstDb`) con el mismo cargo y, si es un rol creado, las mismas secciones.
  */
 export async function canalSigueValiendo(sesion: AuthTokenPayload, ahora: number = Date.now()): Promise<boolean> {
   if ((sesion.exp ?? Infinity) * 1000 <= ahora) return false;
   const vigente = await validateSessionAgainstDb(sesion, 'cms').catch(() => null);
-  return vigente !== null && vigente.role === sesion.role;
+  if (vigente === null || vigente.role !== sesion.role) return false;
+  // Un rol creado que cambia de secciones (o de rol) también cierra el canal:
+  // el que sigue abierto filtraba los temas con las secciones de antes.
+  return clave(vigente) === clave(sesion);
 }
 
 /** El canal común del CMS (ver `services/avisos-cms.ts`). */
@@ -36,7 +41,7 @@ export class CmsEventosController {
     // cambia mientras dura el canal: si cambia, el latido lo cierra.
     const sesion = req.sesiones.cms!;
     const dejar = escucharCms((aviso) => {
-      if (puedeVerElTema(sesion.role, aviso.tema)) res.write(`data: ${JSON.stringify(aviso)}\n\n`);
+      if (puedeVerElTema(sesion, aviso.tema)) res.write(`data: ${JSON.stringify(aviso)}\n\n`);
     });
     // La sesión se comprobó al abrir el canal, que puede seguir abierto toda
     // la tarde: con cada latido se vuelve a mirar en la base (cerrar sesión,

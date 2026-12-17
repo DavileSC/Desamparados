@@ -1,6 +1,7 @@
 import { Role } from '@prisma/client';
 import db from '../config/db';
 import { HttpError } from '../utils/error.handle.js';
+import { puede, type SujetoDePermiso } from '../domain/permisos.js';
 import { anioDeHoy, periodoDe, ANIO_MINIMO_DATOS } from '../domain/periodo-datos.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service.js';
 import type { TextosInforme } from './informes/informes.js';
@@ -19,9 +20,12 @@ type CampoInforme = typeof CAMPOS_INFORME[number];
 
 const DE_SECRETARIA: CampoInforme[] = ['epilogo', 'firmaEpilogo'];
 
-export function puedeEscribir(role: string, campo: CampoInforme): boolean {
+export function puedeEscribir(sesion: SujetoDePermiso | string, campo: CampoInforme): boolean {
+  const role = typeof sesion === 'string' ? sesion : sesion.role;
   if (role === Role.ADMIN || role === Role.HERMANO_MAYOR) return true;
-  return role === Role.SECRETARIA && DE_SECRETARIA.includes(campo);
+  // Un rol creado con «Informe anual» escribe lo de Secretaría y nada más: lo
+  // demás (presentación, patrimonio...) es del Hermano Mayor y de Administración.
+  return puede(sesion, [Role.SECRETARIA], 'informe-anual') && DE_SECRETARIA.includes(campo);
 }
 
 interface InformeAnualResponse {
@@ -66,9 +70,9 @@ export class InformeAnualService {
     };
   }
 
-  static async guardar(anio: number, cambios: Partial<Record<CampoInforme, string | null>>, usuario: { id: number; role: string }, meta: MetaDeAuditoria): Promise<InformeAnualResponse> {
+  static async guardar(anio: number, cambios: Partial<Record<CampoInforme, string | null>>, usuario: { id: number; role: string; secciones?: string[] }, meta: MetaDeAuditoria): Promise<InformeAnualResponse> {
     const campos = CAMPOS_INFORME.filter((c) => c in cambios);
-    const ajenos = campos.filter((c) => !puedeEscribir(usuario.role, c));
+    const ajenos = campos.filter((c) => !puedeEscribir(usuario, c));
     if (ajenos.length) {
       throw new HttpError('Secretaría escribe el epílogo y su firma; el resto del Informe anual lo escriben el Hermano Mayor o Administración.', 403);
     }

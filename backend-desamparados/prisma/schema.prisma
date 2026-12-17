@@ -21,6 +21,7 @@ enum Role {
   HERMANO_MAYOR // Dashboard completo
   REDES // Community Manager
   SECRETARIA // Secretario
+  PERSONALIZADO // Rol creado desde Accesos: sus permisos están en User.rolPersonalizado
 }
 
 enum EstadoPago {
@@ -137,6 +138,10 @@ model User {
   codigoPostal    String?
 
   role   Role    @default(USER)
+  /// Solo con role = PERSONALIZADO (y siempre en ese caso): lo guarda el
+  /// servicio de Accesos en una transacción. Restrict: un rol con personas no se borra.
+  rolPersonalizadoId Int?
+  rolPersonalizado   RolPersonalizado? @relation(fields: [rolPersonalizadoId], references: [id], onDelete: Restrict)
   active Boolean @default(true) // Soft Delete del usuario
 
   // Invalidación de sesiones: todo JWT emitido ANTES de esta fecha queda anulado
@@ -233,6 +238,22 @@ model User {
 
   @@index([primerAccesoPendiente])
   @@index([altaFamiliarDeId])
+  @@index([rolPersonalizadoId])
+}
+
+/// Un rol creado desde Accesos: un nombre y las secciones del menú del CMS
+/// que abre (claves de shared/secciones-del-cms.json). Hace en cada sección lo
+/// que haría su cargo titular.
+model RolPersonalizado {
+  id          Int      @id @default(autoincrement())
+  nombre      String   @unique @db.VarChar(40)
+  /// string[] con claves del catálogo; se valida al escribir y se ignora lo
+  /// desconocido al leer (un catálogo que pierde una clave no rompe el rol).
+  secciones   Json
+  creadoEn    DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  personas User[]
 }
 
 // ---------------------------------------------------------

@@ -12,7 +12,7 @@ import { crearAvisoSchema, retabloSchema } from '../schemas/aviso.schema.js';
 const panelRoutes = Router();
 
 panelRoutes.use(authenticateToken);
-panelRoutes.use(checkRole(ROLES_STAFF));
+panelRoutes.use(checkRole(ROLES_STAFF, { todoElEquipo: true }));
 
 panelRoutes.get('/', PanelController.get);
 

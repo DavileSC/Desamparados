@@ -15,7 +15,7 @@ const instagramRoutes = Router();
 const rolesRedes = [Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR];
 
 instagramRoutes.use(authenticateToken);
-instagramRoutes.use(checkRole(rolesRedes));
+instagramRoutes.use(checkRole(rolesRedes, { secciones: ['noticias'] }));
 
 instagramRoutes.get('/', InstagramController.estado);
 instagramRoutes.put('/', validate(conectarInstagramSchema), InstagramController.conectar);

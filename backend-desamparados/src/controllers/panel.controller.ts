@@ -13,7 +13,7 @@ export class PanelController {
     // convierte en 400: es un parámetro mal puesto, no un fallo del servidor.
     const [panel, avisos, retablo] = await Promise.all([
       PanelService.getPanel(req.query.anio),
-      AvisoService.pendientes(req.user!.role as Role),
+      AvisoService.pendientes(req.user!),
       RetabloService.deHoy(),
     ]);
     res.status(200).json({ ...panel, avisos, retablo });

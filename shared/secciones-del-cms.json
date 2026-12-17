@@ -1,0 +1,42 @@
+{
+  "_comentario": [
+    "Las entradas del menú del CMS que Administración puede marcar al crear un rol desde Accesos.",
+    "Lo leen los dos lados: el servidor para decidir qué rutas abre cada sección y la web para",
+    "el menú y las guardas. Sistema (Accesos, Módulos, Auditoría, Abrir la web, Ajustes del Inicio)",
+    "no se puede marcar nunca: su ausencia de aquí es lo que lo garantiza.",
+    "",
+    "titulares: los cargos fijos de la entrada menos ADMIN y HERMANO_MAYOR; si no queda ninguno,",
+    "HERMANO_MAYOR. Un rol con la sección pasa una comprobación con la lista de cargos L si algún",
+    "titular está en L: así hace en la sección lo que haría su cargo titular y lo que hoy es solo",
+    "de Administración o del Hermano Mayor sigue siéndolo.",
+    "rutasWeb: claves de rolesPorRutaCms (web) a las que da paso la sección.",
+    "grupo: el del menú del CMS (app/cmsNavegacion.ts)."
+  ],
+  "secciones": [
+    { "clave": "paginas", "nombre": "Páginas", "grupo": "Web", "rutasWeb": ["paginas", "paginas/:slug"], "titulares": ["REDES"] },
+    { "clave": "portada", "nombre": "Portada", "grupo": "Web", "rutasWeb": ["portada"], "titulares": ["REDES"] },
+    { "clave": "noticias", "nombre": "Noticias", "grupo": "Web", "rutasWeb": ["noticias", "plantillas-noticia"], "titulares": ["REDES"] },
+    { "clave": "publicaciones", "nombre": "Publicaciones", "grupo": "Web", "rutasWeb": ["publicaciones"], "titulares": ["REDES"] },
+    { "clave": "comunicados", "nombre": "Boletín y avisos", "grupo": "Web", "rutasWeb": ["comunicados"], "titulares": ["SECRETARIA", "REDES"] },
+    { "clave": "emails", "nombre": "Emails", "grupo": "Web", "rutasWeb": ["emails", "emails/:id"], "titulares": ["SECRETARIA"] },
+    { "clave": "estadisticas", "nombre": "Estadísticas de visitas", "grupo": "Web", "rutasWeb": ["estadisticas"], "titulares": ["HERMANO_MAYOR"] },
+    { "clave": "agenda", "nombre": "Agenda", "grupo": "Web", "rutasWeb": ["agenda"], "titulares": ["SECRETARIA"] },
+    { "clave": "hermanos", "nombre": "Hermanos", "grupo": "Censo y procesión", "rutasWeb": ["hermanos"], "titulares": ["SECRETARIA"] },
+    { "clave": "cartas", "nombre": "Cartas", "grupo": "Censo y procesión", "rutasWeb": ["cartas"], "titulares": ["SECRETARIA"] },
+    { "clave": "procesion", "nombre": "Procesión", "grupo": "Censo y procesión", "rutasWeb": ["procesion"], "titulares": ["SECRETARIA"] },
+    { "clave": "salidas", "nombre": "Salidas", "grupo": "Censo y procesión", "rutasWeb": ["procesion/salidas"], "titulares": ["SECRETARIA"] },
+    { "clave": "mesa", "nombre": "Mesa de reparto", "grupo": "Censo y procesión", "rutasWeb": ["procesion/mesa"], "titulares": ["SECRETARIA", "TESORERIA", "ALBACERIA"] },
+    { "clave": "puerta", "nombre": "Puerta del templo", "grupo": "Censo y procesión", "rutasWeb": ["procesion/puerta"], "titulares": ["SECRETARIA", "TESORERIA", "ALBACERIA"] },
+    { "clave": "directo", "nombre": "Cortejo en directo", "grupo": "Censo y procesión", "rutasWeb": ["procesion/directo"], "titulares": ["SECRETARIA", "ALBACERIA"] },
+    { "clave": "inventario", "nombre": "Inventario", "grupo": "Censo y procesión", "rutasWeb": ["inventario"], "titulares": ["ALBACERIA"] },
+    { "clave": "apadrinamientos", "nombre": "Apadrinamientos", "grupo": "Censo y procesión", "rutasWeb": ["apadrinamientos"], "titulares": ["ALBACERIA", "TESORERIA"] },
+    { "clave": "tesoreria", "nombre": "Tesorería", "grupo": "Cuentas", "rutasWeb": ["tesoreria"], "titulares": ["TESORERIA"] },
+    { "clave": "tienda", "nombre": "Tienda", "grupo": "Cuentas", "rutasWeb": ["tienda"], "titulares": ["SECRETARIA", "TESORERIA"] },
+    { "clave": "loteria", "nombre": "Lotería", "grupo": "Cuentas", "rutasWeb": ["loteria"], "titulares": ["SECRETARIA", "TESORERIA"] },
+    { "clave": "contabilidad", "nombre": "Contabilidad", "grupo": "Cuentas", "rutasWeb": ["contabilidad"], "titulares": ["TESORERIA"] },
+    { "clave": "datos", "nombre": "Datos e informes", "grupo": "Junta", "rutasWeb": ["datos"], "titulares": ["HERMANO_MAYOR"] },
+    { "clave": "informe-anual", "nombre": "Informe anual", "grupo": "Junta", "rutasWeb": ["informe-anual", "informe-anual/:anio"], "titulares": ["SECRETARIA"] },
+    { "clave": "cabildos", "nombre": "Cabildos", "grupo": "Junta", "rutasWeb": ["cabildos"], "titulares": ["SECRETARIA"] },
+    { "clave": "corporacion", "nombre": "Datos de la corporación", "grupo": "Sistema", "rutasWeb": ["corporacion"], "titulares": ["SECRETARIA"] }
+  ]
+}

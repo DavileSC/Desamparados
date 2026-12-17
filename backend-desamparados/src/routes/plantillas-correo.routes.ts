@@ -13,9 +13,9 @@ plantillasCorreoRoutes.use(authenticateToken);
 const rolesEmails = [Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR];
 
 // Las libres se eligen al redactar en «Boletín y avisos»: también las ve quien escribe allí.
-plantillasCorreoRoutes.get('/libres', checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR, Role.REDES]), C.libres);
+plantillasCorreoRoutes.get('/libres', checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR, Role.REDES], { secciones: ['emails', 'comunicados'] }), C.libres);
 
-plantillasCorreoRoutes.use(checkRole(rolesEmails));
+plantillasCorreoRoutes.use(checkRole(rolesEmails, { secciones: ['emails'] }));
 plantillasCorreoRoutes.get('/', C.listar);
 plantillasCorreoRoutes.post('/', validate(plantillaSchema), C.crear);
 plantillasCorreoRoutes.post('/vista-previa', validate(vistaPreviaSchema), C.vistaPrevia);

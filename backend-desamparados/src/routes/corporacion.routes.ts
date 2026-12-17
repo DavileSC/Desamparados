@@ -27,7 +27,7 @@ corporacionCmsRouter.put('/marca/:clave', soloAdministracion, validate(imagenDeM
 corporacionCmsRouter.delete('/marca/:clave', soloAdministracion, validate(imagenDeMarcaSchema), MarcaController.quitar);
 corporacionCmsRouter.get('/asistente', soloAdministracion, MarcaController.asistente);
 corporacionCmsRouter.put('/asistente', soloAdministracion, validate(asistenteSchema), MarcaController.guardarAsistente);
-corporacionCmsRouter.use(checkRole([Role.ADMIN, Role.SECRETARIA]));
+corporacionCmsRouter.use(checkRole([Role.ADMIN, Role.SECRETARIA], { secciones: ['corporacion'] }));
 corporacionCmsRouter.get('/', CorporacionController.leer);
 corporacionCmsRouter.put('/', validate(corporacionSchema), CorporacionController.guardar);
 

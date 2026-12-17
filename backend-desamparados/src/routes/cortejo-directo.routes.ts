@@ -14,7 +14,7 @@ cortejoDirectoRoutes.get('/', C.publico);
 // Quien lleva el móvil en la calle: la Junta que va en el cortejo.
 const admin = Router();
 admin.use(authenticateToken);
-admin.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.ALBACERIA, Role.HERMANO_MAYOR]));
+admin.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.ALBACERIA, Role.HERMANO_MAYOR], { secciones: ['directo'] }));
 admin.get('/', C.paraLaJunta);
 admin.put('/', validate(posicionSchema), C.enviar);
 admin.post('/terminar', C.terminar);

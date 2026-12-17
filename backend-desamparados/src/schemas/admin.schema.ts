@@ -1,16 +1,41 @@
 import { type } from 'arktype';
-import { paginacionQuery } from '../config/common';
+import { idParam, paginacionQuery } from '../config/common';
+import { esSeccionCms } from '../domain/permisos';
 import { esClaveConfiguracion, normalizarValorConfiguracion, type ClaveConfiguracion } from '../domain/configuracion';
 
 // Excluimos 'USER' porque ese es el rol base.
 const staffRoleSchema = type("'ADMIN' | 'TESORERIA' | 'ALBACERIA' | 'HERMANO_MAYOR' | 'REDES' | 'SECRETARIA'");
 
+// Un cargo fijo o uno de los creados desde Accesos, nunca los dos ni ninguno.
 export const promoteUserSchema = type({
-    body: {
+    body: type({
         userId: "number",
-        role: staffRoleSchema
-    }
+        "role?": staffRoleSchema,
+        "rolPersonalizadoId?": "number.integer > 0"
+    }).narrow((cuerpo, ctx) =>
+        (cuerpo.role === undefined) !== (cuerpo.rolPersonalizadoId === undefined)
+        || ctx.reject({ message: 'indica un cargo (role) o un rol creado (rolPersonalizadoId), solo uno' }))
 });
+
+/** Una clave del catálogo de secciones marcables (Sistema no está: no se puede marcar). */
+const seccionDelCatalogo = type("string")
+    .narrow((clave) => esSeccionCms(clave))
+    .describe("una sección del CMS que se pueda marcar");
+
+const datosDeRol = {
+    nombre: type("string").narrow((n, ctx) => {
+        const t = n.trim();
+        return (t.length >= 2 && t.length <= 40) || ctx.reject({ message: 'de 2 a 40 caracteres' });
+    }),
+    // Sin repetidas y al menos una: un rol sin secciones no abre nada.
+    secciones: seccionDelCatalogo.array().narrow((lista, ctx) =>
+        (lista.length >= 1 && new Set(lista).size === lista.length)
+        || ctx.reject({ message: 'al menos una sección, sin repetir' }))
+};
+
+export const crearRolSchema = type({ body: datosDeRol });
+export const editarRolSchema = type({ params: { id: idParam }, body: datosDeRol });
+export const rolIdSchema = type({ params: { id: idParam } });
 
 export const demoteUserSchema = type({
     body: {

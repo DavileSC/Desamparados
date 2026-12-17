@@ -27,7 +27,7 @@ const transaccionRoutes = Router();
 // borrar y gestionar categorías lo pueden los mismos que ya apuntan: el router
 // entero va detrás de estos dos middlewares.
 transaccionRoutes.use(authenticateToken);
-transaccionRoutes.use(checkRole([Role.ADMIN, Role.TESORERIA, Role.HERMANO_MAYOR]));
+transaccionRoutes.use(checkRole([Role.ADMIN, Role.TESORERIA, Role.HERMANO_MAYOR], { secciones: ['contabilidad'] }));
 
 // Rutas
 // --- GESTIÓN DE CATEGORÍAS ---

@@ -22,7 +22,7 @@ tiendaRoutes.get('/pedidos/:token', conModulo('tienda-web'), validate(tokenPedid
 // La gestión: productos y pedidos, desde el CMS.
 const admin = Router();
 admin.use(authenticateToken);
-admin.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.TESORERIA, Role.HERMANO_MAYOR]));
+admin.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.TESORERIA, Role.HERMANO_MAYOR], { secciones: ['tienda'] }));
 admin.get('/productos', TiendaController.productos);
 admin.post('/productos', validate(productoSchema), TiendaController.crearProducto);
 admin.put('/productos/:id', validate(productoIdSchema), validate(productoSchema), TiendaController.actualizarProducto);

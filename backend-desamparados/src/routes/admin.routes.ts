@@ -5,7 +5,7 @@ import { authenticateToken } from '../middleware/session.js';
 import { checkRole } from '../middleware/checkRole.js';
 import { Role } from '@prisma/client';
 import { validate } from '../config/validate.js'; 
-import { promoteUserSchema, demoteUserSchema, updateConfigSchema, searchUsersSchema, auditLogsQuerySchema } from '../schemas/admin.schema.js';
+import { promoteUserSchema, demoteUserSchema, updateConfigSchema, searchUsersSchema, auditLogsQuerySchema, crearRolSchema, editarRolSchema, rolIdSchema } from '../schemas/admin.schema.js';
 
 const adminRoutes = Router();
 
@@ -30,6 +30,13 @@ adminRoutes.get('/staff', checkRole(SOLO_ADMIN), AdminController.getStaff);
 adminRoutes.get('/users/search', checkRole(SOLO_ADMIN), validate(searchUsersSchema), AdminController.searchUsers);
 adminRoutes.post('/staff/promote', checkRole(SOLO_ADMIN), validate(promoteUserSchema), AdminController.promote);
 adminRoutes.post('/staff/demote', checkRole(SOLO_ADMIN), validate(demoteUserSchema), AdminController.demote);
+
+// Los roles creados desde Accesos: solo ADMIN, como los cargos. No llevan
+// `secciones`: Sistema no se puede marcar, un rol creado nunca llega aquí.
+adminRoutes.get('/roles', checkRole(SOLO_ADMIN), AdminController.listarRoles);
+adminRoutes.post('/roles', checkRole(SOLO_ADMIN), validate(crearRolSchema), AdminController.crearRol);
+adminRoutes.put('/roles/:id', checkRole(SOLO_ADMIN), validate(editarRolSchema), AdminController.editarRol);
+adminRoutes.delete('/roles/:id', checkRole(SOLO_ADMIN), validate(rolIdSchema), AdminController.borrarRol);
 
 // --- GESTIÓN DE CONFIGURACIÓN GLOBAL ---
 

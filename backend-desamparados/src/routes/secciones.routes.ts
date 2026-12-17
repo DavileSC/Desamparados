@@ -11,7 +11,7 @@ import { sanearBloques } from '../utils/sanear-html.js';
 
 /** Las secciones guardadas del constructor: los mismos roles que editan las páginas. */
 const seccionesRoutes = Router();
-seccionesRoutes.use(authenticateToken, checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR]));
+seccionesRoutes.use(authenticateToken, checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR], { secciones: ['paginas', 'noticias', 'publicaciones', 'portada'] }));
 
 seccionesRoutes.get('/', SeccionesController.listar);
 seccionesRoutes.post(

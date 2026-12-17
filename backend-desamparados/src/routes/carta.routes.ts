@@ -11,7 +11,7 @@ import { CartaController } from '../controllers/carta.controller.js';
 const cartaRoutes = Router();
 
 // Las cartas son cosa de quien gestiona el censo: llevan sus datos.
-cartaRoutes.use(authenticateToken, checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR]));
+cartaRoutes.use(authenticateToken, checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR], { secciones: ['cartas'] }));
 
 const validateId = validate(type({ params: { id: idParam } }));
 

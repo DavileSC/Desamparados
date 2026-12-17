@@ -23,9 +23,9 @@ agendaRoutes.get('/', validate(queryAgendaSchema), AgendaController.list);
 // de estilo: tiene que ir ANTES de '/:id', que se traga cualquier segmento
 // suelto y rechazaría «admin» por no ser un id. Lleva su sesión y su rol en
 // línea porque este router no tiene un use() de autenticación.
-agendaRoutes.get('/admin', authenticateToken, checkRole(rolesAgenda), validate(queryAgendaAdminSchema), AgendaController.adminList);
+agendaRoutes.get('/admin', authenticateToken, checkRole(rolesAgenda, { secciones: ['agenda'] }), validate(queryAgendaAdminSchema), AgendaController.adminList);
 
-agendaRoutes.get('/admin/calendario', authenticateToken, checkRole(rolesAgenda), validate(queryAgendaCalendarioSchema), AgendaController.adminCalendario);
+agendaRoutes.get('/admin/calendario', authenticateToken, checkRole(rolesAgenda, { secciones: ['agenda'] }), validate(queryAgendaCalendarioSchema), AgendaController.adminCalendario);
 
 // El calendario para suscribirse y el de cada acto, sin sesión: son públicos
 // como la agenda. El primero, antes de '/:id', que se tragaría el segmento.
@@ -35,11 +35,11 @@ agendaRoutes.get('/:id/ics', validateId, AgendaController.ics);
 agendaRoutes.get('/:id', validateId, AgendaController.getOne);
 
 // GESTIÓN (Estricta - Solo Junta)
-agendaRoutes.post('/', authenticateToken, checkRole(rolesAgenda), validate(agendaSchema), AgendaController.create);
+agendaRoutes.post('/', authenticateToken, checkRole(rolesAgenda, { secciones: ['agenda'] }), validate(agendaSchema), AgendaController.create);
 
 // --- CORRECCIÓN: Usamos updateAgendaSchema ---
-agendaRoutes.put('/:id', authenticateToken, checkRole(rolesAgenda), validateId, validate(updateAgendaSchema), AgendaController.update);
+agendaRoutes.put('/:id', authenticateToken, checkRole(rolesAgenda, { secciones: ['agenda'] }), validateId, validate(updateAgendaSchema), AgendaController.update);
 
-agendaRoutes.delete('/:id', authenticateToken, checkRole(rolesAgenda), validateId, AgendaController.delete);
+agendaRoutes.delete('/:id', authenticateToken, checkRole(rolesAgenda, { secciones: ['agenda'] }), validateId, AgendaController.delete);
 
 export { agendaRoutes };

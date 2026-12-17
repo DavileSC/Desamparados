@@ -6,6 +6,7 @@ import { checkRole } from '../middleware/checkRole';
 import { conModulo } from '../middleware/modulos';
 import { avisaAlEscribir } from '../middleware/avisa-cms.js';
 import { Role } from '@prisma/client';
+import { ROLES_STAFF } from './roles.js';
 
 // 1. Validadores
 import { validate } from '../config/validate'; 
@@ -43,14 +44,8 @@ const resetPasswordRequestSchema = type({
 
 // El 2FA es exclusivo del personal con acceso al CMS (staff).
 // Un hermano normal (USER) de la app familiar no puede activarlo.
-const rolesStaffCMS = [
-  Role.ADMIN,
-  Role.TESORERIA,
-  Role.ALBACERIA,
-  Role.HERMANO_MAYOR,
-  Role.REDES,
-  Role.SECRETARIA
-];
+// Es la lista de roles.ts, no una copia (ver ahí por qué incluye PERSONALIZADO).
+const rolesStaffCMS = ROLES_STAFF;
 
 // ==========================================
 //  RUTAS PÚBLICAS (Entrada al sistema)
@@ -109,12 +104,12 @@ authRoutes.get('/me', resolverSesiones, AuthController.me);
 // POST y no GET: genera y guarda un secreto nuevo, no es una lectura.
 // Las dos únicas rutas del CMS que se abren sin doble factor: es obligatorio
 // para el equipo, y sin ellas no habría forma de activarlo.
-authRoutes.post('/2fa/generate', authenticateToken, checkRole(rolesStaffCMS, { sinDobleFactor: true }), AuthController.setup2FAGenerate);
-authRoutes.post('/2fa/enable', authenticateToken, checkRole(rolesStaffCMS, { sinDobleFactor: true }), validate(enable2FASchema), AuthController.setup2FAEnable);
+authRoutes.post('/2fa/generate', authenticateToken, checkRole(rolesStaffCMS, { sinDobleFactor: true, todoElEquipo: true }), AuthController.setup2FAGenerate);
+authRoutes.post('/2fa/enable', authenticateToken, checkRole(rolesStaffCMS, { sinDobleFactor: true, todoElEquipo: true }), validate(enable2FASchema), AuthController.setup2FAEnable);
 // Con checkRole como las otras dos: sin él, con la contraseña de un cargo se
 // entraba por el área de hermanos (que no pide 2FA) y desde esa sesión se
 // probaban códigos contra esta ruta. checkRole exige además origen 'cms'.
-authRoutes.post('/2fa/disable', authenticateToken, checkRole(rolesStaffCMS), validate(disable2FASchema), AuthController.setup2FADisable);
+authRoutes.post('/2fa/disable', authenticateToken, checkRole(rolesStaffCMS, { todoElEquipo: true }), validate(disable2FASchema), AuthController.setup2FADisable);
 
 // Cambiar la contraseña con la sesión abierta (área de hermanos o CMS: es la
 // misma cuenta). Con el limitador de la entrada, que solo cuenta los fallos,

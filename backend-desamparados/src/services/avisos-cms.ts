@@ -15,6 +15,7 @@
  */
 import { EventEmitter } from 'node:events';
 import type { Role } from '@prisma/client';
+import { puede, type SujetoDePermiso } from '../domain/permisos.js';
 import { ROLES_CENSO, ROLES_MESA_REPARTO, ROLES_NOTICIAS, ROLES_PATRIMONIO } from '../routes/roles.js';
 
 export type TemaCms = 'hermanos' | 'inventario' | 'noticias' | 'mesa';
@@ -38,8 +39,9 @@ export function avisar(tema: TemaCms, datos: Record<string, unknown> = {}) {
 }
 
 /** Si ese cargo puede recibir ese tema. */
-export function puedeVerElTema(rol: string | undefined, tema: TemaCms): boolean {
-  return CARGOS_DEL_TEMA[tema].includes(rol as Role);
+export function puedeVerElTema(sesion: SujetoDePermiso | string | null | undefined, tema: TemaCms): boolean {
+  // Cada tema se llama como su sección del catálogo (hermanos, inventario, noticias, mesa).
+  return puede(sesion, CARGOS_DEL_TEMA[tema], tema);
 }
 
 /** Escucha los avisos; devuelve cómo dejar de escucharlos. */

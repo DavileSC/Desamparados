@@ -38,4 +38,8 @@ export const ROLES_STAFF: Role[] = [
   Role.TESORERIA,
   Role.REDES,
   Role.ALBACERIA,
+  // Un rol creado desde Accesos es del equipo: abre el CMS y se le pide el 2FA.
+  // Ojo: estar aquí NO le da paso a una ruta; `checkRole` lo trata aparte
+  // (solo `todoElEquipo` o sus secciones).
+  Role.PERSONALIZADO,
 ];

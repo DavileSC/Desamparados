@@ -15,7 +15,7 @@ cabildosRoutes.use(authenticateToken);
 
 // Los cabildos los lleva Secretaría, con la administración y el Hermano Mayor,
 // que los preside. Todas las rutas son de gestión: el rol se exige una vez.
-cabildosRoutes.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR]));
+cabildosRoutes.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR], { secciones: ['cabildos'] }));
 const validateId = validate(type({ params: { id: idParam } }));
 
 cabildosRoutes.get('/', CabildosController.listar);

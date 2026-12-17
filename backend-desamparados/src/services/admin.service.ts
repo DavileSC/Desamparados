@@ -17,7 +17,8 @@ export class AdminService {
         active: true
       },
       select: { 
-        id: true, email: true, role: true, nombre: true, apellidos: true, dni: true, telefono: true 
+        id: true, email: true, role: true, nombre: true, apellidos: true, dni: true, telefono: true,
+        rolPersonalizado: { select: { id: true, nombre: true } }
       }
     });
   }
@@ -36,7 +37,14 @@ export class AdminService {
   }
 
   // 3. ASCENDER A UN USUARIO (Darle un cargo en la Junta / Staff)
-  static async promoteToStaff(userId: number, newRole: Role, currentAdminId: number, meta?: MetaDeAuditoria) {
+  // Con `role` un cargo fijo; con `rolPersonalizadoId`, un rol creado desde
+  // Accesos (role = PERSONALIZADO y el id, juntos y en una sola escritura).
+  static async promoteToStaff(
+    userId: number,
+    cargo: Role | { role: Role } | { rolPersonalizadoId: number },
+    currentAdminId: number,
+    meta?: MetaDeAuditoria
+  ) {
     // Medida de seguridad: Evitar que un admin se auto-promocione/cambie de rol.
     if (userId === currentAdminId) {
       throw new HttpError('Un administrador no puede modificar su propio rol.');
@@ -46,21 +54,32 @@ export class AdminService {
     if (!existing) throw new NotFoundError('Usuario no encontrado');
     if (!existing.active) throw new HttpError('El usuario está inactivo');
 
+    let datosDeRol: { role: Role; rolPersonalizadoId: number | null };
+    if (typeof cargo === 'object' && 'rolPersonalizadoId' in cargo) {
+      const rol = await db.rolPersonalizado.findUnique({ where: { id: cargo.rolPersonalizadoId }, select: { id: true } });
+      if (!rol) throw new NotFoundError('Ese rol no existe.');
+      datosDeRol = { role: Role.PERSONALIZADO, rolPersonalizadoId: rol.id };
+    } else {
+      // Un cargo fijo suelta el rol creado que llevara: uno u otro, nunca los dos.
+      datosDeRol = { role: typeof cargo === 'string' ? cargo : cargo.role, rolPersonalizadoId: null };
+    }
+
     const result = await db.user.update({
       where: { id: userId },
       data: {
-        role: newRole,
+        ...datosDeRol,
         // La sesion anterior se emitio con la politica del rol viejo (cookie
         // persistente de 4 h si era USER). Forzamos un login nuevo para que
         // reciba la de staff, que muere al cerrar el navegador.
         tokenValidAfter: corteDeSesiones()
       },
-      select: { id: true, email: true, role: true, nombre: true, apellidos: true }
+      select: { id: true, email: true, role: true, nombre: true, apellidos: true, rolPersonalizado: { select: { id: true, nombre: true } } }
     });
 
     // Auditoría: cambio de rol (asignación de privilegios)
     AuditoriaService.log(ACCIONES_AUDITORIA.STAFF_PROMOTE, meta ?? {}, 'user', userId, {
-      antes: { role: existing.role }, despues: { role: result.role }
+      antes: { role: existing.role, rolPersonalizadoId: existing.rolPersonalizadoId },
+      despues: { role: result.role, rolPersonalizadoId: result.rolPersonalizado?.id ?? null }
     });
     return result;
   }
@@ -85,6 +104,7 @@ export class AdminService {
       where: { id: userId },
       data: {
         role: Role.USER,
+        rolPersonalizadoId: null,
         // Invalidamos sus sesiones activas: pierde el acceso al CMS de inmediato
         // (los tokens JWT viejos ya no podrán usar rutas de staff)
         tokenValidAfter: corteDeSesiones()

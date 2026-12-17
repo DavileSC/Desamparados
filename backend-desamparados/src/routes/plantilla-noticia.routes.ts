@@ -15,7 +15,7 @@ import { actualizarPlantillaNoticiaSchema, idPlantillaSchema, plantillaNoticiaSc
 const plantillaNoticiaRoutes = Router();
 
 plantillaNoticiaRoutes.use(authenticateToken);
-plantillaNoticiaRoutes.use(checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR]));
+plantillaNoticiaRoutes.use(checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR], { secciones: ['noticias'] }));
 
 plantillaNoticiaRoutes.get('/', manejar('Error leyendo las plantillas', async (_req, res) => {
   res.json(await PlantillaNoticiaService.listar());

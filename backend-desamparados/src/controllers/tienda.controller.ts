@@ -1,5 +1,6 @@
 import type { EstadoPedido, Role } from '@prisma/client';
 import { ROLES_TESORERIA } from '../routes/roles.js';
+import { puede } from '../domain/permisos.js';
 import { manejar } from '../utils/manejar.js';
 import { AuditoriaService } from '../services/auditoria.service.js';
 import { TiendaService, type DatosCompra, type DatosProducto } from '../services/tienda.service.js';
@@ -30,7 +31,7 @@ export class TiendaController {
   });
 
   static anular = manejar('Error anulando el pedido', async (req, res) => {
-    const puedeReembolsar = ROLES_TESORERIA.includes(req.user?.role as Role);
+    const puedeReembolsar = puede(req.user, ROLES_TESORERIA, 'tienda');
     res.json(await TiendaService.anular(Number(req.params.id), AuditoriaService.metaFromReq(req), { puedeReembolsar }));
   });
 }

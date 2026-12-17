@@ -1,3 +1,4 @@
+import { rolDeSesion } from '../../domain/permisos.js';
 import { Prisma, Role } from '@prisma/client';
 import { HttpError } from '../../utils/error.handle';
 import { generateToken } from '../../utils/jwt.handle';
@@ -92,6 +93,7 @@ interface CuentaDeLaSesion {
   email: string;
   role: Role;
   twoFactorEnabled: boolean;
+  rolPersonalizado?: { id: number; nombre: string; secciones: unknown } | null;
   hermanos: { id: number; nombre: string; esTitular: boolean; puesto: string | null }[];
 }
 
@@ -110,6 +112,7 @@ export async function sesionDe(
       id: user.id,
       email: user.email,
       role: user.role,
+      rolPersonalizado: rolDeSesion(user.rolPersonalizado),
       perfiles,
       twoFactorEnabled: user.twoFactorEnabled,
       origen,

@@ -18,14 +18,14 @@ import { remesaSchema } from '../schemas/recibo.schema.js';
 const remesasRouter = Router();
 const validateId = validate(type({ params: { id: idParam } }));
 
-remesasRouter.get('/', checkRole(ROLES_TESORERIA), RemesaController.estado);
-remesasRouter.post('/previa', checkRole(ROLES_TESORERIA), validate(remesaSchema), RemesaController.previa);
-remesasRouter.post('/', checkRole(ROLES_TESORERIA), validate(remesaSchema), RemesaController.generar);
+remesasRouter.get('/', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), RemesaController.estado);
+remesasRouter.post('/previa', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), validate(remesaSchema), RemesaController.previa);
+remesasRouter.post('/', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), validate(remesaSchema), RemesaController.generar);
 // El extracto del banco en Norma 43: casa devoluciones y cobros de las remesas.
 // El fichero va a memoria y no se guarda: se lee y se descarta.
-remesasRouter.post('/norma43/previa', checkRole(ROLES_TESORERIA), ficheroDeDatosMiddleware.single('fichero'), Norma43Controller.previa);
-remesasRouter.post('/norma43/aplicar', checkRole(ROLES_TESORERIA), ficheroDeDatosMiddleware.single('fichero'), Norma43Controller.aplicar);
-remesasRouter.get('/:id/fichero', checkRole(ROLES_TESORERIA), validateId, RemesaController.fichero);
-remesasRouter.post('/:id/cobrar', checkRole(ROLES_TESORERIA), validateId, RemesaController.darPorCobrada);
+remesasRouter.post('/norma43/previa', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), ficheroDeDatosMiddleware.single('fichero'), Norma43Controller.previa);
+remesasRouter.post('/norma43/aplicar', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), ficheroDeDatosMiddleware.single('fichero'), Norma43Controller.aplicar);
+remesasRouter.get('/:id/fichero', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), validateId, RemesaController.fichero);
+remesasRouter.post('/:id/cobrar', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), validateId, RemesaController.darPorCobrada);
 
 export { remesasRouter as remesasRoutes };

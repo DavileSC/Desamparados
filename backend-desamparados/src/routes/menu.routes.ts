@@ -18,7 +18,7 @@ menuRouter.get('/', cachePublica, MenuController.leer);
  */
 const menuCmsRouter = Router();
 menuCmsRouter.use(authenticateToken);
-menuCmsRouter.use(checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR]));
+menuCmsRouter.use(checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR], { secciones: ['paginas'] }));
 menuCmsRouter.put('/', validate(guardarNombresEnMenuSchema), MenuController.guardar);
 menuCmsRouter.patch('/', validate(cambiarNombreEnMenuSchema), MenuController.cambiar);
 

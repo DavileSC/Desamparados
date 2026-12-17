@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 // 2. Importamos JwtPayload explícitamente como un "Type"
 import type { JwtPayload } from 'jsonwebtoken';
 // 3. Los roles deciden cuanto dura la sesion
-import { Role } from '@prisma/client';
+import { ROLES_STAFF } from '../routes/roles.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -52,20 +52,18 @@ export interface AuthTokenPayload extends JwtPayload {
   // en cada petición. Así, desactivarlo o un rescate de un ADMIN cuentan al
   // instante, sin esperar a que caduque la sesión (ver checkRole).
   dobleFactor?: boolean;
+  // Tampoco viajan en el token: salen de la base en cada petición, así que
+  // cambiar las secciones de un rol vale en la siguiente petición. Solo con
+  // role = PERSONALIZADO; `secciones` ya filtrada a las del catálogo.
+  rolPersonalizado?: { id: number; nombre: string; secciones: string[] } | null;
+  secciones?: string[];
 }
 
 // Roles con acceso al CMS. Su sesion dura mas, pero la cookie muere al cerrar
 // el navegador (ver utils/cookies.ts): se usan desde equipos compartidos.
-const ROLES_STAFF: string[] = [
-  Role.ADMIN,
-  Role.TESORERIA,
-  Role.ALBACERIA,
-  Role.HERMANO_MAYOR,
-  Role.REDES,
-  Role.SECRETARIA
-];
-
-export const esStaff = (role: string): boolean => ROLES_STAFF.includes(role);
+// La lista es la de routes/roles.ts (solo importa @prisma/client, no hay ciclo):
+// una copia aquí fue justo lo que dejaba un cargo nuevo sin 2FA o sin entrar.
+export const esStaff = (role: string): boolean => (ROLES_STAFF as string[]).includes(role);
 
 /** 8 h para el staff del CMS, 4 h para los hermanos del area familiar */
 export const duracionSesionSegundos = (role: string): number =>

@@ -19,7 +19,7 @@ const sinClave = <T extends { clave?: string }>(cuerpo: T) => {
 };
 
 /** Lo que ve y corrige quien pide: el censo entero, o solo lo que hace falta para cobrar y dar la ropa. */
-const accesoDe = (req: Request): AccesoMesa => ({ censo: esDelCensoEnMesa(req.user?.role) });
+const accesoDe = (req: Request): AccesoMesa => ({ censo: esDelCensoEnMesa(req.user) });
 
 /** La mesa de la procesión (ver `MesaService` y `ZonasService`). */
 export class MesaController {

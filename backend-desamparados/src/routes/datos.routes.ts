@@ -17,15 +17,15 @@ const ROLES_INFORME_ANUAL = [Role.ADMIN, Role.HERMANO_MAYOR, Role.SECRETARIA];
 
 datosRoutes.use(authenticateToken);
 
-datosRoutes.get('/', checkRole(ROLES_DATOS), DatosController.leer);
-datosRoutes.get('/informe/:area', checkRole(ROLES_DATOS), validate(areaInformeSchema), DatosController.informe);
+datosRoutes.get('/', checkRole(ROLES_DATOS, { secciones: ['datos'] }), DatosController.leer);
+datosRoutes.get('/informe/:area', checkRole(ROLES_DATOS, { secciones: ['datos'] }), validate(areaInformeSchema), DatosController.informe);
 
 // El Informe anual es un módulo; Datos e informes, núcleo.
 datosRoutes.use('/informe-anual', conModulo('informe-anual'));
 
-datosRoutes.get('/informe-anual/:anio', checkRole(ROLES_INFORME_ANUAL), validate(anioInformeSchema), DatosController.leerInformeAnual);
-datosRoutes.put('/informe-anual/:anio', checkRole(ROLES_INFORME_ANUAL), validate(guardarInformeAnualSchema), DatosController.guardarInformeAnual);
-datosRoutes.get('/informe-anual/:anio/pdf', checkRole(ROLES_INFORME_ANUAL), validate(anioInformeSchema), DatosController.informeAnualPdf);
-datosRoutes.get('/informe-anual/:anio/pptx', checkRole(ROLES_INFORME_ANUAL), validate(anioInformeSchema), DatosController.informeAnualPptx);
+datosRoutes.get('/informe-anual/:anio', checkRole(ROLES_INFORME_ANUAL, { secciones: ['informe-anual'] }), validate(anioInformeSchema), DatosController.leerInformeAnual);
+datosRoutes.put('/informe-anual/:anio', checkRole(ROLES_INFORME_ANUAL, { secciones: ['informe-anual'] }), validate(guardarInformeAnualSchema), DatosController.guardarInformeAnual);
+datosRoutes.get('/informe-anual/:anio/pdf', checkRole(ROLES_INFORME_ANUAL, { secciones: ['informe-anual'] }), validate(anioInformeSchema), DatosController.informeAnualPdf);
+datosRoutes.get('/informe-anual/:anio/pptx', checkRole(ROLES_INFORME_ANUAL, { secciones: ['informe-anual'] }), validate(anioInformeSchema), DatosController.informeAnualPptx);
 
 export { datosRoutes };

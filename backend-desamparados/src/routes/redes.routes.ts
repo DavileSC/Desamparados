@@ -16,7 +16,7 @@ import { HASHTAG_VALIDO, limpiarHashtag } from '../domain/redes.js';
 const redesRoutes = Router();
 
 redesRoutes.use(authenticateToken);
-redesRoutes.use(checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR]));
+redesRoutes.use(checkRole([Role.ADMIN, Role.REDES, Role.HERMANO_MAYOR], { secciones: ['noticias'] }));
 
 // Llega como se escribió y se limpia igual que en la ficha, por si no viene de ella.
 const guardarHashtagSchema = type({

@@ -15,7 +15,7 @@ import { ROLES_TESORERIA } from './roles.js';
 const ROLES_QUE_LEEN = [...ROLES_TESORERIA, Role.SECRETARIA, Role.ALBACERIA];
 const cuotasDeHermanoRouter = Router();
 cuotasDeHermanoRouter.use(authenticateToken);
-cuotasDeHermanoRouter.get('/', checkRole(ROLES_QUE_LEEN), CuotasDeHermanoController.leer);
-cuotasDeHermanoRouter.put('/', checkRole(ROLES_TESORERIA), validate(cuotasDeHermanoSchema), CuotasDeHermanoController.guardar);
+cuotasDeHermanoRouter.get('/', checkRole(ROLES_QUE_LEEN, { secciones: ['tesoreria', 'mesa'] }), CuotasDeHermanoController.leer);
+cuotasDeHermanoRouter.put('/', checkRole(ROLES_TESORERIA, { secciones: ['tesoreria'] }), validate(cuotasDeHermanoSchema), CuotasDeHermanoController.guardar);
 
 export { cuotasDeHermanoRouter as cuotasDeHermanoRoutes };

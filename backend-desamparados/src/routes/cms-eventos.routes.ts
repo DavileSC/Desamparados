@@ -9,6 +9,6 @@ const cmsEventosRoutes = Router();
 // Cualquier cargo del CMS abre el canal; qué temas le llegan lo decide
 // `CARGOS_DEL_TEMA` (services/avisos-cms.ts).
 cmsEventosRoutes.use(authenticateToken);
-cmsEventosRoutes.get('/', checkRole(ROLES_STAFF), CmsEventosController.eventos);
+cmsEventosRoutes.get('/', checkRole(ROLES_STAFF, { todoElEquipo: true }), CmsEventosController.eventos);
 
 export { cmsEventosRoutes };

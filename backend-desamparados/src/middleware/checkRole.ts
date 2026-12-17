@@ -1,6 +1,7 @@
 import { Response, NextFunction, Request } from 'express';
 import { handleHttp } from '../utils/error.handle';
 import { Role } from '@prisma/client';
+import { puede, type SeccionCms } from '../domain/permisos.js';
 // 1. Importamos tu interfaz extendida que sí tiene el req.user tipado
 
 /** Código del 403 por sesión que no nació en el CMS (lo lee `lib/api/client.ts` del frontend). */
@@ -15,9 +16,22 @@ interface OpcionesDeCheckRole {
    * una cuenta del equipo que todavía no lo tiene.
    */
   sinDobleFactor?: boolean;
+  /**
+   * Las secciones del menú del CMS a las que pertenece la ruta (claves de
+   * shared/secciones-del-cms.json). Es lo único que abre la ruta a un rol
+   * creado desde Accesos, y solo si uno de los titulares de la sección está
+   * en la lista de cargos. Sin esto ni `todoElEquipo`, un rol creado no pasa:
+   * una ruta que se olvida de declararlo queda cerrada, no abierta.
+   */
+  secciones?: SeccionCms[];
+  /** Rutas de todo el equipo (2FA propio, el panel, el canal de eventos): pasa cualquier rol creado. */
+  todoElEquipo?: boolean;
 }
 
-export const checkRole = (allowedRoles: Role[], { sinDobleFactor = false }: OpcionesDeCheckRole = {}) => {
+export const checkRole = (
+  allowedRoles: Role[],
+  { sinDobleFactor = false, secciones, todoElEquipo = false }: OpcionesDeCheckRole = {}
+) => {
   // 2. Usamos RequestExt aquí
   return (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -69,7 +83,13 @@ export const checkRole = (allowedRoles: Role[], { sinDobleFactor = false }: Opci
 
       // Caso 3: El rol no coincide (Error 403 Forbidden).
       // Como user.role viene del JWT (string), lo casteamos al Enum Role de Prisma
-      if (allowedRoles.includes(sesion.role as Role)) {
+      //
+      // Un rol creado se trata aparte aunque PERSONALIZADO figure en la lista
+      // (ROLES_STAFF lo lleva para el 2FA): estar en la lista no le abre nada,
+      // solo `todoElEquipo` o una de sus secciones.
+      if (sesion.role === Role.PERSONALIZADO) {
+        if (todoElEquipo || (secciones && puede(sesion, allowedRoles, secciones))) return next();
+      } else if (allowedRoles.includes(sesion.role as Role)) {
         return next();
       }
       return handleHttp(res, `Intentó acceder con rol: ${sesion.role}`, 'No tienes permisos para realizar esta acción', 403);

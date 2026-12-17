@@ -4,6 +4,7 @@ import { AreaSesion, nombreCookie } from "../utils/cookies.js";
 import db from "../config/db.js";
 import { ModulosService } from "../services/modulos.service.js";
 import { conModulo } from "./modulos.js";
+import { rolDeSesion } from "../domain/permisos.js";
 
 // 1. DECLARATION MERGING: Extiende el Request global de Express de forma automática
 declare global {
@@ -46,6 +47,7 @@ export async function validateSessionAgainstDb(
     select: {
       role: true, active: true, twoFactorEnabled: true,
       tokenValidAfter: true, cmsValidoDesde: true, hermanoValidoDesde: true,
+      rolPersonalizado: { select: { id: true, nombre: true, secciones: true } },
     }
   });
 
@@ -60,7 +62,18 @@ export async function validateSessionAgainstDb(
   if (issuedAtMs < corte) return null;
 
   // Devolvemos el payload con el rol REAL de la BD (no el que viajaba en el JWT)
-  return { ...payload, role: dbUser.role, dobleFactor: dbUser.twoFactorEnabled };
+  // Con el rol creado también sus secciones, de la base y no del token: quitarle
+  // una sección vale en la siguiente petición, sin cerrar sesiones. Si role es
+  // PERSONALIZADO y no hay rol (no debería pasar: lo impide la clave foránea y
+  // el servicio de Accesos), se queda sin secciones, es decir, sin nada.
+  const rol = dbUser.role === 'PERSONALIZADO' ? rolDeSesion(dbUser.rolPersonalizado) : null;
+  return {
+    ...payload,
+    role: dbUser.role,
+    dobleFactor: dbUser.twoFactorEnabled,
+    rolPersonalizado: rol,
+    secciones: dbUser.role === 'PERSONALIZADO' ? (rol?.secciones ?? []) : undefined,
+  };
 }
 
 /** Lee una cookie de sesión y la valida; `null` si no está, no vale o no es de su área. */

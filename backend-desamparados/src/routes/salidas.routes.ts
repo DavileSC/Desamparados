@@ -25,9 +25,9 @@ const rolesEscritura = [Role.ADMIN, Role.SECRETARIA];
 
 const salidasCmsRouter = Router();
 salidasCmsRouter.use(authenticateToken);
-salidasCmsRouter.get('/', checkRole(rolesLectura), SalidasController.listarCms);
-salidasCmsRouter.post('/', checkRole(rolesEscritura), validate(crearSalidaSchema), SalidasController.crear);
-salidasCmsRouter.put('/:id', checkRole(rolesEscritura), validate(editarSalidaSchema), SalidasController.editar);
-salidasCmsRouter.put('/:id/fecha', checkRole(rolesEscritura), validate(fechaDeSalidaSchema), SalidasController.fijarFecha);
+salidasCmsRouter.get('/', checkRole(rolesLectura, { secciones: ['salidas'] }), SalidasController.listarCms);
+salidasCmsRouter.post('/', checkRole(rolesEscritura, { secciones: ['salidas'] }), validate(crearSalidaSchema), SalidasController.crear);
+salidasCmsRouter.put('/:id', checkRole(rolesEscritura, { secciones: ['salidas'] }), validate(editarSalidaSchema), SalidasController.editar);
+salidasCmsRouter.put('/:id/fecha', checkRole(rolesEscritura, { secciones: ['salidas'] }), validate(fechaDeSalidaSchema), SalidasController.fijarFecha);
 
 export { salidasRouter as salidasRoutes, salidasCmsRouter as salidasCmsRoutes };

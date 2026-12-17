@@ -4,6 +4,7 @@ import { HttpError, NotFoundError } from '../utils/error.handle.js';
 import { fechaLimite, puedeDarPorHecho } from '../domain/avisos.js';
 import { AuditoriaService, ACCIONES_AUDITORIA, type MetaDeAuditoria } from './auditoria.service.js';
 import { ROLES_CENSO } from '../routes/roles.js';
+import { puede, type SujetoDePermiso } from '../domain/permisos.js';
 
 /** Un aviso tal y como lo pinta el Inicio. */
 interface AvisoDelPanel {
@@ -53,8 +54,8 @@ export class AvisoService {
    * qué familia es cada hermano. Los que escribe la junta a mano los ven todos,
    * como siempre: el `para` dice quién lo lleva, no quién puede leerlo.
    */
-  static async pendientes(rol: Role): Promise<AvisoDelPanel[]> {
-    const veElCenso = ROLES_CENSO.includes(rol);
+  static async pendientes(sesion: SujetoDePermiso): Promise<AvisoDelPanel[]> {
+    const veElCenso = puede(sesion, ROLES_CENSO, 'hermanos');
     const avisos = await db.avisoJunta.findMany({
       where: { hechoAt: null, ...(veElCenso ? {} : { hermanoId: null }) },
       orderBy: { createdAt: 'asc' },

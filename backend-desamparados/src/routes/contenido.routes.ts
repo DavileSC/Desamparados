@@ -32,8 +32,8 @@ contenidoRoutes.get('/:slug', cachePublica, ContenidoController.leer);
 
 // El historial es del CMS: quién cambió qué y cuándo no es para la web.
 const idVersion = type({ params: { slug: 'string', id: idParam } });
-contenidoRoutes.get('/:slug/versiones', authenticateToken, checkRole(rolesCMS), ContenidoController.versiones);
-contenidoRoutes.get('/:slug/versiones/:id', authenticateToken, checkRole(rolesCMS), validate(idVersion), ContenidoController.version);
+contenidoRoutes.get('/:slug/versiones', authenticateToken, checkRole(rolesCMS, { secciones: ['paginas'] }), ContenidoController.versiones);
+contenidoRoutes.get('/:slug/versiones/:id', authenticateToken, checkRole(rolesCMS, { secciones: ['paginas'] }), validate(idVersion), ContenidoController.version);
 
 /**
  * El esquema depende del slug, así que el `validate` se elige en tiempo de
@@ -48,7 +48,7 @@ contenidoRoutes.get('/:slug/versiones/:id', authenticateToken, checkRole(rolesCM
 contenidoRoutes.put(
   '/:slug',
   authenticateToken,
-  checkRole(rolesCMS),
+  checkRole(rolesCMS, { secciones: ['paginas'] }),
   (req, res, next) => {
     const slug = req.params.slug;
     if (!esSlugContenido(slug)) return res.status(404).json({ message: 'Página no encontrada' });

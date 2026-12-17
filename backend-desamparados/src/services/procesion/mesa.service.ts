@@ -7,6 +7,7 @@
  * Es lo que antes se llevaba en una hoja de cálculo: nombre, fecha de
  * nacimiento, teléfono, puesto, altura de hombro, túnica y capirote o faraona.
  */
+import { puede, type SujetoDePermiso } from '../../domain/permisos.js';
 import { tipoPorElNumero, type TipoDocumento } from '../../domain/documento-identidad.js';
 import { Cingulo, EstadoCita, EstadoPago, EstadoPrenda, EstadoSolicitud, Parentesco, Prisma, Role, Sexo, TipoPrenda, TipoRecibo } from '@prisma/client';
 import { transactionWithRetry } from '../../utils/transaction-retry.js';
@@ -60,8 +61,8 @@ export const ROLES_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA
  * tienen es activar o aprobar (`ROLES_CENSO_EN_MESA`).
  */
 const ROLES_QUE_VEN_EL_CENSO_EN_MESA: readonly Role[] = [Role.ADMIN, Role.SECRETARIA, Role.TESORERIA, Role.ALBACERIA];
-export const esDelCensoEnMesa = (rol: string | undefined): boolean =>
-  rol !== undefined && (ROLES_QUE_VEN_EL_CENSO_EN_MESA as readonly string[]).includes(rol);
+export const esDelCensoEnMesa = (sesion: SujetoDePermiso | string | undefined): boolean =>
+  puede(sesion, ROLES_QUE_VEN_EL_CENSO_EN_MESA, 'mesa');
 
 /**
  * Lo que puede la persona de la mesa que pide. Quien no es de
