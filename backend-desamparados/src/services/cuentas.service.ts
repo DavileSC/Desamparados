@@ -19,6 +19,13 @@ import { filasDeImpagos } from './recibo.service.js';
 /** Cuántos movimientos enseña la pantalla, y cuántos hermanos de «Quién debe». */
 const MOVIMIENTOS_A_LA_VISTA = 7;
 const DEUDORES_A_LA_VISTA = 3;
+/**
+ * Cuántos se piden a cada tabla antes de mezclarlos. La base ordena por
+ * instante y la pantalla por día y luego por cuándo se apuntó: dentro de un
+ * mismo día pueden no coincidir, y con este margen los siete de arriba salen
+ * bien aunque se apunte algo con otra hora del día.
+ */
+const CANDIDATOS_POR_ORIGEN = 30;
 
 export interface MovimientoDeCuentas {
   clave: string;
@@ -123,9 +130,9 @@ export class CuentasService {
       db.transaccion.groupBy({ by: ['tipo'], where: { fecha: { gte: desde, lt: hasta } }, _sum: { importe: true } }),
       // Los mismos que la pestaña Impagos de Tesorería, sin el año en curso.
       filasDeImpagos(false, 1),
-      db.transaccion.findMany({ orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: MOVIMIENTOS_A_LA_VISTA, include: INCLUIR_PARA_DESHACER }),
-      db.ingresoEfectivoTienda.findMany({ orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: MOVIMIENTOS_A_LA_VISTA }),
-      db.traspasoCajaBanco.findMany({ orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: MOVIMIENTOS_A_LA_VISTA }),
+      db.transaccion.findMany({ orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: CANDIDATOS_POR_ORIGEN, include: INCLUIR_PARA_DESHACER }),
+      db.ingresoEfectivoTienda.findMany({ orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: CANDIDATOS_POR_ORIGEN }),
+      db.traspasoCajaBanco.findMany({ orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: CANDIDATOS_POR_ORIGEN }),
     ]);
     const deshacer = await paraDeshacer(db, apuntes);
 

@@ -122,12 +122,15 @@ export const dondeDeUnApunte = (metodoPago: string | null): 'CAJA' | 'BANCO' => 
 interface Ordenable { fecha: Date; creadoEl: Date; id: number; clase: string }
 
 /**
- * Lo más reciente primero: por día, luego por cuándo se apuntó, y por último
- * por clase e id, que nunca empatan (notas del proyecto, §7).
+ * Lo más reciente primero: por día (de Madrid), luego por cuándo se apuntó, y
+ * por último por clase e id, que nunca empatan (notas del proyecto, §7). Por
+ * día y no por instante: un traspaso guarda la medianoche y un apunte la hora
+ * en que se hizo, y comparando instantes el traspaso de hoy quedaba detrás de
+ * todo lo apuntado hoy aunque fuera lo último.
  */
 export function ordenarMovimientos<T extends Ordenable>(movimientos: T[]): T[] {
   return [...movimientos].sort((a, b) =>
-    b.fecha.getTime() - a.fecha.getTime()
+    diaMadrid(b.fecha).localeCompare(diaMadrid(a.fecha))
     || b.creadoEl.getTime() - a.creadoEl.getTime()
     || a.clase.localeCompare(b.clase)
     || b.id - a.id);

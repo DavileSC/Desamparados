@@ -95,6 +95,15 @@ describe('orden de los movimientos', () => {
     ]);
     assert.deepEqual(orden.map((x) => `${x.clase}-${x.id}`), ['traspaso-3', 'apunte-2', 'apunte-6', 'apunte-5', 'apunte-1']);
   });
+
+  test('el traspaso de hoy, que guarda la medianoche, va delante de un apunte de hoy hecho antes', () => {
+    // El apunte guarda la hora del día (10:30 en Madrid); el traspaso, las 00:00.
+    const orden = ordenarMovimientos([
+      m(7, 'apunte', '2026-12-18T09:30:00Z', '2026-12-18T09:30:00Z'),
+      m(8, 'traspaso', '2026-12-17T23:00:00Z', '2026-12-18T11:00:00Z'),
+    ]);
+    assert.deepEqual(orden.map((x) => `${x.clase}-${x.id}`), ['traspaso-8', 'apunte-7']);
+  });
 });
 
 test('quién debe, dicho en una frase', () => {
