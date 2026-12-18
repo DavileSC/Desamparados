@@ -130,7 +130,11 @@ Lo hecho, en `hoja-de-ruta-hecho.md`.
 
 ## Fase 5 · Tesorería avanzada
 
-Todo hecho: ver `hoja-de-ruta-hecho.md`.
+Lo anterior, hecho: ver `hoja-de-ruta-hecho.md`.
+
+| | PC | Tarea | Notas |
+|---|---|---|---|
+| 🔨 | A | Cuentas para la tesorera | Decidido el 18-12-2026 (maqueta A del lienzo, título «Cuentas de <año>»). Página `/cms/cuentas`: total con caja y banco, apuntar gasto o ingreso, llevar efectivo al banco y sacarlo, últimos movimientos con «Deshacer» el mismo día (también el cobro de un recibo), quién debe y lo del año; «Contabilidad» pasa a «Para el asesor». Especificación en `docs/cuentas-para-la-tesorera.md`. |
 
 ## Fase 6 · Patrimonio y recaudación
 
