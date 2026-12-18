@@ -113,3 +113,27 @@ test('NG10: el reverso de un donativo devuelto minora la cuenta de donativos, no
     await borrarUsuarioPrueba(usuario.id);
   }
 });
+
+test('los traspasos de la tesorera entran en el ejercicio, en el diario y en el Excel, en los dos sentidos', async (t) => {
+  if (!dbDisponible) { t.skip(SIN_DB); return; }
+  // 2095: un año que ningún otro test toca.
+  const traspasos = [
+    await db.traspasoCajaBanco.create({ data: { fecha: new Date('2095-03-01T00:00:00Z'), importe: '300.00', sentido: 'A_BANCO' } }),
+    await db.traspasoCajaBanco.create({ data: { fecha: new Date('2095-03-02T00:00:00Z'), importe: '50.00', sentido: 'A_CAJA' } }),
+  ];
+  try {
+    const e = await PartidaDobleService.ejercicio(2095);
+    assert.equal(e.asientos, 2);
+    assert.deepEqual(e.sumas.map((s) => [s.cuenta, s.debe, s.haber]), [['570', 50, 300], ['572', 300, 50]]);
+    assert.equal(e.resultados.excedente, 0, 'mover dinero de sitio no es resultado');
+    const diario = await PartidaDobleService.diario(2095, 1, 50);
+    assert.deepEqual(diario.asientos.map((a) => a.concepto), ['Efectivo llevado al banco', 'Efectivo sacado del banco']);
+    const { contenido } = await PartidaDobleService.excel(2095, {});
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(contenido as unknown as ArrayBuffer);
+    assert.equal(libro.getWorksheet('Libro diario')!.rowCount, 1 + 4);
+  } finally {
+    await db.traspasoCajaBanco.deleteMany({ where: { id: { in: traspasos.map((x) => x.id) } } });
+    await db.auditLog.deleteMany({ where: { action: 'CONTABILIDAD_EXPORTAR', entityId: '2095' } });
+  }
+});

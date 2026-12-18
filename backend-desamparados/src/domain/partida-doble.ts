@@ -114,6 +114,8 @@ export interface ApunteDeCaja {
 /**
  * Efectivo que se lleva al banco: no es un ingreso ni un gasto, solo pasa de
  * Caja a Bancos. Sin él, lo vendido en efectivo se quedaría en Caja para siempre.
+ * Los traspasos que apunta la tesorera también valen al revés (`A_CAJA`: se
+ * saca efectivo del banco); el de la tienda no lleva sentido y va al banco.
  */
 export interface TraspasoABanco {
   id: number;
@@ -121,14 +123,15 @@ export interface TraspasoABanco {
   concepto: string;
   /** En céntimos. */
   centimos: number;
+  sentido?: 'A_BANCO' | 'A_CAJA';
 }
 
 interface Linea { cuenta: string; debe: number; haber: number }
-/** `apunteId`, el apunte del libro de caja; `traspasoId`, el ingreso en el banco. Uno de los dos. */
+/** `apunteId`, el apunte del libro de caja; `traspasoId`, el traspaso entre caja y banco (el de la tienda o el de la tesorera). Uno de los dos. */
 interface Asiento { numero: number; apunteId: number | null; traspasoId?: number; fecha: string; concepto: string; lineas: Linea[] }
 
 /**
- * El libro diario: un asiento por apunte y por traspaso al banco, numerados
+ * El libro diario: un asiento por apunte y por traspaso entre caja y banco, numerados
  * por fecha. Los importes negativos (una corrección) se asientan con el cargo
  * y el abono cambiados. El mismo día, los apuntes van antes que los traspasos:
  * primero se vende, luego se lleva al banco.
@@ -144,10 +147,13 @@ export function libroDiario(apuntes: ApunteDeCaja[], traspasos: TraspasoABanco[]
       lineas: [{ cuenta: cargo, debe: importe, haber: 0 }, { cuenta: abono, debe: 0, haber: importe }],
     };
   });
-  const deTraspasos = traspasos.map((t) => ({
-    orden: [t.fecha, 1, t.id] as const, apunteId: null, traspasoId: t.id, fecha: t.fecha, concepto: t.concepto,
-    lineas: [{ cuenta: '572', debe: t.centimos, haber: 0 }, { cuenta: '570', debe: 0, haber: t.centimos }],
-  }));
+  const deTraspasos = traspasos.map((t) => {
+    const [cargo, abono] = t.sentido === 'A_CAJA' ? ['570', '572'] : ['572', '570'];
+    return {
+      orden: [t.fecha, 1, t.id] as const, apunteId: null, traspasoId: t.id, fecha: t.fecha, concepto: t.concepto,
+      lineas: [{ cuenta: cargo, debe: t.centimos, haber: 0 }, { cuenta: abono, debe: 0, haber: t.centimos }],
+    };
+  });
   return [...deApuntes, ...deTraspasos]
     .sort((a, b) => a.orden[0].localeCompare(b.orden[0]) || a.orden[1] - b.orden[1] || a.orden[2] - b.orden[2])
     .map((a, i) => ({ numero: i + 1, apunteId: a.apunteId, ...('traspasoId' in a ? { traspasoId: a.traspasoId } : {}), fecha: a.fecha, concepto: a.concepto, lineas: a.lineas }));

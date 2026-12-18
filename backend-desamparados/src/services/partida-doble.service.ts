@@ -80,7 +80,17 @@ async function asientosDelEjercicio(anio: number) {
   const traspasos: TraspasoABanco[] = ingresos.map((i) => ({
     id: i.id, fecha: diaMadrid(i.fecha), concepto: 'Tienda: efectivo ingresado en el banco', centimos: aCentimos(i.importe),
   }));
-  return { plan, asientos: libroDiario(deCaja, traspasos) };
+  // Los de la tesorera, en los dos sentidos, después de los de la tienda: con
+  // el mismo día e id el orden de entrada decide, y así el diario no baila.
+  const aMano = await db.traspasoCajaBanco.findMany({
+    where: { fecha: { gte: inicioDiaMadrid(`${anio}-01-01`), lt: inicioDiaMadrid(`${anio + 1}-01-01`) } },
+    orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+  });
+  const delaTesorera: TraspasoABanco[] = aMano.map((t) => ({
+    id: t.id, fecha: diaMadrid(t.fecha), centimos: aCentimos(t.importe), sentido: t.sentido,
+    concepto: t.sentido === 'A_BANCO' ? 'Efectivo llevado al banco' : 'Efectivo sacado del banco',
+  }));
+  return { plan, asientos: libroDiario(deCaja, [...traspasos, ...delaTesorera]) };
 }
 
 export class PartidaDobleService {

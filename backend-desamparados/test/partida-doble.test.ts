@@ -82,3 +82,20 @@ describe('el efectivo llevado al banco', () => {
     assert.equal(cuentaDeResultados(sumas).excedente, 2400);
   });
 });
+
+describe('el traspaso entre caja y banco de la tesorera', () => {
+  const venta: ApunteDeCaja = { id: 9, fecha: '2026-06-05', concepto: 'Venta en mano', tipo: 'INGRESO', centimos: 5000, metodoPago: 'EFECTIVO', cuentaCategoria: '700' };
+
+  test('al banco va de 570 a 572 y, sacado del banco, al revés', () => {
+    const diario = libroDiario([venta], [
+      { id: 1, fecha: '2026-06-05', concepto: 'Efectivo llevado al banco', centimos: 3000, sentido: 'A_BANCO' },
+      { id: 2, fecha: '2026-06-06', concepto: 'Efectivo sacado del banco', centimos: 1000, sentido: 'A_CAJA' },
+    ]);
+    assert.deepEqual(diario[1].lineas, [{ cuenta: '572', debe: 3000, haber: 0 }, { cuenta: '570', debe: 0, haber: 3000 }]);
+    assert.deepEqual(diario[2].lineas, [{ cuenta: '570', debe: 1000, haber: 0 }, { cuenta: '572', debe: 0, haber: 1000 }]);
+    const sumas = sumasYSaldos(diario);
+    assert.equal(sumas.find((s) => s.cuenta === '570')?.saldo, 5000 - 3000 + 1000);
+    assert.equal(sumas.find((s) => s.cuenta === '572')?.saldo, 3000 - 1000);
+    assert.equal(cuentaDeResultados(sumas).excedente, 5000, 'un traspaso no es ni ingreso ni gasto');
+  });
+});

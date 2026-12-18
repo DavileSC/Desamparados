@@ -54,6 +54,8 @@ export const rolesPorRutaCms = {
   tesoreria: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'],
   inventario: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'],
   contabilidad: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'],
+  // Las cuentas de la tesorera: la misma guarda que Contabilidad (/api/cuentas).
+  cuentas: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'],
   // Las cifras de todas las áreas y sus informes: la misma guarda que /api/datos.
   datos: ['ADMIN', 'HERMANO_MAYOR'],
   // El Informe anual lo escribe también Secretaría (su epílogo): la guarda de /api/datos/informe-anual.

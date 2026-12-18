@@ -19,6 +19,7 @@ import DirectionsWalkOutlinedIcon from '@mui/icons-material/DirectionsWalkOutlin
 import EventRepeatOutlinedIcon from '@mui/icons-material/EventRepeatOutlined'
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined'
 import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined'
+import SavingsOutlinedIcon from '@mui/icons-material/SavingsOutlined'
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined'
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined'
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined'
@@ -133,11 +134,13 @@ export const itemsMenu: ItemMenu[] = [
   // no sale, porque Inventario ya lleva el ropero en su segunda pestaña.
   { label: 'Ropero', href: '/cms/inventario', ruta: 'inventario', roles: ['ADMIN', 'ALBACERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: Inventory2OutlinedIcon, modulo: 'procesion', ocultoSiActivo: 'inventario' },
   { label: 'Apadrinamientos', href: '/cms/apadrinamientos', ruta: 'apadrinamientos', roles: ['ADMIN', 'ALBACERIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Censo y procesión', icono: VolunteerActivismOutlinedIcon, modulo: 'apadrinamientos' },
+  // La portada de las cuentas para la tesorera: lo que hay en caja y banco, apuntar y deshacer. Primera del grupo.
+  { label: 'Cuentas del año', href: '/cms/cuentas', ruta: 'cuentas', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: SavingsOutlinedIcon, modulo: 'contabilidad' },
   { label: 'Tesorería', href: '/cms/tesoreria', ruta: 'tesoreria', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: AccountBalanceWalletOutlinedIcon, modulo: 'nucleo' },
   { label: 'Tienda', href: '/cms/tienda', ruta: 'tienda', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: StorefrontOutlinedIcon, modulo: 'tienda' },
   // Los talonarios se reparten y se devuelven en Secretaría; el dinero lo lleva Tesorería.
   { label: 'Lotería', href: '/cms/loteria', ruta: 'loteria', roles: ['ADMIN', 'SECRETARIA', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: ConfirmationNumberOutlinedIcon, modulo: 'loteria' },
-  { label: 'Contabilidad', href: '/cms/contabilidad', ruta: 'contabilidad', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: BarChartOutlinedIcon, modulo: 'contabilidad' },
+  { label: 'Para el asesor', href: '/cms/contabilidad', ruta: 'contabilidad', roles: ['ADMIN', 'TESORERIA', 'HERMANO_MAYOR'], grupo: 'Cuentas', icono: BarChartOutlinedIcon, modulo: 'contabilidad' },
   { label: 'Datos e informes', href: '/cms/datos', ruta: 'datos', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Junta', icono: InsightsOutlinedIcon, modulo: 'nucleo' },
   { label: 'Informe anual', href: '/cms/informe-anual', ruta: 'informe-anual', roles: ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA'], grupo: 'Junta', icono: HistoryEduOutlinedIcon, modulo: 'informe-anual' },
   { label: 'Cabildos', href: '/cms/cabildos', ruta: 'cabildos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Junta', icono: HowToVoteOutlinedIcon, modulo: 'cabildos' },

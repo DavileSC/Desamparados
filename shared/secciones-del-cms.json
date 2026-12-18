@@ -33,7 +33,7 @@
     { "clave": "tesoreria", "nombre": "Tesorería", "grupo": "Cuentas", "rutasWeb": ["tesoreria"], "titulares": ["TESORERIA"] },
     { "clave": "tienda", "nombre": "Tienda", "grupo": "Cuentas", "rutasWeb": ["tienda"], "titulares": ["SECRETARIA", "TESORERIA"] },
     { "clave": "loteria", "nombre": "Lotería", "grupo": "Cuentas", "rutasWeb": ["loteria"], "titulares": ["SECRETARIA", "TESORERIA"] },
-    { "clave": "contabilidad", "nombre": "Contabilidad", "grupo": "Cuentas", "rutasWeb": ["contabilidad"], "titulares": ["TESORERIA"] },
+    { "clave": "contabilidad", "nombre": "Contabilidad", "grupo": "Cuentas", "rutasWeb": ["cuentas", "contabilidad"], "titulares": ["TESORERIA"] },
     { "clave": "datos", "nombre": "Datos e informes", "grupo": "Junta", "rutasWeb": ["datos"], "titulares": ["HERMANO_MAYOR"] },
     { "clave": "informe-anual", "nombre": "Informe anual", "grupo": "Junta", "rutasWeb": ["informe-anual", "informe-anual/:anio"], "titulares": ["SECRETARIA"] },
     { "clave": "cabildos", "nombre": "Cabildos", "grupo": "Junta", "rutasWeb": ["cabildos"], "titulares": ["SECRETARIA"] },

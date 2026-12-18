@@ -81,6 +81,7 @@ const AgendaEditPage = lazy(() => import('../features/cms/AgendaEditPage'))
 const InventarioEditPage = lazy(() => import('../features/cms/InventarioEditPage'))
 const TesoreriaAdminPage = lazy(() => import('../features/cms/TesoreriaAdminPage'))
 const InventarioAdminPage = lazy(() => import('../features/cms/InventarioAdminPage'))
+const CuentasPage = lazy(() => import('../features/cms/cuentas/CuentasPage'))
 const ContabilidadAdminPage = lazy(() => import('../features/cms/ContabilidadAdminPage'))
 const AuditoriaAdminPage = lazy(() => import('../features/cms/AuditoriaAdminPage'))
 const DatosCorporacionPage = lazy(() => import('../features/cms/DatosCorporacionPage'))
@@ -335,6 +336,7 @@ const router = createBrowserRouter([
           { path: 'tesoreria', element: <ExigeRol ruta="tesoreria">{pagina(TesoreriaAdminPage, 'nucleo')}</ExigeRol> },
           { path: 'inventario', element: <ExigeRol ruta="inventario">{pagina(InventarioAdminPage, ['inventario', 'procesion'])}</ExigeRol> },
           { path: 'inventario/:id/editar', element: <ExigeRol ruta="inventario">{pagina(InventarioEditPage, ['inventario', 'procesion'])}</ExigeRol> },
+          { path: 'cuentas', element: <ExigeRol ruta="cuentas">{pagina(CuentasPage, 'contabilidad')}</ExigeRol> },
           { path: 'contabilidad', element: <ExigeRol ruta="contabilidad">{pagina(ContabilidadAdminPage, 'contabilidad')}</ExigeRol> },
           { path: 'contabilidad/partida-doble', element: <ExigeRol ruta="contabilidad">{pagina(PartidaDoblePage, 'contabilidad')}</ExigeRol> },
           { path: 'tienda', element: <ExigeRol ruta="tienda">{pagina(TiendaAdminPage, 'tienda')}</ExigeRol> },

@@ -1924,6 +1924,29 @@ model IngresoEfectivoTienda {
   @@index([fecha])
 }
 
+enum SentidoTraspaso {
+  A_BANCO /// De la caja al banco: se lleva efectivo a ingresarlo
+  A_CAJA  /// Del banco a la caja: se saca efectivo
+}
+
+/// Efectivo que la tesorera lleva al banco o saca de él. No es ingreso ni
+/// gasto: solo cambia de sitio (570 Caja y 572 Bancos en la partida doble).
+/// Como `IngresoEfectivoTienda`, pero a mano y en los dos sentidos; no toca el
+/// efectivo por ingresar de la tienda.
+model TraspasoCajaBanco {
+  id          Int               @id @default(autoincrement())
+  /// El día del traspaso (a las 00:00 de Madrid).
+  fecha       DateTime
+  importe     Decimal           @db.Decimal(10, 2)
+  sentido     SentidoTraspaso
+  nota        String?           @db.VarChar(300)
+  /// Quién lo apuntó, copiado: sobrevive a la cuenta.
+  apuntadoPor String?           @db.VarChar(120)
+  createdAt   DateTime          @default(now())
+
+  @@index([fecha])
+}
+
 /// Lo vendido: un producto del catálogo, o algo suelto escrito a mano.
 
 model CajaVentaLinea {

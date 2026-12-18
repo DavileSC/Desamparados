@@ -726,7 +726,7 @@ async function cobrarEnTransaccion(
  * comparten el listado de impagos y el resumen de la entrada. Una cuota
  * devuelta y ya reemitida no se debe dos veces: cuenta su reemisión.
  */
-async function filasDeImpagos(incluirAnioActual: boolean, minimo: number) {
+export async function filasDeImpagos(incluirAnioActual: boolean, minimo: number) {
   const anioActual = Number(diaDeHoy().slice(0, 4));
   const leidos = await db.recibo.findMany({
     where: {

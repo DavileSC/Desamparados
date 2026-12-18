@@ -30,6 +30,7 @@ import { adminRoutes } from './routes/admin.routes.js';
 import { procesionRoutes } from './routes/procesion.routes.js';
 import { salidasRoutes, salidasCmsRoutes } from './routes/salidas.routes.js';
 import { transaccionRoutes } from './routes/transaccion.routes.js';
+import { cuentasRoutes } from './routes/cuentas.routes.js';
 import { publicacionRoutes } from './routes/publicacion.routes.js';
 import { contactoRoutes } from './routes/contacto.routes.js';
 import { panelRoutes } from './routes/panel.routes.js';
@@ -207,6 +208,7 @@ app.use('/api/procesion', conModulo('procesion'), procesionRoutes); // Citas, pa
 app.use('/api/salidas', conModulo('procesion'), salidasRoutes);  // Las salidas activas, para la web y el área de hermanos
 app.use('/api/cms/salidas', conModulo('procesion'), salidasCmsRoutes); // Alta, edición y fecha de las salidas, desde el CMS
 app.use('/api/transacciones', conModulo('contabilidad'), transaccionRoutes); // Contabilidad: las pantallas; los apuntes se escriben siempre
+app.use('/api/cuentas', conModulo('contabilidad'), cuentasRoutes); // Las cuentas de la tesorera: caja, banco, traspasos y deshacer el mismo día
 app.use('/api/cms/eventos', nucleo, cmsEventosRoutes); // El canal en directo del CMS (SSE): un solo proceso de la API
 app.use('/api/panel', nucleo, panelRoutes);      // Panel del CMS
 app.use('/api/datos', nucleo, datosRoutes);      // Datos e informes de la junta (el Informe anual lleva dentro su guarda)
