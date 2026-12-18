@@ -86,6 +86,41 @@ export class TurnosService {
   }
 
   /**
+   * Quién se apuntó a un día de reparto y si ya vino, para la ventana «Ver
+   * quién viene» de Secretaría. Salen también las anuladas (la web las esconde
+   * tras una casilla) y solo lo imprescindible: nombre, puesto, cuándo y cómo
+   * se apuntó y el estado. Nada de contacto ni de número de hermano: lo que
+   * hace falta aquí es saber si María González viene ese día, no su ficha.
+   */
+  static async citasDelTurno(turnoId: number) {
+    const turno = await db.turno.findUnique({ where: { id: turnoId }, select: { id: true } });
+    if (!turno) throw new NotFoundError('Día de reparto no encontrado.');
+    const citas = await db.cita.findMany({
+      where: { turnoId },
+      select: {
+        id: true,
+        estado: true,
+        createdAt: true,
+        hermano: { select: { nombre: true, apellidos: true } },
+        solicitud: { select: { puesto: true, origen: true } },
+        papeleta: { select: { puesto: true } },
+      },
+    });
+    // Como el censo: por apellidos y luego nombre; el id desempata para que el orden no baile.
+    return citas
+      .sort((a, b) => a.hermano.apellidos.localeCompare(b.hermano.apellidos, 'es') || a.hermano.nombre.localeCompare(b.hermano.nombre, 'es') || a.id - b.id)
+      .map((c) => ({
+        id: c.id,
+        // `apellidos` ya lleva los dos juntos (ver el esquema).
+        nombre: `${c.hermano.nombre} ${c.hermano.apellidos}`.trim(),
+        puesto: c.solicitud?.puesto ?? c.papeleta?.puesto ?? null,
+        origen: c.solicitud?.origen ?? null,
+        apuntadaEl: c.createdAt.toISOString(),
+        estado: c.estado,
+      }));
+  }
+
+  /**
    * El día del acto de la salida anterior de una salida a mano, o `null` si no
    * hubo ninguno (es la primera: ningún reparto es de otra temporada). Con
    * fecha este año, el último antes de ella; sin fecha, el último que ya

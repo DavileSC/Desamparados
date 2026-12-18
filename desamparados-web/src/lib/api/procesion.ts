@@ -245,6 +245,25 @@ export function turnosDeReparto(salida: string) {
   return llamarApi<TurnoDeReparto[]>(`/procesion/admin/turnos?${deLaSalida(salida)}`)
 }
 
+/**
+ * Quién eligió un día de reparto. Solo lo necesario para saber si viene:
+ * nada de contacto ni de número de hermano. Incluye las anuladas.
+ */
+export interface CitaDelDia {
+  id: number
+  nombre: string
+  puesto: string | null
+  /** Null si la cita no nació de una solicitud. */
+  origen: 'WEB' | 'MESA' | null
+  /** Cuándo se apuntó (ISO). */
+  apuntadaEl: string
+  estado: 'RESERVADA' | 'ATENDIDA' | 'NO_PRESENTADO' | 'CANCELADA'
+}
+
+export function citasDelDia(turnoId: number) {
+  return llamarApi<CitaDelDia[]>(`/procesion/admin/turnos/${turnoId}/citas`)
+}
+
 export function crearTurno(datos: { fecha: string; horaInicio: string; horaFin: string; capacidadEstimada: number | null; salida: string }) {
   return llamarApi<TurnoDeReparto>('/procesion/admin/turnos', { method: 'POST', json: datos })
 }

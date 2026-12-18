@@ -137,6 +137,7 @@ procesionRouter.post('/admin/procesar-ausencias', checkRole([Role.ADMIN, Role.SE
 //  ZONA ADMIN (GESTIÓN DE TURNOS DE REPARTO)
 // ==========================================
 procesionRouter.get('/admin/turnos', checkRole(rolesJunta, { secciones: ['procesion', 'mesa'] }), validate(salidaQuerySchema), ProcesionController.getTodosTurnos);
+procesionRouter.get('/admin/turnos/:id/citas', checkRole(rolesJunta, { secciones: ['procesion', 'mesa'] }), validateId, ProcesionController.getCitasDelTurno);
 procesionRouter.post('/admin/turnos', checkRole([Role.ADMIN, Role.SECRETARIA], { secciones: ['procesion'] }), validate(crearTurnoSchema), ProcesionController.crearTurno);
 procesionRouter.delete('/admin/turnos/:id', checkRole([Role.ADMIN, Role.SECRETARIA], { secciones: ['procesion'] }), validateId, ProcesionController.deleteTurno);
 

@@ -23,6 +23,7 @@ import { Dato, DatosDeFicha, Ficha, ListaDeFichas } from './listados/Fichas'
 import { useEnFichas } from './listados/useEnFichas'
 import CabeceraSeccion from './CabeceraSeccion'
 import VentanaFormulario from './VentanaFormulario'
+import VentanaCitasDelDia from './procesion/VentanaCitasDelDia'
 import Cortejo from './cortejo/Cortejo'
 import { site } from '../../config/site'
 import { useModulos } from '../../hooks/useModulos'
@@ -88,6 +89,7 @@ export default function ProcesionAdminPage() {
   const [guardando, setGuardando] = useState(false)
   const [errorDia, setErrorDia] = useState<string | null>(null)
   const [porBorrar, setPorBorrar] = useState<TurnoDeReparto | null>(null)
+  const [verCitasDe, setVerCitasDe] = useState<TurnoDeReparto | null>(null)
   const enFichas = useEnFichas()
   // La hora con la que se marcan los días ya pasados: la de abrir la pantalla basta.
   const [ahora] = useState(() => Date.now())
@@ -178,6 +180,9 @@ export default function ProcesionAdminPage() {
         </IconButton>
       </span>
     </Tooltip>
+  )
+  const verQuienViene = (t: TurnoDeReparto) => (
+    <Button size="small" onClick={() => setVerCitasDe(t)} sx={{ whiteSpace: 'nowrap' }}>Ver quién viene ({t.citas})</Button>
   )
   const aforoValido = !dia.conAforo || (/^\d+$/.test(dia.aforo) && Number(dia.aforo) > 0)
   const sinDias = plazo !== null && plazo.diasDeReparto === 0
@@ -290,6 +295,7 @@ export default function ProcesionAdminPage() {
                       <Dato etiqueta="Citas">{t.citas}{!pasado && t.capacidadEstimada !== null && ` de ${t.capacidadEstimada}`}</Dato>
                       <Dato etiqueta="Vinieron">{t.vinieron > 0 || pasado ? t.vinieron : '—'}</Dato>
                     </DatosDeFicha>
+                    <Box sx={{ justifySelf: 'start', ml: -1 }}>{verQuienViene(t)}</Box>
                   </Ficha>
                 )
               })}
@@ -303,6 +309,7 @@ export default function ProcesionAdminPage() {
                   <TableCell>Horario</TableCell>
                   <TableCell align="right">Citas</TableCell>
                   <TableCell align="right">Vinieron</TableCell>
+                  <TableCell><Box component="span" sx={soloLector}>Quién viene</Box></TableCell>
                   {puedeCambiar && <TableCell padding="none" sx={{ width: 64 }}><Box component="span" sx={soloLector}>Acciones</Box></TableCell>}
                 </TableRow>
               </TableHead>
@@ -320,6 +327,7 @@ export default function ProcesionAdminPage() {
                         {!pasado && t.capacidadEstimada !== null && <Box component="span" sx={{ color: 'text.secondary' }}> de {t.capacidadEstimada}</Box>}
                       </TableCell>
                       <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{t.vinieron > 0 || pasado ? t.vinieron : '—'}</TableCell>
+                      <TableCell align="right">{verQuienViene(t)}</TableCell>
                       {puedeCambiar && (
                         <TableCell padding="none" align="right" sx={{ pr: 1 }}>
                           {/* Un día ya pasado es historia del reparto: no se borra. */}
@@ -330,7 +338,7 @@ export default function ProcesionAdminPage() {
                   )
                 })}
                 {ordenados.length === 0 && (
-                  <TableRow><TableCell colSpan={puedeCambiar ? 5 : 4} sx={{ py: 4, textAlign: 'center', color: 'text.secondary' }}>Todavía no hay días de reparto.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={puedeCambiar ? 6 : 5} sx={{ py: 4, textAlign: 'center', color: 'text.secondary' }}>Todavía no hay días de reparto.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
@@ -371,6 +379,8 @@ export default function ProcesionAdminPage() {
         onConfirmar={() => void cambiar(false)}
         onCancelar={() => setCerrando(false)}
       />
+
+      {verCitasDe && <VentanaCitasDelDia turno={verCitasDe} ahora={ahora} onCerrar={() => setVerCitasDe(null)} />}
 
       <DialogoConfirmacion
         abierto={porBorrar !== null}

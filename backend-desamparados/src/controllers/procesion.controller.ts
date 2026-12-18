@@ -112,6 +112,10 @@ export class ProcesionController {
     res.status(200).json(turnos);
   });
 
+  static getCitasDelTurno = manejar('Error obteniendo las citas del día', async (req, res) => {
+    res.status(200).json(await TurnosService.citasDelTurno(Number(req.params.id)));
+  });
+
   static crearTurno = manejar('Error creando el turno', async (req, res) => {
     const nuevoTurno = await TurnosService.crearTurno(req.body, await salidaDe(req), AuditoriaService.metaFromReq(req));
     res.status(201).json(nuevoTurno);
