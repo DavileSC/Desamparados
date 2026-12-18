@@ -45,15 +45,35 @@ function servidor(recibos: unknown[] = []) {
 
 /** La última petición del listado, no la de los contadores (van a la vez). */
 const ultimaAlListado = (simulado: ReturnType<typeof vi.fn>) =>
-  String(simulado.mock.calls.map(([url]) => String(url)).filter((url) => !url.includes('/resumen') && !url.includes('/hermanos')).at(-1))
+  String(simulado.mock.calls.map(([url]) => String(url)).filter((url) => !url.includes('/resumen') && !url.includes('/hermanos') && !url.includes('/panel') && !url.includes('/remesas')).at(-1))
 
 const llamadas = (simulado: ReturnType<typeof vi.fn>, filtro: (ruta: string, init?: RequestInit) => boolean) =>
   simulado.mock.calls.filter(([url, init]) => filtro(String(url), init as RequestInit | undefined))
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-/** El listado de recibos: sin vista, la página abre en el resumen. */
+/** El listado de recibos. */
 const EN_RECIBOS = { ruta: '/cms/tesoreria?vista=recibos' }
+
+const cero = { cuenta: 0, total: 0 }
+const PANEL = {
+  year: new Date().getFullYear(), emitido: { cuenta: 79, total: 2700 },
+  estados: { PENDIENTE: { cuenta: 12, total: 390 }, REMESADO: cero, PAGADO: { cuenta: 77, total: 2310 }, DEVUELTO: { cuenta: 2, total: 72 }, EXENTO: cero, ANULADO: cero, REEMBOLSADO: cero },
+  antiguedad: [], porMetodo: [], ultimosCobros: [],
+  tareas: { remesasCargadas: [], porCobrar: { recibos: 12, hermanos: 12, total: 390 }, impagos: { hermanos: 0, total: 0 } },
+}
+const RESUMEN = { estados: { PENDIENTE: { cuenta: 12, total: 390 }, REMESADO: { cuenta: 3, total: 108 }, PAGADO: { cuenta: 77, total: 2310 }, DEVUELTO: { cuenta: 2, total: 72 }, EXENTO: cero, ANULADO: cero, REEMBOLSADO: cero }, devueltosPorResolver: { cuenta: 2, total: 72 } }
+
+/** Un servidor con panel, resumen, estado de remesas y listado. */
+function conCifras(remesas: unknown = { configurada: false, problemas: [], fechaCobroMinima: '2026-01-01', remesas: [] }) {
+  return vi.fn().mockImplementation((url: string) => {
+    const ruta = String(url)
+    if (ruta.includes('/panel')) return json(PANEL)
+    if (ruta.includes('/resumen')) return json(RESUMEN)
+    if (ruta.includes('/recibos/admin/remesas')) return json(remesas)
+    return json({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } })
+  })
+}
 
 describe('TesoreriaAdminPage', () => {
   it('dice cuántos recibos hay en total, no cuántos se ven', async () => {
@@ -216,27 +236,67 @@ describe('TesoreriaAdminPage', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: /recibos elegidos/i })).not.toBeInTheDocument())
   })
 
-  it('sin vista, abre en el resumen; un enlace con filtros (desde Contabilidad) va a los recibos', async () => {
-    const panel = {
-      year: 2026, emitido: { cuenta: 10, total: 360 },
-      estados: { PENDIENTE: { cuenta: 2, total: 72 }, REMESADO: { cuenta: 0, total: 0 }, PAGADO: { cuenta: 8, total: 288 }, DEVUELTO: { cuenta: 0, total: 0 }, EXENTO: { cuenta: 0, total: 0 }, ANULADO: { cuenta: 0, total: 0 }, REEMBOLSADO: { cuenta: 0, total: 0 } },
-      antiguedad: [{ year: 2026, cuenta: 2, total: 72 }], porMetodo: [{ metodo: 'EFECTIVO', cuenta: 8, total: 288 }], ultimosCobros: [],
-      tareas: { remesasCargadas: [], porCobrar: { recibos: 2, hermanos: 2, total: 72 }, impagos: { hermanos: 0, total: 0 } },
-    }
-    const user = userEvent.setup({ delay: null })
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => String(url).includes('/panel')
-      ? json(panel)
-      : json({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } })))
+  it('abre en Recibos, sin pestaña Resumen, con «Por cobrar» pulsado y la frase del año', async () => {
+    const simulado = conCifras()
+    vi.stubGlobal('fetch', simulado)
     renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria' })
 
-    expect(await screen.findByText('2 hermanos tienen recibos pendientes de 2026')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
-
-    // Una cifra lleva a sus recibos, y la pestaña Resumen vuelve aunque el estado siga en la dirección.
-    await user.click(screen.getByRole('button', { name: /^pendiente: 72,00/i }))
     expect(await screen.findByRole('tab', { name: 'Recibos' })).toHaveAttribute('aria-selected', 'true')
-    await user.click(screen.getByRole('tab', { name: 'Resumen' }))
-    expect(await screen.findByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: 'Resumen' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Quién debe' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^por cobrar/i })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(ultimaAlListado(simulado)).toContain('estado=PENDIENTE'))
+
+    const frase = await screen.findByText(/se han cobrado/i)
+    expect(frase.parentElement).toHaveTextContent(`En ${PANEL.year} se han cobrado 2.310,00 € de 77 recibos · faltan 390,00 € de 12 hermanos · 2 devueltos`)
+  })
+
+  it('un enlace viejo a ?vista=resumen cae en Recibos', async () => {
+    vi.stubGlobal('fetch', conCifras())
+    renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria?vista=resumen' })
+    expect(await screen.findByRole('tab', { name: 'Recibos' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('la frase usa singulares, y sin deuda ni devueltos lo dice o calla', async () => {
+    const panel = { ...PANEL, estados: { ...PANEL.estados, PAGADO: { cuenta: 1, total: 36 } }, tareas: { ...PANEL.tareas, porCobrar: { recibos: 0, hermanos: 0, total: 0 } } }
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => String(url).includes('/panel') ? json(panel)
+      : String(url).includes('/resumen') ? json({ ...RESUMEN, devueltosPorResolver: { cuenta: 1, total: 36 } })
+      : json({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } })))
+    renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria' })
+    const frase = (await screen.findByText(/se han cobrado/i)).parentElement
+    expect(frase).toHaveTextContent('de 1 recibo · no falta nada por cobrar · 1 devuelto')
+  })
+
+  it('las píldoras cambian el filtro de estado; «Todos» pide sin estado y «N devueltos» de la frase filtra devueltos', async () => {
+    const user = userEvent.setup({ delay: null })
+    const simulado = conCifras()
+    vi.stubGlobal('fetch', simulado)
+    renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria' })
+
+    await user.click(await screen.findByRole('button', { name: /^cobrados/i }))
+    await waitFor(() => expect(ultimaAlListado(simulado)).toContain('estado=PAGADO'))
+    expect(screen.getByRole('button', { name: /^cobrados/i })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: /^todos/i }))
+    await waitFor(() => expect(ultimaAlListado(simulado)).not.toContain('estado='))
+    expect(screen.getByRole('button', { name: /^todos/i })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(await screen.findByRole('button', { name: '2 devueltos' }))
+    await waitFor(() => expect(ultimaAlListado(simulado)).toContain('estado=DEVUELTO'))
+    expect(screen.getByRole('button', { name: /^devueltos/i })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('«Por cobrar» suma lo remesado solo con el módulo de remesas, y un estado raro del enlace sale como quinta píldora', async () => {
+    vi.stubGlobal('fetch', conCifras())
+    renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria?estado=EXENTO', modulos: ['remesas'] })
+    expect(await screen.findByRole('button', { name: 'Por cobrar · 15' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /^exentos/i })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('con «Por cobrar» y nada que cobrar, lo dice', async () => {
+    vi.stubGlobal('fetch', conCifras())
+    renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria' })
+    expect(await screen.findByText('No hay nada por cobrar.')).toBeInTheDocument()
   })
 
   it('busca por hermano o concepto y filtra por estado, volviendo a la primera página', async () => {
@@ -280,27 +340,10 @@ describe('TesoreriaAdminPage', () => {
     const simulado = servidor()
     vi.stubGlobal('fetch', simulado)
     renderWithProviders(<TesoreriaAdminPage />, EN_RECIBOS)
-    await screen.findByText(`Recibos del año ${new Date().getFullYear()}`)
+    await waitFor(() => expect(ultimaAlListado(simulado)).toContain(`year=${new Date().getFullYear()}`))
 
     await user.clear(screen.getByLabelText(/año/i))
-    expect(await screen.findByText('Recibos de todos los años')).toBeInTheDocument()
     await waitFor(() => expect(ultimaAlListado(simulado)).not.toContain('year='))
-  })
-
-  it('los contadores dicen cuántos hay y cuánto suman; exentos y anulados no suman', async () => {
-    const cero = { cuenta: 0, total: 0 }
-    const resumen = { estados: { PENDIENTE: { cuenta: 120, total: 4320 }, REMESADO: { cuenta: 40, total: 1440 }, PAGADO: cero, DEVUELTO: { cuenta: 5, total: 180 }, EXENTO: { cuenta: 7, total: 252 }, ANULADO: cero } }
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => String(url).includes('/resumen')
-      ? json(resumen)
-      : json({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } })))
-    renderWithProviders(<TesoreriaAdminPage />, EN_RECIBOS)
-
-    const pendientes = await screen.findByRole('button', { name: /^pendientes/i })
-    await waitFor(() => expect(pendientes).toHaveTextContent('120'))
-    expect(pendientes).toHaveTextContent('4.320,00')
-    expect(screen.getByRole('button', { name: /^todos/i })).toHaveTextContent('172')
-    expect(screen.getByRole('button', { name: /^exentos/i })).toHaveTextContent('no cuentan')
-    expect(screen.getByRole('button', { name: /^todos/i })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('«Reemitir» abre el nuevo recibo con los datos del devuelto; una papeleta devuelta no se reemite aquí', async () => {
@@ -495,8 +538,12 @@ describe('TesoreriaAdminPage', () => {
     await waitFor(() => expect(ultimaAlListado(simulado)).toContain('recibo=7'))
     expect(ultimaAlListado(simulado)).not.toContain('year=')
 
+    // Ese recibo se ve esté como esté: el «Por cobrar» por defecto no cuenta.
+    expect(ultimaAlListado(simulado)).not.toContain('estado=')
+
     await user.click(screen.getByRole('button', { name: 'Todos los recibos' }))
     await waitFor(() => expect(ultimaAlListado(simulado)).not.toContain('recibo='))
+    await waitFor(() => expect(ultimaAlListado(simulado)).toContain('estado=PENDIENTE'))
   })
 
   it('un devuelto ya reemitido no pide reemitirse otra vez', async () => {
@@ -517,12 +564,26 @@ describe('TesoreriaAdminPage', () => {
     expect(screen.queryByRole('tab', { name: 'Modelo 182' })).not.toBeInTheDocument()
   })
 
-  it('con solo Remesas encendido, está esa pestaña y no Modelo 182', async () => {
-    vi.stubGlobal('fetch', responder(0))
-    renderWithProviders(<TesoreriaAdminPage />, { ...EN_RECIBOS, modulos: ['remesas'] })
+  it('con el módulo de remesas pero sin banco configurado ni remesas, la pestaña está escondida y su vista cae en Recibos', async () => {
+    vi.stubGlobal('fetch', conCifras())
+    renderWithProviders(<TesoreriaAdminPage />, { ruta: '/cms/tesoreria?vista=remesas', modulos: ['remesas'] })
 
-    expect(await screen.findByRole('tab', { name: 'Remesas' })).toBeInTheDocument()
+    await screen.findByText(/se han cobrado/i)
+    expect(screen.queryByRole('tab', { name: 'Remesas' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Recibos' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('tab', { name: 'Modelo 182' })).not.toBeInTheDocument()
+  })
+
+  it('con remesas hechas, la pestaña Remesas aparece', async () => {
+    vi.stubGlobal('fetch', conCifras({ configurada: false, problemas: [], fechaCobroMinima: '2026-01-01', remesas: [{ id: 1 }] }))
+    renderWithProviders(<TesoreriaAdminPage />, { ...EN_RECIBOS, modulos: ['remesas'] })
+    expect(await screen.findByRole('tab', { name: 'Remesas' })).toBeInTheDocument()
+  })
+
+  it('con el banco configurado, la pestaña Remesas aparece', async () => {
+    vi.stubGlobal('fetch', conCifras({ configurada: true, problemas: [], fechaCobroMinima: '2026-01-01', remesas: [] }))
+    renderWithProviders(<TesoreriaAdminPage />, { ...EN_RECIBOS, modulos: ['remesas'] })
+    expect(await screen.findByRole('tab', { name: 'Remesas' })).toBeInTheDocument()
   })
 
   it('una papeleta devuelta solo la da por perdida el Hermano Mayor, con su motivo', async () => {

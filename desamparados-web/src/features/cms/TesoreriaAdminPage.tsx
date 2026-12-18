@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Autocomplete, Box, Button, CircularProgress, Menu, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
+import { Alert, Autocomplete, Box, Button, CircularProgress, Menu, MenuItem, Skeleton, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../altas/auth/store'
 import { puede } from '../../app/permisos'
@@ -14,7 +14,9 @@ import {
   crearRecibo,
   darPorPerdida,
   esAnioCompleto,
+  estadoRemesas,
   generarCuotas,
+  panelTesoreria,
   recibosDelCms,
   resumenDeRecibos,
   cobrarRecibo,
@@ -25,6 +27,7 @@ import {
   type DatosDevolucion,
   type EmittableReceiptType,
   type FiltrosRecibos,
+  type PanelTesoreria,
   type ReceiptBrother,
   type ReceiptType,
   type ResumenRecibos,
@@ -36,13 +39,12 @@ import CabeceraSeccion from './CabeceraSeccion'
 import VentanaFormulario from './VentanaFormulario'
 import BarraListado, { type Opcion } from './listados/BarraListado'
 import { useFiltrosUrl } from './listados/useFiltrosUrl'
-import ContadoresEstado from './tesoreria/ContadoresEstado'
+import FiltroEstado, { type EleccionEstado } from './tesoreria/FiltroEstado'
 import ListaRecibos from './tesoreria/ListaRecibos'
 import DialogoEstado, { type CambioEstado } from './tesoreria/DialogoEstado'
 import IncidenciasDePago from './tesoreria/IncidenciasDePago'
 import Modelo182 from './tesoreria/Modelo182'
 import Remesas from './tesoreria/Remesas'
-import PanelResumen, { type Destino } from './tesoreria/PanelResumen'
 import VentanaCobro from './tesoreria/VentanaCobro'
 import VentanaCuotasDeHermano from './tesoreria/VentanaCuotasDeHermano'
 import FichaRecibo from './tesoreria/FichaRecibo'
@@ -71,7 +73,9 @@ const ORDENES_RECIBOS: Opcion[] = [
 const valoresDe = (opciones: Opcion[]) => opciones.map((o) => o.valor)
 const FILTROS_RECIBOS = {
   q: {},
-  estado: { validos: valoresDe(ESTADOS_RECIBO) },
+  // Lo que la tesorera busca es lo que falta por cobrar: por defecto, eso.
+  // `todos` es la forma de pedir «sin estado» sin que el valor por defecto vuelva.
+  estado: { porDefecto: 'PENDIENTE', validos: [...valoresDe(ESTADOS_RECIBO), 'todos'] },
   tipo: { validos: valoresDe(TIPOS_RECIBO) },
   orden: { porDefecto: 'recientes', validos: valoresDe(ORDENES_RECIBOS) },
   // Un recibo concreto, al llegar desde un apunte de Contabilidad.
@@ -91,6 +95,30 @@ const nombreHermano = (h: ReceiptBrother) => `${h.apellidos}, ${h.nombre}${h.num
 // `reemisionDe`: el devuelto que se vuelve a cobrar, si se llegó por «Reemitir».
 interface NuevoRecibo { hermano: ReceiptBrother | null; year: string; concepto: string; importe: string; tipo: EmittableReceiptType | ''; reemisionDe?: number }
 
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+
+/**
+ * Cómo va el año en una línea, en vez de un resumen aparte. Si no cargan las
+ * cifras no sale nada: la página sirve igual sin ellas.
+ */
+function FraseDeCifras({ year, cifras, resumen, onVerDevueltos }: { year: string; cifras: { year: string; panel: PanelTesoreria | null } | null; resumen: ResumenRecibos | null; onVerDevueltos: () => void }) {
+  if (cifras?.year === year && !cifras.panel) return null
+  if (cifras?.year !== year || !cifras.panel) return <Skeleton variant="text" width={420} sx={{ maxWidth: '100%', fontSize: 16, mb: 2 }} />
+  const { panel } = cifras
+  const cobrado = panel.estados.PAGADO
+  const falta = panel.tareas.porCobrar
+  const devueltos = resumen?.devueltosPorResolver?.cuenta ?? panel.estados.DEVUELTO.cuenta
+  return (
+    <Typography sx={{ mb: 2 }}>
+      <strong>En {panel.year}</strong> se han cobrado <strong>{euros(cobrado.total)}</strong> de {plural(cobrado.cuenta, 'recibo', 'recibos')}
+      {' · '}{falta.total > 0
+        ? <>faltan <strong>{euros(falta.total)}</strong> de {plural(falta.hermanos, 'hermano', 'hermanos')}</>
+        : 'no falta nada por cobrar'}
+      {devueltos > 0 && <>{' · '}<Button variant="text" size="small" onClick={onVerDevueltos} sx={{ minWidth: 0, p: 0, verticalAlign: 'baseline', textTransform: 'none', fontSize: 'inherit' }}>{plural(devueltos, 'devuelto', 'devueltos')}</Button></>}
+    </Typography>
+  )
+}
+
 export default function TesoreriaAdminPage() {
   const { activo } = useModulos()
   const anioActual = useAhora().getFullYear()
@@ -98,21 +126,21 @@ export default function TesoreriaAdminPage() {
   const conModelo182 = activo('modelo-182')
   const [params, setParams] = useSearchParams()
   const vistaPedida = params.get('vista')
-  // Sin vista, el resumen, que es la entrada; pero un enlace con filtros de
-  // recibos (desde Contabilidad, o uno guardado) va a los recibos. Una vista de
-  // un módulo apagado cae en Recibos.
-  const conFiltros = ['q', 'estado', 'tipo', 'orden', 'recibo', 'anio', 'pagina'].some((clave) => params.has(clave))
-  const vista = vistaPedida === 'resumen' || vistaPedida === 'impagos' || vistaPedida === 'recibos' || (vistaPedida === 'remesas' && conRemesas) || (vistaPedida === 'modelo182' && conModelo182)
-    ? vistaPedida
-    : vistaPedida === null && !conFiltros ? 'resumen' : 'recibos'
-  // Llegado a los recibos por los filtros, la vista se escribe en la dirección:
-  // si no, al quitar el último filtro (cambiar de año vuelve a la página 1 y
-  // borra «pagina») se saltaría al resumen sin haberlo pedido.
+  // Remesas se esconde hasta que el banco del Grupo esté activo: la tesorera no
+  // la necesita antes. Una vista de un módulo apagado o escondido cae en Recibos.
+  const [remesasEnUso, setRemesasEnUso] = useState(false)
   useEffect(() => {
-    if (vista === 'recibos' && vistaPedida === null) {
-      setParams((anteriores) => { const siguientes = new URLSearchParams(anteriores); siguientes.set('vista', 'recibos'); return siguientes }, { replace: true })
-    }
-  }, [vista, vistaPedida, setParams])
+    if (!conRemesas) return
+    let cancelado = false
+    estadoRemesas()
+      .then((estado) => { if (!cancelado) setRemesasEnUso(estado.configurada || estado.remesas.length > 0) })
+      .catch(() => { if (!cancelado) setRemesasEnUso(false) })
+    return () => { cancelado = true }
+  }, [conRemesas])
+  const verRemesas = conRemesas && remesasEnUso
+  const vista = vistaPedida === 'impagos' || (vistaPedida === 'remesas' && verRemesas) || (vistaPedida === 'modelo182' && conModelo182)
+    ? vistaPedida
+    : 'recibos'
   // La baja es de Secretaría: aquí solo la dan quienes también gestionan el censo.
   const sesion = useAuthStore((state) => state.cms)
   // La ruta que da la baja es la del censo (ROLES_CENSO, sección «hermanos»).
@@ -157,6 +185,9 @@ export default function TesoreriaAdminPage() {
   const [meta, setMeta] = useState<MetaPaginacion | null>(null)
   const [resumen, setResumen] = useState<ResumenRecibos | null>(null)
 
+  // Con `?recibo=` (desde Contabilidad) se ve ese recibo esté como esté.
+  const estadoEfectivo = (filtros.recibo || filtros.estado === 'todos' ? '' : filtros.estado) as AdminReceiptStatus | ''
+
   // `vigente` es la guarda de cancelación de useListadoPaginado traída aquí: dos
   // clics rápidos en el paginador lanzan dos cargas que pueden resolverse en
   // orden inverso y dejar en pantalla los datos de una página con la URL
@@ -168,7 +199,7 @@ export default function TesoreriaAdminPage() {
     if (year && !esAnioCompleto(year)) return Promise.resolve()
     const { q, tipo, recibo } = filtros as FiltrosRecibos
     return Promise.all([
-      recibosDelCms(year, { pagina, porPagina }, filtros as FiltrosRecibos),
+      recibosDelCms(year, { pagina, porPagina }, { ...(filtros as FiltrosRecibos), estado: estadoEfectivo }),
       // Los contadores, con los mismos filtros menos el estado: son los que lo eligen.
       resumenDeRecibos(year, { q, tipo, recibo }),
     ]).then(([response, cifras]) => {
@@ -176,7 +207,7 @@ export default function TesoreriaAdminPage() {
       setReceipts(response.data); setMeta(response.meta)
       setResumen(cifras?.estados ? cifras : null)
     })
-  }, [year, pagina, porPagina, filtros])
+  }, [year, pagina, porPagina, filtros, estadoEfectivo])
   useEffect(() => {
     let cancelado = false
     cargar(() => !cancelado)
@@ -184,6 +215,20 @@ export default function TesoreriaAdminPage() {
       .finally(() => { if (!cancelado) setLoading(false) })
     return () => { cancelado = true }
   }, [cargar])
+
+  // Las cifras del año de la frase de arriba: el del filtro o, con «todos los
+  // años», el en curso. Lo cargado lleva su año, para no enseñar el de antes.
+  const anioDeCifras = esAnioCompleto(year) ? year : String(anioActual)
+  const [versionCifras, setVersionCifras] = useState(0)
+  const [cifras, setCifras] = useState<{ year: string; panel: PanelTesoreria | null } | null>(null)
+  useEffect(() => {
+    let cancelado = false
+    panelTesoreria(anioDeCifras)
+      .then((panel) => { if (!cancelado) setCifras({ year: anioDeCifras, panel: panel?.estados ? panel : null }) })
+      .catch(() => { if (!cancelado) setCifras({ year: anioDeCifras, panel: null }) })
+    return () => { cancelado = true }
+  }, [anioDeCifras, versionCifras])
+  const recargarCifras = () => setVersionCifras((v) => v + 1)
 
   // Buscador de la ventana «Nuevo recibo»: espera a que se deje de teclear y
   // descarta las respuestas que lleguen tarde.
@@ -235,7 +280,7 @@ export default function TesoreriaAdminPage() {
     try { resultado = await generarCuotas({ year: Number(cuotas.year), importe: Number(cuotas.importe), concepto: cuotas.concepto }) }
     catch (err: unknown) { setErrorCuotas(err instanceof Error ? err.message : 'No se han podido generar las cuotas.'); return }
     finally { setWorking(false) }
-    setGenerando(false)
+    setGenerando(false); recargarCifras()
     setNotice(`${resultado.message}${resultado.omitidos ? ` Omitidos: ${resultado.omitidos}.` : ''}`)
     await verAnio(cuotas.year)
   }
@@ -247,7 +292,7 @@ export default function TesoreriaAdminPage() {
     try { resultado = await crearRecibo({ hermanoId: nuevo.hermano.id, year: Number(nuevo.year), concepto: nuevo.concepto.trim(), importe: leerImporte(nuevo.importe), tipo: nuevo.tipo, ...(nuevo.reemisionDe !== undefined ? { reemisionDeId: nuevo.reemisionDe } : {}) }) }
     catch (err: unknown) { setErrorNuevo(err instanceof Error ? err.message : 'No se ha podido emitir el recibo.'); return }
     finally { setWorking(false) }
-    setEmitiendo(false)
+    setEmitiendo(false); recargarCifras()
     setNotice(`${resultado.message} Queda pendiente de cobro.`)
     await verAnio(nuevo.year)
   }
@@ -255,13 +300,13 @@ export default function TesoreriaAdminPage() {
   // Cobrar abre «Registrar cobro», donde se elige cómo se paga y qué día.
   const abrirCobro = (recibos: AdminReceipt[]) => { setFicha(null); setCobro({ abierto: true, recibos }) }
   const cobrado = async (mensaje: string) => {
-    setCobro({ abierto: false, recibos: [] }); setElegidos(new Map()); setNotice(mensaje); setError(null)
+    setCobro({ abierto: false, recibos: [] }); setElegidos(new Map()); setNotice(mensaje); setError(null); recargarCifras()
     await cargar().catch((err: unknown) => setError(err instanceof Error ? err.message : 'No se han podido cargar los recibos.'))
   }
   // Un remesado lo cobra el banco: se confirma por domiciliación, sin ventana.
   const confirmar = async (receipt: AdminReceipt) => {
     setWorking(true); setError(null); setNotice(null); setFicha(null)
-    try { const resultado = await cobrarRecibo(receipt.id, 'DOMICILIACION'); setNotice(resultado.message); await cargar() }
+    try { const resultado = await cobrarRecibo(receipt.id, 'DOMICILIACION'); setNotice(resultado.message); recargarCifras(); await cargar() }
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'No se ha podido cobrar el recibo.') }
     finally { setWorking(false) }
   }
@@ -272,15 +317,13 @@ export default function TesoreriaAdminPage() {
   })
   const totalElegido = [...elegidos.values()].reduce((s, r) => s + Number(r.importe), 0)
 
-  const cambiarVista = (valor: string, estado?: AdminReceiptStatus) => setParams((anteriores) => {
+  const cambiarVista = (valor: string) => setParams((anteriores) => {
     const siguientes = new URLSearchParams(anteriores)
-    // «resumen» va escrito: sin él, los filtros de los recibos que siguen en la
-    // dirección (el estado elegido en una cifra) llevarían otra vez a los recibos.
     siguientes.set('vista', valor)
-    if (estado) { siguientes.set('estado', estado); siguientes.delete('pagina') }
     return siguientes
   })
-  const ir = (destino: Destino) => cambiarVista(destino.vista, destino.vista === 'recibos' ? destino.estado : undefined)
+  // El filtro de estado de un recibo concreto no tiene sentido: se suelta.
+  const elegirEstado = (estado: EleccionEstado) => cambiarFiltros({ estado, recibo: '' })
 
   const abrirPerdida = (recibo: AdminReceipt) => { setFicha(null); setMotivoPerdida(''); setErrorPerdida(null); setPerdida(recibo) }
   const confirmarPerdida = async () => {
@@ -288,7 +331,7 @@ export default function TesoreriaAdminPage() {
     setWorking(true); setErrorPerdida(null); setNotice(null)
     try {
       const r = await darPorPerdida(perdida.id, motivoPerdida.trim() || undefined)
-      setPerdida(null); setNotice(r.message)
+      setPerdida(null); setNotice(r.message); recargarCifras()
       await cargar()
     } catch (err: unknown) {
       setErrorPerdida(err instanceof Error ? err.message : 'No se ha podido dar por perdida.')
@@ -301,7 +344,7 @@ export default function TesoreriaAdminPage() {
     setWorking(true); setErrorCambio(null); setNotice(null)
     try {
       const resultado = await cambiarEstadoRecibo(cambio.recibo.id, { estado: cambio.destino, ...devolucion })
-      setCambio(null)
+      setCambio(null); recargarCifras()
       setNotice(resultado.message)
       await cargar()
     } catch (err: unknown) {
@@ -312,8 +355,6 @@ export default function TesoreriaAdminPage() {
     } finally { setWorking(false) }
   }
 
-  // El resumen es de un ejercicio: con «todos los años» en los recibos, el de hoy.
-  const anioDelResumen = esAnioCompleto(year) ? year : String(anioActual)
   const cuotasValidas = Boolean(cuotas.year) && Number(cuotas.importe) > 0 && Boolean(cuotas.concepto)
   const importeNuevo = leerImporte(nuevo.importe)
   const nuevoValido = nuevo.hermano !== null && esAnioCompleto(nuevo.year) && nuevo.concepto.trim() !== '' && importeNuevo > 0 && nuevo.tipo !== ''
@@ -332,20 +373,15 @@ export default function TesoreriaAdminPage() {
     </CabeceraSeccion>
     <IncidenciasDePago />
     <VentanaCuotasDeHermano abierto={importesCuota} onCerrar={() => setImportesCuota(false)} onGuardado={(texto) => setNotice(texto)} />
+    <FraseDeCifras year={anioDeCifras} cifras={cifras} resumen={resumen} onVerDevueltos={() => elegirEstado('DEVUELTO')} />
     <Tabs value={vista} onChange={(_, valor: string) => cambiarVista(valor)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 3 }}>
-      <Tab value="resumen" label="Resumen" />
       <Tab value="recibos" label="Recibos" />
-      {conRemesas && <Tab value="remesas" label="Remesas" />}
-      <Tab value="impagos" label="Impagos" />
+      <Tab value="impagos" label="Quién debe" />
       {conModelo182 && <Tab value="modelo182" label="Modelo 182" />}
+      {verRemesas && <Tab value="remesas" label="Remesas" />}
     </Tabs>
     {notice && vista !== 'recibos' && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setNotice(null)}>{notice}</Alert>}
-    {vista === 'resumen' ? <>
-      <TextField select size="small" label="Ejercicio" value={anioDelResumen} onChange={(e) => cambiarAnio(e.target.value)} sx={{ mb: 2.5, minWidth: 160 }}>
-        {Array.from({ length: 7 }, (_, i) => String(anioActual + 1 - i)).map((anio) => <MenuItem key={anio} value={anio}>{anio}</MenuItem>)}
-      </TextField>
-      <PanelResumen key={notice ?? ''} year={anioDelResumen} conRemesas={conRemesas} conModelo182={conModelo182} onIr={ir} />
-    </> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeDarDeBaja} /> : vista === 'remesas' ? <Remesas /> : vista === 'modelo182' ? <Modelo182 puedeCambiar={puede(sesion, ['ADMIN', 'TESORERIA'], 'tesoreria')} /> : <>
+    {vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeDarDeBaja} /> : vista === 'remesas' ? <Remesas /> : vista === 'modelo182' ? <Modelo182 puedeCambiar={puede(sesion, ['ADMIN', 'TESORERIA'], 'tesoreria')} /> : <>
     {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}{notice && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setNotice(null)}>{notice}</Alert>}
     <VentanaFormulario
       abierto={generando}
@@ -408,9 +444,6 @@ export default function TesoreriaAdminPage() {
         {(Object.keys(typeLabels) as EmittableReceiptType[]).map((tipo) => <MenuItem key={tipo} value={tipo}>{typeLabels[tipo]}</MenuItem>)}
       </TextField>
     </VentanaFormulario>
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2, alignItems: { sm: 'center' } }}>
-      <Typography variant="h4" sx={{ flexGrow: 1 }}>{esAnioCompleto(year) ? `Recibos del año ${year}` : 'Recibos de todos los años'}</Typography>
-    </Stack>
     <BarraListado
       valores={filtros}
       onCambiar={cambiarFiltros}
@@ -440,9 +473,9 @@ export default function TesoreriaAdminPage() {
         Solo el recibo #{filtros.recibo}, al que lleva su apunte de Contabilidad.
       </Alert>
     )}
-    <ContadoresEstado resumen={resumen} elegido={filtros.estado as AdminReceiptStatus | ''} onElegir={(estado) => cambiarFiltros({ estado })} />
+    <FiltroEstado resumen={resumen} conRemesas={conRemesas} elegido={estadoEfectivo} onElegir={elegirEstado} />
     {loading ? <CircularProgress aria-label="Cargando recibos" /> : receipts.length === 0
-      ? <Alert severity="info">{filtros.q || filtros.estado || filtros.tipo ? 'No hay recibos con esta búsqueda o estos filtros.' : filtros.recibo ? `No existe el recibo #${filtros.recibo}.` : esAnioCompleto(year) ? 'No hay recibos para este año.' : 'No hay recibos.'}</Alert>
+      ? <Alert severity="info">{filtros.q || filtros.tipo ? 'No hay recibos con esta búsqueda o estos filtros.' : filtros.recibo ? `No existe el recibo #${filtros.recibo}.` : estadoEfectivo === 'PENDIENTE' ? 'No hay nada por cobrar.' : estadoEfectivo ? 'No hay recibos con esta búsqueda o estos filtros.' : esAnioCompleto(year) ? 'No hay recibos para este año.' : 'No hay recibos.'}</Alert>
       : <>
         {elegidos.size > 0 && (
           <Box role="region" aria-label="Recibos elegidos" sx={{ position: 'sticky', top: 8, zIndex: 2, mb: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, borderRadius: 2, bgcolor: 'background.paper', border: 1, borderColor: 'secondary.main', boxShadow: 6 }}>
