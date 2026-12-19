@@ -34,6 +34,7 @@ import { useFichasDeLaCuenta } from '../features/areaHermano/perfil/fichasDeLaCu
 import { useAvisoPapeletas } from '../features/areaHermano/procesion/useAvisoPapeletas'
 import FranjaPapeletas from '../features/areaHermano/procesion/FranjaPapeletas'
 import VentanaPapeletas from '../features/areaHermano/procesion/VentanaPapeletas'
+import VentanaContacto from '../features/areaHermano/contacto/VentanaContacto'
 import { MARCA } from '../theme/marca'
 
 const ANCHO_CAJON = 260
@@ -42,6 +43,7 @@ export default function MarcoAreaHermano() {
   const theme = useTheme()
   const location = useLocation()
   const [cajonAbierto, setCajonAbierto] = useState(false)
+  const [contactoAbierto, setContactoAbierto] = useState(false)
   // Como en la web pública: salto al contenido y, al navegar, el foco al título nuevo.
   const principal = useRef<HTMLElement>(null)
   useFocoAlCambiarDePagina(principal)
@@ -114,15 +116,16 @@ export default function MarcoAreaHermano() {
       </Box>
       <List sx={{ flex: '1 1 auto', minHeight: entradas.length * 36 + 8, display: 'flex', flexDirection: 'column', py: aire(4, 2, 16) }}>
         {entradas.map((item) => {
-          // «Contacto» no es una pantalla: abre el programa de correo, así que nunca está activa.
+          // «Contacto» no es una pantalla: abre la ventana de escribir a Secretaría, así que nunca está activa.
           const activa = !item.correo && esActiva(item.href)
-          const destino = item.correo ? { component: 'a' as const, href: `mailto:${correo}` } : { component: Link, to: hrefDe(item.href) }
+          // Un `button` de verdad: al cerrar la ventana, MUI devuelve el foco a quien la abrió.
+          const destino = item.correo ? { component: 'button' as const, type: 'button' as const } : { component: Link, to: hrefDe(item.href) }
           return (
             <ListItem key={item.label} disablePadding sx={{ flex: '0 1 56px', minHeight: 36 }}>
               <ListItemButton
                 {...destino}
                 selected={activa}
-                onClick={() => setCajonAbierto(false)}
+                onClick={() => { setCajonAbierto(false); if (item.correo) setContactoAbierto(true) }}
                 sx={{
                   px: 3,
                   py: 0,
@@ -290,6 +293,7 @@ export default function MarcoAreaHermano() {
         </TransicionDePagina>
       </Box>
       {/* Si la sesión caduca con Mi perfil a medias, se vuelve a entrar sin perder lo escrito. */}
+      <VentanaContacto abierta={contactoAbierto} onCerrar={() => setContactoAbierto(false)} />
       <VentanaSesionCaducada area="hermanos" />
       {avisar && usuarioId !== null && <VentanaPapeletas aviso={aviso} usuarioId={usuarioId} />}
     </Box>

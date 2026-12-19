@@ -18,6 +18,7 @@
  */
 import { ContactoDto } from '../dtos/contacto.dto';
 import { conArticulo, deArticulo, deLaCorporacion, type Articulo } from '../domain/articulos.js';
+import { emailDeSecretaria } from '../domain/datos-entidad.js';
 import {
   COLORES, bloqueDeSecretaria, boton, cita, datos, esc, lista, maquetar, rotulo,
   parrafo, recuadro, SANS, segunSexo, tablaDeImportes, urlDeLaWeb, type Sexo,
@@ -492,5 +493,41 @@ export class EmailService {
       contenido: content,
       para: { contacto: datosContacto.nombre },
     }), { replyTo: datosContacto.email, cuenta: cuentaDeContacto(), uso: 'contacto' });
+  }
+
+  /**
+   * Lo que un hermano escribe a Secretaría desde su área. Quién es sale de la
+   * cuenta con sesión, nunca del cuerpo. `responderA` es el correo de la
+   * cuenta ya comprobado con la regla estricta del contacto (o `null` si no
+   * vale o es la cuenta de custodia): sin él, el correo sale sin Reply-To y
+   * lo dice, para que Secretaría no conteste a ciegas.
+   */
+  static async enviarContactoDelArea(d: { asunto: string; mensaje: string; nombre: string; correo: string; numeroHermano: number | null; responderA: string | null }): Promise<boolean> {
+    // Mismo destino que el formulario público, con el correo de Secretaría de los datos del Grupo por delante.
+    const destino = emailDeSecretaria(process.env);
+    if (!destino) {
+      console.error('❌ Contacto del área: no hay correo de Secretaría ni CONTACT_EMAIL_TO, EMAIL_FROM o EMAIL_USER.');
+      return false;
+    }
+
+    const filas: [string, string][] = [
+      ['Nombre', esc(d.nombre)],
+      ['Correo de la cuenta', d.responderA ? `<a href="mailto:${esc(d.responderA)}" style="color: ${COLORES.burdeos};">${esc(d.responderA)}</a>` : 'No disponible'],
+      ['Asunto', esc(d.asunto)],
+    ];
+    if (d.numeroHermano !== null) filas.splice(1, 0, ['N.º de hermano', String(d.numeroHermano)]);
+    const contenido = [
+      datos(filas),
+      cita(esc(d.mensaje).replace(/\r?\n/g, '<br>')),
+      d.responderA ? '' : parrafo('Esta cuenta no tiene un correo al que responder desde aquí: este mensaje sale sin dirección de respuesta.'),
+    ].join('');
+
+    return enviarCorreo(destino, `[Área de hermanos] ${d.asunto}`, maquetar({
+      titulo: 'Mensaje de un hermano',
+      antetitulo: 'Área de hermanos',
+      resumen: `${d.nombre}: ${d.mensaje.slice(0, 90)}`,
+      contenido,
+      para: { contacto: d.nombre },
+    }), { ...(d.responderA ? { replyTo: d.responderA } : {}), cuenta: cuentaDeContacto(), uso: 'contacto' });
   }
 }

@@ -7,7 +7,6 @@ import MarcoAreaHermano from '../MarcoAreaHermano'
 import { entradasDelArea } from '../areaHermanoNavegacion'
 import { useAuthStore } from '../../features/altas/auth/store'
 import { FICHAS_POR_FAMILIA } from '../../lib/api/perfil'
-import { DATOS } from '../../test/instalacion'
 
 // Por defecto, los datos sembrados del ejemplo; la prueba del correo vacío fija otros.
 let correoDeLaSecretaria: string | null | undefined
@@ -101,13 +100,16 @@ describe('el menú del área de hermanos', () => {
     expect(screen.getByTestId('direccion')).toHaveTextContent('/area-hermano/perfil?ficha=2')
   })
 
-  it('«Contacto» va debajo de «Avisos» y abre el correo del Grupo, no una pantalla', () => {
+  it('«Contacto» va debajo de «Avisos» y es un botón que abre la ventana de escribir, no un enlace', async () => {
+    const user = userEvent.setup()
     renderWithProviders(<MarcoAreaHermano />, { ruta: '/area-hermano/perfil', modulos: ['area-hermanos'] })
-    const enlaces = screen.getAllByRole('link', { name: 'Contacto' })
-    expect(enlaces.length).toBeGreaterThan(0)
-    for (const e of enlaces) expect(e).toHaveAttribute('href', `mailto:${DATOS.secretaria.email}`)
-    const nombres = within(screen.getAllByRole('list')[0]!).getAllByRole('link').map((e) => e.textContent)
+    expect(screen.queryAllByRole('link', { name: 'Contacto' })).toHaveLength(0)
+    const botones = screen.getAllByRole('button', { name: 'Contacto' })
+    expect(botones.length).toBeGreaterThan(0)
+    const nombres = within(screen.getAllByRole('list')[0]!).getAllByRole('listitem').map((e) => e.textContent)
     expect(nombres.indexOf('Contacto')).toBe(nombres.indexOf('Avisos') + 1)
+    await user.click(botones[0]!)
+    expect(await screen.findByRole('dialog', { name: 'Escribir a Secretaría' })).toBeInTheDocument()
   })
 
   it('al pie del menú, el botón se llama «Cambiar contraseña» y lleva a la misma ruta de siempre', () => {

@@ -14,9 +14,9 @@ interface EntradaArea {
   /** De qué módulo es: apagado, no sale. Recibos es del núcleo; el pago en línea dentro de ella, no. */
   modulo: Modulo
   /**
-   * No es una pantalla del área sino un `mailto:` al correo del Grupo. El correo
-   * no se escribe aquí: lo pone el menú desde `useContacto()`, y sin él la
-   * entrada no sale.
+   * No es una pantalla del área sino un botón que abre la ventana de escribir a
+   * Secretaría. Sigue saliendo solo si los datos del Grupo traen su correo
+   * (`useContacto()`), como cuando era un `mailto:`.
    */
   correo?: boolean
 }

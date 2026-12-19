@@ -9,6 +9,9 @@ import { altaEnSecretariaSchema } from '../schemas/alta-en-secretaria.schema';
 import { altaDesdeLaCuentaSchema, aprobarFamiliaSchema } from '../schemas/alta-familiar.schema';
 import { AvisosHermanosController } from '../controllers/avisos-hermanos.controller.js';
 import { conIdSchema } from '../schemas/avisos-hermanos.schema.js';
+import { ContactoAreaController } from '../controllers/contacto-area.controller.js';
+import { contactoAreaSchema } from '../schemas/contacto-area.schema.js';
+import { limitadorContactoArea } from '../config/limiter.js';
 import { ficheroDeDatosMiddleware } from '../middleware/upload.middleware';
 import { authenticateToken, exigirAreaHermanos } from '../middleware/session';
 import { checkRole } from '../middleware/checkRole';
@@ -53,7 +56,7 @@ const hermanoRouter = Router();
 // Cualquier escritura de hermanos o solicitudes que acabe bien avisa a los CMS
 // abiertos (también las altas y cambios del área de hermanos). La previa de la
 // importación no escribe nada.
-hermanoRouter.use(avisaAlEscribir('hermanos', (req) => req.path === '/admin/censo/importar/previa'));
+hermanoRouter.use(avisaAlEscribir('hermanos', (req) => req.path === '/admin/censo/importar/previa' || req.path === '/escribir-a-secretaria'));
 
 hermanoRouter.use(authenticateToken); 
 
@@ -134,7 +137,7 @@ hermanoRouter.post('/admin/:id/emancipar', checkRole(rolesGestionCenso, { seccio
 // ==========================================
 
 // Del área de hermanos y solo con su sesión: con el área apagada o solo la sesión del CMS, no se abren (ver `exigirAreaHermanos`).
-hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/mis-avisos'], exigirAreaHermanos);
+hermanoRouter.use(['/mis-perfiles', '/mi-familia', '/mis-avisos', '/escribir-a-secretaria'], exigirAreaHermanos);
 
 // Apuntar a familiares desde la cuenta: la misma solicitud que «Hazte
 // hermano» sin los datos propios, que ya están. Va a Solicitudes.
@@ -159,5 +162,10 @@ hermanoRouter.post('/mis-perfiles/:id/emancipar', validateId, validate(emancipat
 // leerlo entero aunque se haya borrado el correo.
 hermanoRouter.get('/mis-avisos', AvisosHermanosController.listarAvisos);
 hermanoRouter.get('/mis-avisos/personales/:id', validate(conIdSchema), AvisosHermanosController.obtenerAvisoPersonal);
+
+// «Contacto» del área: un correo a Secretaría desde la web. El limitador va tras
+// la sesión para contar por cuenta (`req.user`), y antes de validar para que un
+// goteo de cuerpos malos también gaste el cupo.
+hermanoRouter.post('/escribir-a-secretaria', limitadorContactoArea, validate(contactoAreaSchema), ContactoAreaController.escribir);
 
 export { hermanoRouter as hermanoRoutes };

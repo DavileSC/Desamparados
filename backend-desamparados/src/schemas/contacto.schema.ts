@@ -1,10 +1,10 @@
 import { type } from 'arktype';
 import { email, textoRequerido } from '../config/common';
 
-const boundedText = type('string <= 160');
+export const boundedText = type('string <= 160');
 // Recortado antes de contar: diez espacios no son un mensaje. La web ya lo
 // recorta, pero el formulario se puede mandar sin ella.
-const message = type('string <= 5000').pipe((valor: string) => valor.trim(), type('string >= 10'))
+export const message =type('string <= 5000').pipe((valor: string) => valor.trim(), type('string >= 10'))
   .describe('un mensaje de al menos 10 caracteres');
 
 // El email del visitante acaba en el Reply-To del correo. La regla común
@@ -13,9 +13,12 @@ const message = type('string <= 5000').pipe((valor: string) => valor.trim(), typ
 // escribe podía hacer que «Responder» se fuera a un tercero. Aquí solo pasan
 // los caracteres de una dirección normal: nada de comas, espacios, comillas
 // ni ángulos.
-const emailVisitante = email
+export const emailVisitante = email
   .and(type('string').matching(/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/))
   .describe('un email válido');
+
+/** Si una dirección ya guardada es segura como Reply-To (misma regla que el formulario público). */
+export const esEmailSeguroParaResponder = (direccion: string): boolean => !(emailVisitante(direccion) instanceof type.errors);
 
 // Opcional y no solo español: escribe gente de fuera (familias en el
 // extranjero, otras corporaciones). Cifras con espacios, puntos, guiones o

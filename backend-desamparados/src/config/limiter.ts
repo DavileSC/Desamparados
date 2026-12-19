@@ -94,6 +94,22 @@ export const limitadorCompras = rateLimit({
 	}
 });
 
+// «Escribir a Secretaría» desde el área: cada mensaje es un correo al buzón del
+// Grupo. Tope por cuenta y no por IP: varias familias comparten la de una casa
+// o una red móvil, y la sesión ya identifica a quien escribe.
+export const limitadorContactoArea = rateLimit({
+	windowMs: 15 * 60 * 1000,
+	limit: 5,
+	keyGenerator: (req) => `usuario:${(req as { user?: { id?: number } }).user?.id ?? 'sin-sesion'}`,
+	validate: { keyGeneratorIpFallback: false },
+	standardHeaders: 'draft-7',
+	legacyHeaders: false,
+	message: {
+		status: 429,
+		message: 'Has enviado varios mensajes seguidos. Espera unos minutos e inténtalo de nuevo.'
+	}
+});
+
 // La prueba de un comunicado puede ir a una dirección escrita a mano: tope por
 // usuario (no por IP: en el CMS varias personas comparten la de la sede) para
 // que no sirva de pasarela de correo.
