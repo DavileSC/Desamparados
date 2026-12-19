@@ -15,7 +15,7 @@ export interface EnElProbador {
 }
 
 /**
- * Una lista compartida de la mesa («En Inscripción», «En el probador»): vive
+ * Una lista compartida de la mesa («En Pagos», «En el probador»): vive
  * en el servidor y la ven todos los aparatos; el canal en vivo la refresca.
  * Añadir, atender y quitar se pintan al momento y el servidor confirma
  * después: si falla, la lectura siguiente devuelve la lista como estaba.

@@ -61,7 +61,7 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
   const [tutor, setTutor] = useState<Tutor>(null)
   const [tutorNuevo, setTutorNuevo] = useState(VACIO_TUTOR)
   const [parentesco, setParentesco] = useState<DatosDeAlta['parentesco']>('HIJO')
-  // Marcada por defecto, como en la ficha de Inscripción: solo sale si hay un correo al que mandarla.
+  // Marcada por defecto, como en la ficha de Pagos: solo sale si hay un correo al que mandarla.
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const cobro = useClaveDeOperacion()
@@ -140,7 +140,7 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
         }),
       })
       const nombre = `${alta.nombre} ${alta.apellidos}`
-      // Si apuntarlo o cobrarlo falla, el alta sigue hecha: se dice para que lo busquen en Inscripción, sin repetir el alta.
+      // Si apuntarlo o cobrarlo falla, el alta sigue hecha: se dice para que lo busquen en Pagos, sin repetir el alta.
       let cobrado = false
       let sinCobrar = ''
       if (alta.solicitud) {
@@ -163,7 +163,7 @@ export default function AltaEnMesa({ onHecha, onCancelar, salida }: Props) {
         }
       }
       const apuntado = alta.solicitud
-        ? (cobrado ? `, apuntado y cobrado (${euros(total)}). Pasa a Túnicas` : `, apuntado, pero sin cobrar (${sinCobrar}) Búscalo en Inscripción para cobrarle`)
+        ? (cobrado ? `, apuntado y cobrado (${euros(total)}). Pasa a Túnicas` : `, apuntado, pero sin cobrar (${sinCobrar}) Búscalo en Pagos para cobrarle`)
         : ', pero sin apuntar: búscalo y apúntalo'
       onHecha({
         id: alta.id,

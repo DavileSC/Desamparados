@@ -11,7 +11,7 @@ import { fechaCorta, puestoOPorConfirmar } from './formato'
 interface Props {
   etiqueta?: string
   onElegir: (persona: { id: number; nombre: string; apellidos: string }) => void
-  /** Qué busca la zona: Inscripción, a quien no ha recogido (apuntado o no); Túnicas, solo a los que no han recogido. */
+  /** Qué busca la zona: Pagos, a quien no ha recogido (apuntado o no); Túnicas, solo a los que no han recogido. */
   zona?: ZonaDeBusqueda
   /** El slug de la salida: «apuntado» y los esperados de hoy son de esa salida. */
   salida: string

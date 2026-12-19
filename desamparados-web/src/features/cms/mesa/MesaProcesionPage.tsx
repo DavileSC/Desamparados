@@ -58,7 +58,7 @@ function recordar(clave: string, valor: string) {
 }
 
 /**
- * La mesa de reparto, por zonas. Cada ordenador es una zona —Inscripción
+ * La mesa de reparto, por zonas. Cada ordenador es una zona —Pagos
  * (apuntar y cobrar) o Túnicas— y la persona pasa de una a otra; en Túnicas
  * se prueban varios a la vez («En el probador»), cada uno con lo suyo
  * escrito. Además, el listado de apuntados (la hoja de siempre) y, después
@@ -92,7 +92,7 @@ export default function MesaProcesionPage() {
   const zonaVisible: Zona = visibles.some((z) => z.valor === zona) ? zona : (visibles[0]?.valor ?? 'listado')
   const colorDeZona = ZONAS.find((z) => z.valor === zonaVisible)?.color ?? 'divider'
   const operativa = zonaVisible !== 'listado'
-  // Todas las zonas operativas llevan su lista al lado: «En Inscripción», «En el probador» o lo que falta devolver.
+  // Todas las zonas operativas llevan su lista al lado: «En Pagos», «En el probador» o lo que falta devolver.
   const conLateral = operativa
 
   const listado = useQuery({
@@ -114,8 +114,8 @@ export default function MesaProcesionPage() {
   })
 
   // Las dos listas son del servidor y las ven todos los puestos. Túnicas: quien se abre
-  // entra en el probador y se queda hasta que se le da la ropa. Inscripción: quien se
-  // abre entra en «En Inscripción» y sale al acabar con él.
+  // entra en el probador y se queda hasta que se le da la ropa. Pagos: quien se
+  // abre entra en «En Pagos» y sale al acabar con él.
   const probador = useProbador(slug, salida?.id)
   const enInscripcion = useListaDeMesa(salida?.id, 'INSCRIPCION')
   const { entrar } = probador
@@ -148,7 +148,7 @@ export default function MesaProcesionPage() {
   }
   /** Con todo cobrado, la persona pasa a Túnicas y se abre su ficha allí. */
   const aTunicas = (id: number, a: Aviso) => {
-    // Sale de Inscripción y entra en el probador (con su nombre, si la ficha es la suya: si no, lo hace la ficha al abrirse en Túnicas).
+    // Sale de Pagos y entra en el probador (con su nombre, si la ficha es la suya: si no, lo hace la ficha al abrirse en Túnicas).
     enInscripcion.salir(id)
     if (ficha.data?.id === id) entrar({ id, nombre: ficha.data.nombre, apellidos: ficha.data.apellidos })
     setZona('tunicas'); recordar('mesa.zona', 'tunicas')
@@ -246,7 +246,7 @@ export default function MesaProcesionPage() {
       {modo.tipo === 'buscar' && !enListado && (
         <Stack spacing={2}>
           <Typography variant="h5" component="h2">
-            {zonaVisible === 'inscripcion' ? 'Inscripción' : zonaVisible === 'tunicas' ? (conRopa ? 'Añadir al probador' : 'Confirmar el puesto') : zonaVisible === 'devolucion' ? 'Recibir la ropa' : 'Corregir'}
+            {zonaVisible === 'inscripcion' ? 'Pagos' : zonaVisible === 'tunicas' ? (conRopa ? 'Añadir al probador' : 'Confirmar el puesto') : zonaVisible === 'devolucion' ? 'Recibir la ropa' : 'Corregir'}
           </Typography>
           <BuscadorPersonas
             key={`${zonaVisible}-${slug}`}
@@ -392,9 +392,9 @@ export default function MesaProcesionPage() {
             )}
             {zonaVisible === 'inscripcion' && (
               <ProbadorLateral
-                titulo="En Inscripción"
+                titulo="En Pagos"
                 vacio="Nadie todavía. Busca a quien llega y se queda aquí hasta que se acabe con él."
-                deLaLista="de Inscripción"
+                deLaLista="de Pagos"
                 personas={enInscripcion.personas}
                 abierta={modo.tipo === 'ficha' ? idFicha : null}
                 alto={altoLibre}

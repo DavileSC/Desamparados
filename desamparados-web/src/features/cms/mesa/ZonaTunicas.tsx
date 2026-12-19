@@ -38,8 +38,8 @@ const NOMBRE_PRENDA: Record<TipoRopa, string> = { TUNICA: 'Túnica', CAPIROTE: '
  * cíngulo, su talla—: se prueba, se cambia lo que haga falta y se pulsa. En
  * una salida sin ropa (de traje) solo se confirma el puesto.
  *
- * Sin pagar no sale la túnica. El proceso es lineal: no hay vuelta a Inscripción;
- * si algo falla, se corrige en la lista de Inscripción desde la que pasó.
+ * Sin pagar no sale la túnica. El proceso es lineal: no hay vuelta a Pagos;
+ * si algo falla, se corrige en la lista de Pagos desde la que pasó.
  */
 export default function ZonaTunicas({ ficha, salida, sesion, onHecho, onRecargar, borrador, onBorrador, repetidos = [], onAbrirOtro }: Props) {
   const solicitud = ficha.solicitud
@@ -77,7 +77,7 @@ export default function ZonaTunicas({ ficha, salida, sesion, onHecho, onRecargar
   const bloqueoFaraona = useCallback((b: boolean) => bloquear('FARAONA', b), [])
 
   if (ficha.papeleta) return <Alert severity="info">Ya ha recogido{sinRopa ? '' : ' la ropa'}: {ficha.papeleta.puesto}. Para cambiar algo, búscalo en el listado.</Alert>
-  if (!solicitud) return <Alert severity="info">Todavía no está apuntado: que pase por Inscripción.</Alert>
+  if (!solicitud) return <Alert severity="info">Todavía no está apuntado: que pase por Pagos.</Alert>
 
   const catalogo = puestoDelCatalogo(puesto, salida.puestos)
   // La talla al hombro, solo en los puestos que la llevan (los de trono); el
@@ -177,7 +177,7 @@ export default function ZonaTunicas({ ficha, salida, sesion, onHecho, onRecargar
     </TextField>
   )
 
-  // Inscripción no da puesto: aquí se elige, y sin él no se da nada.
+  // Pagos no da puesto: aquí se elige, y sin él no se da nada.
   const campoPuesto = <CampoPuesto enRejilla valor={puesto} onCambiar={elegirPuesto} puestos={salida.puestos} actual={ficha.solicitud?.puesto ?? null} ayuda={!puesto.trim() ? 'Falta el puesto: elige uno de la lista.' : undefined} />
   const delAnioPasado = ficha.alturaHombro !== null && altura === alturaEnMetros(ficha.alturaHombro)
   const campoAltura = (

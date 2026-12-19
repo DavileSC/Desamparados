@@ -179,20 +179,20 @@ describe('MesaProcesionPage · pestañas por cargo', () => {
       como(cargo)
       servidor()
       const { unmount } = renderWithProviders(<MesaProcesionPage />)
-      await screen.findByRole('tab', { name: 'Inscripción' })
-      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Inscripción', 'Túnicas', 'Listado', 'Devolución'])
+      await screen.findByRole('tab', { name: 'Pagos' })
+      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pagos', 'Túnicas', 'Listado', 'Devolución'])
       expect(screen.queryByRole('tab', { name: 'Apuntar' })).not.toBeInTheDocument()
       expect(screen.queryByRole('tab', { name: 'Tesorería' })).not.toBeInTheDocument()
       unmount()
     }
   })
 
-  it('la zona recordada `apuntar` o `tesoreria` de antes abre Inscripción', async () => {
+  it('la zona recordada `apuntar` o `tesoreria` de antes abre Pagos', async () => {
     for (const antigua of ['apuntar', 'tesoreria']) {
       localStorage.setItem('mesa.zona', antigua)
       servidor()
       const { unmount } = renderWithProviders(<MesaProcesionPage />)
-      expect(await screen.findByRole('tab', { name: 'Inscripción', selected: true })).toBeInTheDocument()
+      expect(await screen.findByRole('tab', { name: 'Pagos', selected: true })).toBeInTheDocument()
       unmount()
     }
   })
@@ -208,7 +208,10 @@ describe('MesaProcesionPage · pestañas por cargo', () => {
   })
 })
 
-describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
+// Quien no está apuntado trae la salida desmarcada: marcarla es lo que lo apunta.
+const marcarSalida = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('checkbox', { name: /^Cobrar Apuntarlo: cuota de salida/ }))
+
+describe('MesaProcesionPage · Pagos: hermano sin apuntar', () => {
   const RESPUESTA = { solicitudId: 99, puesto: null, requisitos: DEBE }
   const sinApuntar = SIN_CUOTA_DEL_ANIO
   const entero = { salidas: [conCuotaDeSalida, salidaRosario] }
@@ -219,7 +222,7 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     await screen.findByRole('textbox', { name: 'Buscar en el censo' })
     expect(screen.queryByRole('region', { name: 'Por cobrar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Apuntados aquí hoy' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Inscripción' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pagos' })).toBeInTheDocument()
   })
 
   it('muestra su estado y el contacto, y «Apuntar y cobrar» apunta y cobra, en ese orden, y pasa a Túnicas', async () => {
@@ -231,11 +234,12 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
 
     expect(await screen.findByText(/Sin cuenta en la web · En activo · No está apuntado · En 2026 salió de Nazareno/)).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Puesto' })).not.toBeInTheDocument()
+    await marcarSalida(user)
     await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar 50,00\s€ · pasa a Túnicas$/ }))
 
     await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
     expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1)
-    // Las órdenes de las listas compartidas (apuntarle en Inscripción y pasarlo a Túnicas) van aparte.
+    // Las órdenes de las listas compartidas (apuntarle en Pagos y pasarlo a Túnicas) van aparte.
     const orden = llamadas.filter((l) => l.metodo === 'POST' && !l.url.includes('/mesa/lista')).map((l) => l.url.split('?')[0].split('/').pop())
     expect(orden).toEqual(['inscribir', 'cobrar'])
     const inscribir = post(llamadas, '/mesa/inscribir')[0].cuerpo
@@ -244,7 +248,7 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     expect(post(llamadas, '/mesa/cobrar')[0].cuerpo).toMatchObject({
       hermanoId: 20, reciboIds: [], solicitudes: [{ solicitudId: 99, importe: 20 }], cuotaDelAnio: { year: 2027, importe: 30 }, metodoPago: 'EFECTIVO',
     })
-    expect(await screen.findByText(/Abel Reyes\. Cobrado 50,00\s€ en efectivo\. Pasa a Túnicas\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Abel Reyes: apuntado y cobrado 50,00\s€ en efectivo \(cuota de hermano 2027, cuota de salida · Sábado de Pasión 2027\)\. Pasa a Túnicas\./)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -253,6 +257,7 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     const llamadas = servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': RESPUESTA, '/mesa/cobrar': 'red' } })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
+    await marcarSalida(user)
     await user.click(await screen.findByRole('button', { name: /^Apuntar y cobrar 50,00\s€ · pasa a Túnicas$/ }))
 
     expect(await screen.findByText(/Abel Reyes ya está apuntado, pero no se ha podido cobrar/)).toBeInTheDocument()
@@ -269,10 +274,11 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     const llamadas = servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': RESPUESTA, '/mesa/cobrar': COBRADO_50 } })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
+    await marcarSalida(user)
     const telefono = await screen.findByRole('textbox', { name: 'Teléfono' })
     await user.clear(telefono)
     await user.type(telefono, '600111222')
-    await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar/ }))
+    await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar .* · pasa a Túnicas$/ }))
     await waitFor(() => expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1))
     const patch = llamadas.find((l) => l.metodo === 'PATCH')
     expect(patch?.url).toContain('/mesa/personas/20')
@@ -284,13 +290,14 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     const llamadas = servidor({ ...entero, ficha: { ...sinApuntar, dni: 'X1234567L', tipoDocumento: 'NIE' }, respuestas: { '/mesa/inscribir': RESPUESTA, '/mesa/cobrar': COBRADO_50 } })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
+    await marcarSalida(user)
     expect(await screen.findByRole('textbox', { name: 'Número' })).toHaveValue('X1234567L')
     await user.click(screen.getByRole('combobox', { name: 'Documento' }))
     await user.click(await screen.findByRole('option', { name: 'DNI' }))
     const numero = screen.getByRole('textbox', { name: 'Número' })
     await user.clear(numero)
     await user.type(numero, '12345678z')
-    await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar/ }))
+    await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar .* · pasa a Túnicas$/ }))
     await waitFor(() => expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1))
     expect(llamadas.find((l) => l.metodo === 'PATCH')?.cuerpo).toEqual({ tipoDocumento: 'DNI', dni: '12345678z' })
   })
@@ -300,6 +307,7 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
     const llamadas = servidor({ ...entero, ficha: sinApuntar })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
+    await marcarSalida(user)
     await user.type(await screen.findByRole('textbox', { name: 'Número' }), '1234')
     expect(screen.getByRole('textbox', { name: 'Número' })).toBeInvalid()
     expect(screen.getByRole('button', { name: /^Apuntar y cobrar/ })).toBeDisabled()
@@ -316,7 +324,7 @@ describe('MesaProcesionPage · Inscripción: hermano sin apuntar', () => {
   })
 })
 
-describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
+describe('MesaProcesionPage · Pagos: ya apuntada, cobrar', () => {
   it('solo cobra: ni puesto ni observaciones, y dice que ya está apuntada y de dónde viene', async () => {
     const user = userEvent.setup()
     servidor({ ficha: { ...SIN_CUOTA_DEL_ANIO, solicitud: { ...SOLICITUD, pendiente: 20 } }, salidas: [conCuotaDeSalida, salidaRosario] })
@@ -352,9 +360,25 @@ describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
       hermanoId: 20, reciboIds: [], solicitudes: [{ solicitudId: 99, importe: 20 }], cuotaDelAnio: { year: 2027, importe: 30 }, metodoPago: 'EFECTIVO',
     })
     expect(llamadas.some((l) => l.metodo === 'PATCH')).toBe(false)
-    expect(await screen.findByText(/Abel Reyes\. Cobrado 50,00\s€ en efectivo\. Pasa a Túnicas\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Abel Reyes: cobrado 50,00\s€ en efectivo \(cuota de hermano 2027, cuota de salida · Sábado de Pasión 2027\)\. Pasa a Túnicas\./)).toBeInTheDocument()
     // Cobrada, pasa a Túnicas.
     expect(screen.getByRole('tab', { name: 'Túnicas' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('«Cobrar … y listo» cobra lo marcado, no pasa a Túnicas y sale de la lista', async () => {
+    const user = userEvent.setup()
+    const ficha = { ...SIN_CUOTA_DEL_ANIO, solicitud: { ...SOLICITUD, pendiente: 20 }, requisitos: { ...AL_DIA, salidaPagada: false, salidaPendiente: 20, totalPendiente: 20, puedeRecoger: false } }
+    const llamadas = servidor({ salidas: [conCuotaDeSalida, salidaRosario], ficha, respuestas: { '/mesa/cobrar': COBRADO_50 } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+
+    expect(await screen.findByText(/«Y listo»: queda cobrado y apuntado/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Cobrar 50,00\s€ y listo$/ }))
+    await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
+    expect(await screen.findByText(/Abel Reyes: cobrado 50,00\s€ en efectivo .*No pasa a Túnicas\./)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Pagos' })).toHaveAttribute('aria-selected', 'true')
+    expect(ordenesDeLista(llamadas).filter((o) => o.startsWith('TUNICAS'))).toEqual([])
+    await waitFor(() => expect(llamadas.listas.INSCRIPCION).toHaveLength(0))
   })
 
   it('con la cuota de salida a 0 € no hay línea de cuota de salida, y no bloquea: se cobra lo demás', async () => {
@@ -462,29 +486,48 @@ describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
     expect(await screen.findByText(/Pasa a Túnicas/)).toBeInTheDocument()
   })
 
-  it('«Solo cobrar la cuota (no sale)» cobra la cuota del año sin apuntar a la salida', async () => {
+  it('sin marcar la salida solo hay «Cobrar … y listo»: cobra la cuota del año sin apuntar y cierra', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({ ficha: SIN_CUOTA_DEL_ANIO, respuestas: { '/mesa/cobrar': { cobrados: [], total: 30, repetida: false } } })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
 
-    await user.click(await screen.findByRole('button', { name: /^Solo cobrar la cuota \(no sale\) 30,00\s€$/ }))
+    expect(await screen.findByRole('checkbox', { name: /^Cobrar Apuntarlo: cuota de salida/ })).not.toBeChecked()
+    expect(screen.queryByRole('textbox', { name: 'Teléfono' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /pasa a Túnicas/ })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^Cobrar 30,00\s€ y listo$/ }))
     await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
     expect(post(llamadas, '/mesa/cobrar')[0].cuerpo).toMatchObject({
       hermanoId: 20, reciboIds: [], solicitudes: [], cuotaDelAnio: { year: 2027, importe: 30 }, metodoPago: 'EFECTIVO',
     })
     expect(post(llamadas, '/mesa/inscribir')).toHaveLength(0)
-    expect(await screen.findByText(/Abel Reyes, cobrada la cuota \(30,00\s€ en efectivo\)\. No está apuntado a la salida\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Abel Reyes: cobrado 30,00\s€ en efectivo \(cuota de hermano 2027\)\. No pasa a Túnicas\./)).toBeInTheDocument()
   })
 
-  it('«Solo cobrar la cuota (no sale)» no se puede pulsar si falta el importe de la cuota del año', async () => {
+  it('al marcar la salida salen los dos botones y los campos de contacto; con «y listo» apunta y cobra sin pasar a Túnicas', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor({ salidas: [conCuotaDeSalida, salidaRosario], ficha: SIN_CUOTA_DEL_ANIO, respuestas: { '/mesa/inscribir': { solicitudId: 99, puesto: null, requisitos: DEBE }, '/mesa/cobrar': COBRADO_50 } })
+    renderWithProviders(<MesaProcesionPage />)
+    await buscarAbel(user)
+    await user.click(await screen.findByRole('checkbox', { name: /^Cobrar Apuntarlo: cuota de salida/ }))
+
+    expect(screen.getByRole('textbox', { name: 'Teléfono' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Apuntar y cobrar 50,00\s€ · pasa a Túnicas$/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Apuntar y cobrar 50,00\s€ y listo$/ }))
+    await waitFor(() => expect(post(llamadas, '/mesa/cobrar')).toHaveLength(1))
+    expect(post(llamadas, '/mesa/inscribir')).toHaveLength(1)
+    expect(await screen.findByText(/Abel Reyes: apuntado y cobrado 50,00\s€ en efectivo .*No pasa a Túnicas\./)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Pagos' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('sin marcar la salida y sin nada que cobrar, el botón dice «Nada que cobrar» y no cobra', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({ ficha: { ...FICHA, cuotaDelAnio: { year: 2027, edad: 9, tramo: 'HASTA_11', importe: null, emitida: false } } })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
 
     expect(await screen.findByText(/Falta el importe/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Solo cobrar la cuota \(no sale\)/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Nada que cobrar' })).toBeDisabled()
     expect(post(llamadas, '/mesa/cobrar')).toHaveLength(0)
   })
 
@@ -528,7 +571,7 @@ describe('MesaProcesionPage · Inscripción: ya apuntada, cobrar', () => {
 })
 
 
-describe('MesaProcesionPage · Inscripción: perdonar no es terminar', () => {
+describe('MesaProcesionPage · Pagos: perdonar no es terminar', () => {
   const PERDONADA = { perdonadas: [{ id: 30, concepto: 'Cuota 2027' }], repetida: false }
 
   it('perdonar con algo suyo pendiente lo deja en la lista y en su ficha, con lo que queda', async () => {
@@ -537,11 +580,12 @@ describe('MesaProcesionPage · Inscripción: perdonar no es terminar', () => {
     const llamadas = servidor({ respuestas: { '/mesa/perdonar': PERDONADA } })
     renderWithProviders(<MesaProcesionPage />)
     await buscarAbel(user)
+    await marcarSalida(user)
     await user.click(await screen.findByRole('button', { name: 'Perdonar la cuota' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Perdonar' }))
 
-    expect(await screen.findByText(/cuota perdonada.*Queda por cobrar: .*apuntarlo a la salida/)).toBeInTheDocument()
-    expect(await screen.findByRole('tab', { name: 'Inscripción' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByText(/cuota perdonada.*Queda por cobrar: .*apuntarlo a la salida\. No pasa a Túnicas\./)).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Pagos' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('textbox', { name: /buscar/i })).not.toBeInTheDocument()
     expect(ordenesDeLista(llamadas).filter((o) => o.startsWith('INSCRIPCION/quitar'))).toEqual([])
     expect(llamadas.listas.INSCRIPCION.map((p) => p.hermanoId)).toEqual([20])
@@ -564,7 +608,7 @@ describe('MesaProcesionPage · Inscripción: perdonar no es terminar', () => {
 })
 
 
-describe('MesaProcesionPage · Inscripción: no es hermano', () => {
+describe('MesaProcesionPage · Pagos: no es hermano', () => {
   it('«No es hermano: dar de alta» da de alta, apunta y cobra la cuota por su edad y la de salida, y pasa a Túnicas', async () => {
     const user = userEvent.setup()
     const llamadas = servidor({
@@ -599,7 +643,7 @@ describe('MesaProcesionPage · Inscripción: no es hermano', () => {
 })
 
 describe('MesaProcesionPage · el censo en la mesa', () => {
-  it('Secretaría, Tesorería y Albacería dan de alta y buscan a trozos desde Inscripción', async () => {
+  it('Secretaría, Tesorería y Albacería dan de alta y buscan a trozos desde Pagos', async () => {
     for (const cargo of ['SECRETARIA', 'TESORERIA', 'ALBACERIA']) {
       como(cargo)
       servidor()
@@ -766,7 +810,7 @@ describe('MesaProcesionPage · Túnicas', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Dar la ropa' })).toBeDisabled())
   })
 
-  it('sin pagar no sale la túnica: lo dice y no ofrece volver a Inscripción', async () => {
+  it('sin pagar no sale la túnica: lo dice y no ofrece volver a Pagos', async () => {
     const user = userEvent.setup()
     servidor({ ficha: { ...apuntado, requisitos: DEBE } })
     renderWithProviders(<MesaProcesionPage />)
@@ -774,7 +818,7 @@ describe('MesaProcesionPage · Túnicas', () => {
 
     expect(await screen.findByText('La túnica no sale todavía.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dar la ropa' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /Inscripción/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pagos/ })).not.toBeInTheDocument()
   })
 
   it('una túnica que tiene otra persona dice quién y no deja darla', async () => {
@@ -1027,15 +1071,15 @@ describe('MesaProcesionPage · listas compartidas', () => {
     })
   })
 
-  describe('Inscripción', () => {
+  describe('Pagos', () => {
     const sinApuntar = { ...FICHA, requisitos: AL_DIA, cuotaDelAnio: { year: 2027, edad: 13, tramo: 'MAYOR_DE_11' as const, importe: 30, emitida: false } }
     const entero = { salidas: [{ ...salidaPasion, importeCuota: 20 }, salidaRosario] }
     const COBRADO = { cobrados: [], total: 50, repetida: false }
 
-    it('lleva «En Inscripción» a la derecha, vacía al principio', async () => {
+    it('lleva «En Pagos» a la derecha, vacía al principio', async () => {
       const llamadas = servidor()
       renderWithProviders(<MesaProcesionPage />)
-      const lista = await screen.findByRole('region', { name: 'En Inscripción' })
+      const lista = await screen.findByRole('region', { name: 'En Pagos' })
       expect(within(lista).getByText(/Nadie todavía/)).toBeInTheDocument()
       expect(within(lista).getByRole('button', { name: 'Añadir' })).toBeInTheDocument()
       expect(llamadas.some((l) => l.url.includes('/mesa/lista?salidaId=1&zona=INSCRIPCION'))).toBe(true)
@@ -1048,15 +1092,16 @@ describe('MesaProcesionPage · listas compartidas', () => {
       await buscarAbel(user)
       await screen.findByText(/No está apuntado/)
       await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['INSCRIPCION/anadir/20']))
-      const lista = screen.getByRole('region', { name: 'En Inscripción' })
+      const lista = screen.getByRole('region', { name: 'En Pagos' })
       expect(await within(lista).findByRole('button', { name: /^Abel Reyes Díaz/ })).toHaveAttribute('aria-current', 'true')
     })
 
-    it('al cobrarlo todo sale de Inscripción y entra en Túnicas, que se abre con él', async () => {
+    it('al cobrarlo todo sale de Pagos y entra en Túnicas, que se abre con él', async () => {
       const user = userEvent.setup()
       const llamadas = servidor({ ...entero, ficha: sinApuntar, respuestas: { '/mesa/inscribir': { solicitudId: 99, puesto: null, requisitos: AL_DIA }, '/mesa/cobrar': COBRADO } })
       renderWithProviders(<MesaProcesionPage />)
       await buscarAbel(user)
+      await user.click(await screen.findByRole('checkbox', { name: /^Cobrar Apuntarlo: cuota de salida/ }))
       await user.click(await screen.findByRole('button', { name: /^Apuntar y cobrar 50,00\s€ · pasa a Túnicas$/ }))
 
       expect(await screen.findByText(/Pasa a Túnicas\./)).toBeInTheDocument()
@@ -1067,14 +1112,14 @@ describe('MesaProcesionPage · listas compartidas', () => {
       expect(llamadas.listas.TUNICAS.map((p) => p.hermanoId)).toEqual([20])
     })
 
-    it('«Solo cobrar la cuota» lo saca de la lista y no lo mete en Túnicas', async () => {
+    it('«Cobrar … y listo» sin apuntar lo saca de la lista y no lo mete en Túnicas', async () => {
       const user = userEvent.setup()
       const llamadas = servidor({ ficha: sinApuntar, respuestas: { '/mesa/cobrar': { cobrados: [], total: 30, repetida: false } } })
       renderWithProviders(<MesaProcesionPage />)
       await buscarAbel(user)
-      await user.click(await screen.findByRole('button', { name: /^Solo cobrar la cuota \(no sale\)/ }))
+      await user.click(await screen.findByRole('button', { name: /^Cobrar 30,00\s€ y listo$/ }))
 
-      expect(await screen.findByText(/No está apuntado a la salida\./)).toBeInTheDocument()
+      expect(await screen.findByText(/No pasa a Túnicas\./)).toBeInTheDocument()
       await waitFor(() => expect(llamadas.listas.INSCRIPCION).toHaveLength(0))
       expect(ordenesDeLista(llamadas).filter((o) => o.startsWith('TUNICAS'))).toEqual([])
     })
@@ -1083,17 +1128,17 @@ describe('MesaProcesionPage · listas compartidas', () => {
       const user = userEvent.setup()
       const llamadas = servidor({ ficha: sinApuntar, listas: { INSCRIPCION: [enLista(20, 'Abel', 'Reyes Díaz', { id: 1, nombre: 'Mesa' })] } })
       renderWithProviders(<MesaProcesionPage />)
-      const lista = await screen.findByRole('region', { name: 'En Inscripción' })
-      await user.click(await within(lista).findByRole('button', { name: 'Quitar a Abel Reyes Díaz de Inscripción' }))
+      const lista = await screen.findByRole('region', { name: 'En Pagos' })
+      await user.click(await within(lista).findByRole('button', { name: 'Quitar a Abel Reyes Díaz de Pagos' }))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       await waitFor(() => expect(ordenesDeLista(llamadas)).toEqual(['INSCRIPCION/quitar/20']))
       await waitFor(() => expect(within(lista).queryByRole('button', { name: /^Abel/ })).not.toBeInTheDocument())
     })
 
-    it('«Atiende: nombre» también en Inscripción', async () => {
+    it('«Atiende: nombre» también en Pagos', async () => {
       servidor({ listas: { INSCRIPCION: [enLista(20, 'Abel', 'Reyes Díaz', { id: 7, nombre: 'Lola' })] } })
       renderWithProviders(<MesaProcesionPage />)
-      expect(await within(await screen.findByRole('region', { name: 'En Inscripción' })).findByText('Atiende: Lola')).toBeInTheDocument()
+      expect(await within(await screen.findByRole('region', { name: 'En Pagos' })).findByText('Atiende: Lola')).toBeInTheDocument()
     })
   })
 })
@@ -1283,7 +1328,7 @@ describe('MesaProcesionPage · Devolución', () => {
     servidor()
     renderWithProviders(<MesaProcesionPage />)
     // La devolución guardada no existe en una salida de traje: abre en la primera que ve el cargo.
-    expect(await screen.findByRole('tab', { name: 'Inscripción', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Pagos', selected: true })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Devolución' })).not.toBeInTheDocument()
   })
 })
@@ -1293,7 +1338,7 @@ describe('MesaProcesionPage · Salidas', () => {
     localStorage.setItem('mesa.zona', 'inscripcion')
     servidor({ salidas: [salidaRosario], apuntados: { ...APUNTADOS, salida: 'rosario-vespertino' } })
     renderWithProviders(<MesaProcesionPage />)
-    expect(await screen.findByRole('tab', { name: 'Inscripción' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Pagos' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Salida' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Devolución' })).not.toBeInTheDocument()
     expect(await screen.findByText(/^Rosario vespertino 2027/)).toBeInTheDocument()

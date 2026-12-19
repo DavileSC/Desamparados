@@ -10,7 +10,7 @@ interface Props {
   titulo: string
   /** Lo que dice la lista vacía. */
   vacio: string
-  /** Cómo se dice de dónde se quita («del probador», «de Inscripción»): va en la × y en la pregunta. */
+  /** Cómo se dice de dónde se quita («del probador», «de Pagos»): va en la × y en la pregunta. */
   deLaLista: string
   personas: EnElProbador[]
   abierta: number | null
@@ -26,7 +26,7 @@ interface Props {
 /**
  * Una lista compartida de la mesa, a lo largo de la columna: «En el probador»
  * (Túnicas, los que se prueban a la vez, cada uno con lo que se le lleva
- * escrito: el punto naranja dice que tiene cambios sin dar) y «En Inscripción»
+ * escrito: el punto naranja dice que tiene cambios sin dar) y «En Pagos»
  * (sin borradores). Si otro usuario atiende a alguien, se dice quién.
  */
 export default function ProbadorLateral({ titulo, vacio, deLaLista, personas, abierta, alto, sinGuardar, resumen, onAbrir, onAnadir, onQuitar }: Props) {
