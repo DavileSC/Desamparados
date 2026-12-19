@@ -3,10 +3,13 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
 import CuentasPage from '../CuentasPage'
+import { dia } from '../../contabilidad/filtros'
 import type { ResumenDeCuentas } from '../../../../lib/api/cuentas'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
+// «Hoy» se calcula con el reloj: con la fecha escrita a mano, la prueba caducaba al día siguiente.
+const HOY = dia(new Date())
 const limpio = (texto: string | null) => (texto ?? '').replace(/\u00a0/g, ' ')
 
 const RESUMEN: ResumenDeCuentas = {
@@ -21,8 +24,8 @@ const RESUMEN: ResumenDeCuentas = {
     ],
   },
   movimientos: [
-    { clave: 'apunte-12', id: 12, clase: 'apunte', tipo: 'GASTO', fecha: '2026-12-18', concepto: 'Flores y exorno', detalle: 'Flores y exorno', hermano: null, donde: 'CAJA', importe: '85.00', deshacer: 'apunte' },
-    { clave: 'apunte-11', id: 11, clase: 'apunte', tipo: 'INGRESO', fecha: '2026-12-18', concepto: 'Cuota de hermano 2027', detalle: 'María López Ruiz · cobro de recibo', hermano: 'María López Ruiz', donde: 'CAJA', importe: '30.00', deshacer: 'cobro' },
+    { clave: 'apunte-12', id: 12, clase: 'apunte', tipo: 'GASTO', fecha: HOY, concepto: 'Flores y exorno', detalle: 'Flores y exorno', hermano: null, donde: 'CAJA', importe: '85.00', deshacer: 'apunte' },
+    { clave: 'apunte-11', id: 11, clase: 'apunte', tipo: 'INGRESO', fecha: HOY, concepto: 'Cuota de hermano 2027', detalle: 'María López Ruiz · cobro de recibo', hermano: 'María López Ruiz', donde: 'CAJA', importe: '30.00', deshacer: 'cobro' },
     { clave: 'traspaso-3', id: 3, clase: 'traspaso', tipo: 'TRASPASO', fecha: '2026-12-16', concepto: 'Efectivo llevado al banco', detalle: '', hermano: null, donde: 'CAJA_A_BANCO', importe: '200.00', deshacer: null },
   ],
 }
