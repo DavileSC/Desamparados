@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, Box, Checkbox, CircularProgress, FormControlLabel, MenuItem, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
+  Alert, Box, Checkbox, CircularProgress, FormControlLabel, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
 } from '@mui/material'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
@@ -11,44 +11,22 @@ import SeccionAnimada from '../../../components/SeccionAnimada'
 import TarjetaCristal from '../../../components/TarjetaCristal'
 import Boton from '../../../components/Boton'
 import {
-  anularCita, cambiarDia, estadoDelPago, irAlBanco, miProcesion, pagarEnLinea, pedirPapeleta,
+  estadoDelPago, irAlBanco, miProcesion, pagarEnLinea, pedirPapeleta,
   type DiaDeReparto, type EstadoDelPago, type FichaEnLaProcesion, type MetodoEnLinea, type MiProcesion, type SalidaDelHermano,
 } from '../../../lib/api/procesion'
 import { formatearImporte } from '../recibos/etiquetas'
 import { PARENTESCO } from '../perfil/etiquetas'
 import AvisoSuave from '../../../components/AvisoSuave'
-import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
 import { site } from '../../../config/site'
 import PapeletasDeLaFamilia from './PapeletasDeLaFamilia'
+import AccionesDeLaCita from './AccionesDeLaCita'
+import { articuloDe, dia, horas, mayuscula, mensaje } from './formato'
 import { useSalidas } from '../../procesion/useSalidas'
-import { conArticulo, deArticulo, type Articulo } from '../../../domain/articulos'
+import { conArticulo, deArticulo } from '../../../domain/articulos'
 import { useModulos } from '../../../hooks/useModulos'
-
-/** El artículo de una salida del catálogo público por su slug: `SalidaDelHermano` no lo trae, así que se busca en `useSalidas()`. */
-const articuloDe = (catalogo: { slug: string; articulo: Articulo }[], slug: string): Articulo => catalogo.find((s) => s.slug === slug)?.articulo ?? 'el'
-
-const ZONA = 'Europe/Madrid'
-const formatoDia = new Intl.DateTimeFormat('es-ES', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' })
-const formatoHora = new Intl.DateTimeFormat('es-ES', { timeZone: ZONA, hour: '2-digit', minute: '2-digit' })
-const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
-
-const formatoAnio = new Intl.DateTimeFormat('es-ES', { timeZone: ZONA, year: 'numeric' })
-
-/**
- * «Martes 9 de marzo» y «de 18:00 a 21:00». Si el día es de otro año (la
- * Pasión que se pide en otoño es la del año siguiente), lleva el año.
- */
-const dia = (turno: { fecha: string }) => {
-  const fecha = new Date(turno.fecha)
-  const anio = formatoAnio.format(fecha)
-  return mayuscula(formatoDia.format(fecha)) + (anio === formatoAnio.format(new Date()) ? '' : ` de ${anio}`)
-}
-const horas = (turno: { horaInicio: string; horaFin: string }) =>
-  `de ${formatoHora.format(new Date(turno.horaInicio))} a ${formatoHora.format(new Date(turno.horaFin))}`
 
 const quienEs = (f: FichaEnLaProcesion) => (f.esTitular ? 'Tú' : f.parentesco ? PARENTESCO[f.parentesco] : 'A tu cargo')
 const sitio = (p: { puesto: string; tramo: string | null }) => [p.puesto, p.tramo].filter(Boolean).join(' · ')
-const mensaje = (e: unknown, porDefecto: string) => (e instanceof Error && e.message ? e.message : porDefecto)
 
 /** Una clave por pago: si la respuesta no llega y se vuelve a pulsar, no se cobra dos veces. */
 const nuevaClave = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -331,46 +309,6 @@ function estadoDe(f: FichaEnLaProcesion, salida: string): { texto: string; color
 }
 
 function Apuntadas({ fichas, salida, onHecho, onError }: { fichas: FichaEnLaProcesion[]; salida: SalidaDelHermano; onHecho: (m: string) => void; onError: (m: string) => void }) {
-  const [anulando, setAnulando] = useState<number | null>(null)
-  // Un toque en «Cancelar» perdía el día reservado, que puede tener aforo: se pregunta antes.
-  const [aCancelar, setACancelar] = useState<FichaEnLaProcesion | null>(null)
-  const [cambiando, setCambiando] = useState<number | null>(null)
-  const [diaNuevo, setDiaNuevo] = useState<Record<number, number>>({})
-  const { data: catalogo = [] } = useSalidas()
-  const articulo = articuloDe(catalogo, salida.salida)
-  const diasLibres = salida.dias.filter((d) => d.capacidad === null || d.genteApuntada < d.capacidad)
-
-  const cancelar = async (f: FichaEnLaProcesion) => {
-    setACancelar(null)
-    const cita = f.porSalida[salida.salida].solicitud?.cita
-    if (!cita) return
-    setAnulando(cita.id)
-    try {
-      await anularCita(cita.id)
-      onHecho(`Solicitud cancelada: ${f.nombre} ya no sale en ${conArticulo(articulo, salida.nombre)}.`)
-    } catch (e: unknown) {
-      onError(mensaje(e, 'No se ha podido cancelar.'))
-    } finally {
-      setAnulando(null)
-    }
-  }
-
-  const otroDia = async (f: FichaEnLaProcesion, citaId: number) => {
-    const turnoId = diaNuevo[citaId]
-    if (!turnoId) return
-    setCambiando(citaId)
-    try {
-      await cambiarDia(citaId, turnoId)
-      const turno = salida.dias.find((d) => d.id === turnoId)
-      onHecho(`${f.nombre} pasará a recoger la papeleta el ${turno ? `${dia(turno).toLowerCase()}, ${horas(turno)}` : 'día elegido'}.`)
-    } catch (e: unknown) {
-      onError(mensaje(e, 'No se ha podido cambiar el día.'))
-    } finally {
-      setCambiando(null)
-    }
-  }
-
-  const citaACancelar = aCancelar?.porSalida[salida.salida].solicitud?.cita ?? null
   const todasRecogidas = fichas.every((f) => f.porSalida[salida.salida].papeleta)
   return (
     <TarjetaCristal component="section" aria-label="Este año" sx={{ p: { xs: 2.5, md: 3.5 } }}>
@@ -379,10 +317,9 @@ function Apuntadas({ fichas, salida, onHecho, onError }: { fichas: FichaEnLaProc
       </Typography>
       <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.5 }}>
         {fichas.map((f) => {
-          const { papeleta, solicitud } = f.porSalida[salida.salida]
+          const { papeleta, solicitud, cuotaDelAnio } = f.porSalida[salida.salida]
           const e = estadoDe(f, salida.salida)
           const cita = solicitud?.cita ?? null
-          const puedeCancelar = !papeleta && solicitud && !solicitud.pagada && cita
           return (
             <Box component="li" key={f.id} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
               <span>
@@ -391,48 +328,20 @@ function Apuntadas({ fichas, salida, onHecho, onError }: { fichas: FichaEnLaProc
                   {papeleta ? sitio(papeleta) : solicitud!.puesto ? `${solicitud!.puesto} (si quieres cambiar, dilo el día del reparto)` : 'El puesto se confirma en la mesa'}
                   {!papeleta && cita && cita.estado !== 'NO_PRESENTADO' ? ` · ${dia(cita.turno)}, ${horas(cita.turno)}` : ''}
                 </Typography>
-                {!papeleta && cita?.estado === 'NO_PRESENTADO' && (
-                  <Typography component="span" sx={{ display: 'block', fontSize: 14, color: 'warning.main' }}>
-                    {`No pasó el ${dia(cita.turno).toLowerCase()}. ${salida.abierto && diasLibres.length > 0 ? 'Elige otro día para recogerla:' : 'Habla con Secretaría para recogerla.'}`}
+                {!papeleta && cuotaDelAnio && (
+                  <Typography component="span" sx={{ display: 'block', fontSize: 14, color: 'text.secondary' }}>
+                    {`Cuota de hermano ${cuotaDelAnio.year}: ${formatearImporte(cuotaDelAnio.importe)}, se paga en la mesa`}
                   </Typography>
                 )}
-                {!papeleta && cita?.estado === 'NO_PRESENTADO' && salida.abierto && diasLibres.length > 0 && (
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 1 }}>
-                    <TextField
-                      select size="small" label="Otro día" value={diaNuevo[cita.id] ?? ''}
-                      onChange={(ev) => setDiaNuevo((d) => ({ ...d, [cita.id]: Number(ev.target.value) }))}
-                      sx={{ minWidth: 260 }}
-                    >
-                      {diasLibres.map((d) => <MenuItem key={d.id} value={d.id}>{`${dia(d)}, ${horas(d)}`}</MenuItem>)}
-                    </TextField>
-                    <Boton appVariant="primary" onClick={() => void otroDia(f, cita.id)} disabled={!diaNuevo[cita.id] || cambiando !== null} sx={{ py: 0.5, px: 1.75, fontSize: 13 }}>
-                      {cambiando === cita.id ? 'Cambiando…' : 'Cambiar de día'}
-                    </Boton>
-                  </Box>
-                )}
               </span>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', color: e.color }}>{e.texto}</Typography>
-                {puedeCancelar && (
-                  <Boton appVariant="outline" onClick={() => setACancelar(f)} disabled={anulando !== null} aria-label={`Cancelar la solicitud de ${f.nombre}`} sx={{ py: 0.5, px: 1.75, fontSize: 13 }}>
-                    {anulando === cita.id ? 'Cancelando…' : 'Cancelar'}
-                  </Boton>
-                )}
+              <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', color: e.color }}>{e.texto}</Typography>
+              <Box sx={{ flexBasis: '100%' }}>
+                <AccionesDeLaCita ficha={f} salida={salida} onHecho={onHecho} onError={onError} />
               </Box>
             </Box>
           )
         })}
       </Box>
-      <DialogoConfirmacion
-        abierto={aCancelar !== null}
-        titulo={`¿Cancelar la solicitud de ${aCancelar?.nombre ?? ''}?`}
-        mensaje={`${aCancelar?.nombre ?? ''} dejará de salir en ${conArticulo(articulo, salida.nombre)}${citaACancelar && citaACancelar.estado === 'RESERVADA' ? ` y se pierde el día reservado (${dia(citaACancelar.turno).toLowerCase()}, ${horas(citaACancelar.turno)})` : ''}. Para volver habrá que pedirla otra vez.`}
-        textoConfirmar="Cancelar la solicitud"
-        textoCancelar="Volver"
-        peligro
-        onConfirmar={() => { if (aCancelar) void cancelar(aCancelar) }}
-        onCancelar={() => setACancelar(null)}
-      />
       {!todasRecogidas && (
         <Typography sx={{ mt: 2, fontSize: 13.5, color: 'text.secondary' }}>
           {salida.conRopa

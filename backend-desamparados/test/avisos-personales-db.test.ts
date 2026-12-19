@@ -90,7 +90,8 @@ test('el aviso sale por correo y queda en Avisos para leerlo entero; a otra cuen
   assert.match(lista[0].asunto, /^Justificante de su pago/);
 
   // Entero, con el escudo dentro (una imagen `cid:` no se ve en el navegador); a otra cuenta, no.
-  const entero = await (await pedir(`/hermanos/mis-avisos/personales/${lista[0].id}`, ana.cookie)).json() as { html: string };
+  const entero = await (await pedir(`/hermanos/mis-avisos/personales/${lista[0].id}`, ana.cookie)).json() as { html: string; uso: string };
+  assert.equal(entero.uso, (await correo()).uso, 'dice de qué es, para que el área sepa si ofrecer lo de la cita');
   assert.match(entero.html, /Cuota 2026/);
   assert.doesNotMatch(entero.html, /src="cid:/);
   assert.equal((await pedir(`/hermanos/mis-avisos/personales/${lista[0].id}`, otra.cookie)).status, 404);

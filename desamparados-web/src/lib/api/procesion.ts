@@ -77,6 +77,12 @@ export interface FichaEnUnaSalida {
     qr: { codigo: string; svg: string } | null
   } | null
   ultima: { id: number; year: number; puesto: string; tramo: string | null } | null
+  /**
+   * La cuota de hermano de ese año que se pagará en la mesa porque aún no tiene
+   * recibo; null si ya lo tiene, si Tesorería no ha puesto el importe o si la
+   * papeleta ya está recogida.
+   */
+  cuotaDelAnio: { year: number; importe: number } | null
   /** El puesto con el que se apuntaría al pedirla (el del año pasado o el de su ficha); null si se le da en la mesa. */
   puestoQueSigue: string | null
 }

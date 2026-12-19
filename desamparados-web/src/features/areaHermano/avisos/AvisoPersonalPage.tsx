@@ -6,7 +6,11 @@ import { Helmet } from 'react-helmet-async'
 import { Link, useParams } from 'react-router-dom'
 import ContenedorDePagina from '../../../components/ContenedorDePagina'
 import SeccionAnimada from '../../../components/SeccionAnimada'
-import { miAvisoPersonal } from '../../../lib/api/avisos'
+import { miAvisoPersonal, USOS_DE_LA_CITA } from '../../../lib/api/avisos'
+import { miProcesion } from '../../../lib/api/procesion'
+import TarjetaCristal from '../../../components/TarjetaCristal'
+import AccionesDeLaCita from '../procesion/AccionesDeLaCita'
+import { CLAVE_MI_PROCESION, dia, horas } from '../procesion/formato'
 import { site } from '../../../config/site'
 import { fechaDelAviso } from './fechaDelAviso'
 
@@ -56,6 +60,47 @@ function Carta({ html, titulo }: { html: string; titulo: string }) {
   )
 }
 
+/**
+ * «Tu cita», con lo mismo que en Procesión: cambiar de día y cancelar. Se
+ * calcula con lo que hay ahora, no con lo que decía el correo: si ya recogió la
+ * papeleta o canceló, no sale nada.
+ */
+function TuCita() {
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  const { data } = useQuery({ queryKey: CLAVE_MI_PROCESION, queryFn: miProcesion })
+  const pendientes = (data?.salidas ?? []).flatMap((salida) => data!.fichas
+    .filter((ficha) => {
+      const { papeleta, solicitud } = ficha.porSalida[salida.salida]
+      return !papeleta && solicitud?.cita && solicitud.cita.estado !== 'CANCELADA'
+    })
+    .map((ficha) => ({ salida, ficha })))
+  // Tras cancelar la última, la tarjeta se va: el aviso de que se ha hecho se queda a la vista.
+  if (pendientes.length === 0 && !hecho) return null
+
+  return (
+    <TarjetaCristal component="section" aria-label="Tu cita" sx={{ mt: 3, p: { xs: 2.5, md: 3 }, display: 'grid', gap: 2 }}>
+      <Typography component="h2" sx={{ fontSize: 19, fontWeight: 600 }}>Tu cita</Typography>
+      {hecho && <Alert severity="success" onClose={() => setHecho(null)}>{hecho}</Alert>}
+      {fallo && <Alert severity="error" onClose={() => setFallo(null)}>{fallo}</Alert>}
+      {pendientes.map(({ salida, ficha }) => {
+        const cita = ficha.porSalida[salida.salida].solicitud!.cita!
+        return (
+          <Box key={`${salida.salida}-${ficha.id}`} sx={{ display: 'grid', gap: 1, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+            <Box>
+              <Typography sx={{ fontWeight: 600 }}>{ficha.nombre} {ficha.apellidos}</Typography>
+              <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                {cita.estado === 'RESERVADA' ? `${salida.nombre} · ${dia(cita.turno)}, ${horas(cita.turno)}` : salida.nombre}
+              </Typography>
+            </Box>
+            <AccionesDeLaCita ficha={ficha} salida={salida} onHecho={(m) => { setFallo(null); setHecho(m) }} onError={(m) => { setHecho(null); setFallo(m) }} />
+          </Box>
+        )
+      })}
+    </TarjetaCristal>
+  )
+}
+
 /** Un aviso personal entero: la misma carta que le habría llegado por correo. */
 export default function AvisoPersonalPage() {
   const id = Number(useParams().id)
@@ -95,6 +140,7 @@ export default function AvisoPersonalPage() {
               <Typography variant="h2" component="h1" sx={{ mb: 0.5, textWrap: 'balance' }}>{data.asunto}</Typography>
               <Typography sx={{ color: 'text.secondary', fontSize: 14, mb: 3 }}>{fechaDelAviso(data.enviadoEl)}</Typography>
               <Carta html={data.html} titulo={data.asunto} />
+              {USOS_DE_LA_CITA.includes(data.uso) && <TuCita />}
             </article>
           )}
         </ContenedorDePagina>

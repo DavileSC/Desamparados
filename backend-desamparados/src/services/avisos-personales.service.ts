@@ -54,7 +54,7 @@ export class AvisosPersonalesService {
   static async obtener(userId: number, id: number) {
     const aviso = await db.avisoPersonal.findFirst({ where: { id, userId } });
     if (!aviso) throw new NotFoundError('Ese aviso no está entre los tuyos.');
-    return { id: aviso.id, asunto: aviso.asunto, enviadoEl: aviso.creadoEn.toISOString(), html: conImagenesEnLinea(aviso.html) };
+    return { id: aviso.id, asunto: aviso.asunto, uso: aviso.uso, enviadoEl: aviso.creadoEn.toISOString(), html: conImagenesEnLinea(aviso.html) };
   }
 
   /** Al año se borran: la papeleta de entonces ya se recogió o ya pasó. */

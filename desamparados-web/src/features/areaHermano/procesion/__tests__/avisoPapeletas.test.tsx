@@ -9,7 +9,7 @@ import { calcularAviso, fraseDeLaFranja, hayPlazoAbierto } from '../useAvisoPape
 import type { FichaEnLaProcesion, FichaEnUnaSalida, MiProcesion, SalidaDelHermano } from '../../../../lib/api/procesion'
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
-const vacia: FichaEnUnaSalida = { solicitud: null, papeleta: null, ultima: null, puestoQueSigue: null }
+const vacia: FichaEnUnaSalida = { solicitud: null, papeleta: null, ultima: null, cuotaDelAnio: null, puestoQueSigue: null }
 const pedida = { solicitud: { id: 1 } } as unknown as Partial<FichaEnUnaSalida>
 
 const ficha = (id: number, nombre: string, esTitular: boolean, porSalida: Record<string, Partial<FichaEnUnaSalida>> = {}, activo = true): FichaEnLaProcesion => ({

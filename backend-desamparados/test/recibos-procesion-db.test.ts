@@ -30,6 +30,7 @@ import { conceptoDe, PASION, ROSARIO, salida } from './fixtures/salidas.js';
 import { reglaDe } from '../src/services/procesion/salidas.service.js';
 import { proximaFecha, sumarDias } from '../src/domain/fecha-salida.js';
 import { SIN_DB } from './fixtures/sin-db.js';
+import { CLAVE_CUOTAS_DE_HERMANO } from '../src/services/cuotas-de-hermano.service.js';
 
 let dbDisponible = false;
 let server: Server;
@@ -602,6 +603,40 @@ test('P5: sin fecha límite, el turno de hoy que aún no ha terminado no cuenta 
     assert.equal((await db.cita.findUniqueOrThrow({ where: { id: cita.id } })).estado, EstadoCita.RESERVADA);
     assert.equal(recordatoriosEnviados.mock.callCount(), 0);
   } finally {
+    await e.recoger();
+  }
+});
+
+test('el área avisa de la cuota de hermano del año que se pagará en la mesa, y no cuando ya tiene recibo', async (t) => {
+  if (!dbDisponible) return t.skip(SIN_DB);
+  const e = await escenario();
+  const previa = await db.configuracion.findUnique({ where: { key: CLAVE_CUOTAS_DE_HERMANO } });
+  const valor = JSON.stringify({ mayorDe11: 25, hasta11: 12 });
+  await db.configuracion.upsert({ where: { key: CLAVE_CUOTAS_DE_HERMANO }, create: { key: CLAVE_CUOTAS_DE_HERMANO, value: valor }, update: { value: valor } });
+  try {
+    const hermano = await e.hermano();
+    const delAnio = async () => {
+      const estado = await MiProcesionService.getMiEstado(e.usuario.id);
+      const year = estado.salidas.find((s) => s.salida === PASION)!.year;
+      return { year, cuota: estado.fichas.find((f) => f.id === hermano.id)!.porSalida[PASION].cuotaDelAnio };
+    };
+
+    const sin = await delAnio();
+    assert.deepEqual(sin.cuota, { year: sin.year, importe: 25 }, 'sin recibo de cuota, la mesa se la cobrará');
+
+    const recibo = await db.recibo.create({
+      data: { hermanoId: hermano.id, year: sin.year, tipo: TipoRecibo.CUOTA_HERMANO, concepto: `Cuota de hermano ${sin.year}`, importe: 25 },
+    });
+    assert.equal((await delAnio()).cuota, null, 'con el recibo emitido ya no queda nada por cobrar en la mesa');
+
+    await db.recibo.update({ where: { id: recibo.id }, data: { estado: EstadoPago.ANULADO } });
+    assert.ok((await delAnio()).cuota, 'un recibo anulado no cuenta');
+
+    await db.configuracion.update({ where: { key: CLAVE_CUOTAS_DE_HERMANO }, data: { value: JSON.stringify({ mayorDe11: null, hasta11: null }) } });
+    assert.equal((await delAnio()).cuota, null, 'sin importe puesto no hay nada que decir');
+  } finally {
+    if (previa) await db.configuracion.update({ where: { key: CLAVE_CUOTAS_DE_HERMANO }, data: { value: previa.value } });
+    else await db.configuracion.deleteMany({ where: { key: CLAVE_CUOTAS_DE_HERMANO } });
     await e.recoger();
   }
 });

@@ -11,7 +11,9 @@
  * que se apuntaría a otro cambiando un número en la petición.
  */
 import db from '../../config/db';
-import { EstadoCita, EstadoPago, EstadoSolicitud, OrigenSolicitud, Prisma } from '@prisma/client';
+import { EstadoCita, EstadoPago, EstadoSolicitud, OrigenSolicitud, Prisma, TipoRecibo } from '@prisma/client';
+import { CuotasDeHermanoService } from '../cuotas-de-hermano.service.js';
+import { cuotaDeHermanoPara, type ImportesCuotaHermano } from '../../domain/cuotas-de-hermano.js';
 import { AvisarAsistenciaDto } from '../../dtos/procesion.dto';
 import { HttpError, NotFoundError } from '../../utils/error.handle';
 import { transactionWithRetry } from '../../utils/transaction-retry.js';
@@ -31,6 +33,12 @@ import { PapeletasService } from './papeletas.service.js';
 import { cuotasQueCuentan, pendienteDe } from './zonas.service.js';
 import { avisarALaMesa } from './avisos-mesa.js';
 import { NumeroVisibleService, sinNumeroNiPuestoSiOculto } from '../numero-visible.service.js';
+
+function cuotaSinRecibo(fechaNacimiento: Date, year: number, importes: ImportesCuotaHermano, yaResuelta: boolean) {
+  if (yaResuelta) return null;
+  const { importe } = cuotaDeHermanoPara(fechaNacimiento, year, importes);
+  return importe === null ? null : { year, importe };
+}
 
 export class MiProcesionService {
 
@@ -190,7 +198,7 @@ export class MiProcesionService {
       orderBy: [{ esTitular: 'desc' }, { fechaNacimiento: 'asc' }],
       select: {
         id: true, nombre: true, apellidos: true, esTitular: true, parentesco: true, activo: true,
-        tieneTunicaPropia: true, numeroHermano: true, puesto: true,
+        tieneTunicaPropia: true, numeroHermano: true, puesto: true, fechaNacimiento: true,
         solicitudes: {
           where: { estado: EstadoSolicitud.PENDIENTE },
           include: { recibo: true, cita: { select: { id: true, estado: true, turno: { select: { id: true, salidaId: true, fecha: true, horaInicio: true, horaFin: true } } } } },
@@ -208,6 +216,20 @@ export class MiProcesionService {
     });
     const cuotas = await cuotasQueCuentan(db, fichas.map((f) => f.id));
     const numeroVisible = await NumeroVisibleService.leer();
+    // La cuota de hermano del año que la mesa cobrará al recoger: mismo criterio
+    // que la mesa (recibo CUOTA_HERMANO no anulado de ese año), en una sola
+    // consulta para todas las fichas y años.
+    const importesCuota = await CuotasDeHermanoService.leer();
+    const conCuotaEmitida = new Set((await db.recibo.findMany({
+      where: {
+        hermanoId: { in: fichas.map((f) => f.id) },
+        year: { in: [...new Set(salidas.map((s) => s.year))] },
+        tipo: TipoRecibo.CUOTA_HERMANO,
+        estado: { not: EstadoPago.ANULADO },
+      },
+      select: { hermanoId: true, year: true },
+      distinct: ['hermanoId', 'year'],
+    })).map((r) => `${r.hermanoId}:${r.year}`));
     // El QR de las papeletas de este año, que el hermano enseña en la puerta desde el móvil.
     const deEsteAnio = fichas.flatMap((f) => f.papeletas.filter((p) => p.year === anioDe(p.salidaId)));
     const dibujar = async (codigo: string) => ({ codigo, svg: await QRCode.toString(codigo, { type: 'svg', errorCorrectionLevel: 'M', margin: 0 }) });
@@ -223,7 +245,7 @@ export class MiProcesionService {
       salidas: conQrDeFamilia,
       pagoEnLinea: pagoEnLineaDisponible(),
       pago: pagoParaLaWeb(),
-      fichas: fichas.map(({ solicitudes, papeletas, puesto: puestoDeLaFicha, ...ficha }) => {
+      fichas: fichas.map(({ solicitudes, papeletas, puesto: puestoDeLaFicha, fechaNacimiento, ...ficha }) => {
         const suyas = cuotas.get(ficha.id) ?? [];
         return {
           ...sinNumeroNiPuestoSiOculto(ficha, numeroVisible),
@@ -252,6 +274,12 @@ export class MiProcesionService {
                 qr: qrs.get(p.id) ?? null,
               },
               ultima,
+              /**
+               * La cuota de hermano de ese año que se pagará en la mesa porque aún
+               * no tiene recibo; null si ya lo tiene, si Tesorería no ha puesto el
+               * importe o si ya recogió la papeleta.
+               */
+              cuotaDelAnio: cuotaSinRecibo(fechaNacimiento, year, importesCuota, !!p || conCuotaEmitida.has(`${ficha.id}:${year}`)),
               /** Con el que se apuntaría al pedirla (ver `avisarAsistencia`); null si se le da en la mesa. */
               puestoQueSigue: puestoQueSigue(salida.puestos, ultima?.puesto, puestoDeLaFicha),
             }];

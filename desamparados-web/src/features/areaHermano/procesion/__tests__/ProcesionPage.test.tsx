@@ -9,7 +9,7 @@ import { salidasDePrueba, salidaRosario, esListaDeSalidas } from '../../../../te
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 
-const vacia: FichaEnUnaSalida = { solicitud: null, papeleta: null, ultima: null, puestoQueSigue: null }
+const vacia: FichaEnUnaSalida = { solicitud: null, papeleta: null, ultima: null, cuotaDelAnio: null, puestoQueSigue: null }
 const ficha = (id: number, nombre: string, extra: Partial<FichaEnLaProcesion> = {}, pasion: Partial<FichaEnUnaSalida> = {}, rosario: Partial<FichaEnUnaSalida> = {}): FichaEnLaProcesion => ({
   id, nombre, apellidos: 'Benítez Salas', esTitular: true, parentesco: null, activo: true, tieneTunicaPropia: true, numeroHermano: 120,
   cuotasPendientes: [], cuotasEnElBanco: 0,
