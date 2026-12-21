@@ -1,4 +1,5 @@
 import { EstadisticasDeVisitasService, RUTA_DEL_INFORME } from '../services/estadisticas-de-visitas.service.js';
+import type { PeriodoDeVisitas } from '../domain/periodos-de-visitas.js';
 import { NotFoundError } from '../utils/error.handle.js';
 import { manejar } from '../utils/manejar.js';
 
@@ -28,6 +29,11 @@ const POLITICA_DEL_INFORME = [
 export class EstadisticasDeVisitasController {
   static estado = manejar('Error leyendo las estadísticas de visitas', async (_req, res) => {
     res.status(200).json(await EstadisticasDeVisitasService.estado());
+  });
+
+  static resumen = manejar('Error leyendo el resumen de visitas', async (req, res) => {
+    const { periodo = 'semana', anio } = req.query as { periodo?: PeriodoDeVisitas; anio?: string };
+    res.status(200).json(await EstadisticasDeVisitasService.resumen(periodo, anio ? Number(anio) : undefined));
   });
 
   static informe = manejar('Error abriendo el informe de visitas', async (_req, res) => {

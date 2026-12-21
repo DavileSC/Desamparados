@@ -120,6 +120,9 @@ services:
       # El informe de visitas que escribe GoAccess cada hora en el servidor
       # (docs/servidor.md, «Estadísticas de visitas»): la API solo lo lee.
       - ./estadisticas:/app/backend-desamparados/estadisticas:ro
+      # El registro de visitas de nginx: la API lo lee cada hora y guarda el
+      # resumen en la base («Estadísticas de visitas», para la Junta).
+      - ./registros/visitas:/app/backend-desamparados/registros/visitas:ro
     depends_on:
       migraciones:
         condition: service_completed_successfully

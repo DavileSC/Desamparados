@@ -154,6 +154,9 @@ void import('./services/correos/buzon-de-rebotes.js').then(({ arrancarBuzonDeReb
 // La víspera de cada día de reparto, el recordatorio de la cita a quien la tiene.
 void import('./services/procesion/recordatorio-citas.service.js').then(({ arrancarRecordatorios }) => arrancarRecordatorios());
 
+// El resumen de visitas para la Junta: se lee el registro de nginx al arrancar y cada hora.
+void import('./services/estadisticas-de-visitas.service.js').then(({ arrancarEstadisticasDeVisitas }) => arrancarEstadisticasDeVisitas());
+
 // El token de Instagram caduca a los 60 días: se renueva solo cada semana.
 // Cada hora se mira si toca; casi siempre no, y no sale nada a la red.
 void import('./services/redes/instagram.service.js').then(({ InstagramService }) => {

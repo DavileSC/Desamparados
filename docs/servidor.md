@@ -680,18 +680,29 @@ servicios gratuitos, con avisos por correo al de Administración:
 
 El módulo «Estadísticas de visitas» (Sistema → «Módulos») cuenta las páginas
 vistas de la web pública sin cookies y las enseña en el CMS, en Web →
-«Estadísticas de visitas» (Administración y el Hermano Mayor). Va en tres
-piezas:
+«Estadísticas de visitas». La Junta ve un resumen en lenguaje llano
+(Administración y el Hermano Mayor); el informe técnico de GoAccess, solo
+Administración, desde un enlace al pie. Va en cuatro piezas:
 
 - **La web** avisa de cada página vista con `/visita?ruta=…` (es una SPA: sin
   eso, el servidor solo vería la primera página de cada visita).
 - **El nginx del contenedor** la apunta en `registros/visitas/visitas.log`,
   con la IP recortada y sin la consulta de la URL (`docker/nginx/comun.conf`).
   Más de dos por segundo desde una misma IP no se apuntan.
+- **La API** lee ella misma ese registro (`compose.yaml` lo monta en solo
+  lectura en `registros/visitas`) al arrancar y luego cada hora, y guarda en la
+  base el resumen de cada día: personas, páginas, móvil, rutas y de dónde
+  llegan (sin IP ni navegador). Lee `visitas.log` y `visitas.log.1`: por eso el
+  `.1` tiene que seguir **sin comprimir** (`delaycompress` en logrotate, como
+  está abajo). Releer no cuenta dos veces, y un día que el registro ya no tiene
+  entero no se pisa. Las personas de una semana, un mes o un año son la suma de
+  las de cada día. Si el módulo está apagado, no lee nada.
 - **GoAccess**, en el sistema, lee ese registro cada hora y escribe
-  `estadisticas/informe.html`, que la API sirve al CMS aislado de la sesión.
-  Guarda lo leído en `/var/lib/desamparados-estadisticas`: el histórico (dos
-  años) sigue aunque el registro rote, y releer no cuenta dos veces.
+  `estadisticas/informe.html`, que la API sirve al CMS aislado de la sesión
+  (solo a Administración). Es el informe técnico: suma todo el histórico y no
+  se filtra por semana, por eso el resumen no sale de él. Guarda lo leído en
+  `/var/lib/desamparados-estadisticas`: el histórico (dos años) sigue aunque el
+  registro rote, y releer no cuenta dos veces.
 
 Una vez, después del primer despliegue que lo trae, desde `/srv/desamparados`:
 
@@ -758,7 +769,15 @@ que se apuntan y que sale el informe:
 sudo tail -n 3 registros/visitas/visitas.log
 sudo systemctl start desamparados-estadisticas.service
 ls -l estadisticas/informe.html
+# El resumen: la API lo rehace en una hora (o al reiniciarla). El registro tiene
+# que poder leerlo el usuario de la API (permisos de lectura para todos).
+ls -l registros/visitas/
 ```
+
+Tras desplegar la versión que trae el resumen: `docker compose up -d` (recrea
+la API con el montaje nuevo) y la migración `…_resumen_de_visitas`. Si la
+pantalla dice «Aún no hay visitas apuntadas» pasada una hora, mirar el
+registro de la API (`docker compose logs api | grep "Estadísticas de visitas"`).
 
 Si cambia `estadisticas.sh`, se vuelve a copiar con el mismo `install`. Para
 pararlo: `sudo systemctl disable --now desamparados-estadisticas.timer` (y

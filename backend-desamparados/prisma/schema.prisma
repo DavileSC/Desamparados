@@ -137,12 +137,12 @@ model User {
   poblacion       String?
   codigoPostal    String?
 
-  role   Role    @default(USER)
+  role               Role              @default(USER)
   /// Solo con role = PERSONALIZADO (y siempre en ese caso): lo guarda el
   /// servicio de Accesos en una transacción. Restrict: un rol con personas no se borra.
   rolPersonalizadoId Int?
   rolPersonalizado   RolPersonalizado? @relation(fields: [rolPersonalizadoId], references: [id], onDelete: Restrict)
-  active Boolean @default(true) // Soft Delete del usuario
+  active             Boolean           @default(true) // Soft Delete del usuario
 
   // Invalidación de sesiones: todo JWT emitido ANTES de esta fecha queda anulado
   // (cambio de contraseña, degradación de rol, reset 2FA de emergencia...)
@@ -245,12 +245,12 @@ model User {
 /// que abre (claves de shared/secciones-del-cms.json). Hace en cada sección lo
 /// que haría su cargo titular.
 model RolPersonalizado {
-  id          Int      @id @default(autoincrement())
-  nombre      String   @unique @db.VarChar(40)
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique @db.VarChar(40)
   /// string[] con claves del catálogo; se valida al escribir y se ignora lo
   /// desconocido al leer (un catálogo que pierde una clave no rompe el rol).
-  secciones   Json
-  creadoEn    DateTime @default(now())
+  secciones     Json
+  creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
   personas User[]
@@ -1926,7 +1926,7 @@ model IngresoEfectivoTienda {
 
 enum SentidoTraspaso {
   A_BANCO /// De la caja al banco: se lleva efectivo a ingresarlo
-  A_CAJA  /// Del banco a la caja: se saca efectivo
+  A_CAJA /// Del banco a la caja: se saca efectivo
 }
 
 /// Efectivo que la tesorera lleva al banco o saca de él. No es ingreso ni
@@ -1934,15 +1934,15 @@ enum SentidoTraspaso {
 /// Como `IngresoEfectivoTienda`, pero a mano y en los dos sentidos; no toca el
 /// efectivo por ingresar de la tienda.
 model TraspasoCajaBanco {
-  id          Int               @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   /// El día del traspaso (a las 00:00 de Madrid).
   fecha       DateTime
-  importe     Decimal           @db.Decimal(10, 2)
+  importe     Decimal         @db.Decimal(10, 2)
   sentido     SentidoTraspaso
-  nota        String?           @db.VarChar(300)
+  nota        String?         @db.VarChar(300)
   /// Quién lo apuntó, copiado: sobrevive a la cuenta.
-  apuntadoPor String?           @db.VarChar(120)
-  createdAt   DateTime          @default(now())
+  apuntadoPor String?         @db.VarChar(120)
+  createdAt   DateTime        @default(now())
 
   @@index([fecha])
 }
@@ -2113,4 +2113,40 @@ model TalonarioLoteria {
   transaccion   Transaccion?  @relation(fields: [transaccionId], references: [id], onDelete: SetNull)
 
   @@unique([sorteoId, numero])
+}
+
+/// Estadísticas de visitas: el resumen de un día de la web pública, hecho por la
+/// API al leer el registro de nginx (services/estadisticas-de-visitas.service.ts).
+/// Solo cuentas: nunca una IP ni un navegador, que se usan en memoria para saber
+/// quién es «una persona» y se tiran.
+model VisitasDelDia {
+  id            Int      @id @default(autoincrement())
+  /// El día en Madrid.
+  fecha         DateTime @unique @db.Date
+  personas      Int
+  paginas       Int
+  personasMovil Int
+  actualizadoEl DateTime @default(now())
+}
+
+/// Las personas y páginas vistas de una ruta en un día. La ruta va sin consulta
+/// y con las que llevan token ya juntas en su patrón.
+model VisitasDeRuta {
+  id       Int      @id @default(autoincrement())
+  fecha    DateTime @db.Date
+  ruta     String   @db.VarChar(500)
+  personas Int
+  paginas  Int
+
+  @@unique([fecha, ruta])
+}
+
+/// De dónde llegaron las personas de un día («Instagram», «Directamente»…).
+model VisitasDeOrigen {
+  id       Int      @id @default(autoincrement())
+  fecha    DateTime @db.Date
+  origen   String   @db.VarChar(40)
+  personas Int
+
+  @@unique([fecha, origen])
 }
