@@ -37,6 +37,6 @@
     { "clave": "datos", "nombre": "Datos e informes", "grupo": "Junta", "rutasWeb": ["datos"], "titulares": ["HERMANO_MAYOR"] },
     { "clave": "informe-anual", "nombre": "Informe anual", "grupo": "Junta", "rutasWeb": ["informe-anual", "informe-anual/:anio"], "titulares": ["SECRETARIA"] },
     { "clave": "cabildos", "nombre": "Cabildos", "grupo": "Junta", "rutasWeb": ["cabildos"], "titulares": ["SECRETARIA"] },
-    { "clave": "corporacion", "nombre": "Datos de la corporación", "grupo": "Sistema", "rutasWeb": ["corporacion"], "titulares": ["SECRETARIA"] }
+    { "clave": "corporacion", "nombre": "Datos de la corporación", "grupo": "Junta", "rutasWeb": ["corporacion"], "titulares": ["SECRETARIA"] }
   ]
 }

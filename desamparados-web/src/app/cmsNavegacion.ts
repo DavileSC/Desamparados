@@ -144,13 +144,14 @@ export const itemsMenu: ItemMenu[] = [
   { label: 'Datos e informes', href: '/cms/datos', ruta: 'datos', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Junta', icono: InsightsOutlinedIcon, modulo: 'nucleo' },
   { label: 'Informe anual', href: '/cms/informe-anual', ruta: 'informe-anual', roles: ['ADMIN', 'HERMANO_MAYOR', 'SECRETARIA'], grupo: 'Junta', icono: HistoryEduOutlinedIcon, modulo: 'informe-anual' },
   { label: 'Cabildos', href: '/cms/cabildos', ruta: 'cabildos', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Junta', icono: HowToVoteOutlinedIcon, modulo: 'cabildos' },
+  // Secretaría lleva el contacto del Grupo (horario, teléfono, sede, redes) y el
+  // Hermano Mayor responde de él: lo cambian sin pedírselo a Administración.
+  { label: 'Datos de la corporación', href: '/cms/corporacion', ruta: 'corporacion', roles: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'], grupo: 'Junta', icono: ContactMailOutlinedIcon, modulo: 'nucleo' },
   // Abrir la web al público el día de la presentación: el Hermano Mayor (y Administración).
   { label: 'Abrir la web', href: '/cms/web', ruta: 'web', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Sistema', icono: PublicOutlinedIcon, modulo: 'nucleo' },
   { label: 'Accesos', href: '/cms/accesos', ruta: 'accesos', roles: ['ADMIN'], grupo: 'Sistema', icono: ManageAccountsOutlinedIcon, modulo: 'nucleo' },
   // Encender y apagar módulos abre pantallas a toda la junta: solo Administración.
   { label: 'Módulos', href: '/cms/modulos', ruta: 'modulos', roles: ['ADMIN'], grupo: 'Sistema', icono: ExtensionOutlinedIcon, modulo: 'nucleo' },
-  // Secretaría lleva el contacto del Grupo (horario, teléfono, sede, redes): lo cambia sin pedírselo a Administración.
-  { label: 'Datos de la corporación', href: '/cms/corporacion', ruta: 'corporacion', roles: ['ADMIN', 'SECRETARIA'], grupo: 'Sistema', icono: ContactMailOutlinedIcon, modulo: 'nucleo' },
   { label: 'Auditoría', href: '/cms/auditoria', ruta: 'auditoria', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'Sistema', icono: FactCheckOutlinedIcon, modulo: 'nucleo' },
   { label: 'Ajustes del Inicio', href: '/cms/ajustes-inicio', ruta: 'ajustes-inicio', roles: ['ADMIN', 'HERMANO_MAYOR'], grupo: 'cuenta', icono: TuneOutlinedIcon, modulo: 'nucleo' },
   { label: 'Mi seguridad', href: '/cms/mi-seguridad', ruta: 'mi-seguridad', roles: TODOS, grupo: 'cuenta', icono: ShieldOutlinedIcon, modulo: 'nucleo' },

@@ -69,7 +69,7 @@ export const rolesPorRutaCms = {
   // Las visitas de la web pública: la guarda de /api/estadisticas-de-visitas.
   estadisticas: ['ADMIN', 'HERMANO_MAYOR'],
   // Los datos de contacto: la guarda de /api/cms/corporacion.
-  corporacion: ['ADMIN', 'SECRETARIA'],
+  corporacion: ['ADMIN', 'SECRETARIA', 'HERMANO_MAYOR'],
   // El asistente de primer arranque: cambia el nombre, la marca y los módulos, que son solo de Administración.
   bienvenida: ['ADMIN'],
   auditoria: ['ADMIN', 'HERMANO_MAYOR'],

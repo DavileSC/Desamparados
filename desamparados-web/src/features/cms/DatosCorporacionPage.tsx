@@ -10,9 +10,9 @@ import IdentidadYMarca from './corporacion/IdentidadYMarca'
 type Pestana = 'contacto' | 'marca'
 
 /**
- * Sistema › Datos de la corporación. Contacto lo lleva Secretaría; la
- * identidad y la marca (el nombre, los colores, el escudo), solo
- * Administración, y por eso Secretaría no ve las pestañas. La pestaña va en la
+ * Junta › Datos de la corporación. Contacto lo llevan Secretaría y el Hermano
+ * Mayor; la identidad y la marca (el nombre, los colores, el escudo), solo
+ * Administración, y por eso los demás no ven las pestañas. La pestaña va en la
  * dirección (`?ver=marca`) para que «Recargar» tras guardar vuelva a ella.
  */
 export default function DatosCorporacionPage() {

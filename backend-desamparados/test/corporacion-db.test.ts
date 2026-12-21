@@ -23,7 +23,7 @@ let server: Server;
 let baseUrl: string;
 let dbDisponible = false;
 let filaAntes: { value: string; descripcion: string | null } | null = null;
-const usuarios: Partial<Record<'ADMIN' | 'SECRETARIA' | 'REDES', number>> = {};
+const usuarios: Partial<Record<'ADMIN' | 'SECRETARIA' | 'REDES' | 'HERMANO_MAYOR', number>> = {};
 
 before(async () => {
   server = app.listen(0);
@@ -33,7 +33,7 @@ before(async () => {
   dbDisponible = await Promise.race([db.$queryRaw`SELECT 1`.then(() => true).catch(() => false), timeout]);
   if (!dbDisponible) return;
   filaAntes = await db.configuracion.findUnique({ where: { key: CLAVE }, select: { value: true, descripcion: true } });
-  for (const rol of ['ADMIN', 'SECRETARIA', 'REDES'] as const) usuarios[rol] = (await crearUsuarioPrueba(Role[rol])).id;
+  for (const rol of ['ADMIN', 'SECRETARIA', 'REDES', 'HERMANO_MAYOR'] as const) usuarios[rol] = (await crearUsuarioPrueba(Role[rol])).id;
 });
 
 after(async () => {
@@ -83,11 +83,14 @@ describe('los datos de la corporación', () => {
     assert.ok(await db.configuracion.findUnique({ where: { key: CLAVE } }), 'no se guardó la siembra');
   });
 
-  test('solo Secretaría y Administración los cambian', async (t) => {
+  test('solo Secretaría, el Hermano Mayor y Administración los cambian', async (t) => {
     if (!dbDisponible) return t.skip(SIN_DB);
     assert.equal((await pedir('/cms/corporacion', { metodo: 'PUT', cuerpo: NUEVOS })).status, 401);
     assert.equal((await pedir('/cms/corporacion', { rol: 'REDES', metodo: 'PUT', cuerpo: NUEVOS })).status, 403);
     assert.equal((await pedir('/cms/corporacion', { rol: 'ADMIN', metodo: 'PUT', cuerpo: NUEVOS })).status, 200);
+    assert.equal((await pedir('/cms/corporacion', { rol: 'HERMANO_MAYOR', metodo: 'PUT', cuerpo: NUEVOS })).status, 200);
+    // La marca sigue siendo solo de Administración, aunque la página sea suya.
+    assert.equal((await pedir('/cms/corporacion/marca', { rol: 'HERMANO_MAYOR' })).status, 403);
   });
 
   test('guardar deja los vacíos a null, audita y llega a los correos sin reiniciar', async (t) => {

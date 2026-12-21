@@ -14,8 +14,8 @@ const corporacionRouter = Router();
 corporacionRouter.get('/', cachePublica, CorporacionController.leer);
 
 /**
- * Sistema → Datos de la corporación: Secretaría lleva el contacto, y
- * Administración lo ve todo. La identidad y la marca, solo Administración: el
+ * Junta → Datos de la corporación: Secretaría lleva el contacto, el Hermano
+ * Mayor también lo cambia y Administración lo ve todo. La identidad y la marca, solo Administración: el
  * nombre sale en los textos legales y en cada correo y PDF.
  */
 const corporacionCmsRouter = Router();
@@ -27,7 +27,7 @@ corporacionCmsRouter.put('/marca/:clave', soloAdministracion, validate(imagenDeM
 corporacionCmsRouter.delete('/marca/:clave', soloAdministracion, validate(imagenDeMarcaSchema), MarcaController.quitar);
 corporacionCmsRouter.get('/asistente', soloAdministracion, MarcaController.asistente);
 corporacionCmsRouter.put('/asistente', soloAdministracion, validate(asistenteSchema), MarcaController.guardarAsistente);
-corporacionCmsRouter.use(checkRole([Role.ADMIN, Role.SECRETARIA], { secciones: ['corporacion'] }));
+corporacionCmsRouter.use(checkRole([Role.ADMIN, Role.SECRETARIA, Role.HERMANO_MAYOR], { secciones: ['corporacion'] }));
 corporacionCmsRouter.get('/', CorporacionController.leer);
 corporacionCmsRouter.put('/', validate(corporacionSchema), CorporacionController.guardar);
 
