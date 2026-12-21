@@ -811,7 +811,7 @@ captura de la zona entera, por si hay que volver.
 | DKIM | Los CNAME que da OVH |
 | Brevo | Quitar `brevo-code` (TXT), `brevo1._domainkey`, `brevo2._domainkey`, `img.info` y `r.info`. Si están en el grupo «Third Party Service», desactivar el grupo entero |
 | Mailjet | Quitar el TXT de Mailjet y `mailjet._domainkey` |
-| DMARC (`_dmarc`) | `v=DMARC1; p=none; rua=mailto:info@DOMINIO`: los informes, a nuestro buzón en vez de a Brevo |
+| DMARC (`_dmarc`) | `v=DMARC1; p=none`, sin `rua`: los informes diarios de Google y Microsoft llenaban `info@` y nadie los leía (quitado el 20-12-2026). Si algún día falla la entrega y hay que ver quién envía en nombre del dominio, volver a añadir `rua=mailto:info@DOMINIO` unos días |
 
 Los cambios tardan de minutos a unas horas. Mientras, el correo puede llegar
 aún a IONOS.
