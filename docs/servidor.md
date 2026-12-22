@@ -289,6 +289,26 @@ de arriba. (Con el sitio de pruebas pasó el 14-10-2026: daba el certificado
 de otro nombre, `ERR_CERT_COMMON_NAME_INVALID`.) Un cambio pequeño, como el
 tope de subida, mejor con `sed` sobre el del servidor, que no pierde el 443.
 
+**El sitio por defecto** (`docker/servidor/nginx-por-defecto.conf`, desde el
+pentest del 22-12-2026) contesta a la IP a secas y a los nombres que no son el
+nuestro: 404 por http y corte por https. Se pone una vez y certbot no lo toca:
+
+```bash
+sudo cp /srv/desamparados/docker/servidor/nginx-por-defecto.conf /etc/nginx/sites-available/por-defecto
+sudo ln -s /etc/nginx/sites-available/por-defecto /etc/nginx/sites-enabled/por-defecto
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Después de un `certbot` que rehaga el sitio de la web, mirar que los dos
+bloques `server` llevan `server_tokens off;`: el de la redirección lo crea
+certbot sin él.
+
+```bash
+curl -sI http://www.desamparadosmalaga.com | grep -i '^server'    # «nginx», sin versión
+curl -sI https://www.desamparadosmalaga.com | grep -i '^server'   # lo mismo
+curl -skI https://51.255.45.220; echo $?                          # 35: cortado
+```
+
 ### 8. El primer despliegue
 
 En GitHub, pestaña Actions → «Desplegar en el servidor» → Run workflow, sobre
@@ -811,7 +831,8 @@ captura de la zona entera, por si hay que volver.
 | DKIM | Los CNAME que da OVH |
 | Brevo | Quitar `brevo-code` (TXT), `brevo1._domainkey`, `brevo2._domainkey`, `img.info` y `r.info`. Si están en el grupo «Third Party Service», desactivar el grupo entero |
 | Mailjet | Quitar el TXT de Mailjet y `mailjet._domainkey` |
-| DMARC (`_dmarc`) | `v=DMARC1; p=none`, sin `rua`: los informes diarios de Google y Microsoft llenaban `info@` y nadie los leía (quitado el 20-12-2026). Si algún día falla la entrega y hay que ver quién envía en nombre del dominio, volver a añadir `rua=mailto:info@DOMINIO` unos días |
+| CAA (dominio raíz) | `0 issue "letsencrypt.org"`: solo Let's Encrypt puede emitir certificados. Si algún día se cambia de autoridad, cambiarlo antes |
+| DMARC (`_dmarc`) | `v=DMARC1; p=quarantine` (hasta el pentest del 22-12-2026, `p=none`): lo que se haga pasar por el dominio va a spam. Quien envíe en su nombre tiene que pasar DKIM o SPF: un servicio de envío nuevo se da de alta en el DNS antes de usarlo. Sin `rua`: los informes diarios de Google y Microsoft llenaban `info@` y nadie los leía (quitado el 20-12-2026). Si algún día falla la entrega y hay que ver quién envía en nombre del dominio, volver a añadir `rua=mailto:info@DOMINIO` unos días |
 
 Los cambios tardan de minutos a unas horas. Mientras, el correo puede llegar
 aún a IONOS.
