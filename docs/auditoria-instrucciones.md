@@ -1,9 +1,9 @@
 # Auditoría de las instrucciones de Claude Code (23-12-2026)
 
-Repaso de `CLAUDE.md`, skills, agentes y reglas de la memoria. **Nada está
-aplicado.** Se va punto por punto con el usuario: enseñar la comprobación,
-esperar su sí o su no, aplicar solo ese punto y marcarlo aquí. El commit, solo
-cuando lo pida.
+Repaso de `CLAUDE.md`, skills, agentes y reglas de la memoria. **Terminado el
+23-12-2026:** todo aplicado menos el 8, descartado. Se fue punto por punto con
+el usuario: enseñar la comprobación, esperar su sí o su no, aplicar solo ese
+punto y marcarlo aquí.
 
 Los números de línea son del 23-12-2026: buscar por el texto, no por la línea.
 «Memoria» es `~/.claude/projects/C--Users-Davile-Documents-Proyecto-Desamparados/memory/`
@@ -11,14 +11,14 @@ Los números de línea son del 23-12-2026: buscar por el texto, no por la línea
 
 ## Cambios propuestos
 
-### [ ] 1. Sitemap: `.claude/skills/frontend/SKILL.md:65-66`
+### [x] 1. Sitemap: `.claude/skills/frontend/SKILL.md:65-66`
 
 - **Ahora:** «`npm run sitemap` y commitear `public/sitemap.xml` (el CI lo exige)».
 - **Cambio:** `public/sitemap.xml` → `shared/rutas-publicas.json`.
 - **Comprobar:** `ls desamparados-web/public/sitemap.xml` (no existe) y
   `grep -n rutas-publicas .github/workflows/verificacion.yml` (es lo que compara el CI).
 
-### [ ] 2. Roles creados: `.claude/skills/backend/SKILL.md:37-40`
+### [x] 2. Roles creados: `.claude/skills/backend/SKILL.md:37-40`
 
 - **Ahora:** la lista de roles acaba en `SECRETARIA`; falta `PERSONALIZADO`.
 - **Cambio:** sustituir el punto por estos dos:
@@ -36,14 +36,14 @@ Los números de línea son del 23-12-2026: buscar por el texto, no por la línea
 - **Comprobar:** `grep -n PERSONALIZADO backend-desamparados/prisma/schema.prisma
   backend-desamparados/src/middleware/checkRole.ts` y leer el «Caso 3» de `checkRole.ts`.
 
-### [ ] 3. Tope de las pruebas: memoria, `comprobar-tipos-del-frontend.md:24-25`
+### [x] 3. Tope de las pruebas: memoria, `comprobar-tipos-del-frontend.md:24-25`
 
 - **Ahora:** «para los tests, que van con `--testTimeout=20000` y `--pool=threads`».
 - **Cambio:** «para los tests: el tope de 30 s ya está en `vitest.config.ts`, sin
   `--testTimeout`».
 - **Comprobar:** `grep -n testTimeout desamparados-web/vitest.config.ts` (30000).
 
-### [ ] 4. Falsos rojos: memoria, `suite-frontend-falsos-rojos.md:34-37`
+### [x] 4. Falsos rojos: memoria, `suite-frontend-falsos-rojos.md:34-37`
 
 - **Ahora:** «`vitest.config.ts` lleva `testTimeout: 20000`»; la línea 41 ya dice 30 s.
 - **Cambio:** dejar el párrafo en:
@@ -55,7 +55,7 @@ Los números de línea son del 23-12-2026: buscar por el texto, no por la línea
   ```
 - **Comprobar:** lo mismo que el 3.
 
-### [ ] 5. Reparto con agentes: memoria, `trabajar-con-agentes.md:3,8,11` y `MEMORY.md:3`
+### [x] 5. Reparto con agentes: memoria, `trabajar-con-agentes.md:3,8,11` y `MEMORY.md:3`
 
 Es una decisión del usuario (08-12-2026, para gastar menos): preguntarle antes si
 quiere excepciones. Si no, se descarta.
@@ -73,7 +73,7 @@ quiere excepciones. Si no, se descarta.
 - **Comprobar:** en un cambio pequeño real, comparar los tokens con y sin agente
   (skill `session-report`), sumando los del agente.
 
-### [ ] 6. `.claude/agents/implementer.md:6`
+### [x] 6. `.claude/agents/implementer.md:6`
 
 - **Ahora:** «Corre los tests antes de terminar», que se puede leer como la suite entera.
 - **Cambio:** «Implementa solo lo que dice el plan. Antes de terminar, pasa los
@@ -82,21 +82,23 @@ quiere excepciones. Si no, se descarta.
 - **Comprobar:** contrastarlo con «Solo lo tocado» de `CLAUDE.md`; en la siguiente
   tarea delegada, mirar qué pruebas lanza.
 
-### [ ] 7. Duración de la suite: `.claude/skills/testing/SKILL.md:22`
+### [x] 7. Duración de la suite: `.claude/skills/testing/SKILL.md:22`
 
 - **Ahora:** «`npm test` (≈3,5 min)». La memoria recoge 21-23 min medidos en local.
 - **Cambio:** «`npm test` (entera es lenta)», sin cifra que caduque.
 - **Comprobar:** `grep -n "21 min" ` en `suite-frontend-falsos-rojos.md` y
   `grep -n "23 min"` en `plazo-papeletas-cola-local.md`. No hace falta lanzar la suite.
 
-### [ ] 8. `~/.claude/skills/security-audit/SKILL.md:17` (afecta a todos los proyectos)
+### [x] 8. DESCARTADO: `~/.claude/skills/security-audit/SKILL.md:17` (afecta a todos los proyectos)
+
+Opus 5.6 no siempre razona: lo decide en cada petición, y pedírselo influye.
 
 - **Ahora:** «Use extended thinking throughout. Read carefully before reporting.»
 - **Cambio:** quitar la línea. Opus 5.6 siempre razona; la profundidad la da el
   nivel de esfuerzo.
 - **Comprobar:** pasar la skill al mismo fichero antes y después y comparar los hallazgos.
 
-### [ ] 9. `~/.claude/skills/graphify/SKILL.md:242` (afecta a todos los proyectos)
+### [x] 9. `~/.claude/skills/graphify/SKILL.md:242` (afecta a todos los proyectos)
 
 - **Ahora:** «MANDATORY: You MUST use the Agent tool here…», aunque haya dos documentos.
 - **Cambio:**
@@ -109,17 +111,17 @@ quiere excepciones. Si no, se descarta.
 
 ## Decisiones del usuario (sin cambio propuesto)
 
-- [ ] **A. «Hermandad» y «Cofradía»:** `CLAUDE.md:9-10` y `revision/SKILL.md:35`
+- [x] **A. «Hermandad» y «Cofradía»:** `CLAUDE.md:9-10` y `revision/SKILL.md:35`
   las prohíben en texto visible; la memoria (`textos-reales-tal-cual.md`, 06-12)
   manda publicar tal cual los textos reales que las llevan. ¿Se añade la excepción
   a `CLAUDE.md`? El PC B no ve la memoria.
-- [ ] **B. Suite entera por lado:** la memoria (21-12) la limita al lado afectado;
+- [x] **B. Suite entera por lado:** la memoria (21-12) la limita al lado afectado;
   `CLAUDE.md:41-43` y `testing/SKILL.md:17-18` no lo dicen. ¿Se lleva allí?
-- [ ] **C. Commits:** `trabajar-con-agentes.md:11` dice «hago el commit» y
+- [x] **C. Commits:** `trabajar-con-agentes.md:11` dice «hago el commit» y
   `git/SKILL.md:11`, «solo cuando se pida». ¿El «adelante» incluye el commit?
-- [ ] **D. Comentarios:** `antislop-code/SKILL.md:126` pide una línea, dos como
+- [x] **D. Comentarios:** `antislop-code/SKILL.md:126` pide una línea, dos como
   mucho; el código explica el porqué en párrafos. ¿Cuál manda?
-- [ ] **E. Antislop:** sin su bloque en `CLAUDE.md` puede lanzar su instalador, y
+- [x] **E. Antislop:** sin su bloque en `CLAUDE.md` puede lanzar su instalador, y
   sin preferencia guardada pregunta el modo en cada sesión. ¿Se fija un modo?
 
 ## Lo que no se miró

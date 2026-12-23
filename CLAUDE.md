@@ -7,11 +7,16 @@ pública, CMS y área de hermanos.
 
 - **Hablar en español**, también en commits, comentarios y mensajes al usuario.
 - La corporación es **el Grupo Parroquial** (masculino). Nunca «Hermandad» ni
-  «Cofradía» en texto visible. Sus miembros sí son «hermanos».
+  «Cofradía» en el texto visible que escribamos nosotros. Sus miembros sí son
+  «hermanos». Excepción: los textos reales que entrega el Grupo se publican
+  tal cual, aunque digan «hermandad», «cofradía» o «Titulares».
 - Antes de tocar nada delicado, leer en `docs/notas-del-proyecto.md` el índice
   y el apartado que toque: recoge las trampas que no se ven en el código. No
   repetirlas aquí.
 - Los comentarios explican **por qué**, no qué: así está escrito todo el código.
+  Lo normal, una o dos líneas; más solo si cuentan una trampa, una decisión o
+  un asunto de seguridad que no se ve en el código. Esto manda sobre el tope de
+  `antislop-code`, y los comentarios que ya hay no se recortan por su largo.
 - Se trabaja en **dos PC a la vez (A y B)**, cada uno con sus tareas: antes de
   coger una, leer el reparto en `docs/hoja-de-ruta.md`. Si no sabes en cuál
   estás, pregúntalo.
@@ -38,9 +43,9 @@ escribir código: primero el contrato (esquema arktype y tipo de `lib/api/`).
 
 **Solo lo tocado:** en local se pasan las pruebas de los ficheros cambiados
 (`npx vitest related … --run`, `npx tsx --test test/<tema>.test.ts`); las
-suites enteras las pasa GitHub en cada subida. Enteras en local solo si se
-toca `shared/`, el esquema, `checkRole` o la sesión (detalle en la skill
-`testing`).
+suites enteras las pasa GitHub en cada subida. En local, entera solo la del
+lado afectado, y solo si se toca `shared/` (las dos), el esquema, `checkRole`
+o la sesión (detalle en la skill `testing`).
 
 **Salidas cortas:** cada línea que devuelve un comando se relee en todos los
 pasos siguientes de la sesión. Las suites, con salida corta y solo los fallos
@@ -69,4 +74,6 @@ También en `.claude/skills/`, las de antislop (filtro contra diseño, textos y
 comentarios genéricos): `antislop` (la base, va siempre), `antislop-ui`,
 `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile` y
 `antislop-code`. Son de terceros: no se editan, se actualizan copiando la
-versión nueva.
+versión nueva. Ya están instaladas: no lanzar su asistente de instalación. El
+modo es «during» (aplicar las reglas mientras se trabaja), sin preguntarlo,
+salvo que el usuario pida «after» (auditar lo ya hecho).

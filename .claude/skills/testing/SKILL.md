@@ -14,12 +14,15 @@ las dos suites enteras en cada subida, así que no se queda nada sin cubrir.
 - Backend: `npx tsx --test --test-concurrency=1 test/<tema>.test.ts`.
 - Tipos, siempre enteros (`npx tsc -b`, `npm run comprobar-tipos`): son
   incrementales y cazan lo que se rompe lejos.
-- Suite entera en local solo si el cambio toca algo de lo que cuelga todo:
-  `shared/`, `schema.prisma`, `checkRole` o la sesión, `test-utils` o el tema.
+- Suite entera en local solo si el cambio toca algo de lo que cuelga todo, y
+  solo la del lado afectado. Antes de lanzarla, decir qué fichero la justifica:
+  - Las dos: `shared/`.
+  - Backend: `schema.prisma` o una migración, `checkRole`, la sesión de la API.
+  - Web: `rolesCms`, `permisos`, el store de sesión, `test-utils` o el tema.
 
 ## Backend (`backend-desamparados/test/`)
 
-- Runner de Node con `tsx`: `npm test` (≈3,5 min). Ficheros **en serie**
+- Runner de Node con `tsx`: `npm test` (entera es lenta). Ficheros **en serie**
   (`--test-concurrency=1`): comparten la base. No quitar el flag.
 - Un fichero por tema (`noticias-cms.test.ts`…), con un comentario inicial
   que dice qué fija. Lo que no necesita base (esquemas, `domain/`) se prueba

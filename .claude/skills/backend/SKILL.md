@@ -35,9 +35,13 @@ DAO**: los servicios consultan con `db` directamente.
   `/admin/…` delante de `/:slug`), lleva sus middlewares en línea y un comentario
   que explique por qué. No reordenar esos ficheros.
 - Roles (`enum Role` de Prisma): `USER`, `ADMIN`, `TESORERIA`, `ALBACERIA`,
-  `HERMANO_MAYOR`, `REDES`, `SECRETARIA`. Cada router define su lista
-  (`rolesCMS`…); `checkRole` es obligatorio en toda ruta de staff y ya exige la
-  sesión del CMS.
+  `HERMANO_MAYOR`, `REDES`, `SECRETARIA` y `PERSONALIZADO` (los creados desde
+  Accesos). Cada router define su lista (`rolesCMS`…); `checkRole` es
+  obligatorio en toda ruta de staff y ya exige la sesión del CMS.
+- Un rol creado solo pasa si la ruta declara sus secciones,
+  `checkRole(roles, { secciones: ['agenda'] })`, o `{ todoElEquipo: true }` si
+  es de todo el equipo. Sin eso queda cerrada para él, y también si en `roles`
+  no hay ningún titular de la sección (`docs/roles-personalizados.md`).
 - Una ruta protegida se comprueba **sondeando** el servidor sin sesión (401 =
   protegida, 500 = no), no leyendo el router. Ver `docs/notas-del-proyecto.md` §4.
 

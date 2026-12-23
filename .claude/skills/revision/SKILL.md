@@ -32,8 +32,9 @@ Problemas reales antes que gustos de estilo.
 - ¿Migración nueva con nombre y fecha correlativos? ¿Anotada para el despliegue?
 - ¿Datos personales en logs, auditoría, asuntos de correo o respuestas que no
   los necesitan? ¿HTML del CMS saneado?
-- ¿Texto visible con «Hermandad», «Cofradía» o «Sagrados Titulares»? ¿«Tus
-  hijos» donde el tutor puede no ser el padre?
+- ¿Texto visible nuestro con «Hermandad», «Cofradía» o «Sagrados Titulares»
+  (los textos reales del Grupo van tal cual)? ¿«Tus hijos» donde el tutor
+  puede no ser el padre?
 - ¿Datos del Grupo escritos a mano en vez de `instalacion/datos-entidad.json` o
   `config/site.ts`? ¿Algo inventado sin marcar como ejemplo?
 - ¿Prueba que pasa sin mirar (skip como función, `queryByRole` con un diálogo

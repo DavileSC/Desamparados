@@ -38,6 +38,7 @@ Se lee solo el apartado que toca, no el fichero entero.
 
 Es el **Grupo Parroquial**, con concordancia masculina: «del Grupo Parroquial»,
 «nuestro Grupo Parroquial». **Nunca «Hermandad» ni «Cofradía»** en texto visible.
+Salvo en los textos reales del Grupo, que van tal cual (06-12-2026).
 
 Un grupo parroquial es la etapa previa a constituirse como hermandad y cofradía,
 así que llamarse «Hermandad y Cofradía de Nazarenos» era sencillamente incorrecto.

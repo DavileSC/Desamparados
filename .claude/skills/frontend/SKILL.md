@@ -63,7 +63,7 @@ description: Convenciones de la web (React 19 + TypeScript + Vite + MUI 9 + Reac
 
 - Tipos: `npx tsc -b` (con `--noEmit` no comprueba nada).
 - `npm run lint` (oxlint). Si cambian las rutas públicas, `npm run sitemap` y
-  commitear `public/sitemap.xml` (el CI lo exige).
+  commitear `shared/rutas-publicas.json` (el CI lo exige).
 - Nunca commitear `vite.config.ts` con los `allowedHosts` del túnel.
 
 Páginas por bloques y CMS: skill `cms`. Pruebas: skill `testing`.
