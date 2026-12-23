@@ -52,7 +52,6 @@ las dos suites enteras en cada subida, así que no se queda nada sin cubrir.
   queda `aria-hidden`. `getByRole` no encuentra nada y un
   `queryByRole(...)` + `not.toBeInTheDocument()` pasa sin mirar. Esperar antes:
   `await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())`.
-- Tipos: `npx tsc -b`.
 
 ## Punta a punta (`desamparados-web/e2e/`)
 

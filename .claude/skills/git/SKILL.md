@@ -10,16 +10,14 @@ description: "Convenciones Git del proyecto Desamparados: commits en español, q
   se integran con merge.
 - **Commitear y subir solo cuando se pida.** Contestar dudas no es una orden.
 - Nunca `push --force`, `reset --hard` ni borrar ramas sin autorización.
-- No saltarse los hooks (`--no-verify`).
 
 ## Antes del commit
 
-1. `git status` y `git diff` completos: añadir ficheros por nombre, no
-   `git add -A` a ciegas.
+1. `git status` y `git diff --stat`, y luego el diff de lo que se va a subir y
+   no se haya visto ya. Añadir ficheros por nombre, no `git add -A` a ciegas.
 2. **Nunca al repositorio**: `.env*` (salvo `.env.example`), `backups/`,
-   volcados `*.sql` fuera de `prisma/migrations/`, `storage/`, y
-   `desamparados-web/vite.config.ts` con los `allowedHosts` del túnel de
-   Cloudflare (no commitearlo ni revertirlo).
+   volcados `*.sql` fuera de `prisma/migrations/` ni `storage/`. Ya los tapa
+   `.gitignore`: no forzarlos con `git add -f`.
 3. Tipos y pruebas del lado tocado en verde, o decir cuáles no se pasaron.
 
 ## Mensaje

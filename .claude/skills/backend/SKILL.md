@@ -7,8 +7,8 @@ description: Convenciones de la API (Express 5 + TypeScript + Prisma 7 + MariaDB
 
 ## Capas
 
-`routes/` → `controllers/` → `services/` → Prisma (`config/db.ts`). **No hay capa
-DAO**: los servicios consultan con `db` directamente.
+`routes/` → `controllers/` → `services/` → Prisma (`config/db.ts`): los
+servicios consultan con `db` directamente.
 
 - **`routes/*.routes.ts`**: declara middlewares en orden — `authenticateToken`,
   `checkRole([...])`, `validate(esquema)` — y el controlador. Nada de lógica.
@@ -21,7 +21,7 @@ DAO**: los servicios consultan con `db` directamente.
   Cualquier otro error se registra y sale como 500 genérico.
 - **`domain/`**: funciones puras sin Express ni Prisma (cálculos, reglas,
   formatos). Lo que se pueda probar sin base de datos, aquí.
-- **`schemas/*.schema.ts`**: esquemas **arktype** (no Zod) con la forma
+- **`schemas/*.schema.ts`**: esquemas **arktype** con la forma
   `{ params, query, body }`. **`dtos/`**: solo tipos TypeScript.
 - **`utils/`**: piezas transversales (cookies, JWT, saneado de HTML, ficheros,
   reintento de transacciones).
@@ -38,6 +38,9 @@ DAO**: los servicios consultan con `db` directamente.
   `HERMANO_MAYOR`, `REDES`, `SECRETARIA` y `PERSONALIZADO` (los creados desde
   Accesos). Cada router define su lista (`rolesCMS`…); `checkRole` es
   obligatorio en toda ruta de staff y ya exige la sesión del CMS.
+- **`ADMIN` entra en toda sección nueva**, en la ruta y en el menú
+  (`cmsNavegacion.ts`): Administración lo ve todo, aunque el encargo nombre solo
+  a otros cargos.
 - Un rol creado solo pasa si la ruta declara sus secciones,
   `checkRole(roles, { secciones: ['agenda'] })`, o `{ todoElEquipo: true }` si
   es de todo el equipo. Sin eso queda cerrada para él, y también si en `roles`
@@ -47,7 +50,7 @@ DAO**: los servicios consultan con `db` directamente.
 
 ## Sesión
 
-- **Cookies httpOnly, no `Authorization: Bearer`.** Dos sesiones separadas:
+- **Cookies httpOnly.** Dos sesiones separadas:
   CMS (con segundo factor TOTP) y área de hermanos. `req.sesiones.{cms,hermano}`
   y `req.user` los rellena `middleware/session.ts`.
 - La sesión se valida contra la base en cada petición (usuario activo, cortes

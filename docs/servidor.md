@@ -44,6 +44,11 @@ producción.
 - No abrir puertos nuevos: todo entra por el nginx del sistema.
 - No reiniciar la máquina ni desactivar fail2ban o las actualizaciones
   automáticas sin un motivo claro.
+- **Las altas de prueba se rechazan, nunca se aprueban**: la base es la de
+  verdad, y aprobar una mete un hermano falso en el censo.
+- **Las cuentas `davilecsgo@gmail.com` y `davileesc@gmail.com` no se borran**
+  salvo que el usuario lo pida con su correo: son las suyas. Todo borrado en
+  bloque las excluye por correo y comprueba al final que siguen.
 - Ningún secreto en este documento ni en el chat (contraseñas, claves, el
   `.env`). Si hace falta saber si una variable existe, se mira enmascarada.
 

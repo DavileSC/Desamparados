@@ -5,22 +5,13 @@ description: Revisión de cambios propia del proyecto Desamparados, con las tram
 
 # Revisión de cambios
 
-Primero `git diff` / `git status` enteros: saber qué ha cambiado de verdad,
-incluidos ficheros que no deberían estar (`vite.config.ts` del túnel, `.env`,
-volcados, `storage/`).
+Primero `git status` y `git diff --stat`, para ver qué ha cambiado y si hay
+ficheros que no deberían estar (`.env`, volcados, `storage/`); luego, el diff.
 
-## Orden
-
-1. **Fallos**: comportamiento incorrecto, casos límite, regresiones.
-2. **Seguridad**: permisos y datos personales (abajo). Para algo delicado,
-   pasar además `security-audit`.
-3. **Tipos**: `npm run comprobar-tipos` y `npx tsc -b`, no `--noEmit`.
-4. **Arquitectura**: cada cosa en su capa (skills `backend` y `frontend`),
-   catálogos de `shared/` tocados en los dos lados.
-5. **Duplicación y mantenimiento**: ¿ya existe una pieza que lo hace?
-6. **Rendimiento**: consultas en bucle, fotos sin tope, el VPS es modesto.
-
-Problemas reales antes que gustos de estilo.
+Además de los fallos, mirar que cada cosa esté en su capa (skills `backend` y
+`frontend`), que lo de `shared/` se haya tocado en los dos lados y que no haya
+consultas en bucle ni fotos sin tope: el VPS es modesto. Para algo delicado de
+permisos o datos personales, pasar además `security-audit`.
 
 ## Lista propia de este proyecto
 

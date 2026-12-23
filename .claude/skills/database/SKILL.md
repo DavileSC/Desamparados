@@ -5,11 +5,11 @@ description: Esquema Prisma 7 sobre MariaDB, migraciones y consultas del backend
 
 # Base de datos
 
-- **Prisma 7** (no TypeORM) con `@prisma/adapter-mariadb`. Cliente único en
+- **Prisma 7** con `@prisma/adapter-mariadb`. Cliente único en
   `src/config/db.ts`. En local, MariaDB nativa de Windows en el puerto 3306 (no
   Docker); la base se elige con `DATABASE_HOST` / `DATABASE_NAME`.
-- Esquema: `backend-desamparados/prisma/schema.prisma`. Tras cambiarlo, o tras
-  un `git pull`, `npx prisma generate`.
+- Esquema: `backend-desamparados/prisma/schema.prisma`. Tras cambiarlo,
+  `npx prisma generate`.
 
 ## Migraciones
 
@@ -20,7 +20,9 @@ description: Esquema Prisma 7 sobre MariaDB, migraciones y consultas del backend
 npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
 ```
 
-1. Guardar el SQL en `prisma/migrations/<AAAAMMDD>100000_<nombre>/migration.sql`.
+1. Guardar el SQL en `prisma/migrations/<AAAAMMDD><hora>_<nombre>/migration.sql`.
+   La hora dice qué PC la hizo, para que no choquen: `100000` en el A, `200000`
+   en el B.
    Las carpetas siguen una fecha correlativa **posterior a la última
    existente** (un día más), no la fecha real: así el orden no se rompe.
 2. Encabezar el SQL con un comentario de qué hace y por qué.

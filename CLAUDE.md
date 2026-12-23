@@ -20,13 +20,18 @@ pública, CMS y área de hermanos.
 - Se trabaja en **dos PC a la vez (A y B)**, cada uno con sus tareas: antes de
   coger una, leer el reparto en `docs/hoja-de-ruta.md`. Si no sabes en cuál
   estás, pregúntalo.
+- **Contestar dudas no es la orden de empezar**: con las dudas resueltas,
+  resumir el plan y esperar un «adelante». Leer código para prepararlo sí se
+  puede.
+- Hacer lo pedido. Si aparece otra cosa que convendría arreglar, apuntarla al
+  final sin tocarla.
+- **El backend y la web los arranca el usuario**, cada uno en su PowerShell: si
+  hacen falta y no responden (puertos 3001 y 5173), pedírselo.
 
 ## Mapa
 
 | Carpeta | Qué es |
 |---|---|
-| `backend-desamparados/` | API: Express 5, TypeScript, Prisma 7 sobre MariaDB, validación con arktype |
-| `desamparados-web/` | React 19, Vite, MUI 9, React Query; web pública, CMS (`/cms`) y área de hermanos |
 | `shared/` | JSON que leen los dos lados (tipos de bloque, páginas, topes…). Un cambio aquí toca a ambos |
 | `docs/` | notas, despliegue, `servidor.md` (el VPS tal como está y cómo se abre y cierra la web), `hoja-de-ruta.md` (qué falta y cómo va: se actualiza con cada commit) y traspasos (`traspaso-*.md`: al empezar, solo el más reciente) y `hoja-de-ruta-hecho.md` (las tareas ya terminadas: no se lee al empezar) |
 
@@ -37,15 +42,16 @@ escribir código: primero el contrato (esquema arktype y tipo de `lib/api/`).
 
 | | Tipos | Pruebas |
 |---|---|---|
-| Backend | `npm run comprobar-tipos` (no `tsc --noEmit`) | `npm test` (necesita MariaDB) |
-| Frontend | `npx tsc -b` (no `tsc --noEmit`) | `npx vitest run` (el tope de 30 s ya está en `vitest.config.ts`) |
+| Backend | `npm run comprobar-tipos` (`tsc --noEmit` se deja fuera las pruebas) | `npm test` (necesita MariaDB) |
+| Frontend | `npx tsc -b` (`tsc --noEmit` no comprueba nada y sale siempre en verde) | `npx vitest run` |
 | Punta a punta | (en el `tsc -b` de la web) | `npm run e2e` en la web, con backend y Vite levantados (skill `testing`) |
 
 **Solo lo tocado:** en local se pasan las pruebas de los ficheros cambiados
 (`npx vitest related … --run`, `npx tsx --test test/<tema>.test.ts`); las
-suites enteras las pasa GitHub en cada subida. En local, entera solo la del
-lado afectado, y solo si se toca `shared/` (las dos), el esquema, `checkRole`
-o la sesión (detalle en la skill `testing`).
+suites enteras las pasa GitHub en cada subida. Los pocos cambios que piden una
+entera en local están en la skill `testing` («Qué suite pasar»). Lo que ya ha
+salido en verde no se repite si no ha cambiado el código. En una migración, o
+en un fallo difícil de reproducir, se comprueba todo lo que haga falta.
 
 **Salidas cortas:** cada línea que devuelve un comando se relee en todos los
 pasos siguientes de la sesión. Las suites, con salida corta y solo los fallos
@@ -65,15 +71,25 @@ Después de un `git pull`, `npx prisma generate` en el backend. Los datos de la
 corporación están fuera de git, en `instalacion/datos-entidad.json`: sin él no
 arranca nada (las pruebas usan el ejemplo, `shared/datos-entidad.ejemplo.json`).
 
-## Skills del proyecto
+## Diseño y textos: antislop
 
-`backend`, `frontend`, `cms`, `database`, `testing`, `revision` y `git`, en
-`.claude/skills/`. La auditoría de seguridad es la skill global `security-audit`.
+Las skills `antislop*` se cargan **al tocar interfaz o texto visible**, no en lo
+demás: la base sola son unos 15.000 tokens. Para los comentarios del código
+basta la regla de arriba.
 
-También en `.claude/skills/`, las de antislop (filtro contra diseño, textos y
-comentarios genéricos): `antislop` (la base, va siempre), `antislop-ui`,
-`antislop-copywriting`, `antislop-human`, `antislop-layoutmobile` y
-`antislop-code`. Son de terceros: no se editan, se actualizan copiando la
-versión nueva. Ya están instaladas: no lanzar su asistente de instalación. El
-modo es «during» (aplicar las reglas mientras se trabaja), sin preguntarlo,
-salvo que el usuario pida «after» (auditar lo ya hecho).
+- Modo «during» (aplicar las reglas mientras se trabaja), sin preguntarlo, salvo
+  que el usuario pida «after» (auditar lo ya hecho). Ya están instaladas: no
+  lanzar su asistente.
+- La dirección de diseño que piden es la que ya tiene la web: su tema y sus
+  páginas.
+- De su «Delivery Gate», comprobar lo que ha cambiado y contar solo lo que
+  falle o no se haya podido mirar, no la lista entera.
+- Son de terceros: no se editan, se actualizan copiando la versión nueva.
+- `hallmark` (global) no se usa aquí salvo que el usuario la nombre: hace lo
+  mismo con otras reglas.
+
+## Permisos
+
+`.claude/settings.json` bloquea o pregunta lo que no se puede deshacer (leer
+`.env` y las copias, `push --force`, `migrate dev`, `ssh`, desplegar…). Si algo
+queda bloqueado, no buscar otro camino: decírselo al usuario.
