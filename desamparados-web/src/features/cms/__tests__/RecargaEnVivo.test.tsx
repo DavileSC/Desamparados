@@ -32,10 +32,10 @@ describe('recarga en vivo · Hermanos', () => {
     const user = userEvent.setup()
     let censo = [{ id: 5, nombre: 'Rocío', apellidos: 'Gómez Marín', numeroHermano: 118, email: null, activo: true }]
     let solicitudes: unknown[] = []
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(json(String(url).includes('solicitudes') ? pagina(solicitudes) : pagina(censo)))))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(json(String(url).includes('solicitudes') ? { ...pagina(solicitudes), porAtender: solicitudes.length, enSecretaria: 0 } : pagina(censo)))))
     renderWithProviders(<CanalCmsProvider><HermanosAdminPage /></CanalCmsProvider>)
     await user.click(await screen.findByRole('tab', { name: /solicitudes/i }))
-    expect(screen.getByText(/no hay solicitudes pendientes/i)).toBeInTheDocument()
+    expect(screen.getByText(/no hay solicitudes por atender/i)).toBeInTheDocument()
 
     // Entra una solicitud desde fuera (registro público) y el servidor avisa.
     solicitudes = [{ id: 1, email: 'nueva@ejemplo.invalido', nombre: 'Lucía', apellidos: 'Ramos Gil', createdAt: '2026-08-20T10:00:00.000Z', hermanos: [{ id: 9 }] }]
