@@ -34,6 +34,14 @@ export class AltaFamiliarController {
     res.status(200).json(await SolicitudesService.aprobarFamilia(Number(req.params.id), req.body ?? {}, AuditoriaService.metaFromReq(req)));
   });
 
+  static apartarEnSecretaria = manejar('Error apartando la solicitud', async (req, res) => {
+    res.status(200).json(await SolicitudesService.finalizarEnSecretaria(Number(req.params.id), true, AuditoriaService.metaFromReq(req)));
+  });
+
+  static volverAPorAtender = manejar('Error devolviendo la solicitud', async (req, res) => {
+    res.status(200).json(await SolicitudesService.finalizarEnSecretaria(Number(req.params.id), false, AuditoriaService.metaFromReq(req)));
+  });
+
   static rechazarPersona = manejar('Error rechazando a la persona', async (req, res) => {
     res.status(200).json(await SolicitudesService.rechazarPersona(Number(req.params.id), AuditoriaService.metaFromReq(req)));
   });

@@ -83,6 +83,8 @@ const ACCIONES: Record<string, string> = {
   PLAZO_PAPELETAS_CERRAR: 'Cerrar la solicitud de papeletas',
   SOLICITUD_APROBAR: 'Aprobar una solicitud de alta',
   SOLICITUD_RECHAZAR: 'Rechazar una solicitud de alta',
+  SOLICITUD_A_SECRETARIA: 'Dejar una solicitud para finalizar en Secretaría',
+  SOLICITUD_POR_ATENDER: 'Devolver una solicitud a las que hay por atender',
   HERMANO_BAJA: 'Dar de baja a un hermano',
   HERMANO_REACTIVAR: 'Reactivar a un hermano',
   HERMANO_ACTUALIZAR: 'Editar la ficha de un hermano',

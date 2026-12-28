@@ -40,7 +40,7 @@ export function estadoDelInvitado(c: { altaCompletadaEn: Date | null; invitacion
  */
 export class SolicitudesService {
 
-  /** Una solicitud por familia: lo que cuenta la pestaña «Solicitudes» (ver `getSolicitudesPendientes`). */
+  /** Una solicitud por familia, esté por atender o apartada (ver `getSolicitudesPendientes`). */
   private static dondeSolicitudPendiente(): Prisma.UserWhereInput {
     return {
       OR: [
@@ -51,13 +51,14 @@ export class SolicitudesService {
   }
 
   /**
-   * La cifra de la pestaña «Solicitudes (n)» de Hermanos: las solicitudes
-   * pendientes más las altas retenidas por DNI repetido. Usa el mismo `where`
-   * que el listado, así que no pueden separarse.
+   * La cifra de la pestaña «Solicitudes (n)» de Hermanos: las solicitudes por
+   * atender más las altas retenidas por DNI repetido. Las apartadas en
+   * «Finalizar en Secretaría» no cuentan: ya no hay nada que hacer con ellas
+   * hasta que la persona venga. Usa el mismo `where` que el listado.
    */
   static async contarPendientes(): Promise<number> {
     const [solicitudes, retenidas] = await Promise.all([
-      db.user.count({ where: SolicitudesService.dondeSolicitudPendiente() }),
+      db.user.count({ where: { ...SolicitudesService.dondeSolicitudPendiente(), finalizaEnSecretariaDesde: null } }),
       db.altaRetenida.count(),
     ]);
     return solicitudes + retenidas;
@@ -73,22 +74,29 @@ export class SolicitudesService {
    * salir aquí ni poder aprobarse. El rol va en la respuesta para que la
    * pantalla no diga que se borrará una cuenta que nunca se borra.
    *
+   * `lista` separa las que están por atender de las apartadas en «Finalizar en
+   * Secretaría»; sin ella salen todas. Las cifras de las dos van siempre.
+   *
    * SEGURIDAD: `select` explícito. Antes se devolvía el objeto User completo con el hash
    * de contraseña, el secreto 2FA, el token de reset y el IBAN de las fichas.
    */
-  static async getSolicitudesPendientes(query: { page?: unknown; limit?: unknown } = {}) {
+  static async getSolicitudesPendientes(query: { page?: unknown; limit?: unknown; lista?: unknown } = {}) {
     const paginacion = sanearPaginacion(query);
     // Una solicitud por familia: la cuenta que la mandó, con fichas pendientes
     // o con algún familiar invitado aún fuera del censo. Los invitados no
     // salen sueltos: van dentro de la suya (`familiares`).
-    const where = SolicitudesService.dondeSolicitudPendiente();
+    const todas = SolicitudesService.dondeSolicitudPendiente();
+    const porAtender = { ...todas, finalizaEnSecretariaDesde: null } satisfies Prisma.UserWhereInput;
+    const enSecretaria = { ...todas, finalizaEnSecretariaDesde: { not: null } } satisfies Prisma.UserWhereInput;
+    const where = query.lista === 'secretaria' ? enSecretaria : query.lista === 'atender' ? porAtender : todas;
 
-    const [data, total] = await db.$transaction([
+    const [data, total, cuantasPorAtender, cuantasEnSecretaria] = await db.$transaction([
       db.user.findMany({
         where,
         select: {
           id: true, email: true, dni: true, tipoDocumento: true, nombre: true, apellidos: true, telefono: true,
           direccion: true, poblacion: true, codigoPostal: true, active: true, createdAt: true, role: true, diceQueYaEsHermano: true,
+          finalizaEnSecretariaDesde: true,
           hermanos: {
             where: FICHA_PENDIENTE,
             select: HERMANO_SAFE_SELECT
@@ -113,7 +121,9 @@ export class SolicitudesService {
         skip: paginacion.skip,
         take: paginacion.take
       }),
-      db.user.count({ where })
+      db.user.count({ where }),
+      db.user.count({ where: porAtender }),
+      db.user.count({ where: enSecretaria }),
     ]);
 
     const ahora = new Date();
@@ -128,6 +138,8 @@ export class SolicitudesService {
 
     return {
       ...respuestaPaginada(familias, total, paginacion),
+      porAtender: cuantasPorAtender,
+      enSecretaria: cuantasEnSecretaria,
       reactivaciones: await SolicitudesService.getReactivacionesPedidas(),
       // Las altas con un DNI ya registrado: sin paginar, como las de volver.
       retenidas: await AltasRetenidasService.listar(),
@@ -172,6 +184,28 @@ export class SolicitudesService {
       despues: { peticionDeVuelta: 'descartada' },
     });
     return { message: 'Petición descartada. La ficha sigue de baja.' };
+  }
+
+  /**
+   * Aparta una solicitud en «Finalizar en Secretaría» (o la devuelve a las que
+   * hay por atender). No aprueba ni rechaza nada y no escribe a nadie: la
+   * persona sigue pendiente, solo cambia de lista.
+   */
+  static async finalizarEnSecretaria(userId: number, apartar: boolean, meta?: MetaDeAuditoria) {
+    // Primero se busca y luego se escribe por id: con las relaciones de este
+    // `where` dentro de un `updateMany`, MariaDB falla («User.id does not exist»).
+    const pendiente = await db.user.findFirst({
+      where: { id: userId, ...SolicitudesService.dondeSolicitudPendiente() }, select: { id: true },
+    });
+    const { count } = pendiente
+      ? await db.user.updateMany({ where: { id: userId }, data: { finalizaEnSecretariaDesde: apartar ? new Date() : null } })
+      : { count: 0 };
+    if (count === 0) throw new NotFoundError('Esa solicitud ya no está pendiente: puede que otra persona la haya atendido.');
+
+    await AuditoriaService.log(
+      apartar ? ACCIONES_AUDITORIA.SOLICITUD_A_SECRETARIA : ACCIONES_AUDITORIA.SOLICITUD_POR_ATENDER, meta ?? {}, 'user', userId,
+    );
+    return { message: apartar ? 'Queda para finalizar en Secretaría.' : 'Vuelve a estar por atender.' };
   }
 
   static async aprobarSolicitud(userId: number, meta?: MetaDeAuditoria) {

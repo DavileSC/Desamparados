@@ -22,10 +22,10 @@ const RETENIDA: AltaRetenida = {
 describe('AltasRetenidas', () => {
   it('marca a quien dice que ya es hermano, y solo a él', () => {
     const { unmount } = renderWithProviders(<AltasRetenidas retenidas={[RETENIDA]} ocupado={false} onTramitar={vi.fn()} onDescartar={vi.fn()} />)
-    expect(screen.queryByText('Dice que ya es hermano')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ya es hermano')).not.toBeInTheDocument()
     unmount()
     renderWithProviders(<AltasRetenidas retenidas={[{ ...RETENIDA, diceQueYaEsHermano: true }]} ocupado={false} onTramitar={vi.fn()} onDescartar={vi.fn()} />)
-    expect(screen.getByText('Dice que ya es hermano')).toBeInTheDocument()
+    expect(screen.getByText('Ya es hermano')).toBeInTheDocument()
   })
 
   it('dice con quién choca el DNI y solo deja tramitar con el DNI corregido', async () => {

@@ -87,6 +87,8 @@ export interface PendingRequest {
   role?: string
   /** Entró por «Ya soy hermano»: lo dice él, Secretaría lo coteja con el censo. */
   diceQueYaEsHermano: boolean
+  /** Cuándo se apartó en «Finalizar en Secretaría»; sin fecha, está por atender. */
+  finalizaEnSecretariaDesde?: string | null
   hermanos: AdminBrother[]
   /**
    * Los adultos que apuntó en la misma solicitud, cada uno con su cuenta. Se
@@ -143,11 +145,14 @@ export function buscarHermanos(filtros: FiltrosCenso, pagina: { pagina: number; 
   return llamarApi<RespuestaPaginada<AdminBrother>>(`/hermanos/admin/search?${paramsPagina(pagina, filtros)}`)
 }
 
-export function solicitudesPendientes(pagina: { pagina: number; porPagina: number }) {
+/** Las dos listas de Solicitudes: por atender, o a falta de que la persona termine el alta en Secretaría. */
+export type ListaDeSolicitudes = 'atender' | 'secretaria'
+
+export function solicitudesPendientes(pagina: { pagina: number; porPagina: number }, lista: ListaDeSolicitudes) {
   // Las peticiones de vuelta llegan con las altas: se atienden en la misma
   // pantalla, aunque con otro botón.
-  return llamarApi<RespuestaPaginada<PendingRequest> & { reactivaciones: PeticionVuelta[]; retenidas?: AltaRetenida[] }>(
-    `/hermanos/admin/solicitudes?${paramsPagina(pagina)}`,
+  return llamarApi<RespuestaPaginada<PendingRequest> & { reactivaciones: PeticionVuelta[]; retenidas?: AltaRetenida[]; porAtender: number; enSecretaria: number }>(
+    `/hermanos/admin/solicitudes?${paramsPagina(pagina, { lista })}`,
   )
 }
 
@@ -224,6 +229,11 @@ export function descartarPeticionVuelta(hermanoId: number) {
  */
 export function aprobarSolicitud(id: number, soloListas = false) {
   return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${id}/aprobar`, { method: 'POST', json: soloListas ? { soloListas } : {} })
+}
+
+/** Aparta la solicitud en «Finalizar en Secretaría», o la devuelve a las que hay por atender. */
+export function finalizarEnSecretaria(id: number, apartar: boolean) {
+  return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${id}/secretaria`, { method: apartar ? 'POST' : 'DELETE' })
 }
 
 /** Rechaza a una persona de la solicitud, no a la familia entera. */

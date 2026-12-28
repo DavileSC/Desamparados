@@ -262,6 +262,8 @@ export class AltaFamiliarService {
     let creados;
     try {
       creados = await db.$transaction(async (tx) => {
+        // Apartada en «Finalizar en Secretaría», los nuevos llegarían sin que nadie los viera.
+        await tx.user.update({ where: { id: userId }, data: { finalizaEnSecretariaDesde: null } });
         for (const [i, menor] of menores.entries()) {
           await tx.hermano.create({
             data: {

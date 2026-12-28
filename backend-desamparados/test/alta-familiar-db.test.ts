@@ -27,6 +27,8 @@ import { verified as compare } from '../src/utils/bcrypt.handle.js';
 import { SIN_DB } from './fixtures/sin-db.js';
 import { encenderModulos } from './fixtures/modulos.js';
 import { conNumerosVisibles } from './fixtures/numero-visible.js';
+import { generateToken } from '../src/utils/jwt.handle.js';
+import { COOKIE_CMS } from '../src/utils/cookies.js';
 
 // Aquí se prueba cómo se reparten los números: con el ajuste encendido.
 conNumerosVisibles();
@@ -344,6 +346,56 @@ describe('Secretaría con la familia', () => {
     await SolicitudesService.rechazarPersona(cabeza.hermanos[0].id);
     assert.equal(await db.hermano.count({ where: { userId: cabeza.id } }), 2, 'quedan el titular y Pablo');
     assert.equal(await db.user.count({ where: { id: cabeza.id } }), 1);
+  });
+});
+
+describe('«Finalizar en Secretaría»', () => {
+  test('apartarla la cambia de lista sin aprobarla, deja de contar y se puede devolver', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const pedida = alta();
+    await RegistroService.registerUser(pedida);
+    const { id } = await db.user.findUniqueOrThrow({ where: { email: pedida.usuario.email }, select: { id: true } });
+    const secretaria = await crearUsuarioPrueba(Role.SECRETARIA);
+    usuariosDePrueba.push(secretaria.id);
+    const raso = await crearUsuarioPrueba(Role.USER);
+    usuariosDePrueba.push(raso.id);
+    const pedir = (quien: number, rol: Role, method: string) => fetch(`${baseUrl}/api/hermanos/admin/solicitudes/${id}/secretaria`, {
+      method, headers: { Cookie: `${COOKIE_CMS}=${generateToken(quien, rol)}` },
+    });
+    const esta = async (lista: string) => (await SolicitudesService.getSolicitudesPendientes({ limit: '100', lista })).data.some((s) => s.id === id);
+
+    assert.equal(await esta('atender'), true);
+    assert.equal(await esta('secretaria'), false);
+    assert.ok([401, 403].includes((await pedir(raso.id, Role.USER, 'POST')).status), 'un hermano raso no puede');
+
+    const correosAntes = enviados.length;
+    assert.equal((await pedir(secretaria.id, Role.SECRETARIA, 'POST')).status, 200);
+    assert.equal(await esta('atender'), false);
+    assert.equal(await esta('secretaria'), true);
+    assert.equal(enviados.length, correosAntes, 'no escribe a nadie');
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id }, select: { active: true } })).active, false, 'sigue sin aprobar');
+    const cifras = await SolicitudesService.getSolicitudesPendientes();
+    assert.equal(await SolicitudesService.contarPendientes(), cifras.porAtender + cifras.retenidas.length);
+    assert.equal(cifras.meta.total, cifras.porAtender + cifras.enSecretaria);
+
+    assert.equal((await pedir(secretaria.id, Role.SECRETARIA, 'DELETE')).status, 200);
+    assert.equal(await esta('atender'), true);
+
+    await SolicitudesService.finalizarEnSecretaria(id, true);
+    await SolicitudesService.aprobarFamilia(id);
+    assert.equal(await esta('secretaria'), false, 'aprobada, sale de la lista');
+    await assert.rejects(SolicitudesService.finalizarEnSecretaria(id, true), /ya no está pendiente/);
+  });
+
+  test('si la cuenta apunta a alguien más, vuelve a estar por atender', async (t) => {
+    if (!dbDisponible) return t.skip(SIN_DB);
+    const pedida = alta();
+    await RegistroService.registerUser(pedida);
+    const { id } = await db.user.findUniqueOrThrow({ where: { email: pedida.usuario.email }, select: { id: true } });
+    await SolicitudesService.finalizarEnSecretaria(id, true);
+    await AltaFamiliarService.altaDesdeLaCuenta(id, { menores: [{ nombre: 'Carmen', fechaNacimiento: '2020-11-18', parentesco: 'HIJO' }] });
+    const { data } = await SolicitudesService.getSolicitudesPendientes({ limit: '100', lista: 'atender' });
+    assert.ok(data.some((s) => s.id === id));
   });
 });
 

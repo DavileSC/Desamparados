@@ -1,12 +1,19 @@
-import { Box, Button, Link, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
+import { useState } from 'react'
+import { Box, Button, ButtonBase, Link, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
 import { PARENTESCOS, PARENTESCOS_ADULTO } from '../../../lib/api/auth'
 import { urlDocumentoPrivado } from '../../../lib/api/cliente'
 import type { AdminBrother, EstadoDelInvitado, FamiliarInvitado, PendingRequest } from '../../../lib/api/hermanos'
 import { nombreDelCargo } from '../../../app/permisos'
 import { NOMBRE_DOCUMENTO } from '../../../lib/validacion/identidad'
-import MarcaDiceQueYaEsHermano from './MarcaDiceQueYaEsHermano'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import { SUPERFICIES_CMS } from '../../../theme/cms'
+import MarcaDeLlegada from './MarcaDeLlegada'
 
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES') : '—')
+
+// En oscuro las tarjetas del CMS no llevan borde, y estas, una tras otra sobre
+// el mismo fondo, se leían como una sola: `&&` gana al del tema.
+const TARJETA = { overflow: 'hidden', '&&': { border: `1px solid ${SUPERFICIES_CMS.emergenteBorde}` } }
 
 const DIA = 24 * 60 * 60 * 1000
 
@@ -68,6 +75,8 @@ interface Props {
   onAprobar: (soloListas: boolean) => void
   onRechazar: (persona: PersonaDeSolicitud) => void
   onReenviar: (invitado: FamiliarInvitado) => void
+  /** Apartarla en «Finalizar en Secretaría» (true) o devolverla a las que hay por atender. */
+  onApartar: (apartar: boolean) => void
 }
 
 /**
@@ -75,8 +84,11 @@ interface Props {
  * su cargo y los adultos que apuntó, cada uno con su cuenta. Los adultos no se
  * pueden aprobar hasta que completan lo suyo (bautismo, foto, consentimiento y
  * contraseña): por eso hay dos botones, la familia entera o solo los listos.
+ *
+ * Apartada en «Finalizar en Secretaría» sale en una línea, que se abre al pulsarla.
  */
-export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAprobar, onRechazar, onReenviar }: Props) {
+export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAprobar, onRechazar, onReenviar, onApartar }: Props) {
+  const [abierta, setAbierta] = useState(false)
   const personas = personasDe(solicitud)
   const faltan = personas.filter((p) => p.invitado && p.invitado.estado !== 'lista')
   const listos = personas.length - faltan.length
@@ -89,26 +101,55 @@ export default function SolicitudFamiliar({ solicitud, ocupado, procesando, onAp
     : solicitud.active ? 'Cuenta ya activa' : 'Nueva cuenta'
   const nuevas = solicitud.active || cargo ? `${personas.length} ${personas.length === 1 ? 'persona nueva' : 'personas nuevas'}` : `${personas.length} ${personas.length === 1 ? 'persona' : 'personas'}`
 
+  const apartada = Boolean(solicitud.finalizaEnSecretariaDesde)
+  // Una persona sola no es una familia.
+  const variasPersonas = personas.length > 1
+  const titulo = `${variasPersonas ? 'Familia de ' : ''}${solicitud.nombre} ${solicitud.apellidos}`
+  // Un familiar que apunta quien ya tiene cuenta no llegó por ninguna de las dos puertas.
+  const marca = solicitud.active || cargo ? null : <MarcaDeLlegada yaEsHermano={solicitud.diceQueYaEsHermano} />
+
+  if (apartada && !abierta) return (
+    <Paper variant="outlined" component="section" aria-labelledby={`solicitud-${solicitud.id}`} sx={TARJETA}>
+      <ButtonBase
+        aria-expanded={false}
+        onClick={() => setAbierta(true)}
+        sx={{ width: '100%', minHeight: 52, px: 2, py: 1, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: 1.5, rowGap: 0.5, textAlign: 'left', '&:hover, &.Mui-focusVisible': { backgroundColor: 'action.hover' }, '&.Mui-focusVisible': { outline: '2px solid', outlineOffset: -2 } }}
+      >
+        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <ExpandMoreIcon aria-hidden sx={{ transform: 'rotate(-90deg)' }} />
+          <Typography id={`solicitud-${solicitud.id}`} component="span" sx={{ fontWeight: 600 }}>{titulo}</Typography>
+        </Box>
+        {marca}
+        <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
+          {nuevas} · {fecha(solicitud.createdAt)}
+        </Typography>
+      </ButtonBase>
+    </Paper>
+  )
+
   return (
-    <Paper variant="outlined" component="section" aria-labelledby={`solicitud-${solicitud.id}`} sx={{ overflow: 'hidden' }}>
+    <Paper variant="outlined" component="section" aria-labelledby={`solicitud-${solicitud.id}`} sx={TARJETA}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap', p: 2 }}>
-        <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
           <Typography id={`solicitud-${solicitud.id}`} component="h3" sx={{ fontWeight: 600 }}>
-            Familia de {solicitud.nombre} {solicitud.apellidos}
-            {solicitud.diceQueYaEsHermano && <> <MarcaDiceQueYaEsHermano /></>}
+            {titulo}{marca && <> {marca}</>}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
             {origen} · enviada el {fecha(solicitud.createdAt)} · {solicitud.email} · {nuevas}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+          {apartada && <Button onClick={() => setAbierta(false)}>Minimizar</Button>}
+          <Button variant="outlined" disabled={ocupado} onClick={() => onApartar(!apartada)}>
+            {apartada ? 'Volver a por atender' : 'Finalizar en Secretaría'}
+          </Button>
           {faltan.length > 0 && listos > 0 && (
             <Button variant="outlined" disabled={ocupado} onClick={() => onAprobar(true)}>
               {`Aprobar a ${listos === 1 ? 'la persona lista' : `los ${listos} listos`}`}
             </Button>
           )}
           <Button variant="contained" disabled={ocupado || faltan.length > 0} onClick={() => onAprobar(false)}>
-            {procesando ? 'Procesando…' : 'Aprobar la familia'}
+            {procesando ? 'Procesando…' : variasPersonas ? 'Aprobar la familia' : 'Aprobar'}
           </Button>
         </Stack>
       </Box>

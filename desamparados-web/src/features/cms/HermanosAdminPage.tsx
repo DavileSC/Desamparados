@@ -8,7 +8,7 @@ import { useAuthStore } from '../altas/auth/store'
 import { puede } from '../../app/permisos'
 import { useModulos } from '../../hooks/useModulos'
 import { CLAVE_PANEL_HOY } from '../../app/usePanelDeHoy'
-import { aprobarSolicitud, cerrarHuecosDeNumero, descartarPeticionVuelta, descartarRetenida, solicitudesPendientes, reactivarHermano, rechazarPersona, reenviarInvitacion, buscarHermanos, tramitarRetenida, type AdminBrother, type AltaRetenida, type FiltrosCenso, type PendingRequest, type PeticionVuelta } from '../../lib/api/hermanos'
+import { aprobarSolicitud, cerrarHuecosDeNumero, descartarPeticionVuelta, descartarRetenida, finalizarEnSecretaria, solicitudesPendientes, reactivarHermano, rechazarPersona, reenviarInvitacion, buscarHermanos, tramitarRetenida, type AdminBrother, type AltaRetenida, type FiltrosCenso, type ListaDeSolicitudes, type PendingRequest, type PeticionVuelta } from '../../lib/api/hermanos'
 import SolicitudFamiliar, { type PersonaDeSolicitud } from './censo/SolicitudFamiliar'
 import AltasEnLaMesa from './censo/AltasEnLaMesa'
 import AltasRetenidas from './censo/AltasRetenidas'
@@ -90,6 +90,8 @@ export default function HermanosAdminPage() {
   const pedida = params.get('vista')
   // Una vista de un módulo apagado (un enlace guardado) cae en el censo.
   const vista = pedida === 'solicitudes' || pedida === 'impagos' || (pedida === 'difuntos' && conDifuntos) ? pedida : 'censo'
+  // Las dos listas de Solicitudes: por atender y «Finalizar en Secretaría».
+  const lista: ListaDeSolicitudes = params.get('lista') === 'secretaria' ? 'secretaria' : 'atender'
   // La ficha abierta a la derecha, también en la URL: «Editar ficha» y el botón
   // de atrás del navegador vuelven a ella, con la lista como estaba.
   const fichaAbierta = Number(params.get('ficha')) || null
@@ -136,6 +138,11 @@ export default function HermanosAdminPage() {
   // evita que ?pagina= y ?paginaSolicitudes= se pisen en la URL.
   const solicitudes = usePaginacion('Solicitudes')
   const [metaSolicitudes, setMetaSolicitudes] = useState<MetaPaginacion | null>(null)
+  // `lista` es la que está cargada: al cambiar de lista, hasta que llega la
+  // nueva no se enseñan las de la otra ni se dice que no hay ninguna.
+  const [cuentas, setCuentas] = useState<{ porAtender: number; enSecretaria: number; lista: ListaDeSolicitudes } | null>(null)
+  // El aviso que se puede deshacer: el de haber cambiado una solicitud de lista.
+  const [deshacer, setDeshacer] = useState<{ aviso: string; solicitud: PendingRequest; apartada: boolean } | null>(null)
   // Solicitud que se está aprobando o rechazando: mientras tanto no responde
   // ningún botón de la lista. Un doble clic en «Aprobar» mandaba dos peticiones
   // (un 500 o un número de hermano saltado). La referencia es la guarda
@@ -149,22 +156,28 @@ export default function HermanosAdminPage() {
   // `vigente` es la guarda de cancelación de useListadoPaginado traída aquí: dos
   // clics rápidos en el paginador lanzan dos cargas que pueden resolverse en
   // orden inverso y dejar en pantalla los datos de una página con la URL
-  // diciendo otra. Solo la última carga en marcha tiene derecho a escribir.
-  // Las llamadas de después de aprobar o rechazar la omiten: no hay carrera.
-  const cargar = useCallback((vigente: () => boolean = () => true) => Promise.all([
-    puedeGestionar
-      ? solicitudesPendientes({ pagina: solicitudes.pagina, porPagina: solicitudes.porPagina })
-      : Promise.resolve({ data: [] as PendingRequest[], meta: { total: 0, page: 1, limit: solicitudes.porPagina, totalPages: 0 }, reactivaciones: [] as PeticionVuelta[], retenidas: [] as AltaRetenida[] }),
-    buscarHermanos(filtros as FiltrosCenso, { pagina, porPagina }),
-  ]).then(([pendientes, censo]) => {
-    if (!vigente()) return
-    setBrothers(censo.data)
-    setMeta(censo.meta)
-    setRequests(pendientes.data)
-    setVueltas(pendientes.reactivaciones ?? [])
-    setRetenidas(pendientes.retenidas ?? [])
-    setMetaSolicitudes(pendientes.meta)
-  }), [puedeGestionar, filtros, pagina, porPagina, solicitudes.pagina, solicitudes.porPagina])
+  // diciendo otra. Solo la última carga en marcha tiene derecho a escribir, y
+  // eso lo dice el turno: también corren las de después de aprobar o apartar,
+  // y cambiar de lista mientras tanto dejaba la nueva vacía.
+  const turno = useRef(0)
+  const cargar = useCallback((vigente: () => boolean = () => true) => {
+    const mio = ++turno.current
+    return Promise.all([
+      puedeGestionar
+        ? solicitudesPendientes({ pagina: solicitudes.pagina, porPagina: solicitudes.porPagina }, lista)
+        : Promise.resolve({ data: [] as PendingRequest[], meta: { total: 0, page: 1, limit: solicitudes.porPagina, totalPages: 0 }, reactivaciones: [] as PeticionVuelta[], retenidas: [] as AltaRetenida[], porAtender: 0, enSecretaria: 0 }),
+      buscarHermanos(filtros as FiltrosCenso, { pagina, porPagina }),
+    ]).then(([pendientes, censo]) => {
+      if (!vigente() || mio !== turno.current) return
+      setBrothers(censo.data)
+      setMeta(censo.meta)
+      setRequests(pendientes.data)
+      setVueltas(pendientes.reactivaciones ?? [])
+      setRetenidas(pendientes.retenidas ?? [])
+      setMetaSolicitudes(pendientes.meta)
+      setCuentas({ porAtender: pendientes.porAtender, enSecretaria: pendientes.enSecretaria, lista })
+    })
+  }, [puedeGestionar, lista, filtros, pagina, porPagina, solicitudes.pagina, solicitudes.porPagina])
 
   useEffect(() => {
     // La espera del tecleo la pone el buscador (CampoBusqueda); `cancelado` se
@@ -175,6 +188,11 @@ export default function HermanosAdminPage() {
       .finally(() => { if (!cancelado) setLoading(false) })
     return () => { cancelado = true }
   }, [cargar])
+
+  // La carga de lo que hay ahora en pantalla: una acción que empezó en una lista
+  // puede terminar cuando ya se está viendo la otra.
+  const cargarLoDeAhora = useRef(cargar)
+  useEffect(() => { cargarLoDeAhora.current = cargar }, [cargar])
 
   // Otro puesto cambió algo del censo (o entró un alta de fuera): se vuelve a leer en silencio.
   useRecargaSilenciosa('hermanos', cargar)
@@ -195,7 +213,7 @@ export default function HermanosAdminPage() {
    * ningún contador.
    */
   const recargarYRefrescarMenu = async () => {
-    await cargar()
+    await cargarLoDeAhora.current()
     void queryClient.invalidateQueries({ queryKey: CLAVE_PANEL_HOY })
   }
 
@@ -235,6 +253,14 @@ export default function HermanosAdminPage() {
     catch (err: unknown) { setError(err instanceof Error ? err.message : 'No se ha podido procesar la solicitud.') }
     finally { enMarcha.current = false; setProcesando(null) }
   }
+
+  /** Cambia una solicitud de lista. El aviso lleva «Deshacer»: es fácil pulsar en la que no era. */
+  const apartarSolicitud = (request: PendingRequest, apartar: boolean) => atenderSolicitud(request, async () => {
+    await finalizarEnSecretaria(request.id, apartar)
+    const aviso = `${request.nombre} ${request.apellidos} ${apartar ? 'queda para finalizar en Secretaría.' : 'vuelve a estar por atender.'}`
+    setDeshacer({ aviso, solicitud: request, apartada: apartar })
+    return { message: aviso }
+  })
 
   /** Una retenida: tramitarla con el DNI corregido o descartarla. La misma guarda del doble clic. */
   const atenderRetenida = async (retenida: AltaRetenida, accion: () => Promise<{ message: string }>) => {
@@ -284,7 +310,17 @@ export default function HermanosAdminPage() {
     <Helmet><title>{`Hermanos | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
     <Typography variant="h2" component="h1" sx={{ mb: 4 }}>Hermanos</Typography>
     {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-    {notice && <Alert severity="success" sx={{ mb: 3 }}>{notice}</Alert>}
+    {notice && (
+      <Alert
+        severity="success"
+        sx={{ mb: 3 }}
+        action={deshacer?.aviso === notice
+          ? <Button color="inherit" size="small" disabled={procesando !== null} onClick={() => void apartarSolicitud(deshacer.solicitud, !deshacer.apartada)}>Deshacer</Button>
+          : undefined}
+      >
+        {notice}
+      </Alert>
+    )}
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
       {/* Solo cambia `vista`: los filtros y la página del censo siguen ahí al volver. */}
       <Tabs value={vista} onChange={(_, valor) => setParams((anteriores) => {
@@ -294,7 +330,7 @@ export default function HermanosAdminPage() {
         return siguientes
       })}>
         <Tab value="censo" label="Censo" />
-        <Tab value="solicitudes" label={`Solicitudes (${(metaSolicitudes?.total ?? 0) + retenidas.length})`} />
+        <Tab value="solicitudes" label={`Solicitudes (${(cuentas?.porAtender ?? 0) + retenidas.length})`} />
         <Tab value="impagos" label="Impagos" />
         {conDifuntos && <Tab value="difuntos" label="Difuntos" />}
       </Tabs>
@@ -337,17 +373,37 @@ export default function HermanosAdminPage() {
       onCancelar={() => setPorAsignarNumeros(false)}
     />
     {vista === 'difuntos' ? <VistaDifuntos puedeGestionar={puedeGestionar} /> : vista === 'impagos' ? <ListaImpagos puedeDarDeBaja={puedeGestionar} /> : vista === 'solicitudes' ? <Paper sx={{ p: 3 }}>
-    {puedeGestionar && <AltasEnLaMesa />}
-    <AltasRetenidas
+    <Stack direction="row" role="group" aria-label="Qué solicitudes ver" sx={{ flexWrap: 'wrap', gap: 1, mb: 3 }}>
+      {([['atender', 'Por atender', (cuentas?.porAtender ?? 0) + retenidas.length], ['secretaria', 'Finalizar en Secretaría', cuentas?.enSecretaria ?? 0]] as const).map(([valor, texto, cuantas]) => (
+        <Button
+          key={valor}
+          variant={lista === valor ? 'contained' : 'outlined'}
+          aria-pressed={lista === valor}
+          sx={{ textTransform: 'none', letterSpacing: 0, fontSize: 16, px: 2.25, py: 1 }}
+          onClick={() => setParams((anteriores) => {
+            const siguientes = new URLSearchParams(anteriores)
+            siguientes.delete('paginaSolicitudes')
+            if (valor === 'atender') siguientes.delete('lista')
+            else siguientes.set('lista', valor)
+            return siguientes
+          })}
+        >
+          {`${texto} (${cuantas})`}
+        </Button>
+      ))}
+    </Stack>
+    {/* Lo demás de esta pantalla está todo por atender: no sale en la otra lista. */}
+    {lista === 'atender' && puedeGestionar && <AltasEnLaMesa />}
+    {lista === 'atender' && <AltasRetenidas
       retenidas={retenidas}
       ocupado={procesando !== null}
       onTramitar={(retenida, dnis) => atenderRetenida(retenida, () => tramitarRetenida(retenida.id, dnis))}
       onDescartar={(retenida) => atenderRetenida(retenida, () => descartarRetenida(retenida.id))}
-    />
+    />}
     <Stack spacing={2}>
       {/* Por familias: quien la mandó, sus menores y los adultos que apuntó,
           y quién falta por completar lo suyo. */}
-      {requests.map((request) => (
+      {cuentas?.lista === lista && requests.map((request) => (
         <SolicitudFamiliar
           key={request.id}
           solicitud={request}
@@ -356,15 +412,16 @@ export default function HermanosAdminPage() {
           onAprobar={(soloListas) => void atenderSolicitud(request, () => aprobarSolicitud(request.id, soloListas))}
           onRechazar={(persona) => setPorRechazar({ solicitud: request, persona })}
           onReenviar={(invitado) => void atenderSolicitud(request, () => reenviarInvitacion(invitado.id))}
+          onApartar={(apartar) => void apartarSolicitud(request, apartar)}
         />
       ))}
-      {requests.length === 0 && <Alert severity="info">{retenidas.length > 0 ? 'No hay más solicitudes pendientes.' : 'No hay solicitudes pendientes.'}</Alert>}
+      {cuentas?.lista === lista && requests.length === 0 && <Alert severity="info">{lista === 'secretaria' ? 'No hay ningún alta por finalizar en Secretaría.' : retenidas.length > 0 ? 'No hay más solicitudes pendientes.' : 'No hay solicitudes por atender.'}</Alert>}
     </Stack>
     {metaSolicitudes && <Paginador meta={metaSolicitudes} onPagina={solicitudes.irAPagina} onTamano={solicitudes.cambiarTamano} etiqueta="solicitudes de alta" />}
 
     {/* Quien se fue y quiere volver. No se aprueba: se reactiva, porque su
         ficha ya estuvo en el censo y vuelve con número nuevo. */}
-    {vueltas.length > 0 && (
+    {lista === 'atender' && vueltas.length > 0 && (
       <Box sx={{ mt: 4, pt: 3, borderTop: 1, borderColor: 'divider' }}>
         <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, mb: 0.5 }}>Piden volver</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

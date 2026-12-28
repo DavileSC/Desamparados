@@ -213,6 +213,10 @@ model User {
   // sin comprobar. Solo se enseña en Solicitudes, para que Secretaría lo coteje
   // con el censo; no va al perfil ni a ninguna otra respuesta.
   diceQueYaEsHermano     Boolean           @default(false)
+  // Secretaría apartó su solicitud en «Finalizar en Secretaría»: sigue
+  // pendiente, pero no cuenta como por atender. Va en la cuenta que mandó la
+  // solicitud y se borra si esa cuenta apunta a alguien más, que está sin mirar.
+  finalizaEnSecretariaDesde DateTime?
 
   // --- JUNTA DE GOBIERNO ---
   esJuntaDeGobierno Boolean @default(false)

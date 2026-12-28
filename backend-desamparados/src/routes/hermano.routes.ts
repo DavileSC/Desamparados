@@ -84,6 +84,9 @@ hermanoRouter.get('/admin/solicitudes', checkRole(rolesGestionCenso, { secciones
 // Aprobar es por familia: lo pendiente de la cuenta y sus adultos invitados
 // (`soloListas` para no esperar a quien aún no ha completado lo suyo).
 hermanoRouter.post('/admin/solicitudes/:id/aprobar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validate(aprobarFamiliaSchema), AltaFamiliarController.aprobarFamilia);
+// Apartarla mientras la persona viene a terminar el alta, y devolverla.
+hermanoRouter.post('/admin/solicitudes/:id/secretaria', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.apartarEnSecretaria);
+hermanoRouter.delete('/admin/solicitudes/:id/secretaria', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.volverAPorAtender);
 hermanoRouter.post('/admin/solicitudes/:id/reenviar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.reenviar);
 hermanoRouter.delete('/admin/solicitudes/fichas/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.rechazarPersona);
 hermanoRouter.delete('/admin/solicitudes/:id/rechazar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.rechazarSolicitud);

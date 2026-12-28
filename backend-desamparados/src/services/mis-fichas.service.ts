@@ -236,6 +236,9 @@ export class MisFichasService {
       },
     });
 
+    // Si su solicitud estaba apartada en «Finalizar en Secretaría», esta ficha está sin mirar.
+    await db.user.update({ where: { id: userId }, data: { finalizaEnSecretariaDesde: null } });
+
     // Sin los datos personales: basta el id de la ficha para encontrarlos.
     await AuditoriaService.log(ACCIONES_AUDITORIA.FAMILIAR_CREAR, meta ?? {}, 'hermano', creado.id, {
       despues: { estado: 'pendiente', esTitular: true },
