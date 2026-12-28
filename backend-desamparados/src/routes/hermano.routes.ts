@@ -89,7 +89,6 @@ hermanoRouter.post('/admin/solicitudes/:id/secretaria', checkRole(rolesGestionCe
 hermanoRouter.delete('/admin/solicitudes/:id/secretaria', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.volverAPorAtender);
 hermanoRouter.post('/admin/solicitudes/:id/reenviar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.reenviar);
 hermanoRouter.delete('/admin/solicitudes/fichas/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, AltaFamiliarController.rechazarPersona);
-hermanoRouter.delete('/admin/solicitudes/:id/rechazar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.rechazarSolicitud);
 // Las peticiones de volver salen en la misma pantalla que las solicitudes, pero
 // se atienden con «reactivar» (más abajo) o descartándolas: nunca con aprobar,
 // que es para quien nunca estuvo en el censo.

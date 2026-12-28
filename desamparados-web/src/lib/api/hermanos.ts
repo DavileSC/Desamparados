@@ -246,10 +246,6 @@ export function reenviarInvitacion(userId: number) {
   return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${userId}/reenviar`, { method: 'POST' })
 }
 
-export function rechazarSolicitud(id: number) {
-  return llamarApi<{ message: string }>(`/hermanos/admin/solicitudes/${id}/rechazar`, { method: 'DELETE' })
-}
-
 export interface DatosDeFichaDeHermano {
   nombre?: string
   primerApellido?: string

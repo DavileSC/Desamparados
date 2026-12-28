@@ -217,11 +217,6 @@ export class HermanoController {
     res.status(200).json(solicitudes);
   });
 
-  static rechazarSolicitud = manejar('Error rechazando la solicitud', async (req, res) => {
-    const result = await SolicitudesService.rechazarSolicitud(Number(req.params.id), AuditoriaService.metaFromReq(req));
-    res.status(200).json(result);
-  });
-
   static tramitarRetenida = manejar('Error tramitando la solicitud retenida', async (req, res) => {
     res.status(200).json(await AltasRetenidasService.tramitar(Number(req.params.id), req.body ?? {}, AuditoriaService.metaFromReq(req)));
   });
