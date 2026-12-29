@@ -52,15 +52,16 @@ function velo({ letra, velo: opacidad }: TintaDeZona, hacia: 'arriba' | 'abajo')
  * pequeño en dos sitios, el nombre arriba y número y fecha abajo. La letra de
  * cada sitio (clara u oscura) y el velo justo para leerla los calcula la API
  * con la foto (`tintaPortada`), así una foto limpia queda sin sombra. Sin
- * portada, papel crema con la letra oscura.
+ * portada, papel crema con la letra oscura. `sizes` es el ancho al que se pide
+ * la foto: quien pinte la tapa más grande de lo normal pasa el suyo.
  */
-export default function CubiertaDePublicacion({ publicacion }: { publicacion: Publicacion }) {
+export default function CubiertaDePublicacion({ publicacion, sizes = '(min-width: 900px) 300px, 240px' }: { publicacion: Publicacion; sizes?: string }) {
   const tinta = publicacion.imagen ? (publicacion.tintaPortada ?? TINTA_DE_SIEMPRE) : SIN_FOTO
   const mesLargo = mes(publicacion.fecha)
   return (
     <Box sx={{ position: 'relative', height: '100%', overflow: 'hidden', backgroundColor: publicacion.imagen ? TINTA : PAPEL_DE_TAPA }}>
       {publicacion.imagen && (
-        <Box component="img" {...propsDeFoto(publicacion.imagen, '(min-width: 900px) 300px, 240px')} alt="" sx={{ position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
+        <Box component="img" {...propsDeFoto(publicacion.imagen, sizes)} alt="" sx={{ position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
       )}
       <Box sx={{ position: 'absolute', inset: 0, background: velo(tinta.arriba, 'arriba') }} />
       <Box sx={{ position: 'absolute', inset: 0, background: velo(tinta.abajo, 'abajo') }} />

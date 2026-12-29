@@ -21,16 +21,30 @@ import { propsDeFoto } from '../../lib/fotoSubida'
 import { alfa } from '../../theme/marca'
 import { desktopMq } from '../../components/barra/estilos'
 
-// Lo que mide la escena del libro a dos columnas: el hueco útil de la sección
-// (la pantalla bajo la barra menos su relleno), con tope en 520. El libro y su
-// reflejo se reparten ese alto (0,69 + 0,2 de él), así nunca se cortan abajo.
+// Lo que mide la escena del libro: el hueco útil de la sección (la pantalla bajo
+// la barra menos su relleno), con un tope. En tableta el libro y su reflejo se
+// reparten ese alto (0,69 + 0,2 de él), así nunca se cortan abajo. En escritorio
+// va solo, sin reflejo, y el tope crece con la pantalla (k): con uno fijo, cuanto
+// más grande el monitor, más pequeño parecía el libro y más hueco dejaba en medio.
 const UTIL_TABLETA = `min(520px, calc${HUECO.md})`
-const UTIL_ESCRITORIO = `min(520px, calc${HUECO.escritorio})`
+const UTIL_ESCRITORIO = `min(${k(600)}, calc${HUECO.escritorio})`
+// El 90 % de la escena de alto, por los 3/4 de la tapa.
+const LIBRO_ESCRITORIO = `calc(${UTIL_ESCRITORIO} * 0.675)`
 const anchoDelLibro = (util: string) => `clamp(150px, calc(${util} * 0.52), 272px)`
 const altoDelReflejo = (util: string) => `clamp(40px, calc(${util} * 0.2), 120px)`
 
+/**
+ * La escala del texto en escritorio: crece con la pantalla como el libro, pero
+ * frenada por el alto (la columna entera mide unos 580 px sin escalar), para que
+ * la sección siga cabiendo en una pantalla. Nunca baja de 1: en un portátil
+ * mandan las medidas de siempre. La variable la cuelga `columnaDelTexto`.
+ */
+const ESCALA_DEL_TEXTO = `max(1px, min(${k(1)}, calc(${HUECO.escritorio} / 580)))`
+const t = (px: number) => `calc(${px} * var(--escala-texto, 1px))`
+const GRANDE = '@media (min-width: 1200px) and (min-height: 771px)'
+
 // El antetítulo es el h2 de la sección: `.home-refined h2` (home.css) le pondría 40 px sin el !important.
-const cejaTitulo = { ...ceja, fontSize: '11px !important', fontFamily: 'inherit', lineHeight: 1.5 } as const
+const cejaTitulo = { ...ceja, fontSize: `${t(11)} !important`, fontFamily: 'inherit', lineHeight: 1.5 } as const
 
 const CURVA = 'cubic-bezier(.2, .7, .2, 1)'
 const GIRO = `transform .8s ${CURVA}`
@@ -44,8 +58,10 @@ const escena = {
   // Por el alto de la pantalla, para que la sección entera quepa bajo la barra:
   // en un portátil bajo o en un móvil el libro encoge (su tapa, en cqw, con él).
   height: { xs: 'clamp(170px, 28svh, 400px)', md: UTIL_TABLETA },
-  [desktopMq]: { height: UTIL_ESCRITORIO },
   perspective: '1400px',
+  // Del ancho del libro: así la cinta de «Destacada» cae sobre la tapa y no en
+  // la esquina de la columna, y solo el libro responde al ratón.
+  [desktopMq]: { height: UTIL_ESCRITORIO, width: LIBRO_ESCRITORIO, perspective: k(1400) },
   // Luz de cera detrás del libro: lo separa del fondo sin marco ni tarjeta.
   '& .halo': {
     position: 'absolute',
@@ -61,7 +77,7 @@ const escena = {
   '& .libro': {
     position: 'relative',
     width: { xs: 'clamp(110px, 16svh, 220px)', md: anchoDelLibro(UTIL_TABLETA) },
-    [desktopMq]: { width: anchoDelLibro(UTIL_ESCRITORIO) },
+    [desktopMq]: { width: LIBRO_ESCRITORIO },
     aspectRatio: '3 / 4',
     transformStyle: 'preserve-3d',
     transform: REPOSO,
@@ -72,6 +88,8 @@ const escena = {
     inset: 0,
     background: 'linear-gradient(90deg, #d9d1c2, #f4efe6 8%, #f7f3ec)',
     boxShadow: `${CANTO}, 0 50px 70px -36px rgba(0, 0, 0, 1)`,
+    // El canto crece con el libro: con sus 4 px, uno grande parecía una lámina.
+    [desktopMq]: { boxShadow: `${CANTO.replace(/(\d+)px/g, (_, px) => k(Number(px) * 1.25))}, 0 50px 70px -36px rgba(0, 0, 0, 1)` },
   },
   '& .tapa': {
     position: 'absolute',
@@ -97,7 +115,7 @@ const escena = {
     position: 'relative',
     width: { xs: 'clamp(110px, 16svh, 220px)', md: anchoDelLibro(UTIL_TABLETA) },
     height: { xs: 'clamp(28px, 5svh, 80px)', md: altoDelReflejo(UTIL_TABLETA) },
-    [desktopMq]: { width: anchoDelLibro(UTIL_ESCRITORIO), height: altoDelReflejo(UTIL_ESCRITORIO) },
+    [desktopMq]: { display: 'none' },
     mt: '6px',
     overflow: 'hidden',
     perspective: '1400px',
@@ -127,7 +145,17 @@ const renglones = {
   '& i': { display: 'block', height: 6, backgroundColor: 'rgba(12, 11, 13, 0.1)' },
   '& i:nth-of-type(3n)': { width: '70%' },
   '& i:first-of-type': { height: 10, width: '55%', mb: '6px', backgroundColor: alfa(GRANATE, 0.55) },
+  [desktopMq]: {
+    inset: `${k(42)} ${k(35)} ${k(35)} ${k(47)}`,
+    gap: k(15),
+    '& i': { height: k(7.5) },
+    '& i:first-of-type': { height: k(12.5), mb: k(7.5) },
+  },
 } as const
+
+// En escritorio la tapa llega a unos 650 px de ancho, y se pide el doble porque
+// una foto apaisada se recorta: de ella solo se ve la mitad del ancho.
+const ANCHO_DE_LA_FOTO = '(min-width: 1024px) min(116svh, 1296px), (min-width: 900px) 300px, 240px'
 
 function Libro({ publicacion, conTestId = false }: { publicacion: Publicacion; conTestId?: boolean }) {
   return (
@@ -135,12 +163,12 @@ function Libro({ publicacion, conTestId = false }: { publicacion: Publicacion; c
       <Box className="hojas">
         <Box sx={renglones}>{Array.from({ length: 10 }, (_, i) => <i key={i} />)}</Box>
       </Box>
-      <Box className="tapa" data-testid={conTestId ? 'portada-publicacion' : undefined}><CubiertaDePublicacion publicacion={publicacion} /></Box>
+      <Box className="tapa" data-testid={conTestId ? 'portada-publicacion' : undefined}><CubiertaDePublicacion publicacion={publicacion} sizes={ANCHO_DE_LA_FOTO} /></Box>
     </Box>
   )
 }
 
-/** El último número, solo, con la luz detrás y su reflejo en el suelo. */
+/** El último número, solo, con la luz detrás y, salvo en escritorio, su reflejo en el suelo. */
 function Ejemplar({ destacada }: { destacada: Publicacion }) {
   const contenido = (
     <>
@@ -170,10 +198,10 @@ function Miniatura({ publicacion }: { publicacion: Publicacion }) {
     <Box
       component="span"
       aria-hidden="true"
-      sx={{ position: 'relative', display: 'block', width: 44, aspectRatio: '3 / 4', overflow: 'hidden', backgroundColor: publicacion.imagen ? TINTA : PAPEL_DE_TAPA, boxShadow: '0 6px 14px rgba(0, 0, 0, 0.5)' }}
+      sx={{ position: 'relative', display: 'block', width: t(44), aspectRatio: '3 / 4', overflow: 'hidden', backgroundColor: publicacion.imagen ? TINTA : PAPEL_DE_TAPA, boxShadow: '0 6px 14px rgba(0, 0, 0, 0.5)' }}
     >
       {publicacion.imagen && (
-        <Box component="img" {...propsDeFoto(publicacion.imagen, '44px')} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+        <Box component="img" {...propsDeFoto(publicacion.imagen, '70px')} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       )}
     </Box>
   )
@@ -181,22 +209,35 @@ function Miniatura({ publicacion }: { publicacion: Publicacion }) {
 
 // El texto a la izquierda y el ejemplar a la derecha; en el móvil, el ejemplar
 // arriba. Los comparten el bloque y su esqueleto.
-const rejilla = { display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 380px', lg: '1fr 440px' }, gap: { xs: 2.5, md: 5, lg: 7 }, alignItems: 'center' } as const
-const columnaDelEjemplar = { position: 'relative', order: { xs: -1, md: 0 }, gridColumn: { md: 2 }, gridRow: { md: 1 }, width: '100%', maxWidth: 440, mx: { xs: 'auto', md: 0 } } as const
-const columnaDelTexto = { gridColumn: { md: 1 }, gridRow: { md: 1 } } as const
+const rejilla = {
+  display: 'grid',
+  gridTemplateColumns: { xs: '1fr', md: '1fr 380px' },
+  gap: { xs: 2.5, md: 5, lg: 7 },
+  alignItems: 'center',
+  // En escritorio, dos mitades y el libro centrado en la suya. Recién pasada la
+  // tableta, algo más para el texto, que en media página se alargaba demasiado.
+  [desktopMq]: { gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)' },
+  '@media (min-width: 1200px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' },
+} as const
+const columnaDelEjemplar = { position: 'relative', order: { xs: -1, md: 0 }, gridColumn: { md: 2 }, gridRow: { md: 1 }, width: '100%', maxWidth: 440, mx: { xs: 'auto', md: 0 }, [desktopMq]: { width: 'fit-content', maxWidth: 'none', justifySelf: 'center' } } as const
+const columnaDelTexto = { gridColumn: { md: 1 }, gridRow: { md: 1 }, [desktopMq]: { '--escala-texto': ESCALA_DEL_TEXTO } } as const
 
 // Las anteriores, una por fila y con su tapa en pequeño: ya no están detrás del
 // libro, y la tapa las reconoce antes de leer el título.
-const listaDeOtras = { listStyle: 'none', m: 0, mt: { xs: 3, md: 4.5 }, '@media (max-height: 760px)': { mt: 2 }, p: 0, maxWidth: 540, borderBottom: '1px solid rgba(255, 255, 255, 0.12)' } as const
+const listaDeOtras = { listStyle: 'none', m: 0, mt: { xs: 3, md: t(36) }, '@media (max-height: 760px)': { mt: 2 }, p: 0, maxWidth: t(540), borderBottom: '1px solid rgba(255, 255, 255, 0.12)' } as const
 const filaDeOtra = {
   display: 'grid',
-  gridTemplateColumns: '44px minmax(0, 1fr) auto',
-  gap: 2.25,
+  gridTemplateColumns: `${t(44)} minmax(0, 1fr) auto`,
+  gap: t(18),
   alignItems: 'center',
-  py: 1.5,
+  py: t(12),
   '@media (max-height: 760px)': { py: 1 },
   borderTop: '1px solid rgba(255, 255, 255, 0.12)',
 } as const
+
+// Los del texto, que comparten el bloque y su esqueleto.
+const parrafo = { mt: t(20), maxWidth: t(470), [GRANDE]: { maxWidth: t(520) } } as const
+const botonAEscala = { [desktopMq]: { px: t(28), fontSize: t(15) } } as const
 
 const visualmenteOculto = {
   position: 'absolute', width: '1px', height: '1px', margin: '-1px', padding: 0, border: 0,
@@ -221,20 +262,20 @@ function PublicacionesEsqueleto() {
         </Box>
       </Box>
       <Box sx={columnaDelTexto}>
-        <Box sx={{ mb: 1.75 }}><Lineas anchos={['220px']} linea={16.5} grosor={9} /></Box>
-        <Lineas anchos={['88%', '52%']} linea={{ xs: 36, md: 46.6, lg: 55.1 }} grosor={{ xs: 22, md: 28, lg: 34 }} />
-        <Box sx={{ mt: 2.5, maxWidth: 470 }}><Lineas anchos={['96%', '60%']} linea={27.2} grosor={11} /></Box>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 3.75 }}>
-          <Hueso sx={{ width: 200, height: 48, borderRadius: 0 }} />
-          <Hueso sx={{ width: 236, height: 48, borderRadius: 0 }} />
+        <Box sx={{ mb: 1.75 }}><Lineas anchos={[t(220)]} linea={t(16.5)} grosor={t(9)} /></Box>
+        <Lineas anchos={['88%', '52%']} linea={{ xs: 36, md: 46.6, lg: t(55.1) }} grosor={{ xs: 22, md: 28, lg: t(34) }} />
+        <Box sx={parrafo}><Lineas anchos={['96%', '60%']} linea={t(27.2)} grosor={t(11)} /></Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: t(30) }}>
+          <Hueso sx={{ width: t(200), height: t(48), borderRadius: 0 }} />
+          <Hueso sx={{ width: t(236), height: t(48), borderRadius: 0 }} />
         </Box>
         <Box sx={listaDeOtras}>
           {[0, 1].map((i) => (
             <Box key={i} sx={filaDeOtra}>
-              <Hueso sx={{ width: 44, aspectRatio: '3 / 4', borderRadius: 0 }} />
+              <Hueso sx={{ width: t(44), aspectRatio: '3 / 4', borderRadius: 0 }} />
               <Box>
-                <Lineas anchos={['120px']} linea={16.5} grosor={8} />
-                <Box sx={{ mt: 0.5 }}><Lineas anchos={['80%']} linea={22.1} grosor={12} /></Box>
+                <Lineas anchos={[t(120)]} linea={t(16.5)} grosor={t(8)} />
+                <Box sx={{ mt: 0.5 }}><Lineas anchos={['80%']} linea={t(22.1)} grosor={t(12)} /></Box>
               </Box>
             </Box>
           ))}
@@ -321,26 +362,26 @@ export default function PublicacionesDestacadas() {
                 </Typography>
               </Revela>
               <Revela efecto="cortina" orden={2}>
-                <Typography variant="h3" component="h3" sx={{ fontFamily: SERIF, fontSize: { xs: 'clamp(26px, 4.2svh, 34px)', md: 'clamp(34px, 5.4svh, 44px)', lg: 'clamp(36px, 6svh, 52px)' }, lineHeight: 1.06, letterSpacing: '-0.015em', color: '#fff', textWrap: 'balance' }}>
+                <Typography variant="h3" component="h3" sx={{ fontFamily: SERIF, fontSize: { xs: 'clamp(26px, 4.2svh, 34px)', md: 'clamp(34px, 5.4svh, 44px)', lg: 'clamp(36px, 6svh, 52px)' }, [GRANDE]: { fontSize: `min(${t(52)}, 3.85vw)` }, lineHeight: 1.06, letterSpacing: '-0.015em', color: '#fff', textWrap: 'balance' }}>
                   {destacada.titulo}
                 </Typography>
               </Revela>
               <Revela orden={3}>
                 {destacada.descripcion && (
-                  <Typography sx={{ mt: 2.5, maxWidth: 470, fontSize: 16, lineHeight: 1.7, color: '#d9d5d0', '@media (max-height: 700px)': { mt: 1.5, fontSize: 15, lineHeight: 1.55 }, '@media (max-width: 899.95px) and (max-height: 860px)': { display: 'none' } }}>
+                  <Typography sx={{ ...parrafo, fontSize: t(16), lineHeight: 1.7, color: '#d9d5d0', '@media (max-height: 700px)': { mt: 1.5, fontSize: 15, lineHeight: 1.55 }, '@media (max-width: 899.95px) and (max-height: 860px)': { display: 'none' } }}>
                     {destacada.descripcion}
                   </Typography>
                 )}
                 {/* Apilados, a lo ancho: dos anchos distintos uno encima del otro parecían descolocados.
                     Pasa en el móvil y en la columna estrecha de la tableta apaisada. */}
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 1, sm: 1.5 }, mt: { xs: 2.5, md: 3.75 }, '@media (max-height: 700px)': { mt: 2 }, '& > a': { minHeight: { xs: 44, sm: 48 }, flex: { xs: '1 1 100%', sm: '0 0 auto', md: '1 1 100%', lg: '0 0 auto' } } }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 1, sm: 1.5 }, mt: { xs: 2.5, md: t(30) }, '@media (max-height: 700px)': { mt: 2 }, '& > a': { minHeight: { xs: 44, sm: t(48) }, flex: { xs: '1 1 100%', sm: '0 0 auto', md: '1 1 100%', lg: '0 0 auto' } } }}>
                   {destacada.archivoUrl && (
                     <Box
                       component="a"
                       href={destacada.archivoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      sx={BOTON.claro}
+                      sx={{ ...BOTON.claro, ...botonAEscala }}
                     >
                       Descargar {CATEGORIAS[destacada.categoria].corto}
                       <span className="home-visually-hidden"> (PDF, nueva pestaña)</span>
@@ -349,7 +390,7 @@ export default function PublicacionesDestacadas() {
                   <Box
                     component={Link}
                     to="/publicaciones"
-                    sx={BOTON.oscuro}
+                    sx={{ ...BOTON.oscuro, ...botonAEscala }}
                   >
                     <TextoDePortada anchos={['10em']}>{textos.publicaciones.boton}</TextoDePortada>
                   </Box>
@@ -377,14 +418,14 @@ export default function PublicacionesDestacadas() {
                         >
                           <Miniatura publicacion={publicacion} />
                           <Box component="span">
-                            <Box component="span" sx={{ display: 'block', fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#a79fa4' }}>
+                            <Box component="span" sx={{ display: 'block', fontSize: t(11), letterSpacing: '0.16em', textTransform: 'uppercase', color: '#a79fa4' }}>
                               {CATEGORIAS[publicacion.categoria].nombre.split(' ')[0]} · {mesCorto(publicacion.fecha)} {anio(publicacion.fecha)}
                             </Box>
-                            <Box component="span" className="titulo" sx={{ display: 'block', mt: 0.5, fontFamily: SERIF, fontSize: 17, lineHeight: 1.3, color: '#f2f0ed', transition: 'color .25s ease' }}>
+                            <Box component="span" className="titulo" sx={{ display: 'block', mt: 0.5, fontFamily: SERIF, fontSize: t(17), lineHeight: 1.3, color: '#f2f0ed', transition: 'color .25s ease' }}>
                               {publicacion.titulo}
                             </Box>
                           </Box>
-                          <Box component="span" aria-hidden="true" sx={{ fontSize: 11, letterSpacing: '0.14em', color: '#a79fa4' }}>PDF</Box>
+                          <Box component="span" aria-hidden="true" sx={{ fontSize: t(11), letterSpacing: '0.14em', color: '#a79fa4' }}>PDF</Box>
                           <span className="home-visually-hidden"> (PDF, nueva pestaña)</span>
                         </Box>
                       </Box>
