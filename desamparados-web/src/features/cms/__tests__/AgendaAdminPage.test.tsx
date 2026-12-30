@@ -309,6 +309,24 @@ describe('AgendaAdminPage en el mes', () => {
     await waitFor(() => expect(ultimaPeticion(simulado)).not.toContain('tipo='))
   })
 
+  it('desde el mes también se elimina: pregunta, borra y vuelve a pedir el mes', async () => {
+    const simulado = responderMes()
+    const usuario = userEvent.setup()
+    montarMes('mes=2026-10&dia=2026-10-21')
+
+    await usuario.click(await screen.findByRole('button', { name: /más acciones para triduo/i }))
+    await usuario.click(screen.getByRole('menuitem', { name: /eliminar/i }))
+    const ventana = await screen.findByRole('dialog', { name: '¿Eliminar el evento?' })
+    const metodo = (llamada: unknown[]) => (llamada[1] as RequestInit | undefined)?.method
+    expect(simulado.mock.calls.some((llamada) => metodo(llamada) === 'DELETE')).toBe(false)
+    simulado.mockClear()
+    await usuario.click(within(ventana).getByRole('button', { name: 'Eliminar' }))
+
+    expect(await screen.findByText('Evento eliminado.')).toBeInTheDocument()
+    expect(simulado.mock.calls.some((llamada) => metodo(llamada) === 'DELETE' && String(llamada[0]).endsWith('/events/5'))).toBe(true)
+    await waitFor(() => expect(ultimaPeticion(simulado)).toContain('/events/admin/calendario?'))
+  })
+
   it('el conmutador lleva a la lista de siempre', async () => {
     const simulado = responderMes()
     const usuario = userEvent.setup()

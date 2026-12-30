@@ -149,6 +149,17 @@ export default function AgendaAdminPage() {
     {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>{error}</Alert>}
     {notice && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setNotice(null)}>{notice}</Alert>}
 
+    {/* Fuera de las dos vistas: dentro de la lista, «Eliminar» en el mes no preguntaba ni borraba. */}
+    <DialogoConfirmacion
+      abierto={porBorrar !== null}
+      titulo="¿Eliminar el evento?"
+      mensaje={porBorrar ? `${porBorrar.title}. ${portada.includes(porBorrar.id) ? 'Dejará de verse en la web y en la portada.' : 'Dejará de verse en la web.'}` : ''}
+      textoConfirmar="Eliminar"
+      peligro
+      onConfirmar={() => void borrar()}
+      onCancelar={() => setPorBorrar(null)}
+    />
+
     {vista === 'mes' ? (
       <CalendarioAgenda
         primero={primero}
@@ -183,16 +194,6 @@ export default function AgendaAdminPage() {
       </ToggleButtonGroup>
       <Box sx={{ ml: 'auto' }}>{conmutador}</Box>
     </Paper>
-
-    <DialogoConfirmacion
-      abierto={porBorrar !== null}
-      titulo="¿Eliminar el evento?"
-      mensaje={porBorrar ? `${porBorrar.title}. ${portada.includes(porBorrar.id) ? 'Dejará de verse en la web y en la portada.' : 'Dejará de verse en la web.'}` : ''}
-      textoConfirmar="Eliminar"
-      peligro
-      onConfirmar={() => void borrar()}
-      onCancelar={() => setPorBorrar(null)}
-    />
 
     {loading ? <CircularProgress aria-label="Cargando agenda" /> : items.length === 0 ? (
       <Vacio periodo={periodo} hayFiltro={hayFiltro} busqueda={filtros.q} onQuitar={() => cambiarFiltros({ q: '', tipo: '' })} />
