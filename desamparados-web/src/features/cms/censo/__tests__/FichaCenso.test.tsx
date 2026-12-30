@@ -2,7 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
+import { useState } from 'react'
 import FichaCenso from '../FichaCenso'
+import type { Apartado } from '../apartados'
 
 const activa = {
   id: 42, nombre: 'Rocío', apellidos: 'Gómez Marín', dni: '20000001R',
@@ -19,14 +21,24 @@ function servidor(manejar: (url: string, metodo: string) => unknown) {
   const llamadas: Llamada[] = []
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init: RequestInit = {}) => {
     const metodo = init.method ?? 'GET'
-    llamadas.push({ url: String(url), metodo, cuerpo: init.body ? JSON.parse(init.body as string) : undefined })
+    llamadas.push({ url: String(url), metodo, cuerpo: init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body as string) : undefined })
     return new Response(JSON.stringify(await manejar(String(url), metodo)), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
   return llamadas
 }
 
-const montar = (puedeGestionar = true, onCambioDeEstado = vi.fn()) => {
-  renderWithProviders(<FichaCenso id={42} puedeGestionar={puedeGestionar} volver="" enlace={(id) => `?ficha=${id}`} onCerrar={vi.fn()} onCambioDeEstado={onCambioDeEstado} />)
+function Ficha({ puedeGestionar, onCambioDeEstado, escritorio }: { puedeGestionar: boolean; onCambioDeEstado: () => void; escritorio: boolean }) {
+  const [apartado, setApartado] = useState<Apartado | null>('personales')
+  return (
+    <FichaCenso
+      id={42} puedeGestionar={puedeGestionar} volver="" enlace={(id) => `?ficha=${id}`} onCerrar={vi.fn()} onCambioDeEstado={onCambioDeEstado}
+      escritorio={escritorio} alto={null} apartado={apartado} onApartado={setApartado}
+    />
+  )
+}
+
+const montar = (puedeGestionar = true, onCambioDeEstado = vi.fn(), escritorio = true) => {
+  renderWithProviders(<Ficha puedeGestionar={puedeGestionar} onCambioDeEstado={onCambioDeEstado} escritorio={escritorio} />)
   return onCambioDeEstado
 }
 
@@ -88,5 +100,83 @@ describe('FichaCenso: baja y reactivación en la cabecera', () => {
     await screen.findByText(/Gómez Marín, Rocío/)
     expect(screen.queryByRole('button', { name: 'Dar de baja' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Editar/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('FichaCenso: la foto y la partida', () => {
+  const conDocumentos = { ...activa, foto: 'abc.webp', certificadoBautismo: 'def.pdf' }
+
+  it('si están, la foto se amplía al pulsarla y la partida se abre', async () => {
+    const user = userEvent.setup()
+    servidor(() => conDocumentos)
+    montar()
+    expect(await screen.findByText('Partida de bautismo subida')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver la partida de bautismo de Rocío Gómez Marín' })).toHaveAttribute('href', expect.stringContaining('/upload/private/def.pdf'))
+    await user.click(screen.getByRole('button', { name: 'Ver en grande la foto de Rocío Gómez Marín' }))
+    expect(within(await screen.findByRole('dialog')).getByRole('img', { name: 'Foto de Rocío Gómez Marín' })).toHaveAttribute('src', expect.stringContaining('/upload/private/abc.webp'))
+  })
+
+  it('si faltan, lo dice, y quien solo mira no puede subirlas', async () => {
+    servidor(() => activa)
+    montar(false)
+    expect(await screen.findByText('Falta la partida de bautismo')).toBeInTheDocument()
+    expect(screen.getByText('Sin foto')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /subir/i })).not.toBeInTheDocument()
+  })
+
+  it('una foto que no carga deja el hueco, no la imagen rota', async () => {
+    servidor(() => conDocumentos)
+    montar()
+    const boton = await screen.findByRole('button', { name: /ver en grande la foto/i })
+    fireEvent.error(boton.querySelector('img')!)
+    expect(await screen.findByRole('button', { name: /la foto no se puede abrir/i })).toBeInTheDocument()
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('subir la partida la manda a su ruta y la ficha la enseña sin recargar', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor((_url, metodo) => (metodo === 'PUT' ? { message: 'Documento guardado', data: { certificadoBautismo: 'nueva.pdf' } } : activa))
+    montar()
+    await user.click(await screen.findByRole('button', { name: /subir la partida/i }))
+    await user.upload(screen.getByLabelText(/fichero: partida/i), new File(['%PDF'], 'partida.pdf', { type: 'application/pdf' }))
+    const ver = await screen.findByRole('link', { name: /ver la partida/i })
+    expect(ver).toHaveAttribute('href', expect.stringContaining('nueva.pdf'))
+    expect(ver).toHaveFocus()
+    expect(screen.getByText('Partida de bautismo guardada.')).toBeInTheDocument()
+    const envio = llamadas.find((l) => l.metodo === 'PUT')!
+    expect(envio.url).toContain('/hermanos/admin/42/certificado-bautismo')
+    expect((envio.cuerpo as FormData).get('certificadoBautismo')).toBeInstanceOf(File)
+  })
+
+  it('un fichero que no vale se dice y no se manda', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const llamadas = servidor(() => activa)
+    montar()
+    await screen.findByText('Sin foto')
+    await user.upload(screen.getByLabelText(/fichero: foto/i), new File(['x'], 'foto.gif', { type: 'image/gif' }))
+    expect(await screen.findByText('La foto: tiene que ser JPG o PNG.')).toBeInTheDocument()
+    expect(llamadas.some((l) => l.metodo === 'PUT')).toBe(false)
+  })
+})
+
+describe('FichaCenso: los apartados', () => {
+  it('las pestañas se recorren con las flechas y cambian los datos', async () => {
+    const user = userEvent.setup()
+    servidor(() => activa)
+    montar()
+    await user.click(await screen.findByRole('tab', { name: 'Personales' }))
+    expect(within(screen.getByRole('tabpanel', { name: 'Personales' })).getByText('20000001R')).toBeInTheDocument()
+    await user.keyboard('{ArrowRight}')
+    expect(within(await screen.findByRole('tabpanel', { name: 'Contacto' })).getByText('600111222')).toBeInTheDocument()
+  })
+
+  it('en el móvil son desplegables, y abrir uno cierra el otro', async () => {
+    const user = userEvent.setup()
+    servidor(() => activa)
+    montar(true, vi.fn(), false)
+    expect(await screen.findByRole('button', { name: 'Personales' })).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: 'Contacto' }))
+    expect(screen.getByRole('button', { name: 'Contacto' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Personales' })).toHaveAttribute('aria-expanded', 'false')
   })
 })

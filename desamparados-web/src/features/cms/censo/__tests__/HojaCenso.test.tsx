@@ -2,7 +2,15 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/test-utils'
-import HojaCenso from '../HojaCenso'
+import MasAcciones from '../MasAcciones'
+
+const nada = () => undefined
+const montar = (onImportado: (texto: string) => void = nada) =>
+  renderWithProviders(<MasAcciones onHecho={nada} onError={nada} onAsignarNumeros={nada} onImportado={onImportado} />)
+const elegir = async (user: ReturnType<typeof userEvent.setup>, opcion: string) => {
+  await user.click(screen.getByRole('button', { name: 'Más acciones' }))
+  await user.click(await screen.findByRole('menuitem', { name: opcion }))
+}
 
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } })
 const PREVIA = {
@@ -34,24 +42,22 @@ function api() {
 beforeEach(() => { vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:censo'), revokeObjectURL: vi.fn() })) })
 afterEach(() => { vi.unstubAllGlobals() })
 
-describe('HojaCenso', () => {
+describe('El censo en Excel o CSV, desde «Más acciones»', () => {
   it('exporta en el formato elegido, con o sin bajas', async () => {
     const user = userEvent.setup()
     const fetch = api()
-    renderWithProviders(<HojaCenso onImportado={() => undefined} onError={() => undefined} />)
-    await user.click(screen.getByRole('button', { name: 'Exportar' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'CSV · con las bajas' }))
-    await waitFor(() => expect(fetch).toHaveBeenCalled())
-    expect(String(fetch.mock.calls[0][0])).toContain('/hermanos/admin/censo/exportar?formato=csv&bajas=si')
-    expect(URL.createObjectURL).toHaveBeenCalled()
+    montar()
+    await elegir(user, 'CSV · con las bajas')
+    await waitFor(() => expect(fetch.mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/hermanos/admin/censo/exportar?formato=csv&bajas=si')))
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
   })
 
   it('enseña qué entra y qué no, y lo importa', async () => {
     const user = userEvent.setup()
     const fetch = api()
     const onImportado = vi.fn()
-    renderWithProviders(<HojaCenso onImportado={onImportado} onError={() => undefined} />)
-    await user.click(screen.getByRole('button', { name: 'Importar' }))
+    montar(onImportado)
+    await elegir(user, 'Importar el censo')
     const ventana = await screen.findByRole('dialog')
     await user.upload(within(ventana).getByLabelText('Fichero del censo'), new File(['Nombre'], 'censo.csv', { type: 'text/csv' }))
 
@@ -79,8 +85,8 @@ describe('HojaCenso', () => {
     const user = userEvent.setup()
     const mensaje = 'El Excel es demasiado grande una vez abierto: pártelo en varios o guárdalo como CSV.'
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(json({ error: mensaje }, 413))))
-    renderWithProviders(<HojaCenso onImportado={() => undefined} onError={() => undefined} />)
-    await user.click(screen.getByRole('button', { name: 'Importar' }))
+    montar()
+    await elegir(user, 'Importar el censo')
     const ventana = await screen.findByRole('dialog')
     await user.upload(within(ventana).getByLabelText('Fichero del censo'), new File(['PK'], 'censo.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
 

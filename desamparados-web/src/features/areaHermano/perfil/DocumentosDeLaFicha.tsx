@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import AddAPhotoOutlinedIcon from '@mui/icons-material/AddAPhotoOutlined'
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined'
 import { subirDocumentoDeFicha, urlDocumentoDeFicha, type ApiProfile, type DocumentoDeFicha } from '../../../lib/api/perfil'
-import { reducirFoto } from '../../../lib/reducirFoto'
 import { DOCUMENTOS_ALTA } from '../../altas/public/schema'
+import { prepararDocumento } from '../../altas/public/prepararDocumento'
 import Apartado from './Apartado'
 import { CLAVE_FICHAS } from './fichasDeLaCuenta'
 
@@ -28,21 +28,12 @@ function useSubirDocumento(ficha: ApiProfile, documento: DocumentoDeFicha) {
     onError: (e: unknown) => setAviso(e instanceof Error ? e.message : 'No se ha podido subir el documento.'),
   })
 
-  /** Comprueba lo mismo que el servidor antes de mandar nada, y reduce las fotos grandes. */
   const elegir = async (original: File | undefined) => {
     if (!original) return
     setAviso(null)
-    const nombre = original.name.toLowerCase()
-    if (!(reglas.extensiones as readonly string[]).some((ext) => nombre.endsWith(ext))) {
-      setAviso(`Tiene que ser ${reglas.tipos}.`)
-      return
-    }
-    const fichero = await reducirFoto(original)
-    if (fichero.size > reglas.megas * 1024 * 1024) {
-      setAviso(`Pesa más de ${reglas.megas} MB.`)
-      return
-    }
-    mutacion.mutate(fichero)
+    const listo = await prepararDocumento(CAMPO[documento], original)
+    if ('aviso' in listo) setAviso(listo.aviso)
+    else mutacion.mutate(listo.fichero)
   }
   return { subiendo: mutacion.isPending, hecho: mutacion.isSuccess && !mutacion.isPending, aviso, elegir, reglas }
 }

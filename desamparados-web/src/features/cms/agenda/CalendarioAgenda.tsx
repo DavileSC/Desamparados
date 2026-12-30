@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, LinearProgress, Paper, Typography, useMediaQuery, useTheme } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
@@ -8,6 +8,7 @@ import { actosPorDia, claveDia, colores, leerDia, rejillaDelMes, tituloDelMes } 
 import VistaMes from './VistaMes'
 import { hoyDelCalendario } from '../../../lib/horaDeMadrid'
 import PanelDelDia from './PanelDelDia'
+import { useAltoHastaAbajo } from '../../../hooks/useAltoHastaAbajo'
 
 interface Props {
   /** El primer día del mes que se ve. */
@@ -61,7 +62,7 @@ export default function CalendarioAgenda({ primero, dia, tipo, volver, version, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desde.getTime(), hasta.getTime(), tipo, version])
 
-  const { alto, ref } = useAltoHastaAbajo(useMediaQuery(useTheme().breakpoints.up('lg')) && eventos !== null)
+  const { alto, ref } = useAltoHastaAbajo(useMediaQuery(useTheme().breakpoints.up('lg')) && eventos !== null, ALTO_MINIMO)
   const porDia = useMemo(() => actosPorDia(eventos ?? [], dias), [eventos, dias])
   const enUrl = leerDia(dia)
   const mismoMes = (fecha: Date) => fecha.getFullYear() === primero.getFullYear() && fecha.getMonth() === primero.getMonth()
@@ -99,40 +100,8 @@ export default function CalendarioAgenda({ primero, dia, tipo, volver, version, 
   </>
 }
 
-/** Lo que deja el contenido del CMS por debajo (su relleno en escritorio, MarcoCms). */
-const RELLENO_ABAJO = 32
 /** Por debajo de esto las casillas no dan para un acto: mejor el alto de siempre y scroll. */
 const ALTO_MINIMO = 480
-
-/**
- * El alto que queda desde el principio del calendario hasta el final de la
- * ventana, para que el mes quepa entero sin scroll. Se vuelve a medir al
- * cambiar la ventana o lo de arriba (un aviso que aparece). `null` si no se
- * mide (móvil y tabletas, donde el panel va debajo) o no da para el mes.
- */
-function useAltoHastaAbajo(activo: boolean) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [alto, setAlto] = useState<number | null>(null)
-  useLayoutEffect(() => {
-    const caja = ref.current
-    if (!activo || !caja) { setAlto(null); return }
-    const medir = () => {
-      const arriba = caja.getBoundingClientRect().top + window.scrollY
-      const libre = Math.floor(window.innerHeight - arriba - RELLENO_ABAJO)
-      setAlto((antes) => {
-        const nuevo = libre >= ALTO_MINIMO ? libre : null
-        return antes !== null && nuevo !== null && Math.abs(antes - nuevo) < 2 ? antes : nuevo
-      })
-    }
-    medir()
-    window.addEventListener('resize', medir)
-    // Lo de arriba (un aviso, el título que salta de línea) mueve el calendario sin cambiar la ventana.
-    const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir)
-    if (caja.parentElement) observador?.observe(caja.parentElement)
-    return () => { window.removeEventListener('resize', medir); observador?.disconnect() }
-  }, [activo])
-  return { alto, ref }
-}
 
 /** Un tipo en la barra: pulsado, el mes enseña solo ese; pulsado otra vez, todos. */
 function FiltroTipo({ valor, nombre, activo, apagado, onClick }: { valor: ApiEvent['type']; nombre: string; activo: boolean; apagado: boolean; onClick: () => void }) {

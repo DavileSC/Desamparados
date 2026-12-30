@@ -25,6 +25,7 @@ import { EmailService } from './email.service';
 import { NumeroVisibleService } from './numero-visible.service.js';
 import { PapeletasService, type SolicitudConRecibo } from './procesion/papeletas.service.js';
 import { idCategoriaDevoluciones } from './recibos/comunes.js';
+import { borrarDocumentosPrivados } from '../utils/documentos-privados.js';
 import { RebotesService } from './correos/rebotes.service.js';
 
 /**
@@ -181,6 +182,29 @@ export class CensoService {
     const email = ficha.email?.trim() || (esCuentaDeCustodia(ficha.user) ? null : ficha.user.email);
     if (!email || !(await RebotesService.quitar(email, meta))) throw new HttpError('El correo de esta ficha no estaba marcado.', 409);
     return { message: 'Hecho: se le vuelve a escribir a este correo.' };
+  }
+
+  static async exigirFicha(id: number) {
+    const ficha = await db.hermano.findUnique({ where: { id }, select: { id: true } });
+    if (!ficha) throw new NotFoundError(HERMANO_ERRORS.HERMANO_NOT_FOUND);
+  }
+
+  /**
+   * Secretaría pone la foto o la partida de bautismo de una ficha (el fichero ya
+   * está comprobado y guardado). Leer el anterior y escribir el nuevo van en la
+   * misma transacción: con dos subidas a la vez, ninguna deja suelto el de la
+   * otra. El anterior se borra del disco solo después de confirmar.
+   */
+  static async ponerDocumento(id: number, campo: 'foto' | 'certificadoBautismo', nombre: string, meta: MetaDeAuditoria) {
+    const anterior = await transaccionReintentable(async (tx) => {
+      const actual = await tx.hermano.findUnique({ where: { id }, select: { foto: true, certificadoBautismo: true } });
+      if (!actual) throw new NotFoundError(HERMANO_ERRORS.HERMANO_NOT_FOUND);
+      await tx.hermano.update({ where: { id }, data: { [campo]: nombre }, select: { id: true } });
+      return actual[campo];
+    });
+    if (anterior && anterior !== nombre) await borrarDocumentosPrivados([anterior]);
+    await AuditoriaService.log(ACCIONES_AUDITORIA.HERMANO_DOCUMENTO, meta, 'hermano', id, { documento: campo, sustituye: anterior !== null });
+    return { [campo]: nombre };
   }
 
   /**

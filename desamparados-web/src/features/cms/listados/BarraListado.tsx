@@ -21,7 +21,8 @@ interface FiltroDesplegable<C extends string> {
 interface Props<C extends string> {
   valores: Record<C, string>
   onCambiar: (cambios: Partial<Record<C, string>>) => void
-  busqueda?: { clave: C; etiqueta: string; placeholder?: string }
+  /** `base`: lo que ocupa como poco antes de bajar los filtros a otra fila; desde ahí crece. */
+  busqueda?: { clave: C; etiqueta: string; placeholder?: string; base?: number }
   filtros?: FiltroDesplegable<C>[]
   orden?: { clave: C; opciones: Opcion[] }
   /** Controles propios de la pantalla (el año de Tesorería), entre los filtros y el orden. */
@@ -108,7 +109,7 @@ export default function BarraListado<C extends string>({ valores, onCambiar, bus
             sx={anchoBusqueda
               // Tope en pantallas anchas: sin él, crecería hasta llenar la fila y no sería más estrecho.
               ? { ...anchoControl(anchoBusqueda), maxWidth: { xs: 'none', sm: anchoBusqueda } }
-              : anchoControl(ANCHO_BUSQUEDA, 2)}
+              : anchoControl(busqueda.base ?? ANCHO_BUSQUEDA, 2)}
           />
         )}
         <Box sx={{ ...anchoControl(anchoBloque, 3), containerType: 'inline-size' }}>

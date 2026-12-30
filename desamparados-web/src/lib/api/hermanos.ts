@@ -1,7 +1,7 @@
 import { llamarApi, traerArchivo } from './cliente'
 import { paramsPagina, type RespuestaPaginada } from './tipos'
 import type { Parentesco, ParentescoAdulto } from './auth'
-import type { EstadoCivil, Sexo, TitularidadCuenta } from './perfil'
+import type { DocumentoDeFicha, EstadoCivil, Sexo, TitularidadCuenta } from './perfil'
 import type { Prenda } from './inventario'
 import type { ReceiptStatus } from './recibos'
 import { normalizarDocumento, type TipoDocumento } from '../validacion/identidad'
@@ -341,6 +341,17 @@ export function quitarRebote(id: number) {
 
 export function fichaDeHermano(id: number) {
   return llamarApi<FichaDelCenso>(`/hermanos/admin/${id}`)
+}
+
+/** Lo que cambia en la ficha al subir un documento: el nombre nuevo, que es lo que cambia su dirección. */
+export type DocumentoGuardado = Partial<Pick<AdminBrother, 'foto' | 'certificadoBautismo'>>
+
+/** Secretaría pone la foto o la partida de bautismo; la anterior la borra el servidor. */
+export async function subirDocumentoDelCenso(id: number, documento: DocumentoDeFicha, fichero: File) {
+  const formData = new FormData()
+  formData.append(documento === 'foto' ? 'foto' : 'certificadoBautismo', fichero)
+  const { data } = await llamarApi<{ message: string; data: DocumentoGuardado }>(`/hermanos/admin/${id}/${documento}`, { method: 'PUT', formData })
+  return data
 }
 
 export function actualizarHermano(id: number, payload: DatosDeFichaDeHermano) {

@@ -127,6 +127,10 @@ hermanoRouter.post('/admin/altas-en-mesa/:id/revisada', checkRole(rolesGestionCe
 
 hermanoRouter.get('/admin/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.getById);
 hermanoRouter.put('/admin/:id', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(updateAdminHermanoSchema), HermanoController.updateAdmin);
+// La foto y la partida de bautismo que trae el hermano a Secretaría. El permiso y
+// que la ficha exista se miran antes de recibir el fichero.
+hermanoRouter.put('/admin/:id/foto', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.exigirFichaDelCenso, recibirDocumentoPropio('foto'), HermanoController.ponerDocumentoDelCenso('foto'));
+hermanoRouter.put('/admin/:id/certificado-bautismo', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.exigirFichaDelCenso, recibirDocumentoPropio('certificadoBautismo'), HermanoController.ponerDocumentoDelCenso('certificadoBautismo'));
 // La baja admite un cuerpo opcional con la fecha ({ fechaBaja: 'AAAA-MM-DD' }).
 hermanoRouter.delete('/admin/:id/baja', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, validate(bajaHermanoSchema), HermanoController.darDeBajaHermano);
 hermanoRouter.post('/admin/:id/reactivar', checkRole(rolesGestionCenso, { secciones: ['hermanos'] }), validateId, HermanoController.reactivarHermano);

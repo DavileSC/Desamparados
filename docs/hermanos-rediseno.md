@@ -53,3 +53,19 @@ Pruebas: `FichaCenso`, `HermanosAdminPage` y `HermanoEditPage` en la web;
 `documentos-privados` y `mis-documentos` en el backend, y las nuevas de permisos
 (un cargo sin censo, 403). En el navegador: claro, oscuro, 390 px, ventana baja
 (1280×552) y teclado. Los servidores los arranca el usuario.
+
+## Estado (30-12-2026)
+
+**Las dos partes, escritas, con sus pruebas en verde y vistas en el navegador**
+(claro, oscuro, 390 px, 1280x551, 1440x900 y teclado). Falta desplegar.
+
+- Piezas: `FichaCenso`, `ListaCenso`, `DocumentosDelCenso` (foto y partida, también
+  en `HermanoEditPage`), `MasAcciones`, `hooks/useAltoHastaAbajo` (compartido con la
+  Agenda) y `Paginador compacto`. En la API, `CensoService.ponerDocumento` y la
+  acción `HERMANO_DOCUMENTO`.
+- En ventana baja manda el scroll de la página y la ficha queda pegada arriba,
+  con tope de alto y scroll propio.
+- El filtro «Número» pasó a «Más filtros». La pestaña elegida se conserva al
+  pasar de un hermano a otro.
+- En las pruebas no hay `matchMedia`: salen como móvil; `simularAncho()`
+  (`src/test/pantalla.ts`) las pone en escritorio.

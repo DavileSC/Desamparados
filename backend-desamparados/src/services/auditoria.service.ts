@@ -161,6 +161,8 @@ export const ACCIONES_AUDITORIA = {
   EMANCIPACION: 'EMANCIPACION',
   // Censo: edición de la ficha por el staff y operaciones del área familiar
   HERMANO_ACTUALIZAR: 'HERMANO_ACTUALIZAR',
+  // La foto o la partida de bautismo puesta por Secretaría: cuál de las dos, nunca el nombre del fichero
+  HERMANO_DOCUMENTO: 'HERMANO_DOCUMENTO',
   HERMANO_BAJA_FAMILIAR: 'HERMANO_BAJA_FAMILIAR',
   FAMILIAR_CREAR: 'FAMILIAR_CREAR',
   FAMILIAR_ACTUALIZAR: 'FAMILIAR_ACTUALIZAR',

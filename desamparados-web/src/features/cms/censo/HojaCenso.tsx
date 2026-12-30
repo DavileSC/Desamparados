@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { Alert, Box, Button, CircularProgress, ListItemText, Menu, MenuItem, Stack, Typography } from '@mui/material'
-import DownloadIcon from '@mui/icons-material/Download'
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
-import { exportarCenso, importarCenso, previaImportacionCenso, type PreviaImportacionCenso } from '../../../lib/api/hermanos'
-import { guardarEnDisco } from '../../../lib/api/datos'
+import { importarCenso, previaImportacionCenso, type PreviaImportacionCenso } from '../../../lib/api/hermanos'
 import VentanaFormulario from '../VentanaFormulario'
 
 const mensaje = (err: unknown, porDefecto: string) => (err instanceof Error ? err.message : porDefecto)
@@ -19,42 +17,24 @@ const PORQUE_TITULAR = {
 /** Las listas de un censo entero tienen cientos de filas: con alto máximo para que la ventana no crezca sin fin. */
 const LISTA_LARGA = { m: 0, mt: 0.5, pl: 2.5, maxHeight: 220, overflowY: 'auto' } as const
 
-const EXPORTACIONES = [
-  { formato: 'xlsx', bajas: false, texto: 'Excel · solo activos' },
-  { formato: 'xlsx', bajas: true, texto: 'Excel · con las bajas' },
-  { formato: 'csv', bajas: false, texto: 'CSV · solo activos' },
-  { formato: 'csv', bajas: true, texto: 'CSV · con las bajas' },
-] as const
-
 interface Props {
+  abierta: boolean
   /** Se importó algo: el censo tiene que recargarse. */
   onImportado: (mensaje: string) => void
-  onError: (mensaje: string) => void
+  onCerrar: () => void
 }
 
 /**
- * Sacar el censo a Excel o CSV y traer el de otra parte (el Excel de siempre
- * de una corporación que empieza con el programa). Importar enseña antes qué
- * filas entran y por qué no entran las otras.
+ * Traer el censo de otra parte (el Excel de siempre de una corporación que
+ * empieza con el programa). Enseña antes qué filas entran y por qué no entran
+ * las otras.
  */
-export default function HojaCenso({ onImportado, onError }: Props) {
-  const [menu, setMenu] = useState<HTMLElement | null>(null)
-  const [exportando, setExportando] = useState(false)
-  const [abierta, setAbierta] = useState(false)
+export default function HojaCenso({ abierta, onImportado, onCerrar }: Props) {
   const [fichero, setFichero] = useState<File | null>(null)
   const [previa, setPrevia] = useState<PreviaImportacionCenso | null>(null)
   const [leyendo, setLeyendo] = useState(false)
   const [importando, setImportando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const exportar = async (formato: 'xlsx' | 'csv', bajas: boolean) => {
-    setMenu(null); setExportando(true)
-    try { guardarEnDisco(await exportarCenso(formato, bajas), `censo.${formato}`) }
-    catch (err: unknown) { onError(mensaje(err, 'No se ha podido exportar el censo.')) }
-    finally { setExportando(false) }
-  }
-
-  const abrir = () => { setFichero(null); setPrevia(null); setError(null); setAbierta(true) }
 
   const elegir = async (elegido: File | null) => {
     setFichero(elegido); setPrevia(null); setError(null)
@@ -68,7 +48,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
   const importar = async () => {
     if (!fichero) return
     setImportando(true); setError(null)
-    try { const r = await importarCenso(fichero); setAbierta(false); onImportado(r.message) }
+    try { const r = await importarCenso(fichero); onCerrar(); onImportado(r.message) }
     catch (err: unknown) { setError(mensaje(err, 'No se ha podido importar el censo.')) }
     finally { setImportando(false) }
   }
@@ -76,16 +56,6 @@ export default function HojaCenso({ onImportado, onError }: Props) {
   const ignoradas = previa?.columnas.filter((c) => c.clave === null && c.titulo) ?? []
 
   return <>
-    <Button variant="outlined" startIcon={<DownloadIcon />} disabled={exportando} onClick={(e) => setMenu(e.currentTarget)} aria-haspopup="menu">
-      {exportando ? 'Exportando…' : 'Exportar'}
-    </Button>
-    <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
-      {EXPORTACIONES.map((x) => (
-        <MenuItem key={x.texto} onClick={() => void exportar(x.formato, x.bajas)}><ListItemText>{x.texto}</ListItemText></MenuItem>
-      ))}
-    </Menu>
-    <Button variant="outlined" startIcon={<UploadFileIcon />} onClick={abrir}>Importar</Button>
-
     <VentanaFormulario
       abierto={abierta}
       titulo="Importar el censo"
@@ -96,7 +66,7 @@ export default function HojaCenso({ onImportado, onError }: Props) {
       error={error}
       ancho="md"
       onGuardar={importar}
-      onCerrar={() => setAbierta(false)}
+      onCerrar={onCerrar}
     >
       <Typography variant="body2" color="text.secondary">
         Un Excel (.xlsx) o un CSV con una fila de títulos: Nombre, Apellidos (o Primer y Segundo apellido), DNI, Fecha de

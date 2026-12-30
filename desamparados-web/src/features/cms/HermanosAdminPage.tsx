@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRecargaSilenciosa } from '../../app/canalCms'
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Paper, Stack, Tab, Tabs, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { Helmet } from 'react-helmet-async'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -21,12 +21,13 @@ import { useFiltrosUrl } from './listados/useFiltrosUrl'
 import ListaCenso from './censo/ListaCenso'
 import FichaCenso from './censo/FichaCenso'
 import ListaImpagos from './impagos/ListaImpagos'
-import HojaCenso from './censo/HojaCenso'
+import MasAcciones from './censo/MasAcciones'
+import type { Apartado } from './censo/apartados'
+import { BOTON_DE_FICHA, PESTANAS, idDeFila, soloLector } from './censo/estilos'
+import { useAltoHastaAbajo } from '../../hooks/useAltoHastaAbajo'
 import { site } from '../../config/site'
 import ListasGuardadas from './censo/ListasGuardadas'
 import VistaDifuntos from './difuntos/VistaDifuntos'
-import InterruptorNumeroVisible from './censo/InterruptorNumeroVisible'
-import TuneIcon from '@mui/icons-material/Tune'
 
 const SITUACIONES: Opcion[] = [
   { valor: 'activo', etiqueta: 'Activos' },
@@ -44,7 +45,7 @@ const CORREO: Opcion[] = [...CON_SIN('Con correo', 'Sin correo'), { valor: 'rebo
 const CUENTA = CON_SIN('Con cuenta bancaria', 'Sin cuenta bancaria')
 const EDADES: Opcion[] = [{ valor: 'menores', etiqueta: 'Menores de 18' }, { valor: 'adultos', etiqueta: 'Adultos' }]
 const BOLETIN: Opcion[] = [{ valor: 'si', etiqueta: 'Reciben el boletín' }]
-const FILTROS_AVANZADOS = ['correo', 'cuenta', 'edad', 'boletin'] as const
+const FILTROS_AVANZADOS = ['numero', 'correo', 'cuenta', 'edad', 'boletin'] as const
 
 const ORDENES_CENSO: Opcion[] = [
   { valor: 'apellidos', etiqueta: 'Apellidos (A-Z)' },
@@ -53,6 +54,9 @@ const ORDENES_CENSO: Opcion[] = [
   { valor: 'recientes', etiqueta: 'Altas más recientes' },
 ]
 const valoresDe = (opciones: Opcion[]) => opciones.map((o) => o.valor)
+/** Con menos alto no caben la cabecera de la ficha y algo de sus datos: mejor el scroll de la página. */
+const ALTO_MINIMO = 360
+
 const FILTROS_CENSO = {
   q: {},
   estado: { validos: valoresDe(SITUACIONES) },
@@ -104,7 +108,11 @@ export default function HermanosAdminPage() {
     const siguientes = new URLSearchParams(anteriores)
     siguientes.delete('ficha')
     return siguientes
-  })
+  }, { preventScrollReset: true })
+  const escritorio = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
+  // En el móvil no caben las dos: la ficha ocupa el sitio de la lista, su barra y la cabecera.
+  const soloFicha = !escritorio && vista === 'censo' && fichaAbierta !== null
+  const [apartado, setApartado] = useState<Apartado | null>('personales')
   // Búsqueda, filtros y orden, en la URL como la página.
   const [filtros, cambiarFiltros] = useFiltrosUrl(FILTROS_CENSO)
   const avanzadosPuestos = FILTROS_AVANZADOS.filter((clave) => filtros[clave]).length
@@ -123,6 +131,25 @@ export default function HermanosAdminPage() {
   // Y las altas con un DNI ya registrado, que esperan a que Secretaría compruebe quién es.
   const [retenidas, setRetenidas] = useState<AltaRetenida[]>([])
   const [loading, setLoading] = useState(true)
+  const { alto, ref: columnas } = useAltoHastaAbajo(escritorio && vista === 'censo' && !loading, ALTO_MINIMO)
+
+  // En el móvil, abrir una ficha empieza por arriba y cerrarla devuelve la lista
+  // a donde estaba. `instant`: el CSS de la web pone el scroll suave, y se veía
+  // pasar la lista entera.
+  const lugarDeLaLista = useRef<number | null>(null)
+  const fichaAnterior = useRef(fichaAbierta)
+  useLayoutEffect(() => {
+    const anterior = fichaAnterior.current
+    fichaAnterior.current = fichaAbierta
+    if (escritorio || anterior === fichaAbierta) return
+    if (fichaAbierta !== null) { window.scrollTo({ top: 0, behavior: 'instant' }); return }
+    const fila = anterior === null ? null : document.getElementById(idDeFila(anterior))
+    // Sin sitio apuntado (se vuelve de editar), al menos se ve la fila de la que se viene.
+    if (lugarDeLaLista.current !== null) window.scrollTo({ top: lugarDeLaLista.current, behavior: 'instant' })
+    else fila?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+    lugarDeLaLista.current = null
+    fila?.focus({ preventScroll: true })
+  }, [fichaAbierta, escritorio])
   const [error, setError] = useState<string | null>(null)
   // La consulta actual viaja con el enlace de editar (página, tamaño y filtros):
   // así la pantalla de edición sabe a qué página del listado devolver. Y el alta
@@ -308,22 +335,12 @@ export default function HermanosAdminPage() {
 
   return <>
     <Helmet><title>{`Hermanos | CMS ${site.nombreCorto}`}</title><meta name="robots" content="noindex" /></Helmet>
-    <Typography variant="h2" component="h1" sx={{ mb: 4 }}>Hermanos</Typography>
-    {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-    {notice && (
-      <Alert
-        severity="success"
-        sx={{ mb: 3 }}
-        action={deshacer?.aviso === notice
-          ? <Button color="inherit" size="small" disabled={procesando !== null} onClick={() => void apartarSolicitud(deshacer.solicitud, !deshacer.apartada)}>Deshacer</Button>
-          : undefined}
-      >
-        {notice}
-      </Alert>
-    )}
-    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
+    {/* Con la ficha ocupando el móvil entero, el título se queda para el lector de pantalla. */}
+    {soloFicha && <Typography component="h1" sx={soloLector}>Hermanos</Typography>}
+    <Box sx={{ display: soloFicha ? 'none' : 'flex', alignItems: 'center', columnGap: 2.5, rowGap: 1.5, flexWrap: 'wrap', mb: 2 }}>
+      <Typography variant="h2" component="h1" sx={{ flexGrow: { xs: 1, md: 0 }, fontSize: { md: 28 } }}>Hermanos</Typography>
       {/* Solo cambia `vista`: los filtros y la página del censo siguen ahí al volver. */}
-      <Tabs value={vista} onChange={(_, valor) => setParams((anteriores) => {
+      <Tabs aria-label="Apartados de Hermanos" sx={{ ...PESTANAS, order: { xs: 3, md: 0 }, flex: { xs: '1 1 100%', md: '1 1 0' }, minWidth: 0 }} value={vista} onChange={(_, valor) => setParams((anteriores) => {
         const siguientes = new URLSearchParams(anteriores)
         if (valor === 'censo') siguientes.delete('vista')
         else siguientes.set('vista', valor)
@@ -335,20 +352,29 @@ export default function HermanosAdminPage() {
         {conDifuntos && <Tab value="difuntos" label="Difuntos" />}
       </Tabs>
       {puedeGestionar && (
-        <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>
-          <HojaCenso
+        <Stack direction="row" spacing={1}>
+          <MasAcciones
+            onHecho={(texto) => { setError(null); setNotice(texto) }}
             onImportado={(texto) => { setError(null); setNotice(texto); void recargarYRefrescarMenu().catch(() => undefined) }}
             onError={(texto) => { setNotice(null); setError(texto) }}
+            onAsignarNumeros={() => setPorAsignarNumeros(true)}
           />
-          <Button variant="contained" component={Link} to="/cms/hermanos/alta">+ Dar de alta</Button>
-          <Button variant="outlined" onClick={() => setPorAsignarNumeros(true)}>Asignar números</Button>
-          <InterruptorNumeroVisible
-            onHecho={(texto) => { setError(null); setNotice(texto) }}
-            onError={(texto) => { setNotice(null); setError(texto) }}
-          />
+          <Button variant="contained" component={Link} to="/cms/hermanos/alta" sx={BOTON_DE_FICHA}>Dar de alta</Button>
         </Stack>
       )}
     </Box>
+    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+    {notice && (
+      <Alert
+        severity="success"
+        sx={{ mb: 2 }}
+        action={deshacer?.aviso === notice
+          ? <Button color="inherit" size="small" disabled={procesando !== null} onClick={() => void apartarSolicitud(deshacer.solicitud, !deshacer.apartada)}>Deshacer</Button>
+          : undefined}
+      >
+        {notice}
+      </Alert>
+    )}
     {/* Rechazar borra datos personales (y a veces la cuenta entera): se pregunta antes. */}
     <DialogoConfirmacion
       abierto={porRechazar !== null}
@@ -450,54 +476,70 @@ export default function HermanosAdminPage() {
       </Box>
     )}
     </Paper> : <>
-    <BarraListado
-      valores={filtros}
-      onCambiar={cambiarFiltros}
-      busqueda={{ clave: 'q', etiqueta: 'Buscar por nombre, DNI, email o número' }}
-      filtros={[
-        { clave: 'estado', etiqueta: 'Situación', todos: 'Todas', opciones: SITUACIONES },
-        { clave: 'numero', etiqueta: 'Número', todos: 'Con y sin número', opciones: CON_SIN_NUMERO, ancho: 190 },
-      ]}
-      orden={{ clave: 'orden', opciones: ORDENES_CENSO }}
-    />
-    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mt: 1, mb: masFiltros ? 1 : 2 }}>
-      <Button size="small" startIcon={<TuneIcon />} onClick={() => setMasFiltros((v) => !v)} aria-expanded={masFiltros}>
-        {masFiltros ? 'Menos filtros' : `Más filtros${avanzadosPuestos ? ` (${avanzadosPuestos})` : ''}`}
-      </Button>
-      <ListasGuardadas consulta={consultaDe(filtros)} onAplicar={aplicarLista} />
-    </Stack>
-    {masFiltros && (
-      <Box sx={{ mb: 2 }}>
+    <Box sx={{ display: soloFicha ? 'none' : 'block', '& > div': { mb: 2 } }}>
+      <BarraListado
+        valores={filtros}
+        onCambiar={cambiarFiltros}
+        busqueda={{ clave: 'q', etiqueta: 'Buscar por nombre o DNI', placeholder: 'O email o número', base: 190 }}
+        filtros={[{ clave: 'estado', etiqueta: 'Situación', todos: 'Todas', opciones: SITUACIONES, ancho: 130 }]}
+        orden={{ clave: 'orden', opciones: ORDENES_CENSO }}
+        otrasClaves={[...FILTROS_AVANZADOS]}
+        anchoHijos={290}
+      >
+        <Box sx={{ display: 'flex', gap: 1, '& > .MuiButton-root': { flex: '1 1 auto' } }}>
+          <Button variant="outlined" sx={{ ...BOTON_DE_FICHA, minHeight: 40, minWidth: 0 }} onClick={() => setMasFiltros((v) => !v)} aria-expanded={masFiltros}>
+            {masFiltros ? 'Menos filtros' : `Más filtros${avanzadosPuestos ? ` (${avanzadosPuestos})` : ''}`}
+          </Button>
+          <ListasGuardadas consulta={consultaDe(filtros)} onAplicar={aplicarLista} />
+        </Box>
+      </BarraListado>
+      {masFiltros && (
         <BarraListado
           valores={filtros}
           onCambiar={cambiarFiltros}
           filtros={[
+            { clave: 'numero', etiqueta: 'Número', todos: 'Con y sin número', opciones: CON_SIN_NUMERO },
             { clave: 'correo', etiqueta: 'Correo', todos: 'Con y sin correo', opciones: CORREO },
             { clave: 'cuenta', etiqueta: 'Cuenta bancaria', todos: 'Con y sin cuenta', opciones: CUENTA },
             { clave: 'edad', etiqueta: 'Edad', todos: 'Todas las edades', opciones: EDADES },
             { clave: 'boletin', etiqueta: 'Boletín', todos: 'Lo reciban o no', opciones: BOLETIN },
           ]}
         />
-      </Box>
-    )}
+      )}
+    </Box>
     {loading ? <CircularProgress aria-label="Cargando censo" /> : (
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(300px, 380px) minmax(0, 1fr)' }, gap: 2.5, alignItems: 'start' }}>
-        {/* En el móvil no caben las dos: con una ficha abierta se ve la ficha, y «Volver a la lista» la cierra. */}
-        <Box sx={{ display: { xs: fichaAbierta ? 'none' : 'block', md: 'block' }, minWidth: 0 }}>
+      <Box ref={columnas} sx={{ display: 'grid', gridTemplateColumns: escritorio ? 'minmax(280px, 340px) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 2, alignItems: 'start' }}>
+        <Box sx={{ display: soloFicha ? 'none' : 'block', minWidth: 0 }}>
           {brothers.length > 0
-            ? <ListaCenso hermanos={brothers} abierta={fichaAbierta} enlace={enlaceFicha} />
+            ? (
+              <ListaCenso
+                hermanos={brothers} abierta={fichaAbierta} enlace={enlaceFicha} alto={alto}
+                onAbrir={() => { lugarDeLaLista.current = window.scrollY }}
+                consulta={`${pagina}·${porPagina}·${consultaDe(filtros)}`}
+                pie={escritorio && meta ? <Paginador compacto meta={meta} onPagina={irAPagina} onTamano={cambiarTamano} etiqueta="censo de hermanos" /> : null}
+              />
+            )
             : <Alert severity="info">No hay hermanos con esta búsqueda o estos filtros.</Alert>}
-          {meta && <Paginador meta={meta} onPagina={irAPagina} onTamano={cambiarTamano} etiqueta="censo de hermanos" />}
+          {/* Fuera de la lista también cuando no hay nadie: es quien saca de una página que ya no existe. */}
+          {meta && (!escritorio || brothers.length === 0) && <Paginador meta={meta} onPagina={irAPagina} onTamano={cambiarTamano} etiqueta="censo de hermanos" />}
         </Box>
-        <Box sx={{ display: { xs: fichaAbierta ? 'block' : 'none', md: 'block' }, position: { md: 'sticky' }, top: { md: 16 }, minWidth: 0 }}>
-          {fichaAbierta
-            ? <FichaCenso key={fichaAbierta} id={fichaAbierta} puedeGestionar={puedeGestionar} volver={consultaListado} enlace={enlaceFicha} onCerrar={cerrarFicha} onCambioDeEstado={() => recargarYRefrescarMenu()} />
-            : (
-              <Paper sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
-                <Typography>Elige a un hermano de la lista para ver su ficha.</Typography>
-              </Paper>
-            )}
-        </Box>
+        {(escritorio || soloFicha) && (
+          <Box sx={{ position: escritorio ? 'sticky' : 'static', top: 16, minWidth: 0 }}>
+            {fichaAbierta
+              ? (
+                <FichaCenso
+                  key={fichaAbierta} id={fichaAbierta} puedeGestionar={puedeGestionar} volver={consultaListado} enlace={enlaceFicha}
+                  onCerrar={cerrarFicha} escritorio={escritorio} alto={alto} apartado={apartado} onApartado={setApartado}
+                  onCambioDeEstado={() => recargarYRefrescarMenu()}
+                />
+              )
+              : (
+                <Paper sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
+                  <Typography>Elige a un hermano de la lista para ver su ficha.</Typography>
+                </Paper>
+              )}
+          </Box>
+        )}
       </Box>
     )}
     </>}

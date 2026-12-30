@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import DialogoConfirmacion from '../../../components/DialogoConfirmacion'
+import { BOTON_DE_FICHA } from './estilos'
 import { borrarListaDelCenso, guardarListaDelCenso, listasDelCenso } from '../../../lib/api/hermanos'
 
 const CLAVE = ['censo', 'listas'] as const
@@ -20,6 +21,7 @@ export default function ListasGuardadas({ consulta, onAplicar }: { consulta: str
   const { data } = useQuery({ queryKey: CLAVE, queryFn: listasDelCenso })
   // Una respuesta rara (un servidor de antes de las listas) no debe tumbar el censo.
   const listas = Array.isArray(data) ? data : []
+  const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [nombre, setNombre] = useState('')
   // La comparte toda la junta: un clic de más la borraba para todos sin preguntar.
@@ -36,23 +38,28 @@ export default function ListasGuardadas({ consulta, onAplicar }: { consulta: str
   })
 
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
-      {listas.length > 0 && (
-        <TextField
-          select size="small" label="Listas guardadas" value={puesta ? String(puesta.id) : ''} sx={{ minWidth: 220 }}
-          onChange={(e) => { const l = listas.find((x) => String(x.id) === e.target.value); if (l) onAplicar(l.consulta) }}
-        >
-          {listas.map((l) => <MenuItem key={l.id} value={String(l.id)}>{l.nombre}</MenuItem>)}
-        </TextField>
-      )}
-      <Button size="small" startIcon={<BookmarkBorderIcon />} disabled={consulta === ''} onClick={() => { setNombre(puesta?.nombre ?? ''); setGuardando(true) }}>
-        Guardar esta lista
+    <>
+      <Button
+        variant="outlined" endIcon={<ExpandMoreIcon />} sx={{ ...BOTON_DE_FICHA, minHeight: 40, minWidth: 0 }}
+        aria-haspopup="menu" aria-expanded={menu !== null} onClick={(e) => setMenu(e.currentTarget)}
+      >
+        Listas guardadas
       </Button>
-      {puesta && (
-        <Button size="small" color="error" disabled={borrar.isPending} onClick={() => setABorrar(puesta)}>
-          Borrar «{puesta.nombre}»
-        </Button>
-      )}
+      <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
+        {listas.map((l) => (
+          <MenuItem key={l.id} selected={l.id === puesta?.id} onClick={() => { setMenu(null); onAplicar(l.consulta) }}>{l.nombre}</MenuItem>
+        ))}
+        {listas.length === 0 && <MenuItem disabled>Aún no hay ninguna guardada</MenuItem>}
+        <Divider />
+        <MenuItem disabled={consulta === ''} onClick={() => { setMenu(null); setNombre(puesta?.nombre ?? ''); setGuardando(true) }}>
+          {consulta === '' ? 'Guardar esta lista (pon antes un filtro)' : 'Guardar esta lista'}
+        </MenuItem>
+        {puesta && (
+          <MenuItem disabled={borrar.isPending} onClick={() => { setMenu(null); setABorrar(puesta) }} sx={{ color: 'error.main' }}>
+            Borrar «{puesta.nombre}»
+          </MenuItem>
+        )}
+      </Menu>
 
       {borrar.isError && <Typography color="error" variant="body2" role="alert">{borrar.error instanceof Error ? borrar.error.message : 'No se ha podido borrar la lista.'}</Typography>}
       <DialogoConfirmacion
@@ -81,6 +88,6 @@ export default function ListasGuardadas({ consulta, onAplicar }: { consulta: str
           <Button variant="contained" disabled={nombre.trim() === '' || guardar.isPending} onClick={() => guardar.mutate()}>Guardar</Button>
         </DialogActions>
       </Dialog>
-    </Stack>
+    </>
   )
 }

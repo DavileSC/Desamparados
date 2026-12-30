@@ -88,6 +88,7 @@ const ACCIONES: Record<string, string> = {
   HERMANO_BAJA: 'Dar de baja a un hermano',
   HERMANO_REACTIVAR: 'Reactivar a un hermano',
   HERMANO_ACTUALIZAR: 'Editar la ficha de un hermano',
+  HERMANO_DOCUMENTO: 'Subir la foto o la partida de bautismo de un hermano',
   HERMANO_BAJA_FAMILIAR: 'Baja de un perfil desde el área de hermanos',
   FAMILIAR_CREAR: 'Añadir un familiar (solicitud de alta)',
   FAMILIAR_ACTUALIZAR: 'Editar un perfil desde el área de hermanos',

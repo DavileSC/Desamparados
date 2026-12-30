@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { FormControlLabel, Switch } from '@mui/material'
+import { ListItemText, MenuItem, Switch } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNumeroVisible, CLAVE_NUMERO_VISIBLE } from '../../../hooks/useNumeroVisible'
 import { guardarNumeroVisible } from '../../../lib/api/numeroVisible'
 
 interface Props {
+  /** Se ha pulsado: el menú que lo lleva se cierra. */
+  onCambiar: () => void
   onHecho: (texto: string) => void
   onError: (texto: string) => void
 }
@@ -14,12 +16,13 @@ interface Props {
  * trae el censo importado no son los de Secretaría. Mientras siga apagado, el
  * hermano no ve ni su número ni su antigüedad, y aprobar un alta no da número.
  */
-export default function InterruptorNumeroVisible({ onHecho, onError }: Props) {
+export default function InterruptorNumeroVisible({ onCambiar, onHecho, onError }: Props) {
   const queryClient = useQueryClient()
   const visible = useNumeroVisible()
   const [guardando, setGuardando] = useState(false)
 
   const cambiar = async (siguiente: boolean) => {
+    onCambiar()
     setGuardando(true)
     try {
       const { visible: guardado } = await guardarNumeroVisible(siguiente)
@@ -33,9 +36,10 @@ export default function InterruptorNumeroVisible({ onHecho, onError }: Props) {
   }
 
   return (
-    <FormControlLabel
-      control={<Switch checked={visible} disabled={guardando} onChange={(_, marcado) => void cambiar(marcado)} />}
-      label="Enseñar número y antigüedad"
-    />
+    <MenuItem role="menuitemcheckbox" aria-checked={visible} disabled={guardando} onClick={() => void cambiar(!visible)}>
+      <ListItemText>Enseñar número y antigüedad</ListItemText>
+      {/* Solo el dibujo: quien se pulsa y dice si está puesto es la opción del menú. */}
+      <Switch checked={visible} size="small" tabIndex={-1} aria-hidden="true" slotProps={{ input: { 'aria-hidden': true, tabIndex: -1 } }} sx={{ ml: 2, pointerEvents: 'none' }} />
+    </MenuItem>
   )
 }

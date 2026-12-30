@@ -38,7 +38,7 @@ function servidor(manejar: (url: string, metodo: string) => unknown) {
   const llamadas: Llamada[] = []
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init: RequestInit = {}) => {
     const metodo = init.method ?? 'GET'
-    llamadas.push({ url: String(url), metodo, cuerpo: init.body ? JSON.parse(init.body as string) : undefined })
+    llamadas.push({ url: String(url), metodo, cuerpo: init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body as string) : undefined })
     const cuerpo = await manejar(String(url), metodo)
     return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
@@ -461,5 +461,22 @@ describe('HermanoEditPage', () => {
     responder({ message: 'Hermano no encontrado' }, 404)
     montar()
     expect(await screen.findByRole('alert')).toHaveTextContent(/no se ha podido cargar/i)
+  })
+})
+
+describe('HermanoEditPage: la foto y la partida', () => {
+  it('se ven arriba, y al subir la foto no se pierde lo escrito sin guardar', async () => {
+    const user = userEvent.setup()
+    const llamadas = servidor((_url, metodo) => (metodo === 'PUT' ? { message: 'Documento guardado', data: { foto: 'nueva.webp' } } : ficha))
+    montar()
+    expect(await screen.findByText('Falta la partida de bautismo')).toBeInTheDocument()
+    const nombre = screen.getByLabelText('Nombre')
+    await user.clear(nombre)
+    await user.type(nombre, 'Rocío del Mar')
+    await user.upload(screen.getByLabelText(/fichero: foto/i), new File(['x'], 'yo.jpg', { type: 'image/jpeg' }))
+    expect(await screen.findByText('Foto guardada.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ver en grande la foto/i })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Rocío del Mar')
+    expect(llamadas.filter((l) => l.metodo === 'PUT').map((l) => l.url)).toEqual([expect.stringContaining('/hermanos/admin/42/foto')])
   })
 })

@@ -132,6 +132,29 @@ export class HermanoController {
       res.status(200).json({ message: 'Documento guardado', data: guardado });
     });
 
+  /** Como `exigirFichaPropia`, para Secretaría: sin ficha no se recibe el fichero. */
+  static async exigirFichaDelCenso(req: Request, res: Response, next: NextFunction) {
+    try {
+      await CensoService.exigirFicha(Number(req.params.id));
+      next();
+    } catch (error) {
+      handleHttp(res, error, 'Error leyendo la ficha');
+    }
+  }
+
+  static ponerDocumentoDelCenso = (campo: 'foto' | 'certificadoBautismo') =>
+    manejar('Error guardando el documento', async (req, res) => {
+      const nombre = req.documentoPropio!;
+      try {
+        const guardado = await CensoService.ponerDocumento(Number(req.params.id), campo, nombre, AuditoriaService.metaFromReq(req));
+        res.status(200).json({ message: 'Documento guardado', data: guardado });
+      } catch (error) {
+        // Ninguna ficha lo menciona (se borró mientras subía, falló la base): sobra.
+        await borrarDocumentosPrivados([nombre]);
+        throw error;
+      }
+    });
+
   /** Sirve el documento de la ficha. El nombre sale de la base, nunca del cliente. */
   static verDocumento = (campo: 'foto' | 'certificadoBautismo') =>
     manejar('Error leyendo el documento', async (req, res) => {

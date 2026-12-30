@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import { renderWithProviders } from '../../../test/test-utils'
+import { simularAncho } from '../../../test/pantalla'
 import HermanosAdminPage from '../HermanosAdminPage'
 import { useAuthStore } from '../../altas/auth/store'
 import { CLAVE_PANEL_HOY } from '../../../app/usePanelDeHoy'
@@ -88,11 +89,12 @@ describe('HermanosAdminPage', () => {
       { data: [{ id: 5, nombre: 'Rocío', apellidos: 'Gómez Marín', numeroHermano: 118, email: null, activo: true }], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } },
       [{ id: 1, email: 'nuevo@ejemplo.invalido', nombre: 'Nuevo', apellidos: 'Hermano', createdAt: '2026-08-01T00:00:00.000Z', hermanos: [{ id: 9 }] }],
     )
+    simularAncho()
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?ficha=5' })
 
     expect(await screen.findByRole('tab', { name: /solicitudes \(1\)/i })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /editar rocío/i })).toHaveAttribute('href', '/cms/hermanos/5/editar')
-    expect(screen.getByRole('link', { name: '+ Dar de alta' })).toHaveAttribute('href', '/cms/hermanos/alta')
+    expect(screen.getByRole('link', { name: 'Dar de alta' })).toHaveAttribute('href', '/cms/hermanos/alta')
   })
 
   it('un hermano raso que llegara al listado no ve el botón de editar', async () => {
@@ -106,7 +108,7 @@ describe('HermanosAdminPage', () => {
 
     await screen.findByRole('heading', { name: 'Gómez Marín, Rocío' })
     expect(screen.queryByRole('link', { name: /editar rocío/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '+ Dar de alta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Dar de alta' })).not.toBeInTheDocument()
   })
 
   it('el censo no se mezcla con las solicitudes', async () => {
@@ -350,8 +352,9 @@ describe('HermanosAdminPage', () => {
         : respuestaCenso([]))))
     renderWithProviders(<HermanosAdminPage />)
 
-    const boton = await screen.findByRole('button', { name: /asignar n[úu]meros/i })
-    await usuario.click(boton)
+    await usuario.click(await screen.findByRole('button', { name: 'Más acciones' }))
+    await usuario.click(await screen.findByRole('menuitem', { name: 'Asignar números' }))
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     await usuario.click(await screen.findByRole('button', { name: /confirmar|asignar/i }))
 
     expect(await screen.findByText(/se han asignado 2 n[úu]meros/i)).toBeInTheDocument()
@@ -376,8 +379,9 @@ describe('HermanosAdminPage', () => {
     const espia = espiarInvalidaciones()
     renderWithProviders(<HermanosAdminPage />)
 
-    const boton = await screen.findByRole('button', { name: /asignar n[úu]meros/i })
-    await usuario.click(boton)
+    await usuario.click(await screen.findByRole('button', { name: 'Más acciones' }))
+    await usuario.click(await screen.findByRole('menuitem', { name: 'Asignar números' }))
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     await usuario.click(await screen.findByRole('button', { name: /confirmar|asignar/i }))
     await screen.findByText(/se han asignado 2 n[úu]meros/i)
 
@@ -480,15 +484,19 @@ describe('HermanosAdminPage', () => {
       /\/hermanos\/admin\/5$/.test(String(url))
         ? new Response(JSON.stringify(ficha), { status: 200, headers: { 'Content-Type': 'application/json' } })
         : respuestaCenso(String(url).includes('solicitudes') ? [] : [rocio]))))
+    simularAncho()
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?estado=activo' })
 
     await user.click(await screen.findByRole('link', { name: /gómez marín, rocío/i }))
 
     expect(await screen.findByRole('heading', { name: 'Gómez Marín, Rocío' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Contacto' }))
     // El correo de la cuenta cuando la ficha no tiene uno propio.
     expect(screen.getByText('rocio@ejemplo.invalido')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Familia' }))
     // Un sobrino no es «hijo»: sale con su parentesco.
     expect(screen.getByRole('link', { name: /ruiz gómez, pablo.*sobrino o sobrina/i })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Procesión y recibos' }))
     expect(screen.getByText('Túnica 007 (L)')).toBeInTheDocument()
     // La fila abierta queda marcada y el filtro sigue puesto.
     expect(screen.getByRole('link', { name: /gómez marín, rocío/i })).toHaveAttribute('aria-current', 'true')
@@ -599,14 +607,15 @@ describe('los filtros de más y las listas guardadas', () => {
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?edad=menores' })
 
     expect(await screen.findByRole('button', { name: 'Menos filtros' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Guardar esta lista' }))
+    await user.click(screen.getByRole('button', { name: 'Listas guardadas' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Guardar esta lista' }))
     await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Menores')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(llamadas.find((l) => l.metodo === 'POST')?.cuerpo).toEqual({ nombre: 'Menores', consulta: 'edad=menores' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await user.click(screen.getByRole('combobox', { name: 'Listas guardadas' }))
-    await user.click(await screen.findByRole('option', { name: 'Sin correo' }))
+    await user.click(screen.getByRole('button', { name: 'Listas guardadas' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sin correo' }))
     await waitFor(() => {
       const ultima = buscadas(llamadas).at(-1)!
       expect(ultima.get('correo')).toBe('sin')
@@ -650,5 +659,58 @@ describe('HermanosAdminPage · Alta en la mesa', () => {
     renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?vista=solicitudes' })
     await screen.findByText('No hay solicitudes por atender.')
     expect(screen.queryByRole('region', { name: /Alta en la mesa/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('HermanosAdminPage · abrir y cerrar una ficha', () => {
+  const hermano = (id: number, nombre: string, apellidos: string) => ({
+    id, nombre, apellidos, numeroHermano: id, dni: null, email: null, activo: true, fechaBaja: null, telefono: null,
+    fechaNacimiento: '1980-02-10T00:00:00.000Z', fechaAlta: '2009-03-14T10:00:00.000Z', esTitular: true, tieneTunicaPropia: false,
+  })
+  const dos: Censo = { data: [hermano(5, 'Rocío', 'Gómez Marín'), hermano(6, 'Pablo', 'Ruiz Gómez')], meta: { total: 45, page: 1, limit: 20, totalPages: 3 } }
+
+  it('en el móvil la ficha tapa la lista y sus filtros, y al volver la lista está donde estaba', async () => {
+    const user = userEvent.setup()
+    responderCenso(dos, [])
+    const mover = vi.fn()
+    vi.stubGlobal('scrollTo', mover)
+    renderWithProviders(<HermanosAdminPage />)
+    const fila = await screen.findByRole('link', { name: /ruiz gómez, pablo/i })
+    vi.stubGlobal('scrollY', 730)
+    await user.click(fila)
+
+    expect(await screen.findByRole('heading', { name: 'Ruiz Gómez, Pablo' })).toBeInTheDocument()
+    expect(mover).toHaveBeenLastCalledWith({ top: 0, behavior: 'instant' })
+    expect(screen.queryByRole('link', { name: /gómez marín, rocío/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /buscar por nombre/i })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Volver a la lista' }))
+    expect(mover).toHaveBeenLastCalledWith({ top: 730, behavior: 'instant' })
+    expect(screen.getByRole('link', { name: /ruiz gómez, pablo/i })).toHaveFocus()
+  })
+
+  it('en escritorio no se mueve la página, y al pasar a otro hermano se sigue en la misma pestaña', async () => {
+    const user = userEvent.setup()
+    simularAncho()
+    responderCenso(dos, [])
+    const mover = vi.fn()
+    vi.stubGlobal('scrollTo', mover)
+    renderWithProviders(<HermanosAdminPage />, { ruta: '/cms/hermanos?ficha=5' })
+    await user.click(await screen.findByRole('tab', { name: 'Contacto' }))
+    await user.click(screen.getByRole('link', { name: /ruiz gómez, pablo/i }))
+    expect(await screen.findByRole('heading', { name: 'Ruiz Gómez, Pablo' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Contacto' })).toHaveAttribute('aria-selected', 'true')
+    expect(mover).not.toHaveBeenCalled()
+  })
+
+  it('el pie de la lista pasa de página', async () => {
+    const user = userEvent.setup()
+    simularAncho()
+    responderCenso(dos, [])
+    renderWithProviders(<HermanosAdminPage />)
+    expect(await screen.findByText('1-20 de 45')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Página anterior' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Página siguiente' }))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/admin/search') && String(url).includes('page=2'))).toBe(true))
   })
 })

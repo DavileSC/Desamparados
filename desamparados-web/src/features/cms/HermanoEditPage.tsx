@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogCont
 import { Helmet } from 'react-helmet-async'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import PantallaEdicion from './PantallaEdicion'
+import { DocumentosAlEditar } from './censo/DocumentosDelCenso'
 import { useVolverAlListado } from '../../hooks/useVolverAlListado'
 import { useModulos } from '../../hooks/useModulos'
 import { MOTIVOS_BAJA, emanciparHermano, fichaDeHermano, actualizarHermano, type AdminBrother, type DatosDeFichaDeHermano, type FichaDelCenso } from '../../lib/api/hermanos'
@@ -285,6 +286,9 @@ export default function HermanoEditPage() {
         aviso={error ? { tipo: 'error', texto: error } : aviso ? { tipo: 'exito', texto: aviso } : null}
       >
         <Stack spacing={3}>
+          {/* Solo toca la ficha, no el formulario: lo escrito sin guardar sigue ahí. */}
+          <DocumentosAlEditar ficha={ficha} puedeSubir onGuardado={(cambio) => setFicha((actual) => (actual ? { ...actual, ...cambio } : actual))} />
+          <Divider />
           <Box>
             <Typography variant="h6" sx={{ mb: 2 }}>Datos personales</Typography>
             <Stack spacing={2}>
