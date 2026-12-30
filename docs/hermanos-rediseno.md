@@ -57,7 +57,8 @@ Pruebas: `FichaCenso`, `HermanosAdminPage` y `HermanoEditPage` en la web;
 ## Estado (30-12-2026)
 
 **Las dos partes, escritas, con sus pruebas en verde y vistas en el navegador**
-(claro, oscuro, 390 px, 1280x551, 1440x900 y teclado). Falta desplegar.
+(claro, oscuro, 390 px, 1280x551, 1440x900 y teclado). Desplegado el
+30-12-2026 (39a372a5); falta verlo en la web real.
 
 - Piezas: `FichaCenso`, `ListaCenso`, `DocumentosDelCenso` (foto y partida, también
   en `HermanoEditPage`), `MasAcciones`, `hooks/useAltoHastaAbajo` (compartido con la
